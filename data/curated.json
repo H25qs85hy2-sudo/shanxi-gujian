@@ -953,7 +953,8 @@
      "src": [
       "sxwwj-kaihuasi"
      ],
-     "kind": "史料记载"
+     "kind": "史料记载",
+     "check": "面积各家说法不一：省文物局 96 平方米，人民网 88.2 平方米"
     }
    },
    "buildings": [
@@ -973,7 +974,8 @@
        "歇山"
       ],
       "src": [
-       "sxwwj-kaihuasi"
+       "sxwwj-kaihuasi",
+       "jiang-2021"
       ],
       "kind": "史料记载"
      },
