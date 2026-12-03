@@ -32,6 +32,12 @@ export interface Thumb {
   caption: string;
 }
 
+/** 屋顶变形器的网址，进去就摆好这个形制和时代；embed 时去掉站点页头（嵌在建筑页里） */
+export function morphHref(s: MorphState, embed = false) {
+  const form = s.zj ? '攒尖' : s.g ? '硬山' : s.t >= 1 ? '悬山' : s.t > 0 ? '歇山' : '庑殿';
+  return `./index.html?${embed ? 'embed&' : ''}form=${encodeURIComponent(form)}&era=${s.era.toFixed(2)}${s.dbl ? '&dbl=1' : ''}`;
+}
+
 /** 单位里第一座能画示意的单体 */
 export function thumbFor(u: Unit): Thumb | null {
   for (const b of u.curated?.buildings ?? []) {

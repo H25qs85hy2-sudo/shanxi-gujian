@@ -935,6 +935,118 @@
         "license": "CC BY-SA 3.0",
         "source": "https://commons.wikimedia.org/wiki/File:Datong_Shanhua_Si_2013.08.29_12-33-06.jpg"
       }
+    ],
+    "3-0107-3-055": [
+      {
+        "file": "tiantai/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "正殿正面",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_01.jpg"
+      },
+      {
+        "file": "tiantai/02.jpg",
+        "w": 1400,
+        "h": 916,
+        "caption": "正殿和台基",
+        "kind": "全景",
+        "date": "2023",
+        "author": "ScareCriterion12",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%B3%E9%A1%BA%E5%A4%A9%E5%8F%B0%E5%BA%B5%E6%AD%A3%E6%AE%BF2023.5.jpg"
+      },
+      {
+        "file": "tiantai/03.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "檐下转角的斗拱，从下往上看",
+        "kind": "斗拱",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_04.jpg"
+      },
+      {
+        "file": "tiantai/04.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "殿内的梁架和柱子",
+        "kind": "梁架",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_03.jpg"
+      },
+      {
+        "file": "tiantai/05.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "殿内梁枋，上面是清代的彩画",
+        "kind": "梁架",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_05.jpg"
+      },
+      {
+        "file": "tiantai/06.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "梁枋上的彩画近看",
+        "kind": "细部",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_02.jpg"
+      },
+      {
+        "file": "tiantai/07.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "院里的龟趺碑",
+        "kind": "题记",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_06.jpg"
+      },
+      {
+        "file": "tiantai/08.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "2014 年落架大修期间，殿上搭着保护棚",
+        "kind": "历史",
+        "date": "2014",
+        "author": "Huang Xin",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingshun_Tiantai_An_2014-11-08.JPG"
+      },
+      {
+        "file": "tiantai/09.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "全国重点文物保护单位标志碑",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_07.jpg"
+      },
+      {
+        "file": "tiantai/10.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "省级重点文物保护单位标志碑",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_08.jpg"
+      }
     ]
   }
 }

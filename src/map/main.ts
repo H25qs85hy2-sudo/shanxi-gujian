@@ -5,9 +5,8 @@ import { galleryBlock, photosOf, wireGallery } from './photos';
 import { setupSplitter } from './splitter';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
-import { renderThumb, thumbFor } from './thumbs';
+import { morphHref, renderThumb, thumbFor } from './thumbs';
 import { SPIN_VIEWS, mountTurntable, unmountTurntable } from './turntable';
-import type { MorphState } from '../roof/params';
 import { RANK_LABEL, REGION_COLOR, rankOf, shortName, type MapView, type PointState } from './view';
 import {
   BATCH_DATES,
@@ -326,6 +325,8 @@ const BUILDING_PAGES: Record<string, string> = {
   '1-0088-3-041': './building.html?id=shanhuasi',
   '1-0093-3-046': './building.html?id=yonglegong',
   '5-0224-3-030': './building.html?id=jiwangmiao',
+  // A 级：没有按测绘尺寸的模型，建筑页里的 3D 是屋顶变形器的示意
+  '3-0107-3-055': './building.html?id=tiantai',
 };
 const MODEL_PAGES: Record<string, string> = { '1-0079-3-032': 'nanchan', '1-0080-3-033': 'foguang', '1-0085-3-038': 'shengmudian', '1-0071-3-024': 'muta', '1-0091-3-044': 'bojia', '1-0088-3-041': 'shanhuadian', '1-0093-3-046': 'sanqing', '5-0224-3-030': 'jiwang' };
 /** 名片里 3D 的说明：精度不是“依据图纸复原”的，或者模型只是单位里的一座殿，在这里写 */
@@ -347,10 +348,6 @@ function eraText(u: Unit): string {
   return `${esc(name)}（名录作“${esc(r.era)}”）`;
 }
 
-function morphHref(s: MorphState) {
-  const form = s.zj ? '攒尖' : s.g ? '硬山' : s.t >= 1 ? '悬山' : s.t > 0 ? '歇山' : '庑殿';
-  return `./index.html?form=${encodeURIComponent(form)}&era=${s.era.toFixed(2)}${s.dbl ? '&dbl=1' : ''}`;
-}
 
 function select(id: string | null) {
   selected = id;

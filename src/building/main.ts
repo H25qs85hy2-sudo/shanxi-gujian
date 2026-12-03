@@ -1,4 +1,4 @@
-// 建筑页：一座 S 级建筑一页，内容在 data/buildings/<id>.json，页面用 building.html?id=<id> 打开。
+// 建筑页：S 级、A 级建筑一座一页，内容在 data/buildings/<id>.json，页面用 building.html?id=<id> 打开。
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
 import '../style.css';
@@ -6,7 +6,7 @@ import '../map/map.css';
 import './building.css';
 import { sources, units, type Source, type Unit } from '../map/data';
 import { galleryBlock, openPhoto, wireGallery } from '../map/photos';
-import { renderThumb, thumbFor } from '../map/thumbs';
+import { morphHref, renderThumb, thumbFor } from '../map/thumbs';
 import { hasPlan, planSvg, type GridSpec } from './plan';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
@@ -31,7 +31,8 @@ interface Page {
   plans?: (GridSpec & Item & { title: string })[];
   review: string;
   timeline: (Item & { date: string })[];
-  stories: { title: string; paras: Item[] }[];
+  /** A 级可以不写 */
+  stories?: { title: string; paras: Item[] }[];
   keys: {
     form?: { text: string; facts: Item[] };
     grade?: {
@@ -101,7 +102,8 @@ function render(p: Page) {
       <p class="bp-kicker">${esc(p.place)} · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</p>
       <h1>${esc(p.name)}</h1>
       <p class="bp-sub">${[
-        building.year ? esc(building.year.label) + (building.year.check ? `（${esc(building.year.check)}）` : '') : '',
+        // 单体没写年份（年代有争议、没定）时照录名录
+        building.year ? esc(building.year.label) + (building.year.check ? `（${esc(building.year.check)}）` : '') : `名录作“${esc(unit.record.era)}”`,
         building.form ? esc(building.form.value.join('、')) : '',
       ]
         .filter(Boolean)
@@ -132,25 +134,33 @@ function render(p: Page) {
   );
 
   // ---------- 故事 ----------
-  const stories = add(
-    'stories',
-    '故事与典故',
-    `<p class="bp-legend">每段末尾标明是<span class="kind" data-kind="史料记载">史料记载</span>、<span class="kind" data-kind="民间传说">民间传说</span>还是<span class="kind" data-kind="学界推断">学界推断</span>（研究者的推测或假说）。</p>
-    <div class="bp-stories">${p.stories
-      .map((s) => `<article><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}</article>`)
-      .join('')}</div>`,
-  );
+  const stories = !p.stories?.length
+    ? ''
+    : add(
+      'stories',
+      '故事与典故',
+      `<p class="bp-legend">每段末尾标明是<span class="kind" data-kind="史料记载">史料记载</span>、<span class="kind" data-kind="民间传说">民间传说</span>还是<span class="kind" data-kind="学界推断">学界推断</span>（研究者的推测或假说）。</p>
+      <div class="bp-stories">${p.stories
+        .map((s) => `<article><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}</article>`)
+        .join('')}</div>`,
+    );
 
   // ---------- 三把钥匙 ----------
   const k = p.keys;
   const thumb = thumbFor(unit);
+  const models = p.models ?? (p.model ? [{ id: p.model, title: '' }] : []);
+  // 没有按测绘尺寸的模型（A 级）：认形制里嵌屋顶变形器，按这座殿的形制和年代摆好，标“示意”
+  const sketch3d =
+    thumb && !models.length
+      ? `<h4>示意 3D</h4><div class="bp-model" data-src="${esc(morphHref(thumb.state, true))}" data-title="${esc(p.name)}示意"><button type="button" class="bp-model-open">在这里打开示意 3D<small>屋顶变形器按${esc(thumb.caption)}摆的通用殿堂，不是这座殿的复原</small></button></div>`
+      : '';
   const formKey = k.form
     ? `<div class="bp-key" id="key-form"><h3><span>一</span>认形制</h3>
       <div class="bp-form">
         ${thumb ? `<figure><img data-thumb alt="${esc(thumb.caption)}" /><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : ''}
         <div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}
-        <p><a class="bp-go" href="./index.html">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p></div>
-      </div></div>`
+        <p><a class="bp-go" href="${thumb ? esc(morphHref(thumb.state)) : './index.html'}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p></div>
+      </div>${sketch3d}</div>`
     : '';
   const g = k.grade;
   const gradeKey = g
@@ -165,7 +175,6 @@ function render(p: Page) {
         )
         .join('')}</tbody></table></div>`
     : '';
-  const models = p.models ?? (p.model ? [{ id: p.model, title: '' }] : []);
   const structKey = k.structure
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <p class="bp-lead">${esc(k.structure.text)}</p>
@@ -290,11 +299,12 @@ function wire(unit: Unit, thumbState: Parameters<typeof renderThumb>[0] | undefi
   const img = root.querySelector<HTMLImageElement>('img[data-thumb]');
   if (img && thumbState) renderThumb(thumbState).then((url) => (img.src = url));
 
-  // 拆结构：点了才读模型（另一个 WebGL 页面，很占内存）
-  for (const box of root.querySelectorAll<HTMLElement>('.bp-model[data-model]'))
+  // 拆结构、示意 3D：点了才读（另一个 WebGL 页面，很占内存）
+  for (const box of root.querySelectorAll<HTMLElement>('.bp-model'))
     box.querySelector('button')?.addEventListener('click', () => {
       box.classList.add('open');
-      box.innerHTML = `<iframe src="./${box.dataset.model}.html?embed" title="${box.dataset.title}三维模型" loading="eager"></iframe>`;
+      const src = box.dataset.src ?? `./${box.dataset.model}.html?embed`;
+      box.innerHTML = `<iframe src="${src}" title="${box.dataset.title}三维模型" loading="eager"></iframe>`;
     });
 
   // 看点照片
