@@ -764,10 +764,11 @@
     "what": {
      "text": "平遥县郝洞村的寺院，原名京城寺，始建于五代北汉天会七年（963）。",
      "src": [
-      "sxwwj-zhenguosi"
+      "sxwwj-zhenguosi",
+      "shanxiwanbao-2026-zhenguo"
      ],
      "kind": "史料记载",
-     "check": "省文物局页面折算为 962 年，天会七年一般折作 963 年"
+     "check": "省文物局页面折算为 962 年；山西晚报 2026 年报道引梁架墨书题记“大汉天会七年”，作 963 年"
     },
     "feature": {
      "text": "万佛殿广深各三间，殿内没有柱子；斗拱总高约合柱高的十分之七，这么小的殿用这么大的斗拱很少见。",
@@ -792,10 +793,21 @@
       "value": 963,
       "label": "北汉天会七年",
       "src": [
-       "sxwwj-zhenguosi"
+       "sxwwj-zhenguosi",
+       "shanxiwanbao-2026-zhenguo"
       ],
       "kind": "史料记载",
-      "check": "页面写作 962 年"
+      "check": "省文物局页面写作 962 年"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "archsinica-zhenguo",
+       "shanxiwanbao-2026-zhenguo"
+      ],
+      "kind": "史料记载"
      },
      "highlights": {
       "value": [

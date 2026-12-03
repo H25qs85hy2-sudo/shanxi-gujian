@@ -1,0 +1,295 @@
+{
+  "id": "zhenguo",
+  "unitId": "3-0111-3-059",
+  "buildingId": "wanfodian",
+  "name": "镇国寺万佛殿",
+  "place": "晋中市平遥县",
+  "review": "这一页还没有请古建研究者审核。",
+  "timeline": [
+    {
+      "date": "963 年",
+      "text": "梁架上的墨书题记写着“维大汉天会七年岁次……三月建造”。“大汉”指北汉，天会是北汉皇帝刘钧的年号，天会七年是 963 年。",
+      "kind": "史料记载",
+      "src": ["shanxiwanbao-2026-zhenguo"],
+      "where": "“国宝探访”第 4、5 段",
+      "check": "报道把干支印作“奎亥”，963 年应是癸亥；省文物局页面折算为 962 年"
+    },
+    {
+      "date": "1145 年",
+      "text": "前院钟楼里的铁钟铸于金皇统五年。",
+      "kind": "史料记载",
+      "src": ["shanxiwanbao-2026-zhenguo"],
+      "where": "“国宝探访”第 2 段"
+    },
+    {
+      "date": "元代",
+      "text": "山门天王殿是元代留下的建筑。",
+      "kind": "史料记载",
+      "src": ["shanxiwanbao-2026-zhenguo"],
+      "where": "“国宝探访”第 2 段"
+    },
+    {
+      "date": "明代",
+      "text": "寺名“京城寺”一直用到明嘉靖年间。二进院的三佛楼、地藏殿、观音殿都是明代建筑。",
+      "kind": "史料记载",
+      "src": ["shanxiwanbao-2026-zhenguo"],
+      "where": "“国宝探访”第 7、8 段"
+    },
+    {
+      "date": "1815 年",
+      "text": "殿内一根槫下的墨书题记写着“大清嘉庆二十年岁次乙亥六月重修”。",
+      "kind": "史料记载",
+      "src": ["commons-zhenguo"],
+      "where": "照片 07，梁架题记",
+      "check": "题记文字是本项目从照片上读的，没有对照文献"
+    },
+    {
+      "date": "1988 年 1 月 13 日",
+      "text": "国务院公布为第三批全国重点文物保护单位。",
+      "kind": "史料记载",
+      "src": ["sxwwj-2017", "commons-zhenguo"],
+      "where": "名录第三批；照片 12，国保标志碑碑文"
+    }
+  ],
+  "stories": [
+    {
+      "title": "小国的大殿",
+      "paras": [
+        {
+          "text": "北汉建都晋阳（今太原），夹在北宋和契丹之间，传了四代皇帝、28 年，是十国里最后一个被北宋灭掉的。",
+          "kind": "史料记载",
+          "src": ["shanxiwanbao-2026-zhenguo"],
+          "where": "“国宝探访”第 6 段"
+        },
+        {
+          "text": "万佛殿就建在北汉天会七年（963）。殿只有三开间，柱头却用了七铺作斗拱，斗拱总高约合柱高的十分之七。这么小的殿用这么大的斗拱，很少见。",
+          "kind": "史料记载",
+          "src": ["shanxiwanbao-2026-zhenguo", "archsinica-zhenguo", "sxwwj-zhenguosi"],
+          "where": "“国宝探访”第 4、5 段；Site Information 第 3 段；介绍正文"
+        },
+        {
+          "text": "寺最早不叫镇国寺，叫“京城寺”，这个名字一直用到明嘉靖年间。东碑亭里有半截残碑，是北汉宗室刘继钦的墓志。",
+          "kind": "史料记载",
+          "src": ["shanxiwanbao-2026-zhenguo"],
+          "where": "“国宝探访”第 7、8 段"
+        },
+        {
+          "text": "万佛殿历代多次重修，仍保持着五代的风貌，是中国佛教寺院现存的三处五代建筑之一；殿里的彩塑是全国寺庙殿宇中保存到今天唯一的五代作品。",
+          "kind": "史料记载",
+          "src": ["shanxiwanbao-2026-zhenguo"],
+          "where": "“核心价值”第 1 段"
+        }
+      ]
+    }
+  ],
+  "keys": {
+    "form": {
+      "text": "单檐歇山顶，平面接近正方形。三开间的小殿，屋檐却挑出近三米，檐下的斗拱占了很大一截高度。",
+      "facts": [
+        {
+          "text": "面阔三间，进深六椽，单檐歇山顶；平面近方形，约 11.57×10.77 米。",
+          "kind": "史料记载",
+          "src": ["archsinica-zhenguo"],
+          "where": "Site Information 第 1 段（注 Miller 2000，第 83–85 页）"
+        },
+        {
+          "text": "檐角翘起，出檐深远，达 2.94 米。",
+          "kind": "史料记载",
+          "src": ["shanxiwanbao-2026-zhenguo"],
+          "where": "“国宝探访”第 3 段"
+        },
+        {
+          "text": "外檐斗拱总高 1.85 米。",
+          "kind": "史料记载",
+          "src": ["archsinica-zhenguo"],
+          "where": "Site Information 第 2 段（注刘畅 2012，第 101–103 页）"
+        }
+      ]
+    },
+    "grade": {
+      "text": "万佛殿只有三开间，柱头斗拱却和七开间的佛光寺东大殿一样，都是七铺作。",
+      "rule": {
+        "text": "斗拱从柱头大斗往外，每伸出一层栱或昂叫一跳。出一跳是四铺作，出两跳是五铺作，最多出五跳，是八铺作。",
+        "kind": "史料记载",
+        "src": ["yzfs"],
+        "where": "卷四 大木作制度一 · 总铺作次序"
+      },
+      "with": "佛光寺东大殿",
+      "rows": [
+        {
+          "label": "年代",
+          "a": "963 年建",
+          "b": "857 年建",
+          "src": ["shanxiwanbao-2026-zhenguo", "liang-1944"],
+          "kind": "史料记载",
+          "where": "万佛殿见“国宝探访”第 4、5 段"
+        },
+        {
+          "label": "面阔",
+          "a": "三间，平面约 11.57×10.77 米",
+          "b": "七间，通面阔 34.02 米",
+          "src": ["archsinica-zhenguo", "zhang-2020"],
+          "kind": "史料记载",
+          "where": "万佛殿见 Site Information 第 1 段"
+        },
+        {
+          "label": "屋顶",
+          "a": "单檐歇山",
+          "b": "单檐庑殿",
+          "src": ["archsinica-zhenguo", "liang-1944"],
+          "kind": "史料记载",
+          "where": "万佛殿见 Site Information 第 1 段"
+        },
+        {
+          "label": "柱头斗拱",
+          "a": "七铺作，出两跳华拱、两跳下昂",
+          "b": "七铺作，出两跳华拱、两跳下昂",
+          "src": ["archsinica-zhenguo", "liang-1944"],
+          "kind": "史料记载",
+          "where": "万佛殿见 Site Information 第 3 段"
+        },
+        {
+          "label": "柱间斗拱（补间）",
+          "a": "五铺作，出两跳华拱，偷心",
+          "b": "每间一朵，出两跳华拱",
+          "src": ["archsinica-zhenguo", "liang-1944"],
+          "kind": "史料记载",
+          "where": "万佛殿见 Site Information 第 3 段"
+        },
+        {
+          "label": "殿内柱子",
+          "a": "没有，12 根檐柱撑起屋顶",
+          "b": "一圈内柱，分出内槽、外槽",
+          "src": ["shanxiwanbao-2026-zhenguo", "archsinica-zhenguo", "liang-1944"],
+          "kind": "史料记载",
+          "where": "万佛殿见“国宝探访”第 3 段、Site Information 第 1 段"
+        }
+      ]
+    },
+    "structure": {
+      "text": "殿里一根柱子也没有，梁一跨到底；屋顶下不做天花，梁架都露在外面。",
+      "facts": [
+        {
+          "text": "殿内无柱，四周 12 根檐柱撑起屋顶，檐柱都砌在墙里。",
+          "kind": "史料记载",
+          "src": ["shanxiwanbao-2026-zhenguo", "archsinica-zhenguo"],
+          "where": "“国宝探访”第 3 段；Site Information 第 1 段"
+        },
+        {
+          "text": "梁架露明。最下面是六椽栿，上面叠一道加工粗糙的草六椽栿，再上是四椽栿和平梁；平梁正中立蜀柱托脊槫，两边用叉手撑住。",
+          "kind": "史料记载",
+          "src": ["archsinica-zhenguo"],
+          "where": "Site Information 第 5 段（注刘畅 2012，第 101–103 页）"
+        },
+        {
+          "text": "柱子微微向殿中心倾斜（侧脚），柱头收小（卷杀），柱高约是柱径的 7.5 倍。",
+          "kind": "史料记载",
+          "src": ["archsinica-zhenguo"],
+          "where": "Site Information 第 4 段（注刘畅 2012，第 101–103 页）"
+        },
+        {
+          "text": "报道说，万佛殿一方面继承了唐代的殿堂结构，一方面又显出变化的趋势，给后来辽宋金木构的厅堂化埋下了伏笔。",
+          "kind": "学界推断",
+          "src": ["shanxiwanbao-2026-zhenguo"],
+          "where": "“国宝探访”第 4 段",
+          "check": "报道转述的是“专业人士”的看法，没有写是哪位研究者"
+        }
+      ],
+      "pending": "万佛殿还没有按测绘尺寸做的模型：测量数据在刘畅 2012 年的论文里，本项目只读到学术数据库转引的几个数。“认形制”里的 3D 是屋顶变形器按歇山顶、五代年份摆出来的通用殿堂，只是示意。"
+    }
+  },
+  "onsite": {
+    "note": "没有方位图：没找到实测平面。看点按进寺以后从外到里的顺序排。",
+    "items": [
+      {
+        "n": 1,
+        "title": "山门天王殿",
+        "text": "进寺先过天王殿，它也是寺的山门：单檐悬山顶，琉璃剪边，元代遗构，殿里塑着四大天王。",
+        "kind": "史料记载",
+        "src": ["shanxiwanbao-2026-zhenguo"],
+        "where": "“国宝探访”第 2 段"
+      },
+      {
+        "n": 2,
+        "title": "钟楼的金代铁钟",
+        "text": "天王殿两边是钟楼、鼓楼。钟楼里挂的铁钟铸于金皇统五年（1145），这么早的铸铁钟全国少见。",
+        "kind": "史料记载",
+        "src": ["shanxiwanbao-2026-zhenguo"],
+        "where": "“国宝探访”第 2 段；“核心价值”第 2 段",
+        "photo": "zhenguo/11.jpg"
+      },
+      {
+        "n": 3,
+        "title": "万佛殿的深檐",
+        "text": "站在万佛殿前看：屋檐挑出 2.94 米，檐下斗拱很大，总高约合柱高的十分之七。",
+        "kind": "史料记载",
+        "src": ["shanxiwanbao-2026-zhenguo", "sxwwj-zhenguosi"],
+        "where": "“国宝探访”第 3 段；介绍正文",
+        "photo": "zhenguo/02.jpg"
+      },
+      {
+        "n": 4,
+        "title": "数斗拱的跳数",
+        "text": "柱头上的斗拱出两跳华拱、两跳下昂，是七铺作；两柱之间的补间斗拱出两跳华拱，是五铺作。",
+        "kind": "史料记载",
+        "src": ["archsinica-zhenguo"],
+        "where": "Site Information 第 3 段",
+        "photo": "zhenguo/03.jpg"
+      },
+      {
+        "n": 5,
+        "title": "墙根的气孔",
+        "text": "檐柱都砌在墙里。沿墙根找：每根柱子底部在外墙上开了一个气孔，让柱脚通风，不容易受潮腐烂。",
+        "kind": "史料记载",
+        "src": ["shanxiwanbao-2026-zhenguo"],
+        "where": "“国宝探访”第 3 段"
+      },
+      {
+        "n": 6,
+        "title": "佛坛上的五代彩塑",
+        "text": "进殿，佛坛呈“凹”字形，占了殿内一半。坛上 11 尊塑像是五代原作，是全国寺庙殿宇里保存到今天唯一的五代彩塑。",
+        "kind": "史料记载",
+        "src": ["archsinica-zhenguo", "sxwwj-zhenguosi", "shanxiwanbao-2026-zhenguo"],
+        "where": "Site Information 第 6 段；介绍正文；“核心价值”第 1 段",
+        "photo": "zhenguo/05.jpg"
+      },
+      {
+        "n": 7,
+        "title": "正中的佛和弟子",
+        "text": "正中释迦佛结跏趺坐在须弥座上，手作说法印；两旁站着阿难、迦叶两位弟子，再往外是四位菩萨。衣着还是唐代的样子。",
+        "kind": "史料记载",
+        "src": ["archsinica-zhenguo"],
+        "where": "Site Information 第 6 段",
+        "photo": "zhenguo/06.jpg"
+      },
+      {
+        "n": 8,
+        "title": "抬头找题记",
+        "text": "梁架不做天花，几根槫下写着墨书题记。其中一行是“维大汉天会七年……三月建造”，这是大殿年代的依据；还有一行能读出“大清嘉庆二十年岁次乙亥六月重修”。",
+        "kind": "史料记载",
+        "src": ["shanxiwanbao-2026-zhenguo", "commons-zhenguo"],
+        "where": "“国宝探访”第 4 段；照片 07",
+        "check": "嘉庆那一行是本项目从照片上读的；天会七年那一行照片上看不清，文字照报道",
+        "photo": "zhenguo/07.jpg"
+      },
+      {
+        "n": 9,
+        "title": "四壁的万佛图",
+        "text": "四面墙上画着万佛图，是清代画的，比殿和塑像晚得多。",
+        "kind": "史料记载",
+        "src": ["sxwwj-zhenguosi"],
+        "where": "介绍正文",
+        "photo": "zhenguo/09.jpg"
+      }
+    ]
+  },
+  "practical": {
+    "address": {
+      "text": "晋中市平遥县襄垣乡郝洞村，离平遥古城约 15 公里。",
+      "kind": "史料记载",
+      "src": ["shanxiwanbao-2026-zhenguo"],
+      "where": "“国宝档案”；“参观贴士”"
+    },
+    "pending": "山西晚报 2026 年 1 月的报道写过门票和公交，但票价、班次会变，这里不照抄。出发前请向当地文物部门确认。"
+  }
+}

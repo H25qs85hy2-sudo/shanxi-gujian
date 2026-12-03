@@ -1047,6 +1047,140 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_08.jpg"
       }
+    ],
+    "3-0111-3-059": [
+      {
+        "file": "zhenguo/01.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "万佛殿正面",
+        "kind": "立面",
+        "date": "2009",
+        "author": "Zeus1234",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Zhenguo_Temple1.jpg"
+      },
+      {
+        "file": "zhenguo/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "万佛殿，从前面斜看：檐下斗拱很大",
+        "kind": "立面",
+        "date": "2016",
+        "author": "Xin",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wanfo_Hall_Zhengguo_Temple_Pingyao.jpg"
+      },
+      {
+        "file": "zhenguo/03.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "万佛殿前檐斗拱",
+        "kind": "斗拱",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_15-43-25.jpg"
+      },
+      {
+        "file": "zhenguo/04.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "万佛殿西北角的转角斗拱",
+        "kind": "斗拱",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_15-31-59.jpg"
+      },
+      {
+        "file": "zhenguo/05.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "万佛殿内的佛坛和塑像",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:殿内塑像.jpg"
+      },
+      {
+        "file": "zhenguo/06.jpg",
+        "w": 1049,
+        "h": 1400,
+        "caption": "佛坛正中的释迦佛和两位弟子",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:佛和二弟子.jpg"
+      },
+      {
+        "file": "zhenguo/07.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "殿内梁架，槫下有历代墨书题记",
+        "kind": "梁架",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:殿内梁架特写.jpg"
+      },
+      {
+        "file": "zhenguo/08.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "殿内梁架，从侧面看",
+        "kind": "梁架",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:殿内梁架侧照.jpg"
+      },
+      {
+        "file": "zhenguo/09.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "殿内墙上的万佛图",
+        "kind": "壁画",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:殿内左墙壁万佛图.jpg"
+      },
+      {
+        "file": "zhenguo/10.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "万佛殿前的院子和古树",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_15-21-35.jpg"
+      },
+      {
+        "file": "zhenguo/11.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "钟楼和楼里的铁钟",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_16-14-57.jpg"
+      },
+      {
+        "file": "zhenguo/12.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "全国重点文物保护单位标志碑",
+        "kind": "题记",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_16-14-40.jpg"
+      }
     ]
   }
 }
