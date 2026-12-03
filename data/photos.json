@@ -1181,6 +1181,129 @@
         "license": "CC BY-SA 3.0",
         "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_16-14-40.jpg"
       }
+    ],
+    "3-0112-3-060": [
+      {
+        "file": "dayun/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "弥陀殿正面",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_01.jpg"
+      },
+      {
+        "file": "dayun/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "弥陀殿，从前面斜看：歇山顶和正脊",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_02.jpg"
+      },
+      {
+        "file": "dayun/03.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "弥陀殿柱头斗拱，下面压着普拍枋",
+        "kind": "斗拱",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:大云院大佛殿柱头铺作.jpg"
+      },
+      {
+        "file": "dayun/04.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "平梁、蜀柱和叉手",
+        "kind": "梁架",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:大佛殿大叉手.jpg"
+      },
+      {
+        "file": "dayun/05.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "殿内梁架和佛坛",
+        "kind": "梁架",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:大佛殿内部梁架.jpg"
+      },
+      {
+        "file": "dayun/06.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "扇面墙前的佛坛和塑像",
+        "kind": "彩塑",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_04.jpg"
+      },
+      {
+        "file": "dayun/07.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "殿内壁画局部：一群菩萨",
+        "kind": "壁画",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_05.jpg"
+      },
+      {
+        "file": "dayun/08.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "殿内壁画局部（上传者题作“吉祥天女”）",
+        "kind": "壁画",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:吉祥天女.jpg"
+      },
+      {
+        "file": "dayun/09.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "寺外的七宝塔",
+        "kind": "全景",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_11.jpg"
+      },
+      {
+        "file": "dayun/10.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "七宝塔塔身：塔门旁的浮雕",
+        "kind": "细部",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_12.jpg"
+      },
+      {
+        "file": "dayun/11.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "全国重点文物保护单位标志碑",
+        "kind": "题记",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_13.jpg"
+      }
     ]
   }
 }
