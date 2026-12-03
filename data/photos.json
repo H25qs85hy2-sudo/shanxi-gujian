@@ -1304,6 +1304,118 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_13.jpg"
       }
+    ],
+    "5-0248-3-054": [
+      {
+        "file": "guangren/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "大殿正面（2013–2015 年大修以后）",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Temple_of_King_Guangren.jpg"
+      },
+      {
+        "file": "guangren/02.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "大殿侧面：歇山顶的山花和翼角",
+        "kind": "立面",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:广仁王庙右侧.jpg"
+      },
+      {
+        "file": "guangren/03.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "大殿正面，2011 年，大修以前",
+        "kind": "历史",
+        "date": "2011",
+        "author": "猫猫的日记本",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Five_Dragons_Temple_in_Ruicheng_2011-07.JPG"
+      },
+      {
+        "file": "guangren/04.jpg",
+        "w": 1400,
+        "h": 1029,
+        "caption": "前檐柱头斗拱，正面看",
+        "kind": "斗拱",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:广仁王庙柱头铺作.jpg"
+      },
+      {
+        "file": "guangren/05.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "转角斗拱",
+        "kind": "斗拱",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:广仁王庙转交铺作.jpg"
+      },
+      {
+        "file": "guangren/06.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "在殿内看柱头斗拱",
+        "kind": "斗拱",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:广仁王庙柱头铺作殿内.jpg"
+      },
+      {
+        "file": "guangren/07.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "殿内梁架",
+        "kind": "梁架",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:广仁王庙梁架.jpg"
+      },
+      {
+        "file": "guangren/08.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "四椽栿上的驼峰、大斗承平梁",
+        "kind": "梁架",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:四椽栿上特写.jpg"
+      },
+      {
+        "file": "guangren/09.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "驼峰特写，旁边的枋子上有乾隆十年重修题记",
+        "kind": "题记",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:广仁王庙驼峰特写.jpg"
+      },
+      {
+        "file": "guangren/10.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "大殿对面的清代戏台",
+        "kind": "环境",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:广仁王庙清代戏台.jpg"
+      }
     ]
   }
 }
