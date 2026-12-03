@@ -1,0 +1,324 @@
+{
+  "id": "longmen",
+  "unitId": "4-0092-3-014",
+  "buildingId": "xipeidian",
+  "name": "龙门寺",
+  "place": "长治市平顺县",
+  "review": "这一页还没有请古建研究者审核。",
+  "timeline": [
+    {
+      "date": "初创",
+      "text": "寺的创建年代有两种说法：省文物局写作北齐天保年间（550–559）；Architectura Sinica 据碑文写作东魏武定二年（544）初建，北齐文宣帝高洋时受到皇家供养。寺原名法华寺。",
+      "kind": "史料记载",
+      "src": ["sxwwj-longmensi", "archsinica-longmen", "changzhi-2024-longmen"],
+      "where": "介绍正文；Site Information；第 3 段",
+      "check": "长治日报写“北齐武定二年（550年）”，武定是东魏年号，年号和公元年对不上，没有采用；碑文原文没有读到"
+    },
+    {
+      "date": "925 年",
+      "text": "后唐同光三年建西配殿（观音殿）。年代是据寺内后汉乾祐三年（950）的石经幢定的。",
+      "kind": "史料记载",
+      "src": ["changzhi-2024-longmen", "archsinica-longmen-xipei"],
+      "where": "第 5–6 段；Building Information",
+      "check": "省文物局写作同光三年至清泰二年间（925–935）"
+    },
+    {
+      "date": "960 年",
+      "text": "北宋建隆元年，寺的规模到了最盛，“殿堂寮舍数盈百间”。",
+      "kind": "史料记载",
+      "src": ["changzhi-2024-longmen", "archsinica-longmen"],
+      "where": "第 3 段；Site Information"
+    },
+    {
+      "date": "976–984 年",
+      "text": "北宋太平兴国年间赐额。长治日报写作赐额更名为龙门寺；Architectura Sinica 写赐的匾额是“龙门山惠日院”。",
+      "kind": "史料记载",
+      "src": ["changzhi-2024-longmen", "archsinica-longmen"],
+      "where": "第 3 段；Site Information"
+    },
+    {
+      "date": "1098 年",
+      "text": "北宋绍圣五年重建大雄宝殿，年代刻在前檐的石柱上。",
+      "kind": "史料记载",
+      "src": ["changzhi-2024-longmen", "archsinica-longmen-daxiong"],
+      "where": "第 5 段；Building Information"
+    },
+    {
+      "date": "金、元",
+      "text": "金代建山门（天王殿），元代建中轴线后面的燃灯佛殿。",
+      "kind": "史料记载",
+      "src": ["changzhi-2024-longmen", "archsinica-longmen-tianwang"],
+      "where": "第 3 段；Building Information"
+    },
+    {
+      "date": "明、清",
+      "text": "明代建东配殿。大雄宝殿在明万历五至十二年（1577–1584）、清顺治九至十年（1652–1653）、同治三年（1864）几次大修。寺里其余的建筑是清代的。",
+      "kind": "史料记载",
+      "src": ["changzhi-2024-longmen", "archsinica-longmen-daxiong"],
+      "where": "第 3 段；Building Information"
+    },
+    {
+      "date": "1996 年 11 月 20 日",
+      "text": "国务院公布为第四批全国重点文物保护单位。",
+      "kind": "史料记载",
+      "src": ["sxwwj-2017", "commons-longmen"],
+      "where": "名录第四批；照片 09（国保标志碑）"
+    }
+  ],
+  "stories": [
+    {
+      "title": "一座寺里的六个朝代",
+      "paras": [
+        {
+          "text": "龙门寺藏在深山谷坳里，规模不大，布局却很完整：从五代到宋、金、元，再到明、清，六个时代的木构建筑集在一处，被称作“木构古建博物馆”。",
+          "kind": "史料记载",
+          "src": ["changzhi-2024-longmen"],
+          "where": "第 2 段"
+        },
+        {
+          "text": "按年代排：西配殿是五代，大雄宝殿是北宋，山门天王殿是金，燃灯佛殿是元，东配殿是明，其余是清。在院子里转一圈，就能看到斗拱、屋顶怎样一代代变化。",
+          "kind": "史料记载",
+          "src": ["changzhi-2024-longmen"],
+          "where": "第 3 段"
+        }
+      ]
+    },
+    {
+      "title": "龙门八宝",
+      "paras": [
+        {
+          "text": "当地把寺周围的龙门吐水、石谷龙门、金灯流油、五檀闹槐花、透灵石碑、菩萨迎宾、峭壁石佛合称“龙门八宝”。清末诗人申以祥写诗赞它，开头一句是“巍然盘石枕漳隈，龙卧遗踪特异哉”。",
+          "kind": "民间传说",
+          "src": ["changzhi-2024-longmen"],
+          "where": "第 7 段",
+          "check": "报道里列的名目只有七个，原文如此"
+        }
+      ]
+    }
+  ],
+  "keys": {
+    "form": {
+      "text": "西配殿是单檐悬山顶：屋面两端挑出山墙之外。面阔三间、进深四椽，是已知最早的悬山顶建筑。",
+      "facts": [
+        {
+          "text": "西配殿又名观音堂，单檐悬山顶，面阔三间 9.87 米，进深四椽 6.8 米。它是现存最早的悬山顶建筑，也是现存最早的配殿。",
+          "kind": "史料记载",
+          "src": ["archsinica-longmen-xipei"],
+          "where": "Building Information（注 Miller 2011，第 179 页）"
+        },
+        {
+          "text": "殿顶举折平缓，檐头只用一层圆椽，不用飞椽，构造简洁，有唐代建筑的遗风。",
+          "kind": "史料记载",
+          "src": ["changzhi-2024-longmen"],
+          "where": "第 6 段"
+        },
+        {
+          "text": "同一个院子里，天王殿也是悬山顶，大雄宝殿是歇山顶，可以对着看两种屋顶。",
+          "kind": "史料记载",
+          "src": ["archsinica-longmen-tianwang", "archsinica-longmen-daxiong"],
+          "where": "Building Information"
+        }
+      ]
+    },
+    "grade": {
+      "text": "西配殿和大雄宝殿隔着一个院子，前后差 170 多年：一座是中轴线旁的配殿，一座是中轴线上的主殿。配殿只用最简单的斗口跳，主殿是带下昂的五铺作。",
+      "rule": {
+        "text": "斗拱从柱头大斗往外，每伸出一层栱或昂叫一跳。出一跳是四铺作，出两跳是五铺作，最多出五跳，是八铺作。",
+        "kind": "史料记载",
+        "src": ["yzfs"],
+        "where": "卷四 大木作制度一 · 总铺作次序"
+      },
+      "with": "同寺大雄宝殿",
+      "rows": [
+        {
+          "label": "年代",
+          "a": "925 年",
+          "b": "1098 年",
+          "src": ["changzhi-2024-longmen"],
+          "kind": "史料记载",
+          "where": "第 5 段"
+        },
+        {
+          "label": "位置",
+          "a": "中轴线西侧的配殿",
+          "b": "中轴线上的主殿",
+          "src": ["changzhi-2024-longmen"],
+          "kind": "史料记载",
+          "where": "第 5–6 段"
+        },
+        {
+          "label": "屋顶",
+          "a": "单檐悬山",
+          "b": "单檐歇山",
+          "src": ["archsinica-longmen-xipei", "archsinica-longmen-daxiong"],
+          "kind": "史料记载",
+          "where": "Building Information"
+        },
+        {
+          "label": "平面",
+          "a": "面阔三间 9.87 米，进深四椽 6.8 米",
+          "b": "面阔、进深各三间，平面方形，进深六椽",
+          "src": ["archsinica-longmen-xipei", "archsinica-longmen-daxiong"],
+          "kind": "史料记载",
+          "where": "Building Information"
+        },
+        {
+          "label": "柱头斗拱",
+          "a": "斗口跳，不用令拱和耍头",
+          "b": "五铺作，出一跳华拱、一跳下昂",
+          "src": ["he-2014", "archsinica-longmen-daxiong"],
+          "kind": "史料记载",
+          "where": "西配殿见贺大龙 2014 第 78 页“四 特殊做法（一）”；大雄宝殿见 Building Information"
+        },
+        {
+          "label": "柱间",
+          "a": "不放补间铺作，也没有普拍枋",
+          "b": "补间是在枋上隐刻的",
+          "src": ["archsinica-longmen-xipei", "archsinica-longmen-daxiong"],
+          "kind": "史料记载",
+          "where": "Building Information"
+        },
+        {
+          "label": "梁架",
+          "a": "四椽栿直通前后檐",
+          "b": "四椽栿对乳栿用三柱",
+          "src": ["archsinica-longmen-xipei", "archsinica-longmen-daxiong"],
+          "kind": "史料记载",
+          "where": "Building Information"
+        }
+      ]
+    },
+    "structure": {
+      "text": "西配殿的梁架很简单：一根四椽栿跨过整个进深，上面用驼峰、大斗托住平梁。平梁头的做法被认为开了先例。",
+      "facts": [
+        {
+          "text": "四椽栿连接前后檐，栿上用驼峰和大斗承平梁。",
+          "kind": "史料记载",
+          "src": ["archsinica-longmen-xipei"],
+          "where": "Building Information"
+        },
+        {
+          "text": "南禅寺、佛光寺、天台庵、大云院、镇国寺的大殿，平梁两端都不出大斗，托脚斜抵梁头；龙门寺西配殿的平梁头伸出大斗之外和托脚交在一起，被认为是开先河的一例。",
+          "kind": "学界推断",
+          "src": ["he-2014"],
+          "where": "第 77 页“三 典型特征（六）平梁不出头”、图一四"
+        },
+        {
+          "text": "前檐柱砌在墙里，柱头有卷杀。阑额架在柱间，不出头，上面不用普拍枋。",
+          "kind": "史料记载",
+          "src": ["archsinica-longmen-xipei"],
+          "where": "Building Information"
+        },
+        {
+          "text": "柱头缝上的扶壁拱是用几层枋叠起来的“重枋式”，和天台庵的一样。",
+          "kind": "史料记载",
+          "src": ["he-2014"],
+          "where": "第 79 页图一七（唐、五代扶壁拱示意图）"
+        }
+      ],
+      "pending": "龙门寺西配殿还没有按测绘尺寸做的模型：只查到通面阔 9.87 米、通进深 6.8 米，各间尺寸、柱高没有找到。“认形制”里的 3D 是屋顶变形器按悬山顶、五代年份摆出来的通用殿堂，只是示意。"
+    }
+  },
+  "onsite": {
+    "note": "没有方位图：没找到各座殿的实测平面。看点按进寺以后从外到里的顺序排。照片里各张是哪座殿，是本项目对照判断的，见出处说明。",
+    "items": [
+      {
+        "n": 1,
+        "title": "山路边的老台基",
+        "text": "寺依山而建，坐北朝南。顺山路上去，通往中轴线的路边有两处早年建筑的台基，相传是原来的金刚殿和山门。",
+        "kind": "史料记载",
+        "src": ["archsinica-longmen", "changzhi-2024-longmen"],
+        "where": "Site Information；第 3 段",
+        "photo": "longmen/10.jpg"
+      },
+      {
+        "n": 2,
+        "title": "天王殿的高台",
+        "text": "今天的山门是天王殿，金代的悬山殿，坐在 1.5 米高的石台基上。前檐当心间开板门，两次间是直棂窗。",
+        "kind": "史料记载",
+        "src": ["archsinica-longmen-tianwang"],
+        "where": "Building Information",
+        "photo": "longmen/01.jpg"
+      },
+      {
+        "n": 3,
+        "title": "门头上的斜栱",
+        "text": "天王殿前檐柱头是五铺作双下昂。柱间只在当心间放一朵补间，用的是斜栱。穿过殿再回头看后檐：后檐只开门不开窗，补间也用斜栱。",
+        "kind": "史料记载",
+        "src": ["archsinica-longmen-tianwang"],
+        "where": "Building Information",
+        "photo": "longmen/02.jpg"
+      },
+      {
+        "n": 4,
+        "title": "大雄宝殿",
+        "text": "院子正中是北宋的大雄宝殿：砖台基，面阔、进深各三间，单檐歇山顶。前后当心间各装四扇六抹格扇门，次间开窗。",
+        "kind": "史料记载",
+        "src": ["archsinica-longmen-daxiong"],
+        "where": "Building Information",
+        "photo": "longmen/03.jpg"
+      },
+      {
+        "n": 5,
+        "title": "前檐石柱",
+        "text": "大雄宝殿是哪年建的，靠前檐石柱上的题记：北宋绍圣五年（1098）。",
+        "kind": "史料记载",
+        "src": ["changzhi-2024-longmen", "archsinica-longmen-daxiong"],
+        "where": "第 5 段；Building Information",
+        "check": "题记在哪根柱子上、原文怎么写，没有查到"
+      },
+      {
+        "n": 6,
+        "title": "斗拱和屋脊",
+        "text": "柱头斗拱是五铺作，出一跳华拱、一跳下昂；柱间不放真斗拱，只在枋上隐刻。抬头看屋脊：黄绿琉璃的脊饰是明代的样式，是后来修的。",
+        "kind": "史料记载",
+        "src": ["archsinica-longmen-daxiong"],
+        "where": "Building Information",
+        "photo": "longmen/04.jpg"
+      },
+      {
+        "n": 7,
+        "title": "殿里的壁画",
+        "text": "大雄宝殿北、东、西三面墙上有 34.10 平方米重彩佛传壁画。据碑记和画风，西壁约画于明万历年间，东壁可能画于清顺治十年（1653）大修时。",
+        "kind": "学界推断",
+        "src": ["archsinica-longmen-daxiong"],
+        "where": "Building Information（注宋文强 2010，第 55 页）",
+        "photo": "longmen/06.jpg"
+      },
+      {
+        "n": 8,
+        "title": "西配殿：五代的悬山殿",
+        "text": "中轴线西侧的观音殿就是西配殿，寺里最老的木构。三开间，前檐柱砌在墙里，柱间没有补间斗拱。走到殿的北头看山面，屋顶两端挑出山墙之外，这就是悬山。",
+        "kind": "史料记载",
+        "src": ["archsinica-longmen-xipei", "changzhi-2024-longmen"],
+        "where": "Building Information；第 6 段",
+        "photo": "longmen/08.jpg"
+      },
+      {
+        "n": 9,
+        "title": "檐下的斗口跳",
+        "text": "西配殿柱头的斗拱只从大斗里伸出一跳，不用令拱，也不用耍头，叫斗口跳。檐头只有一层圆椽，没有飞椽。和对面大雄宝殿的五铺作比一比。",
+        "kind": "史料记载",
+        "src": ["he-2014", "changzhi-2024-longmen"],
+        "where": "第 78 页“四 特殊做法（一）”；第 6 段"
+      },
+      {
+        "n": 10,
+        "title": "后院的燃灯佛殿",
+        "text": "大雄宝殿后面是元代的燃灯佛殿，中轴线最北原有千佛殿，已经毁了。院子东边的东配殿是明代的。",
+        "kind": "史料记载",
+        "src": ["changzhi-2024-longmen"],
+        "where": "第 3、5 段"
+      }
+    ]
+  },
+  "practical": {
+    "address": {
+      "text": "长治市平顺县石城镇，从源头村往北约 1.5 公里。",
+      "kind": "史料记载",
+      "src": ["changzhi-2024-longmen"],
+      "where": "第 1 段"
+    },
+    "pending": "开放时间、门票、交通没有找到可靠出处，暂不写。出发前请向当地文物部门确认。"
+  }
+}

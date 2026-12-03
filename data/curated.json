@@ -830,7 +830,8 @@
      "src": [
       "sxwwj-longmensi"
      ],
-     "kind": "史料记载"
+     "kind": "史料记载",
+     "check": "Architectura Sinica 据碑文作东魏武定二年（544）初建，见建筑页时间轴"
     },
     "feature": {
      "text": "西配殿建于后唐同光三年至清泰二年间（925–935），单檐悬山顶，是已知唯一的五代悬山建筑；大雄宝殿建于北宋绍圣五年（1098），单檐歇山顶。",
@@ -857,14 +858,16 @@
       "src": [
        "sxwwj-longmensi"
       ],
-      "kind": "史料记载"
+      "kind": "史料记载",
+      "check": "一说同光三年（925）"
      },
      "form": {
       "value": [
        "悬山"
       ],
       "src": [
-       "sxwwj-longmensi"
+       "sxwwj-longmensi",
+       "archsinica-longmen-xipei"
       ],
       "kind": "史料记载"
      }
@@ -885,7 +888,8 @@
        "歇山"
       ],
       "src": [
-       "sxwwj-longmensi"
+       "sxwwj-longmensi",
+       "archsinica-longmen-daxiong"
       ],
       "kind": "史料记载"
      }
@@ -898,7 +902,8 @@
        "悬山"
       ],
       "src": [
-       "sxwwj-longmensi"
+       "sxwwj-longmensi",
+       "archsinica-longmen-tianwang"
       ],
       "kind": "史料记载"
      }

@@ -1416,6 +1416,118 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:广仁王庙清代戏台.jpg"
       }
+    ],
+    "4-0092-3-014": [
+      {
+        "file": "longmen/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "天王殿（山门）正面，坐在高台基上",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_21.jpg"
+      },
+      {
+        "file": "longmen/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "天王殿前檐当心间的补间斗拱（斜栱）和板门",
+        "kind": "斗拱",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_24.jpg"
+      },
+      {
+        "file": "longmen/03.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "大雄宝殿正面",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_06.jpg"
+      },
+      {
+        "file": "longmen/04.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "大雄宝殿转角的斗拱和歇山屋顶",
+        "kind": "屋顶",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_10.jpg"
+      },
+      {
+        "file": "longmen/05.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "大雄宝殿内景：梁架、斗拱和墙上的壁画",
+        "kind": "梁架",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_13.jpg"
+      },
+      {
+        "file": "longmen/06.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "大雄宝殿内的壁画",
+        "kind": "壁画",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_17.jpg"
+      },
+      {
+        "file": "longmen/07.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "大雄宝殿内的壁画",
+        "kind": "壁画",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_19.jpg"
+      },
+      {
+        "file": "longmen/08.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "西配殿（观音殿）正面，殿前是古柏和石柱",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_11.jpg"
+      },
+      {
+        "file": "longmen/09.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "全国重点文物保护单位标志碑（1996 年 11 月 20 日公布）",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_01.jpg"
+      },
+      {
+        "file": "longmen/10.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "从山路走近龙门寺",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_02.jpg"
+      }
     ]
   }
 }
