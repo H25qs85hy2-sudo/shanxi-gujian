@@ -65,7 +65,7 @@
 
 ## 2. 网站地址和页面
 
-线上地址：**https://saucedadutchess-lang.github.io/shanxi-gujian/**
+线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
 
 | 页面 | 文件 | 代码 | 内容 |
 |---|---|---|---|
@@ -121,6 +121,7 @@ npm run preview     # 预览构建结果
 ```
 
 - **部署**：推送到 `main` 后，`.github/workflows/deploy.yml` 自动构建并发布到 GitHub Pages。构建失败就不会部署。
+- **仓库**：https://github.com/H25qs85hy2-sudo/shanxi-gujian （2026-12-03 从 `saucedadutchess-lang/shanxi-gujian` 搬过来；本地的旧地址留作远程 `old`，不再往那里推）。建筑页、古建入门的勘误入口链到这个仓库的 issue
 - 构建时会提示有的 JS 块大于 500 kB（`hall-*.js`），这是已知的，不影响部署。
 - 数据检查通过时会打印几条“提醒”（坐标落在名录所写地级市之外）。这些只是提醒，不算失败。
 - 页头导航（`src/style.css`）：链接文字不拆行（`nowrap`），一行排不下就整体换行；窗口窄于 1240 像素时链接收紧，窄于 960 像素时收起副标题。再加导航链接时在 1100 像素宽的窗口里看一下

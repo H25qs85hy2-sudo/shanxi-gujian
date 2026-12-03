@@ -46,7 +46,7 @@ interface Page {
   practical: { address?: Item; pending?: string };
 }
 
-const REPO = 'https://github.com/saucedadutchess-lang/shanxi-gujian';
+const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
 const pages = Object.values(import.meta.glob<Page>('../../data/buildings/*.json', { eager: true, import: 'default' }));
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.querySelector<HTMLElement>('#page')!;

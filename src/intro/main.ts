@@ -28,7 +28,7 @@ interface ModelPart {
   desc: string;
 }
 
-const REPO = 'https://github.com/saucedadutchess-lang/shanxi-gujian';
+const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.querySelector<HTMLElement>('#page')!;
 const NC = nanchanModel.parts as Record<string, ModelPart>;
