@@ -61,7 +61,10 @@
 
         <section>
           <h3>和实拍照片对照</h3>
-          <p class="desc nc-small">还没做：只有正面远景照片（<code>huayan/02.jpg</code>），叠合校验留到下一版。</p>
+          <p class="desc nc-small">把模型叠在照片上，按照片里柱子的位置反推出拍摄位置，看檐口、屋脊、斗拱对不对得上。转动模型时照片自动收起。</p>
+          <div class="nc-seg nc-photos" role="group" aria-label="对照照片">
+            <button type="button" data-photo="02">正面</button>
+          </div>
           <div class="nc-photo-ctl" hidden>
             <div class="row"><label for="photo-op">照片透明度</label><output id="photo-op-out">50%</output></div>
             <input type="range" id="photo-op" min="0" max="1" step="0.01" value="0.5" />

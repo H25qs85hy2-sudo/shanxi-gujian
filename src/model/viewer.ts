@@ -26,7 +26,7 @@ export interface ViewerConfig {
   pose: (v: View) => Pose;
   /** 点到某根柱子时多显示的一行 */
   columnInfo: (id: string) => string;
-  /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾] 和说明 */
+  /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾，可选：上下平移] 和说明 */
   photoPoses: Record<string, { q: number[]; note: string }>;
   maxDistance: number;
   /** 名片小窗里室外视角往后退多少倍 */
@@ -227,6 +227,12 @@ export function startViewer(cfg: ViewerConfig) {
     const boxH = Math.min(ch, cw / aspect);
     camera.fov = (Math.atan((Math.tan((q[5] * Math.PI) / 360) * ch) / boxH) * 360) / Math.PI;
     camera.updateProjectionMatrix();
+    // 第 8 个数：照片的上下平移（照片高度的一半为 1）。拍摄时用了移轴，或后期做过竖线校正的照片，
+    // 竖线是平行的、画面却不是对着水平线居中，相当于镜头上下错开了一段
+    if (q[7]) {
+      camera.projectionMatrix.elements[9] = -q[7] * (boxH / ch);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     camera.position.set(q[0], q[1], q[2]);
     const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(q[4], q[3], q[6], 'YXZ'));
     controls.target.copy(camera.position).addScaledVector(fwd, 10);

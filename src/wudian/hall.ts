@@ -96,7 +96,13 @@ export function derive(table: ModelTable) {
     jixin: !!val('jixin'),
     timuH: arr('timu')[0], timuT: arr('timu')[1], tuan: val('tuanD'),
     angSlope: 0.42,
+    /** 每道下昂让外跳头比同样层数的华栱低多少（毫米） */
+    angDrop: has('angDrop') ? val('angDrop') : 0,
   };
+  /** 外跳第 k 跳头（含）以下有几道下昂，跳头因此压低多少（毫米） */
+  const drop = (k: number, ks = kinds) => F.angDrop * ks.slice(0, k + 1).filter((x) => x === '昂').length;
+  /** 最外一跳压低多少：令栱、替木、橑檐槫一起往下（按柱头铺作算） */
+  const DROP = drop(F.jumps.length - 1);
   const NJ = F.jumps.length;
   /** 第 k 层栱的底皮高（从普拍枋上皮算） */
   const T = (k: number) => F.ludou[3] + F.ludou[4] + F.zu * k;
@@ -105,7 +111,7 @@ export function derive(table: ModelTable) {
   const PU_TOP = colH + PUPAI[1];
   const REACH = F.jumps[NJ - 1] / 1000;
   /** 橑檐槫上皮（平柱处） */
-  const yLiao = PU_TOP + (T(NJ + 1) + F.timuH + F.tuan) / 1000;
+  const yLiao = PU_TOP + (T(NJ + 1) - DROP + F.timuH + F.tuan) / 1000;
   /** 第一层梁底：压在外檐铺作耍头那一层上 */
   const beamBot = PU_TOP + T(NJ) / 1000;
 
@@ -198,7 +204,7 @@ export function derive(table: ModelTable) {
   const bj = P.bujian.value as Record<string, number[]>;
   return {
     table, P, has, val, arr, m, list,
-    Wb, Db, XS, ZS, NI, NR, ROWS, COLUMNS, LEVELS, kMaxAt, cejF, cejS, F, NJ, T, PUPAI, LANE, PU_TOP, REACH, yLiao, beamBot,
+    Wb, Db, XS, ZS, NI, NR, ROWS, COLUMNS, LEVELS, kMaxAt, drop, DROP, cejF, cejS, F, NJ, T, PUPAI, LANE, PU_TOP, REACH, yLiao, beamBot,
     zR, yR, nT, TU, ROOF, YR, RAFTER_R, TAU, EAVE, bujian: { front: bj['前后檐'], side: bj['两山'] },
     beam, upper: { h: up[0], t: up[1], csH: up[2], csT: up[3] },
     platform: list('platform'), wall: m('wall'), ridge: list('ridge'),
@@ -413,19 +419,19 @@ function brackets(h: Hall) {
       const jout = J[k];
       const jin = k < 2 ? J[k] : 0;
       if (kinds[k] === '昂') {
-        f.put(c, 'ang', 'bracket', angGeo(-(J[0] + 400), jout, T(k)), 0, 0, 0);
-        sandou(c, f, 0, T(k) + F.cai - 6 * U, jout);
+        f.put(c, 'ang', 'bracket', angGeo(-(J[0] + 400), jout, T(k) - h.drop(k, kinds)), 0, 0, 0);
+        sandou(c, f, 0, T(k) + F.cai - 6 * U - h.drop(k, kinds), jout);
       } else hua(c, f, T(k), jin, jout);
       // 跳头横栱：计心造每跳都有，偷心造只在最外一跳
       if (k < NJ - 1 && F.jixin) {
-        heng(c, f, F.guazi, T(k + 1), jout);
-        heng(c, f, F.man, T(k + 2), jout);
+        heng(c, f, F.guazi, T(k + 1) - h.drop(k, kinds), jout);
+        heng(c, f, F.man, T(k + 2) - h.drop(k, kinds), jout);
       }
       if (k > 0) heng(c, f, k === 1 ? F.man : F.nidao, T(k), 0);
     }
-    heng(c, f, F.ling, T(NJ), J[NJ - 1]);
-    if (kind === 'col') f.put(c, 'shuatou', 'bracket', shuatouGeo(-J[0], J[NJ - 1] + 26 * U), 0, T(NJ), 0);
-    f.put(c, 'timu', 'bracket', gongGeo(-F.man / 2, F.man / 2, F.timuH, F.timuT), 0, T(NJ + 1), J[NJ - 1], true);
+    heng(c, f, F.ling, T(NJ) - h.DROP, J[NJ - 1]);
+    if (kind === 'col') f.put(c, 'shuatou', 'bracket', shuatouGeo(-J[0], J[NJ - 1] + 26 * U), 0, T(NJ) - h.DROP, 0);
+    f.put(c, 'timu', 'bracket', gongGeo(-F.man / 2, F.man / 2, F.timuH, F.timuT), 0, T(NJ + 1) - h.DROP, J[NJ - 1], true);
     // 补间斜栱：两侧各加一缝 45°（只做头两跳）
     if (diag)
       for (const s of [1, -1]) {
@@ -444,23 +450,23 @@ function brackets(h: Hall) {
       const f = new Frame(o, n);
       const s = Math.sign(f.t.x * sx + f.t.z * sz);
       for (let q = 0; q < NJ; q++) {
-        if (F.kindsBu[q] === '昂') f.put(c, 'ang', 'bracket', angGeo(0, J[q], T(q)), 0, 0, 0);
+        if (F.kindsBu[q] === '昂') f.put(c, 'ang', 'bracket', angGeo(0, J[q], T(q) - h.drop(q, F.kindsBu)), 0, 0, 0);
         else hua(c, f, T(q), 0, J[q]);
       }
       const len = F.ling;
       const [a, b] = s > 0 ? [-len / 2, J[NJ - 1] + 380] : [-(J[NJ - 1] + 380), len / 2];
-      f.put(c, 'henggong', 'bracket', gongGeo(a, b, F.cai, F.caiT), 0, T(NJ), J[NJ - 1], true);
-      f.put(c, 'shuatou', 'bracket', shuatouGeo(0, J[NJ - 1] + 26 * U), 0, T(NJ), 0);
+      f.put(c, 'henggong', 'bracket', gongGeo(a, b, F.cai, F.caiT), 0, T(NJ) - h.DROP, J[NJ - 1], true);
+      f.put(c, 'shuatou', 'bracket', shuatouGeo(0, J[NJ - 1] + 26 * U), 0, T(NJ) - h.DROP, 0);
       const [t0, t1] = s > 0 ? [-F.man / 2, J[NJ - 1] + 450] : [-(J[NJ - 1] + 450), F.man / 2];
-      f.put(c, 'timu', 'bracket', gongGeo(t0, t1, F.timuH, F.timuT), 0, T(NJ + 1), J[NJ - 1], true);
+      f.put(c, 'timu', 'bracket', gongGeo(t0, t1, F.timuH, F.timuT), 0, T(NJ + 1) - h.DROP, J[NJ - 1], true);
     }
     const fd = new Frame(o, [sx, sz]);
     const r2 = Math.SQRT2;
     for (let q = 0; q < NJ; q++) {
-      if (F.kindsBu[q] === '昂') fd.put(c, 'ang', 'bracket', angGeo(-300, J[q] * r2, T(q)), 0, 0, 0);
+      if (F.kindsBu[q] === '昂') fd.put(c, 'ang', 'bracket', angGeo(-300, J[q] * r2, T(q) - h.drop(q, F.kindsBu)), 0, 0, 0);
       else hua(c, fd, T(q), q === 0 ? J[0] * 0.8 : 0, J[q] * r2);
     }
-    fd.put(c, 'shuatou', 'bracket', shuatouGeo(-300, J[NJ - 1] * r2 + 40 * U), 0, T(NJ), 0);
+    fd.put(c, 'shuatou', 'bracket', shuatouGeo(-300, J[NJ - 1] * r2 + 40 * U), 0, T(NJ) - h.DROP, 0);
   };
   /** 内柱上一朵：前后各出一跳，托梁 */
   const innerSet = (c: C, o: THREE.Vector3, n: [number, number]) => {
@@ -586,10 +592,10 @@ export function buildHall(h: Hall): BuiltModel {
   const fh = F.cai / 1000, ft = F.caiT / 1000;
   for (const s of sides) {
     for (let k = 1; k <= NJ + 1; k++) run(line(s, mm(T(k)) + fh / 2, 0), (a, b) => boxBetween(c, 'fang', 'fang', a, b, ft, fh));
-    if (F.jixin) for (let k = 0; k < NJ - 1; k++) run(line(s, mm(T(k + 3)) + fh / 2, mm(F.jumps[k])), (a, b) => boxBetween(c, 'fang', 'fang', a, b, ft, fh));
+    if (F.jixin) for (let k = 0; k < NJ - 1; k++) run(line(s, mm(T(k + 3) - h.drop(k)) + fh / 2, mm(F.jumps[k])), (a, b) => boxBetween(c, 'fang', 'fang', a, b, ft, fh));
   }
   const tr = h.F.tuan / 2000;
-  for (const s of sides) run(line(s, mm(T(NJ + 1) + F.timuH) + tr, mm(F.jumps[NJ - 1]), 0.3), (a, b) => cylBetween(c, 'liaofeng', 'beam', a, b, tr));
+  for (const s of sides) run(line(s, mm(T(NJ + 1) - h.DROP + F.timuH) + tr, mm(F.jumps[NJ - 1]), 0.3), (a, b) => cylBetween(c, 'liaofeng', 'beam', a, b, tr));
   // 栱眼壁
   for (const s of sides)
     for (let q = 0; q < s.cols.length - 1; q++) {
@@ -755,8 +761,10 @@ export function buildHall(h: Hall): BuiltModel {
       c.add('wamian', 'ridgeTile', te, new THREE.Matrix4().compose(v3(pos[0], pos[1] + 0.03 + Yr, pos[2]), q, v3(k, k, k)));
     }
     for (const pts of roof.hipRidges) {
-      const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + Yr + 0.08)), false, 'centripetal');
-      c.add('ji', 'ridgeTile', new THREE.TubeGeometry(curve, pts.length * 3, 0.2, 6, false));
+      // 戗脊：给了 ridge[2]（戗脊露出屋面多高）就按它，否则约 0.3 米
+      const hr = (h.ridge[2] ?? 0.4) / 2;
+      const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + Yr + hr * 0.6)), false, 'centripetal');
+      c.add('ji', 'ridgeTile', new THREE.TubeGeometry(curve, pts.length * 3, hr, 6, false));
     }
     const r = h.RAFTER_R;
     const a = new THREE.Vector3(), b = new THREE.Vector3();

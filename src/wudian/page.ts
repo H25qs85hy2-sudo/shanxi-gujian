@@ -13,6 +13,8 @@ export interface WudianPage {
   /** 斜看从哪个角（从正面看：-1 左前角，1 右前角）和这个角叫什么 */
   corner: [number, string];
   basisDesc: Record<string, string>;
+  /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾] 和说明 */
+  photoPoses?: Record<string, { q: number[]; note: string }>;
 }
 
 export function startWudian(cfg: WudianPage) {
@@ -47,7 +49,7 @@ export function startWudian(cfg: WudianPage) {
       const where = c.inner ? `第 ${c.i} 缝，离中线 ${Math.abs(c.z).toFixed(1)} 米（${c.z >= 0 ? '前' : '后'}）· 内柱` : `${h.ROWS[c.r]} 行第 ${c.i} 缝（${cfg.order}）· ${c.corner ? '角柱' : '檐柱'}`;
       return `<b>${c.inner ? '内柱' : colId}</b> ${where} · 柱头标高约 ${Math.round(c.top * 1000)} 毫米 · 下径 ${Math.round(c.dia * 1000)} 毫米`;
     },
-    photoPoses: {},
+    photoPoses: cfg.photoPoses ?? {},
     maxDistance: size * 6 + 40,
     miniBack: 1.1,
     shadowSpan: size * 1.6 + 10,

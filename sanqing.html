@@ -61,7 +61,10 @@
 
         <section>
           <h3>和实拍照片对照</h3>
-          <p class="desc nc-small">还没做：照片 <code>yongle/01.jpg</code> 是正面，叠合校验留到下一版。</p>
+          <p class="desc nc-small">把模型叠在照片上，按照片里柱子的位置反推出拍摄位置，看檐口、屋脊、斗拱对不对得上。转动模型时照片自动收起。</p>
+          <div class="nc-seg nc-photos" role="group" aria-label="对照照片">
+            <button type="button" data-photo="01">正面</button>
+          </div>
           <div class="nc-photo-ctl" hidden>
             <div class="row"><label for="photo-op">照片透明度</label><output id="photo-op-out">50%</output></div>
             <input type="range" id="photo-op" min="0" max="1" step="0.01" value="0.5" />
@@ -74,7 +77,7 @@
         </section>
 
         <section class="sources">
-          <p>总面宽、总进深、明间柱高、生起、侧脚、柱径、材、阑额、斗栱做法、补间朵数、减柱、梁架、举折、台基高和门窗取自杜仙洲《永乐宫的建筑》（《文物》1963 年第 8 期，读的是永乐宫壁画保护研究院网站上的转载）。全部参数和出处在仓库的 <code>data/models/sanqing.json</code>。</p><p>各间开间（只知道明间约 4.44 米）、内柱的确切位置、出檐、翼角按推测，所以标“示意”。梢间的丁栿、殿内藻井、元代壁画和塑像没有做。现在看到的殿是 1959–1964 年迁建后的。</p>
+          <p>总面宽、总进深、明间柱高、生起、侧脚、柱径、材、阑额、斗栱做法、补间朵数、减柱、梁架、举折、台基高和门窗取自杜仙洲《永乐宫的建筑》（《文物》1963 年第 8 期，读的是永乐宫壁画保护研究院网站上的转载）。全部参数和出处在仓库的 <code>data/models/sanqing.json</code>。</p><p>各间开间、出檐、翼角、正脊高是和正面照片叠合后估的，内柱的确切位置是推测，所以标“示意”。梢间的丁栿、殿内藻井、元代壁画和塑像没有做。现在看到的殿是 1959–1964 年迁建后的。</p>
         </section>
       </aside>
     </main>
