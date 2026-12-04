@@ -1431,7 +1431,35 @@
      "sxwwj-shuanglinsi"
     ],
     "kind": "史料记载"
-   }
+   },
+   "buildings": [
+    {
+     "id": "daxiongbaodian",
+     "name": "大雄宝殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "jin-2011-shuanglin"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "qianfodian",
+     "name": "千佛殿",
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "cheng-2007-shuanglin"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
   },
   "6-0000-3-037": {
    "tier": "A",
