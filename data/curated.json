@@ -1288,6 +1288,19 @@
       ],
       "kind": "史料记载"
      }
+    },
+    {
+     "id": "xiasi-qiandian",
+     "name": "下寺前殿",
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "lin-liang-1935"
+      ],
+      "kind": "史料记载"
+     }
     }
    ]
   },

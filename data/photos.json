@@ -1684,6 +1684,73 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:%E5%B4%87%E7%A6%8F%E5%AF%BA%E5%B1%B1%E9%97%A8.jpg"
       }
+    ],
+    "1-0096-3-049": [
+      {
+        "file": "guangsheng/01.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "上寺飞虹塔，塔底围着一圈木回廊",
+        "kind": "全景",
+        "date": "2013",
+        "author": "Artsxiang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E8%83%9C%E5%AF%BA_01.jpg"
+      },
+      {
+        "file": "guangsheng/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "写着“广胜寺”的门匾",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Artsxiang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E8%83%9C%E5%AF%BA_02.JPG"
+      },
+      {
+        "file": "guangsheng/03.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "上寺外墙，墙后是飞虹塔",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Artsxiang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E8%83%9C%E5%AF%BA_03.JPG"
+      },
+      {
+        "file": "guangsheng/04.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "飞虹塔上部几层的琉璃",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Artsxiang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E8%83%9C%E5%AF%BA_04.JPG"
+      },
+      {
+        "file": "guangsheng/05.jpg",
+        "w": 1160,
+        "h": 1299,
+        "caption": "水神庙明应王殿的元杂剧壁画（局部，翻拍）",
+        "kind": "壁画",
+        "date": "1324",
+        "author": "元代画工（佚名）",
+        "license": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Theatre_actors%2C_Yuan_Dynasty.jpg"
+      },
+      {
+        "file": "guangsheng/06.jpg",
+        "w": 1400,
+        "h": 1108,
+        "caption": "原在广胜下寺的药师佛壁画，今在纽约大都会艺术博物馆",
+        "kind": "壁画",
+        "author": "大都会艺术博物馆（开放获取图片）",
+        "license": "CC0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E8%96%AC%E5%B8%AB%E4%BD%9B-Buddha_of_Medicine_Bhaishajyaguru_%28Yaoshi_fo%29_MET_DT227320.jpg"
+      }
     ]
   }
 }
