@@ -1984,6 +1984,217 @@
         "license": "CC BY-SA 3.0",
         "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Shuanglin_Si_2013.08.26_08-49-25.jpg"
       }
+    ],
+    "2-0030-3-015": [
+      {
+        "file": "xuankong/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "从峡谷对面看全寺：左边红墙高台上是山门和钟鼓楼小院，往右是两座三层楼和连接它们的栈道",
+        "kind": "全景",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_08-57-53.jpg"
+      },
+      {
+        "file": "xuankong/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "两座三层楼，中间一条栈道相连，底下是一根根细木柱",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-08-25.jpg"
+      },
+      {
+        "file": "xuankong/03.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "一座三层楼的近景：三座小殿上下叠起，看上去像三重檐",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-09-49.jpg"
+      },
+      {
+        "file": "xuankong/04.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "楼底下斜撑在岩石上的细木柱",
+        "kind": "细部",
+        "date": "2006",
+        "author": "Steve Cadman",
+        "license": "CC BY-SA 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Heng_Shan_Hanging_Monastery_Detail.jpg"
+      },
+      {
+        "file": "xuankong/05.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "层层叠起的歇山屋顶，琉璃瓦和脊饰",
+        "kind": "屋顶",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-14-37.jpg"
+      },
+      {
+        "file": "xuankong/06.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "南边的山门：砖砌的仿木门楼，圆拱门洞",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-13-46.jpg"
+      },
+      {
+        "file": "xuankong/07.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "山门旁钟鼓楼小院的红墙高台，墙头露出一座小楼",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-32-34.jpg"
+      },
+      {
+        "file": "xuankong/08.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "“佛堂”匾",
+        "kind": "题记",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-15-12.jpg"
+      },
+      {
+        "file": "xuankong/09.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "廊檐下的梁枋和斗拱（上传者没写是哪座殿）",
+        "kind": "梁架",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-17-08.jpg"
+      },
+      {
+        "file": "xuankong/10.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "三官殿外的窄廊（照上传者的标注）",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-28-01.jpg"
+      },
+      {
+        "file": "xuankong/11.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "雷音殿外的窄廊，外侧是下面一层殿的琉璃屋顶（照上传者的标注）",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-27-01.jpg"
+      },
+      {
+        "file": "xuankong/12.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "贴着崖壁的木栈道和廊子",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-31-07.jpg"
+      },
+      {
+        "file": "xuankong/13.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "岩壁上刻的“公输天巧”",
+        "kind": "题记",
+        "date": "2025",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250604_Xuankong_Si_%28124043%29.jpg"
+      },
+      {
+        "file": "xuankong/14.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "三圣殿外的窄廊（照上传者的标注）",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-22-34.jpg"
+      },
+      {
+        "file": "xuankong/15.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "殿内的天花和梁架（上传者没写是哪座殿）",
+        "kind": "梁架",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-29-15.jpg"
+      },
+      {
+        "file": "xuankong/16.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "殿内的彩塑（上传者没写是哪座殿）",
+        "kind": "彩塑",
+        "date": "2025",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250604_Xuankong_Si_%28123737%29.jpg"
+      },
+      {
+        "file": "xuankong/17.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "坐在龙椅上的塑像。上传者说寺里佛、道、儒三家的像都有，认不出是哪一家",
+        "kind": "彩塑",
+        "date": "2005",
+        "author": "Felix Andrews (Floybix)",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Figure_inside_Hanging_Monastery.jpg"
+      },
+      {
+        "file": "xuankong/18.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "从寺上往下看峡谷",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-18-41.jpg"
+      },
+      {
+        "file": "xuankong/19.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "峡谷里刻着“天下巨观”的大石，背后崖上是悬空寺",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-42-44.jpg"
+      }
     ]
   }
 }
