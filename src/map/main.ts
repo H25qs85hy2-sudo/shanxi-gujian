@@ -7,7 +7,7 @@ import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
 import { morphHref, renderThumb, thumbFor } from './thumbs';
 import { SPIN_VIEWS, mountTurntable, unmountTurntable } from './turntable';
-import { RANK_LABEL, REGION_COLOR, rankOf, shortName, type MapView, type PointState } from './view';
+import { REGION_COLOR, rankLabel, rankOf, shortName, type MapView, type PointState } from './view';
 import {
   BATCH_DATES,
   FORMS,
@@ -446,7 +446,7 @@ function select(id: string | null) {
   card.innerHTML = `
     <button type="button" class="close" aria-label="关闭">×</button>
     <button type="button" class="widen" aria-pressed="${splitter.isWide()}" title="把详情栏放大到约半屏，再点一次还原">${splitter.isWide() ? '还原' : '放大'}</button>
-    <p class="card-kicker">${esc(u.region)} · ${esc(r.category)}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(RANK_LABEL[rankOf(u)])}</span>` : ''}</p>
+    <p class="card-kicker">${esc(u.region)} · ${esc(r.category)}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
     <h2>${esc(u.name)}</h2>
     <p class="card-sub">${eraText(u)} · ${esc(r.prefecture)}${esc(r.county)}</p>
     ${media}
@@ -582,7 +582,7 @@ function hover(id: string | null, x: number, y: number) {
       ${thumbBlock(u)}
       <p class="hc-kicker"><i style="background:${REGION_COLOR[u.region]}"></i>${esc(u.region)} · ${esc(u.record.county)} · ${esc(u.record.category)}</p>
       <h4>${esc(u.name)}</h4>
-      <p class="hc-era">${eraText(u)}${rankOf(u) !== 'B' ? ` · ${esc(RANK_LABEL[rankOf(u)])}` : ''}</p>
+      <p class="hc-era">${eraText(u)}${rankOf(u) !== 'B' ? ` · ${esc(rankLabel(u))}` : ''}</p>
       ${what ? `<p class="hc-what">${esc(what)}</p>` : '<p class="hc-todo">名片还没写，点开看名录信息</p>'}
       <p class="hc-hint">点击看详情</p>`;
     fillThumbs(hoverEl);

@@ -45,7 +45,7 @@ export const REGION_COLOR: Record<Region, string> = {
 };
 
 /**
- * 地图上分几档显示：S = 已定的 S 级，S? = 候选清单建议 S 级（最终层级待定），A = 建议 A 级，B = 其余国保。
+ * 地图上分几档显示：S = 已定的 S 级，S? = 候选清单建议 S 级（最终层级待定），A = 已定或建议的 A 级，B = 其余国保。
  */
 export type Rank = 'S' | 'S?' | 'A' | 'B';
 export function rankOf(u: Unit): Rank {
@@ -56,7 +56,12 @@ export function rankOf(u: Unit): Rank {
   if (c?.suggested === 'A') return 'A';
   return 'B';
 }
-export const RANK_LABEL: Record<Rank, string> = { S: 'S 级', 'S?': '建议 S 级', A: '建议 A 级', B: '' };
+/** 名片和悬浮卡上的层级字样：作者定了的写“A 级”，只是候选清单建议的写“建议 A 级”；B 档不写 */
+export function rankLabel(u: Unit): string {
+  const c = u.curated;
+  if (rankOf(u) === 'B') return '';
+  return c?.tier ? `${c.tier} 级` : `建议 ${c?.suggested} 级`;
+}
 
 /** 点的大小（屏幕像素，半径） */
 const RADIUS: Record<Rank, number> = { S: 7.5, 'S?': 7.5, A: 5.6, B: 3.2 };
