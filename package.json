@@ -5,10 +5,11 @@
   "type": "module",
   "description": "观晋｜看懂山西古建筑",
   "scripts": {
-    "dev": "vite",
-    "build": "node scripts/check-data.mjs && tsc --noEmit && vite build",
+    "dev": "node scripts/subset-font.mjs && vite",
+    "build": "node scripts/check-data.mjs && node scripts/subset-font.mjs && tsc --noEmit && vite build",
     "check:data": "node scripts/check-data.mjs",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "fonts": "node scripts/subset-font.mjs"
   },
   "dependencies": {
     "@fontsource/noto-serif-sc": "^5.3.1",
@@ -16,6 +17,7 @@
   },
   "devDependencies": {
     "@types/three": "^0.187.0",
+    "subset-font": "^2.10.0",
     "typescript": "^7.0.2",
     "vite": "^8.3.8"
   }

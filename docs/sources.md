@@ -1048,6 +1048,7 @@ A 级。
 
 - 思源宋体（Noto Serif SC），Google 和 Adobe 出的开源字体，授权 SIL Open Font License 1.1，可以随网页一起发布。取自 npm 包 `@fontsource/noto-serif-sc` 5.3.1，用 400、700 两种粗细。字体按字符切成一百来片（每片平均约 45 KB），页面用到哪些字才下载哪几片；一个建筑页第一次打开大约下几十片，之后浏览器缓存。字体文件由 Vite 打包进 `dist/assets/`，不从谷歌字体加载（大陆打不开）。下载完之前先用系统宋体显示（`font-display: swap`）
 - 页面上的数字、拉丁字母也用这套字体
+- 2026-12-05 改：构建时用 `scripts/subset-font.mjs`（npm 包 `subset-font`，BSD 授权，内部用 HarfBuzz）把每一片里网站用不到的字去掉，片的切法不变。全站用到约 2500 个字符，两种粗细合计从 5.8 MB 减到约 1.2 MB；佛光寺建筑页第一次打开下载的字体从约 2.3 MB 减到约 0.95 MB。子集是对 OFL 字体的改动，OFL 允许（@fontsource 本身也是切过的子集）；字体包里附的授权文件（`node_modules/@fontsource/noto-serif-sc/LICENSE`）只写了“Google Inc.”，没有列保留字体名，所以字体名照旧用 Noto Serif SC。漏收的字（例如读者在输入框里打的字）由系统宋体显示
 
 ## 建筑页头图和封面照片（2026-12-05）
 

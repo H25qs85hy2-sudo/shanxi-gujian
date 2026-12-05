@@ -115,9 +115,10 @@ iframe.contentWindow.postMessage({ cmd: 'hide', layers: ['屋面', '椽'] }, loc
 
 ```bash
 npm ci              # 安装依赖
-npm run dev         # 本地开发，默认 http://localhost:5173
+npm run dev         # 先做字体子集，再本地开发，默认 http://localhost:5173
 npm run check:data  # 只跑数据检查
-npm run build       # 数据检查 → tsc --noEmit → vite build 到 dist/
+npm run fonts       # 只做字体子集（src/fonts/）
+npm run build       # 数据检查 → 字体子集 → tsc --noEmit → vite build 到 dist/
 npm run preview     # 预览构建结果
 ```
 
@@ -128,7 +129,8 @@ npm run preview     # 预览构建结果
 - 页头导航（`src/style.css`）：链接文字不拆行（`nowrap`），一行排不下就整体换行；窗口窄于 1240 像素时链接收紧，窄于 960 像素时收起副标题。再加导航链接时在 1100 像素宽的窗口里看一下
 - 照片轮播（`src/map/photos.ts`）只横向滚动小图条，不用 `scrollIntoView`：窗口矮时它会把整页往下拽
 - **视觉规范**在 `src/style.css` 开头：颜色（宣纸底、墨、朱砂、赭石、石青）、字体、字号（`--fs-2xs` 到 `--fs-hero`）、圆角、阴影（三层）、动效缓动，都是 CSS 变量。各页样式只引用变量，不写新的颜色或字号数值；确实要新的，先加进规范再用
-- **字体**：思源宋体（Noto Serif SC，SIL OFL）由 npm 包 `@fontsource/noto-serif-sc` 打包，在 `src/style.css` 顶上 `@import` 400、700 两种粗细，按字符分片加载。不用谷歌字体（大陆打不开）
+- **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）把每片里网站用不到的字去掉，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
+- **按需下载**：建筑页只下载当前这一页的 JSON（`import.meta.glob` 不用 eager）；three.js 只在“认形制”的示意小图快滚到时才下载（示意小图的参数计算在 `src/map/thumbspec.ts`，不依赖 three.js；画图在 `thumbs.ts`）
 - 样式：`src/map/map.css` 里地图点位名字的样式只作用于 `.labels .label`（`#labels` 层里的）。别写全局的 `.label` 规则，页面别处也用这个类名（时间轴的“拖到”曾因此被拽到页面左上角）。
 
 ---
@@ -157,6 +159,7 @@ src/
     terrain3d.ts                  默认的 three.js 立体地形
     svgview.ts                    平面示意图（可切换）
     view.ts                       两种画法共用的接口
+    thumbspec.ts                  示意小图该摆的形制、年代（纯计算，不读 three.js）；thumbFor、morphHref 在这里
     thumbs.ts                     示意小图（用屋顶变形器按形制和年代渲染，标“示意”），建筑页“认形制”和名片转台用；悬浮卡不用它，改放实拍照片
     turntable.ts                  名片里示意殿堂的转台
     photos.ts                     实拍照片轮播和全屏看图；coverOf() 给悬浮卡取封面（第一张横幅照片，先放小图、大图下载好再换上）。没有照片的单位悬浮卡不放图
@@ -183,6 +186,7 @@ data/                             所有内容数据（见第 5 节）
 docs/sources.md                   出处清单、资料查找记录、核实情况、读图判断、已知简化、照片叠合结果
 scripts/
   check-data.mjs                  构建前的数据检查（规则见第 5 节）
+  subset-font.mjs                 字体子集：每片只留网站用到的字，输出 src/fonts/
   import-guobao.mjs               由文物局名录网页和 Wikidata 查询结果生成 units.json（原始文件不进仓库）
   wikidata-shanxi-guobao.rq       Wikidata 查询语句
   import-boundaries.mjs           由 OSM 边界生成 boundaries.json
@@ -190,7 +194,7 @@ scripts/
   build-terrain.swift             由 Mapzen Terrain Tiles 做 dem.png 和 relief.jpg（要用 macOS 的 swift 运行）
   regions.mjs                     四个片区的划分
 public/
-  photos/<单位>/NN.jpg、NN-s.jpg   实拍照片的大图和小图
+  photos/<单位>/NN.jpg、NN-m.jpg、NN-s.jpg   实拍照片的大图、中图和小图
   terrain/dem.png relief.jpg      高程图和晕渲底图
   textures/                       Poly Haven 照片贴图（CC0）
 models/README.md                  导出 .glb 的约定（目前没有 .glb）
@@ -259,7 +263,7 @@ refs/                             本机的版权参考资料，不进仓库
 - `license` 只能是 `Public domain`、`CC0`、`CC BY x.x`、`CC BY-SA x.x`
 - `author`、`caption` 必填；`source` 必须是维基共享资源的原图页
 - `kind` 只能是：全景、立面、屋顶、斗拱、梁架、彩塑、壁画、题记、细部、环境、历史
-- `public/photos/` 里大图 `NN.jpg` 和小图 `NN-s.jpg` 都要有
+- `public/photos/` 里大图 `NN.jpg`、中图 `NN-m.jpg`、小图 `NN-s.jpg` 都要有。中图长边 800 像素：悬浮卡用它，轮播由浏览器按显示宽度在中图、大图里挑（`srcset`）；头图和全屏看图用大图
 - 每张记下拍的是什么、方位、拍摄年份。缺的类别空着，不拿别处的照片凑
 - `cover: true`：指定封面（建筑页头图、地图悬浮卡），一个单位最多一张；不写就取第一张横幅照片
 
@@ -413,7 +417,7 @@ refs/                             本机的版权参考资料，不进仓库
 - S 级单位配实拍照片，存进仓库 `public/photos/`，不只放链接，因为维基共享资源在中国大陆打不开
 - 只用维基共享资源上公有领域、CC0、CC BY、CC BY-SA 授权的照片
 - 作者不商用，也不要求备注作者，但 CC BY / BY-SA 的署名是授权条件，不署名就是侵权，所以署名保留：名片里不占位置，全屏看图时在说明里用小字写。清单在 `data/photos.json`
-- 每张照片做大图 `NN.jpg`（长边约 1400 像素）和小图 `NN-s.jpg`
+- 每张照片做大图 `NN.jpg`（长边约 1400 像素）、中图 `NN-m.jpg`（长边 800 像素）和小图 `NN-s.jpg`
 - 第三方数据的署名：OpenStreetMap（底图、河流）、Mapzen Terrain Tiles / SRTM（地形，署名要求见 tilezen/joerd 的 attribution 文档）、Wikidata（坐标，CC0），说明都在 `docs/sources.md`，不要删
 
 ---
@@ -535,7 +539,7 @@ refs/                             本机的版权参考资料，不进仓库
 ### 12.5 加实拍照片
 
 1. 在维基共享资源上找授权允许的照片，记下作者、授权、原图页链接、拍摄年份
-2. 缩成大图和小图，放进 `public/photos/<单位简称>/NN.jpg`、`NN-s.jpg`
+2. 缩成大图、中图和小图，放进 `public/photos/<单位简称>/NN.jpg`、`NN-m.jpg`、`NN-s.jpg`。中图用 macOS 自带的 sips 做：`sips -s format jpeg -s formatOptions low -Z 800 NN.jpg --out NN-m.jpg`（不写 `-s format jpeg` 时压缩质量不生效）
 3. 在 `data/photos.json` 的这个单位下加一条（规则见 5.5）
 
 ### 12.6 重新生成名录、地形、河流

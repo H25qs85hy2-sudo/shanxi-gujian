@@ -96,7 +96,7 @@ for (const [id, list] of Object.entries(photos)) {
     if (!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(p.source ?? '')) err(wp, '缺维基共享资源原图链接');
     if (!p.caption) err(wp, '缺说明');
     if (!PHOTO_KINDS.includes(p.kind)) err(wp, `类别 ${p.kind} 不在 ${PHOTO_KINDS.join('、')} 里`);
-    for (const f of [p.file, p.file?.replace(/\.jpg$/, '-s.jpg')])
+    for (const f of [p.file, p.file?.replace(/\.jpg$/, '-s.jpg'), p.file?.replace(/\.jpg$/, '-m.jpg')])
       if (!f || !existsSync(new URL(`../public/photos/${f}`, import.meta.url))) err(wp, `文件 public/photos/${f} 不在`);
   }
 }

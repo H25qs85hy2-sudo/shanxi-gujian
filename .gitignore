@@ -4,3 +4,5 @@ dist/
 *.local
 # 受版权保护的参考资料（测绘图、报告、照片），只放本机
 refs/
+# 字体子集，由 scripts/subset-font.mjs 生成
+src/fonts/

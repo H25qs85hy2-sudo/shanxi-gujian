@@ -6,7 +6,8 @@ import '../map/map.css';
 import './building.css';
 import { sources, units, type Source, type Unit } from '../map/data';
 import { coverOf, galleryBlock, openPhoto, photosOf, wireGallery } from '../map/photos';
-import { morphHref, renderThumb, thumbFor } from '../map/thumbs';
+import type { MorphState } from '../roof/params';
+import { morphHref, thumbFor } from '../map/thumbspec';
 import { hasPlan, planSvg, type PlanSpec } from './plan';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
@@ -63,17 +64,21 @@ interface Scene {
 }
 
 const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
-const pages = Object.values(import.meta.glob<Page>('../../data/buildings/*.json', { eager: true, import: 'default' }));
+// 各页的数据分开打包，只下载打开的这一页
+const loaders = import.meta.glob<Page>('../../data/buildings/*.json', { import: 'default' });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.querySelector<HTMLElement>('#page')!;
 
 const id = new URLSearchParams(location.search).get('id') ?? '';
-const page = pages.find((p) => p.id === id);
-if (!page) {
-  root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的：${pages
-    .map((p) => `<a href="?id=${esc(p.id)}">${esc(p.name)}</a>`)
-    .join('、')}</p></section>`;
-} else render(page);
+const load = loaders[`../../data/buildings/${id}.json`];
+if (load) load().then(render);
+else
+  // 网址里的 id 不对：把已经写好的列出来（这时才下载全部页面的数据）
+  Promise.all(Object.values(loaders).map((f) => f())).then((pages) => {
+    root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的：${pages
+      .map((p) => `<a href="?id=${esc(p.id)}">${esc(p.name)}</a>`)
+      .join('、')}</p></section>`;
+  });
 
 function render(p: Page) {
   const unit = units.find((u) => u.id === p.unitId)!;
@@ -341,7 +346,7 @@ function nearby(u: Unit, n: number, maxKm: number) {
     .slice(0, n);
 }
 
-function wire(unit: Unit, thumbState: Parameters<typeof renderThumb>[0] | undefined) {
+function wire(unit: Unit, thumbState: MorphState | undefined) {
   // 头图：滚动时照片比文字走得慢一点（视差）；系统要求减少动效时不动
   const media = root.querySelector<HTMLElement>('.bp-banner-media');
   if (media && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -358,7 +363,18 @@ function wire(unit: Unit, thumbState: Parameters<typeof renderThumb>[0] | undefi
 
   // 认形制的示意小图
   const img = root.querySelector<HTMLImageElement>('img[data-thumb]');
-  if (img && thumbState) renderThumb(thumbState).then((url) => (img.src = url));
+  // three.js 很大，只有这张小图要用：快滚到时才下载、才画
+  if (img && thumbState) {
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        near.disconnect();
+        import('../map/thumbs').then(({ renderThumb }) => renderThumb(thumbState)).then((url) => (img.src = url));
+      },
+      { rootMargin: '400px 0px' },
+    );
+    near.observe(img);
+  }
 
   // 拆结构、示意 3D：点了才读（另一个 WebGL 页面，很占内存）
   for (const box of root.querySelectorAll<HTMLElement>('.bp-model'))

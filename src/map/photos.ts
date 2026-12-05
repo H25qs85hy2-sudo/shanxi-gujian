@@ -4,7 +4,7 @@
 import photosJson from '../../data/photos.json';
 
 export interface Photo {
-  /** public/photos/ 下的路径（大图）；小图在同名加 -s */
+  /** public/photos/ 下的路径（大图，长边约 1400 像素）；中图（长边 800）同名加 -m，小图同名加 -s */
   file: string;
   w: number;
   h: number;
@@ -26,12 +26,17 @@ const BASE = import.meta.env.BASE_URL + 'photos/';
 const data = (photosJson as unknown as { units: Record<string, Photo[]> }).units;
 export const photosOf = (unitId: string): Photo[] => data[unitId] ?? [];
 const small = (f: string) => f.replace(/\.jpg$/, '-s.jpg');
+/** 中图：长边 800 像素，悬浮卡和轮播在普通屏幕上用它，比大图小七八倍 */
+const mid = (f: string) => f.replace(/\.jpg$/, '-m.jpg');
+const MID = 800;
+/** 轮播大图的 srcset：浏览器按显示宽度和屏幕像素密度在中图、大图里挑 */
+const srcset = (p: Photo) => `${BASE + mid(p.file)} ${Math.round((p.w * MID) / Math.max(p.w, p.h))}w, ${BASE + p.file} ${p.w}w`;
 
 /** 封面（建筑页头图、地图悬浮卡）：作者标了 cover 的那张；没标就取第一张横幅照片（照片表里每个单位的第一张一般是全景或正立面），没有横幅的取第一张 */
 export function coverOf(unitId: string) {
   const list = photosOf(unitId);
   const p = list.find((q) => q.cover) ?? list.find((q) => q.w >= q.h) ?? list[0];
-  return p && { photo: p, small: BASE + small(p.file), big: BASE + p.file };
+  return p && { photo: p, small: BASE + small(p.file), mid: BASE + mid(p.file), big: BASE + p.file };
 }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -66,6 +71,8 @@ export function wireGallery(root: HTMLElement) {
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
+    img.sizes = `${Math.round(img.parentElement!.clientWidth || 600)}px`;
+    img.srcset = srcset(p);
     img.src = BASE + p.file;
     img.alt = p.caption;
     fig.querySelector('.g-cap')!.textContent = p.caption + (p.date ? `（${p.date}）` : '');

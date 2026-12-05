@@ -1,6 +1,6 @@
-/* 思源宋体（Noto Serif SC，SIL OFL 1.1），由 @fontsource 打包，按字符分片，页面用到哪片才下载哪片 */
-@import '@fontsource/noto-serif-sc/400.css';
-@import '@fontsource/noto-serif-sc/700.css';
+/* 思源宋体（Noto Serif SC，SIL OFL 1.1），由 @fontsource 打包，按字符分片，页面用到哪片才下载哪片。
+ * 每片只留网站用到的字：scripts/subset-font.mjs 在构建、开发前生成 src/fonts/serif.css（不进仓库） */
+@import './fonts/serif.css';
 
 /* ================= 视觉规范 =================
  * 全站共用的颜色、字体、字号、圆角、阴影、动效都在这里定，各页样式只引用这些变量，不另写数值。

@@ -556,7 +556,7 @@ createTerrainView(wrap)
 function coverBlock(u: Unit) {
   const c = coverOf(u.id);
   if (!c) return '';
-  return `<figure class="hover-photo"><img alt="${esc(c.photo.caption)}" src="${esc(c.small)}" data-big="${esc(c.big)}" /><figcaption>${esc(c.photo.caption)}</figcaption></figure>`;
+  return `<figure class="hover-photo"><img alt="${esc(c.photo.caption)}" src="${esc(c.small)}" data-big="${esc(c.mid)}" /><figcaption>${esc(c.photo.caption)}</figcaption></figure>`;
 }
 function sharpen(root: HTMLElement) {
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-big]')) {
