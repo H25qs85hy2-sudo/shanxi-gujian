@@ -7,7 +7,7 @@ import './building.css';
 import { sources, units, type Source, type Unit } from '../map/data';
 import { galleryBlock, openPhoto, wireGallery } from '../map/photos';
 import { morphHref, renderThumb, thumbFor } from '../map/thumbs';
-import { hasPlan, planSvg, type GridSpec } from './plan';
+import { hasPlan, planSvg, type PlanSpec } from './plan';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item {
@@ -26,9 +26,9 @@ interface Page {
   /** 一页讲几座殿、各有模型时用，代替 model */
   models?: { id: string; title: string }[];
   /** 没有模型时，到现场必看的方位图按这里的实测柱网画 */
-  plan?: GridSpec & Item;
+  plan?: PlanSpec & Item;
   /** 一页讲几座殿时，每座一张方位图；看点用 hall 指明在第几张（从 0 数） */
-  plans?: (GridSpec & Item & { title: string })[];
+  plans?: (PlanSpec & Item & { title: string })[];
   review: string;
   timeline: (Item & { date: string })[];
   /** A 级可以不写 */
@@ -159,7 +159,7 @@ function render(p: Page) {
       <div class="bp-form">
         ${thumb ? `<figure><img data-thumb alt="${esc(thumb.caption)}" /><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : ''}
         <div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}
-        <p><a class="bp-go" href="${thumb ? esc(morphHref(thumb.state)) : './index.html'}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p></div>
+        ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p>` : ''}</div>
       </div>${sketch3d}</div>`
     : '';
   const g = k.grade;

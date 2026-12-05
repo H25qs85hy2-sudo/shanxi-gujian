@@ -2928,6 +2928,151 @@
         "source": "https://commons.wikimedia.org/wiki/File:Shanxi_1.jpg",
         "date": "2008"
       }
+    ],
+    "3-0060-3-008": [
+      {
+        "file": "pingyao/01.jpg",
+        "w": 1280,
+        "h": 725,
+        "caption": "无人机从城外看城墙：墙外一个个凸出的方台是马面，上面有小敌楼；墙里是古城的民居",
+        "kind": "全景",
+        "author": "w0zny",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao%2C_China_Bebop_Drone_2015-09-19T144610%2B0000_21552B.jpg",
+        "date": "2015"
+      },
+      {
+        "file": "pingyao/02.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "拱极门（北门）：城门洞上是三重檐的城楼",
+        "kind": "立面",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250606_Gongji_Men.jpg",
+        "date": "2025"
+      },
+      {
+        "file": "pingyao/03.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "迎薰门（南门）",
+        "kind": "立面",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250606_Yingxun_Men.jpg",
+        "date": "2025"
+      },
+      {
+        "file": "pingyao/04.jpg",
+        "w": 1280,
+        "h": 948,
+        "caption": "迎薰门城楼。上传者说 2009 年刚重建过；城楼下的墙面伸出一排石槽，上传者猜是排水用的",
+        "kind": "立面",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_2009_558.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "pingyao/05.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "迎薰门：城楼前有一圈低墙围着的院子（本项目猜是瓮城的位置，没核对）",
+        "kind": "环境",
+        "author": "Bairuilong",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Yingxun_Gate.jpg",
+        "date": "2016"
+      },
+      {
+        "file": "pingyao/06.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "凤仪门（西门）",
+        "kind": "立面",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250606_Fengyi_Men.jpg",
+        "date": "2025"
+      },
+      {
+        "file": "pingyao/07.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "亲翰门（东门）：门洞里能看到后面还有一道门，两道门之间就是瓮城（本项目按照片判断）",
+        "kind": "细部",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250606_Qinhan_Men.jpg",
+        "date": "2025"
+      },
+      {
+        "file": "pingyao/08.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "城墙外侧：马面一个接一个凸出去，每个上面一座小敌楼",
+        "kind": "细部",
+        "author": "Gisling",
+        "license": "CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_city_wall.jpg",
+        "date": "2008"
+      },
+      {
+        "file": "pingyao/09.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "城墙顶：外侧是带垛口的垛墙，内侧是矮的女墙，地面铺砖",
+        "kind": "细部",
+        "author": "McKay Savage",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:China_-_Pingyao_8_-_old_city_wall_%28135945415%29.jpg",
+        "date": "2006"
+      },
+      {
+        "file": "pingyao/10.jpg",
+        "w": 1280,
+        "h": 852,
+        "caption": "城墙外的护城河",
+        "kind": "环境",
+        "author": "xiquinhosilva",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:76668-Pingyao_%2849215397373%29.jpg",
+        "date": "2019"
+      },
+      {
+        "file": "pingyao/11.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "南城墙内侧（照上传者的说明）：外面包砖，里面的一侧露着黄土",
+        "kind": "细部",
+        "author": "Bairuilong",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Citywall_South_Inside.jpg",
+        "date": "2016"
+      },
+      {
+        "file": "pingyao/12.jpg",
+        "w": 1200,
+        "h": 1200,
+        "caption": "从城墙顶往下看内侧：内侧是土坡，没有包砖（本项目按照片判断）",
+        "kind": "细部",
+        "author": "Mätes II.",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao-2008-06-18-wall.jpg",
+        "date": "2008"
+      },
+      {
+        "file": "pingyao/13.jpg",
+        "w": 1280,
+        "h": 947,
+        "caption": "城墙东南角（照上传者的说明）",
+        "kind": "环境",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_2009_567.jpg",
+        "date": "2009"
+      }
     ]
   }
 }

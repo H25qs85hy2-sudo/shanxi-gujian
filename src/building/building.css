@@ -504,6 +504,12 @@ body.bp-page {
   fill: #b88a76;
 }
 
+.plan .citywall {
+  fill: none;
+  stroke: #b88a76;
+  stroke-linejoin: round;
+}
+
 .plan .front {
   fill: #8d6a4f;
 }

@@ -1,6 +1,7 @@
 // 到现场必看的方位图：有模型的按模型参数表画平面（柱网、墙、台明、月台、檐口投影）；
 // 还没有模型的，按建筑页 JSON 里的实测柱网 plan 画（开间、进深、内柱、门窗、佛坛），再把看点编号标上去。
-// 坐标和模型一致：x 向东、z 向南，单位米，原点在殿身中心。图上北在上。
+// 城墙这类不是殿堂的，plan 写城墙线 outline，画城池平面（CitySpec）。
+// 坐标和模型一致：x 向东、z 向南，单位米，原点在殿身中心（城池在城中心）。图上北在上。
 import { COLUMNS, Db, EAVE, SIZES, SQUARE, Wb } from '../nanchan/params';
 import * as sm from '../shengmudian/params';
 import * as mt from '../muta/params';
@@ -61,6 +62,31 @@ export interface GridSpec {
   altar?: { from: number; to: number; depth: number };
   /** 后内柱一列砌扇面墙 */
   fanWall?: boolean;
+}
+
+/** 城池平面（城墙页用）：坐标 x 向东、z 向南，单位米，原点在城中心；图上北在上 */
+export interface CitySpec {
+  /** 城墙线（外皮），首尾不重复 */
+  outline: [number, number][];
+  /** 城门位置，画成小方块 */
+  gates?: [number, number][];
+  /** 图上的字（城门名等） */
+  texts?: { at: [number, number]; text: string; anchor?: 'start' | 'middle' | 'end' }[];
+}
+
+export type PlanSpec = GridSpec | CitySpec;
+const isCity = (s: PlanSpec): s is CitySpec => 'outline' in s;
+
+/** 城池：城墙画成一圈粗线，城门画成小方块 */
+function city(c: CitySpec): PlanData {
+  const g = 24; // 城门方块边长（米，示意）
+  return {
+    walls: [],
+    front: [],
+    columns: (c.gates ?? []).map(([x, z]) => ({ x, z, w: g, d: g, square: true })),
+    polys: [{ cls: 'citywall', pts: c.outline }],
+    labels: (c.texts ?? []).map((t) => ({ x: t.at[0], z: t.at[1], text: t.text, anchor: t.anchor })),
+  };
 }
 
 /** 南禅寺大殿：取 src/nanchan/params.ts 算好的尺寸，和模型画法一致 */
@@ -217,15 +243,15 @@ function muta(): PlanData {
 }
 
 const PLANS: Record<string, () => PlanData> = { nanchan, shengmudian, muta };
-export const hasPlan = (model?: string, spec?: GridSpec) => !!spec || (!!model && model in PLANS);
+export const hasPlan = (model?: string, spec?: PlanSpec) => !!spec || (!!model && model in PLANS);
 
 const f = (v: number) => v.toFixed(2);
 const rect = (r: Rect, cls: string) =>
   `<rect class="${cls}" x="${f(r.x0)}" y="${f(r.z0)}" width="${f(r.x1 - r.x0)}" height="${f(r.z1 - r.z0)}"/>`;
 
 /** 画成 SVG 字符串；标记带 data-n，页面上用来和列表联动 */
-export function planSvg(model: string | undefined, markers: Marker[], spec?: GridSpec) {
-  const p = spec ? grid(spec) : PLANS[model!]();
+export function planSvg(model: string | undefined, markers: Marker[], spec?: PlanSpec) {
+  const p = spec ? (isCity(spec) ? city(spec) : grid(spec)) : PLANS[model!]();
   const polyBox = (p.polys ?? []).map(({ pts }): Rect => ({ x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), z0: Math.min(...pts.map((q) => q[1])), z1: Math.max(...pts.map((q) => q[1])) }));
   const all = [...polyBox, p.platform, p.eave, p.yuetai, ...p.walls].filter((r): r is Rect => !!r);
   const ex0 = Math.min(...all.map((r) => r.x0), ...markers.map((m) => m.at[0]));
@@ -252,8 +278,9 @@ export function planSvg(model: string | undefined, markers: Marker[], spec?: Gri
         `<g class="mk" data-n="${m.n}" transform="translate(${f(m.at[0])} ${f(m.at[1])}) scale(${f(Math.max(1, k * 0.8))})" tabindex="0" role="button" aria-label="看点 ${m.n}：${m.title}"><circle r="0.62"/><text dy="0.24">${m.n}</text></g>`,
     )
     .join('');
-  // 比例尺（5 米或 10 米）、指北针，放在上方两角
-  const sl = k > 1.5 ? 10 : 5;
+  // 比例尺（殿堂 5 米或 10 米，城池取约五分之一图宽的整数）、指北针，放在上方两角
+  const nice = (v: number) => [20, 50, 100, 200, 500, 1000].reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a));
+  const sl = k > 10 ? nice((x1 - x0) / 5) : k > 1.5 ? 10 : 5;
   const sx = x0 + 0.6 * k;
   const sz = z0 + 0.9 * k;
   const fs = `style="font-size:${f(0.5 * k)}px"`;
@@ -263,7 +290,7 @@ export function planSvg(model: string | undefined, markers: Marker[], spec?: Gri
     ${p.yuetai ? rect(p.yuetai, 'yuetai') : ''}
     ${p.platform ? rect(p.platform, 'platform') : ''}
     ${p.eave ? rect(p.eave, 'eave') : ''}
-    ${(p.polys ?? []).map((q) => `<polygon class="${q.cls}" points="${q.pts.map((v) => `${f(v[0])},${f(v[1])}`).join(' ')}"/>`).join('')}
+    ${(p.polys ?? []).map((q) => `<polygon class="${q.cls}"${q.cls === 'citywall' ? ` style="stroke-width:${f(0.12 * k)}"` : ''} points="${q.pts.map((v) => `${f(v[0])},${f(v[1])}`).join(' ')}"/>`).join('')}
     ${(p.altar ?? []).map((a) => rect(a, 'altar')).join('')}
     ${p.walls.map((w) => rect(w, 'wall')).join('')}
     ${p.front.map((w) => rect(w, 'front')).join('')}
