@@ -2406,6 +2406,184 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_02.jpg"
       }
+    ],
+    "4-0134-3-056": [
+      {
+        "file": "qianfoan/01.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "上院大雄宝殿的前檐：红柱、隔扇门窗和檐下彩画，前檐柱上挂着对联",
+        "kind": "立面",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E5%A4%A7%E9%9B%84%E5%AE%9D%E6%AE%BF.JPG"
+      },
+      {
+        "file": "qianfoan/02.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "上院和下院（照上传者的说明）",
+        "kind": "全景",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9_%E4%B8%8A%E9%99%A2%E4%B8%8B%E9%99%A2.JPG"
+      },
+      {
+        "file": "qianfoan/03.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "从下院仰望上院（照上传者的说明）",
+        "kind": "全景",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9_%E8%87%AA%E4%B8%8B%E9%99%A2%E4%BB%B0%E6%9C%9B%E4%B8%8A%E9%99%A2.JPG"
+      },
+      {
+        "file": "qianfoan/04.jpg",
+        "w": 730,
+        "h": 1400,
+        "caption": "上山的台阶和山门，匾上写“小西天”",
+        "kind": "题记",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%8D%83%E4%BD%9B%E5%BA%B5_%E5%B0%8F%E8%A5%BF%E5%A4%A9.JPG"
+      },
+      {
+        "file": "qianfoan/05.jpg",
+        "w": 787,
+        "h": 1400,
+        "caption": "门洞上的匾额“道入西天”，寺名“小西天”由此而来",
+        "kind": "题记",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9_%E9%81%93%E5%85%A5%E8%A5%BF%E5%A4%A9.JPG"
+      },
+      {
+        "file": "qianfoan/06.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "前面是下院无量殿的屋顶，后面高处是上院大雄宝殿的屋顶（照上传者的说明）",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E4%B8%8B%E9%99%A2%E6%97%A0%E9%87%8F%E6%AE%BF%E9%A1%B6%E9%83%A8%E4%B8%8E%E4%B8%8A%E9%99%A2%E5%A4%A7%E9%9B%84%E5%AE%9D%E6%AE%BF%E9%A1%B6%E9%83%A8.JPG"
+      },
+      {
+        "file": "qianfoan/07.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "大雄宝殿正脊一端的琉璃吻兽",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E5%A4%A7%E9%9B%84%E5%AE%9D%E6%AE%BF%E5%90%BB%E5%85%BD.JPG"
+      },
+      {
+        "file": "qianfoan/08.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "大雄宝殿正脊正中的琉璃宝顶",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E5%A4%A7%E9%9B%84%E5%AE%9D%E6%AE%BF%E5%AE%9D%E9%A1%B6.JPG"
+      },
+      {
+        "file": "qianfoan/09.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "大雄宝殿正脊上的琉璃脊饰",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E5%A4%A7%E9%9B%84%E5%AE%9D%E6%AE%BF%E8%84%8A%E5%85%BD.JPG"
+      },
+      {
+        "file": "qianfoan/10.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "上院文殊殿的屋顶",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E6%96%87%E6%AE%8A%E6%AE%BF%E9%A1%B6%E9%83%A8.JPG"
+      },
+      {
+        "file": "qianfoan/11.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "文殊殿屋脊上的脊兽",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E6%96%87%E6%AE%8A%E6%AE%BF%E8%84%8A%E5%85%BD.JPG"
+      },
+      {
+        "file": "qianfoan/12.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "上院普贤殿的屋顶",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E6%99%AE%E8%B4%A4%E6%AE%BF%E9%A1%B6%E9%83%A8.JPG"
+      },
+      {
+        "file": "qianfoan/13.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "钟楼的卷棚顶（照上传者的说明）",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E9%92%9F%E6%A5%BC%E5%8D%B7%E6%A3%9A%E9%A1%B6.JPG"
+      },
+      {
+        "file": "qianfoan/14.jpg",
+        "w": 1400,
+        "h": 756,
+        "caption": "下院韦陀殿屋顶的背面（照上传者的说明）",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9%E9%9F%A6%E9%99%80%E6%AE%BF%E9%A1%B6%E9%83%A8%E8%83%8C%E9%9D%A2.JPG"
+      },
+      {
+        "file": "qianfoan/15.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "从凤凰山上的寺里远望隰县县城",
+        "kind": "环境",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF_%E9%81%A5%E6%9C%9B%E8%87%AA%E5%87%A4%E5%87%B0%E5%B1%B1.JPG"
+      },
+      {
+        "file": "qianfoan/16.jpg",
+        "w": 1400,
+        "h": 816,
+        "caption": "国保标志碑：1996 年 11 月 20 日公布",
+        "kind": "题记",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%8D%83%E4%BD%9B%E5%BA%B5%E5%9B%BD%E4%BF%9D.JPG"
+      }
     ]
   }
 }
