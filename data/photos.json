@@ -2794,6 +2794,140 @@
         "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_463.jpg",
         "date": "2009"
       }
+    ],
+    "3-0130-3-078": [
+      {
+        "file": "guandimiao/01.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "山海钟灵坊：庙里的一座木牌坊，从坊下望过去是后面的院子（照上传者的说明）",
+        "kind": "立面",
+        "author": "Gomeying",
+        "license": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%97%9C%E5%B8%9D%E5%BB%9F.JPG",
+        "date": "2006"
+      },
+      {
+        "file": "guandimiao/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "正庙前墙上的钟楼或鼓楼：下面砖墩，上面重檐歇山的木楼（上传者没写名字，本项目按位置和样子判断）",
+        "kind": "立面",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_03.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "雉门背面的乐楼（戏台），面朝北，两侧八字墙（上传者没写名字，本项目判断）",
+        "kind": "立面",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_08.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/04.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "“威震华夏”木牌坊，匾额从右往左读",
+        "kind": "立面",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_05.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/05.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "崇宁殿：重檐歇山，前面月台上一对华表，檐下一圈石柱",
+        "kind": "全景",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_11.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/06.jpg",
+        "w": 1280,
+        "h": 964,
+        "caption": "崇宁殿檐下的“神勇”匾，下面是扮关公的演员",
+        "kind": "细部",
+        "author": "Zhexian Zhu",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%85%B3%E5%B8%9D%E5%BA%99%E5%89%8D%E7%9A%84%E8%A1%A8%E6%BC%94.jpg",
+        "date": "2022"
+      },
+      {
+        "file": "guandimiao/07.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "庙里的甬道和古树，右边是两侧的配殿",
+        "kind": "环境",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_07.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/08.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "后宫前的“气肃千秋”木牌坊，左右是刀楼和印楼",
+        "kind": "全景",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_12.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/09.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "春秋楼正面：两层三道檐，一层前面伸出一座抱厦（上传者没写名字，本项目判断）",
+        "kind": "立面",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_09.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/10.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "“倒悬藻井”：昂嘴一层层向下伸长，像一朵倒挂的菊花（上传者没写位置，本项目按文保中心的描述判断是春秋楼二层次间）",
+        "kind": "梁架",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_13.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/11.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "暖阁里的关公像，两侧墙板上刻满小字（上传者没写位置，本项目按板刻《春秋》判断是春秋楼二层）",
+        "kind": "彩塑",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_14.jpg",
+        "date": "2026"
+      },
+      {
+        "file": "guandimiao/12.jpg",
+        "w": 1050,
+        "h": 1400,
+        "caption": "庙里陈列的青龙偃月刀（照上传者的说明）",
+        "kind": "细部",
+        "author": "Gomeying",
+        "license": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Shanxi_1.jpg",
+        "date": "2008"
+      }
     ]
   }
 }
