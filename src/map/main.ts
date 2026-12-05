@@ -338,6 +338,7 @@ const BUILDING_PAGES: Record<string, string> = {
   '2-0030-3-015': './building.html?id=xuankong',
   '3-0113-3-061': './building.html?id=yuhuang',
   '4-0134-3-056': './building.html?id=qianfoan',
+  '6-0000-3-037': './building.html?id=wutaishan',
 };
 const MODEL_PAGES: Record<string, string> = { '1-0079-3-032': 'nanchan', '1-0080-3-033': 'foguang', '1-0085-3-038': 'shengmudian', '1-0071-3-024': 'muta', '1-0091-3-044': 'bojia', '1-0088-3-041': 'shanhuadian', '1-0093-3-046': 'sanqing', '5-0224-3-030': 'jiwang' };
 /** 名片里 3D 的说明：精度不是“依据图纸复原”的，或者模型只是单位里的一座殿，在这里写 */

@@ -2584,6 +2584,216 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:%E5%8D%83%E4%BD%9B%E5%BA%B5%E5%9B%BD%E4%BF%9D.JPG"
       }
+    ],
+    "6-0000-3-037": [
+      {
+        "file": "wutaishan/01.jpg",
+        "w": 1400,
+        "h": 937,
+        "caption": "台怀镇一带的寺院，正中高处是塔院寺白塔",
+        "kind": "环境",
+        "author": "Doron",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:WutaiShanTaihuai.jpg",
+        "date": "2005"
+      },
+      {
+        "file": "wutaishan/02.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "从高处看塔院寺，白塔压住全寺",
+        "kind": "全景",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_388.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "wutaishan/03.jpg",
+        "w": 1050,
+        "h": 1400,
+        "caption": "塔院寺白塔",
+        "kind": "立面",
+        "author": "Angus Cepka",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Great_White_Pagoda1.JPG",
+        "date": "2008"
+      },
+      {
+        "file": "wutaishan/04.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "白塔塔基和塔身之间的一圈雕饰（照上传者的说明）",
+        "kind": "细部",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_422.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "wutaishan/05.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "塔院寺的藏经阁（照上传者的说明）",
+        "kind": "立面",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_428.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "wutaishan/06.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "显通寺大雄宝殿（大佛殿）：重檐，前面一道长廊（照上传者的说明）",
+        "kind": "立面",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_408.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "wutaishan/07.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "显通寺大雄宝殿檐下的装饰（照上传者的说明）",
+        "kind": "细部",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_398.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "wutaishan/08.jpg",
+        "w": 1400,
+        "h": 927,
+        "caption": "显通寺无量殿：砖砌的两层殿，正面每层一排拱券门洞",
+        "kind": "立面",
+        "author": "Brookqi",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Xiantongsiwuliangdian.jpg",
+        "date": "2018"
+      },
+      {
+        "file": "wutaishan/09.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "显通寺千钵文殊殿（照上传者的说明）",
+        "kind": "立面",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250603_Qianbowenshu_Dian%2C_Xiantong_Si.jpg",
+        "date": "2025"
+      },
+      {
+        "file": "wutaishan/10.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "显通寺铜殿（上传者归在铜殿分类里）",
+        "kind": "立面",
+        "author": "xiquinhosilva",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutaishan_%2854166201527%29.jpg",
+        "date": "2024"
+      },
+      {
+        "file": "wutaishan/11.jpg",
+        "w": 1050,
+        "h": 1400,
+        "caption": "显通寺铜殿前的一座青铜塔（上传者的说明写的是铜殿，本项目判断主体是铜塔）",
+        "kind": "细部",
+        "author": "Angus Cepka",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Xiantong_Temple11.JPG",
+        "date": "2008"
+      },
+      {
+        "file": "wutaishan/12.jpg",
+        "w": 780,
+        "h": 1118,
+        "caption": "20 世纪前期的显通寺：鎏金的铜塔（日本亚东印画协会《亚东印画辑》，照片的年份没写）",
+        "kind": "历史",
+        "author": "亜東印画協会",
+        "license": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%BA%9C%E6%9D%B1%E5%8D%B0%E7%94%BB%E8%BC%AF_03_090_%22%E5%A4%A7%E9%A1%AF%E9%80%9A%E5%AF%BA%E5%A2%83%E5%86%85%EF%BC%88%E5%B1%B1%E8%A5%BF%E7%9C%81%E4%BA%94%E5%8F%B0%E5%B1%B1%EF%BC%89%22.jpg"
+      },
+      {
+        "file": "wutaishan/13.jpg",
+        "w": 1400,
+        "h": 960,
+        "caption": "菩萨顶山门前的木牌楼，匾题“灵峰胜境”，黄绿琉璃瓦",
+        "kind": "立面",
+        "author": "xiquinhosilva",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutaishan_%2854167351248%29.jpg",
+        "date": "2024"
+      },
+      {
+        "file": "wutaishan/14.jpg",
+        "w": 1400,
+        "h": 927,
+        "caption": "菩萨顶院里一座黄琉璃瓦的殿，前面是石牌坊“五台圣境”（上传者没写是哪座殿）",
+        "kind": "屋顶",
+        "author": "Brookqi",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pusading.jpg",
+        "date": "2018"
+      },
+      {
+        "file": "wutaishan/15.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "菩萨顶大雄宝殿（省文物局称大佛殿），前檐伸出一座抱厦，右边是院里的古松",
+        "kind": "立面",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_382.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "wutaishan/16.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "菩萨顶大文殊殿：四阿顶（庑殿），四面出廊，围着石栏杆",
+        "kind": "立面",
+        "author": "xiquinhosilva",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutaishan_%2854167077591%29.jpg",
+        "date": "2024"
+      },
+      {
+        "file": "wutaishan/17.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "菩萨顶御碑院（照上传者的说明）",
+        "kind": "环境",
+        "author": "lienyuan lee",
+        "license": "CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Yubei_Hall_%E5%BE%A1%E7%A2%91%E9%99%A2_-_panoramio.jpg",
+        "date": "2016"
+      },
+      {
+        "file": "wutaishan/18.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "碧山寺的牌楼，四字匾额，斗拱繁密（照上传者的说明）",
+        "kind": "立面",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_458.jpg",
+        "date": "2009"
+      },
+      {
+        "file": "wutaishan/19.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "碧山寺戒坛殿，匾题“护国戒坛”",
+        "kind": "立面",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_463.jpg",
+        "date": "2009"
+      }
     ]
   }
 }
