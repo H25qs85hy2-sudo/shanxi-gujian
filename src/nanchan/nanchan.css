@@ -264,3 +264,71 @@ html.mini main {
   bottom: 8px;
   gap: 2px;
 }
+
+/* 点构件时的引线标注：点、斜线、构件名 */
+.nc-callout {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.nc-callout[hidden] {
+  display: none;
+}
+
+.nc-callout svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.nc-callout line {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  animation: callout-draw 0.35s var(--ease);
+}
+
+.nc-callout circle {
+  fill: var(--accent);
+  stroke: #fffaf0;
+  stroke-width: 1.5;
+}
+
+.nc-callout span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 3px 10px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: 999px;
+  box-shadow: var(--shadow-2);
+  animation: callout-in 0.3s var(--ease);
+}
+
+@keyframes callout-draw {
+  from {
+    stroke-dasharray: 0 200;
+  }
+  to {
+    stroke-dasharray: 200 0;
+  }
+}
+
+@keyframes callout-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nc-callout line,
+  .nc-callout span {
+    animation: none;
+  }
+}

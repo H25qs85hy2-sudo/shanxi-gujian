@@ -125,10 +125,27 @@ export function startViewer(cfg: ViewerConfig) {
   // ---------- 拆开、分层 ----------
   const explode = $<HTMLInputElement>('#explode');
   const explodeOut = $<HTMLOutputElement>('#explode-out');
-  explode.addEventListener('input', () => {
-    const k = Number(explode.value);
+  // 拖滑块、外面页面发指令时，模型不是一下跳到位，而是追着目标值走（约半秒），配合各层错开先后，看得出一层层飞出去
+  const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let exNow = 0;
+  let exTo = 0;
+  let exLast = performance.now();
+  const setExplode = (k: number) => {
+    exNow = k;
     model.explode(k);
-    explodeOut.textContent = k < 0.02 ? '合拢' : k > 0.98 ? '全部拆开' : '拆开中';
+  };
+  explode.addEventListener('input', () => {
+    exTo = Number(explode.value);
+    if (STILL) setExplode(exTo);
+    explodeOut.textContent = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
+  });
+  stage.beforeRender.push(() => {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - exLast) / 1000);
+    exLast = now;
+    if (exNow === exTo) return;
+    const next = exNow + (exTo - exNow) * (1 - Math.exp(-dt * 6));
+    setExplode(Math.abs(exTo - next) < 0.002 ? exTo : next);
   });
   const layerBox = $('#layers');
   layerBox.innerHTML = LAYERS.map(
@@ -154,6 +171,26 @@ export function startViewer(cfg: ViewerConfig) {
     });
   }
 
+  // ---------- 光线 ----------
+  // 面板里“颜色”一节后面加一节：上午、清晨、黄昏。只是示意的光，不对应实际朝向
+  const colorSec = document.querySelector('[data-color]')?.closest('section');
+  if (colorSec) {
+    const sec = document.createElement('section');
+    sec.innerHTML = `<h3>光线</h3>
+      <div class="nc-seg" role="radiogroup" aria-label="光线">
+        <button type="button" role="radio" aria-checked="true" data-light="morning">上午</button>
+        <button type="button" role="radio" aria-checked="false" data-light="dawn">清晨</button>
+        <button type="button" role="radio" aria-checked="false" data-light="dusk">黄昏</button>
+      </div>
+      <p class="desc nc-small">示意的光线，太阳方向不对应这座殿的实际朝向。</p>`;
+    colorSec.after(sec);
+    for (const b of sec.querySelectorAll<HTMLButtonElement>('[data-light]'))
+      b.addEventListener('click', () => {
+        for (const o of sec.querySelectorAll('[data-light]')) o.setAttribute('aria-checked', String(o === b));
+        stage.setLight(b.dataset.light as 'morning' | 'dawn' | 'dusk', STILL);
+      });
+  }
+
   // ---------- 点构件看说明 ----------
   const info = $('#info');
   const sourceText = (keys: string[]) =>
@@ -167,6 +204,7 @@ export function startViewer(cfg: ViewerConfig) {
 
   function showPart(part: string | null, colId: string | null) {
     model.highlight(part, colId);
+    if (!part) pin = null;
     if (!part) {
       info.innerHTML = `<p class="desc nc-empty">点模型上的构件，这里显示它叫什么、做什么用、尺寸从哪里来。</p>`;
       return;
@@ -205,7 +243,52 @@ export function startViewer(cfg: ViewerConfig) {
     const hit = ray.intersectObjects(visible, false)[0];
     const part: string | null = hit ? hit.object.userData.part : null;
     showPart(part, hit?.object.userData.col ?? null);
+    pin = hit && part ? { obj: hit.object, local: hit.object.worldToLocal(hit.point.clone()), name: MODEL.parts[part].name } : null;
+    calloutText.textContent = pin?.name ?? '';
     if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null });
+  });
+
+  // ---------- 引线标注 ----------
+  // 点到构件时，从点到的地方拉一条线到旁边，写构件名。点记在构件自己的坐标里，拆开、转动时跟着走
+  const wrapEl = $('.stage-wrap');
+  const callout = document.createElement('div');
+  callout.className = 'nc-callout';
+  callout.hidden = true;
+  callout.innerHTML = `<svg aria-hidden="true"><line /><circle r="3.5" /></svg><span></span>`;
+  wrapEl.append(callout);
+  const calloutLine = callout.querySelector('line')!;
+  const calloutDot = callout.querySelector('circle')!;
+  const calloutText = callout.querySelector('span')!;
+  let pin: { obj: THREE.Object3D; local: THREE.Vector3; name: string } | null = null;
+  const pv = new THREE.Vector3();
+  stage.beforeRender.push(() => {
+    const show = !!pin && !MINI && !photoOn && !!pin.obj.parent?.visible && !!pin.obj.parent?.parent?.visible;
+    callout.hidden = !show;
+    if (!show || !pin) return;
+    pin.obj.updateWorldMatrix(true, false);
+    pv.copy(pin.local);
+    pin.obj.localToWorld(pv).project(camera);
+    if (pv.z > 1) {
+      callout.hidden = true;
+      return;
+    }
+    const w = wrapEl.clientWidth;
+    const h = wrapEl.clientHeight;
+    const x = (pv.x * 0.5 + 0.5) * w;
+    const y = (-pv.y * 0.5 + 0.5) * h;
+    // 标签放在点的右上方；靠右边、上边时翻到另一侧
+    const lw = calloutText.offsetWidth + 4;
+    const dx = x + 70 + lw > w ? -70 : 70;
+    const dy = y - 60 < 8 ? 50 : -50;
+    const lx = x + dx;
+    const ly = y + dy;
+    calloutDot.setAttribute('cx', x.toFixed(1));
+    calloutDot.setAttribute('cy', y.toFixed(1));
+    calloutLine.setAttribute('x1', x.toFixed(1));
+    calloutLine.setAttribute('y1', y.toFixed(1));
+    calloutLine.setAttribute('x2', lx.toFixed(1));
+    calloutLine.setAttribute('y2', ly.toFixed(1));
+    calloutText.style.transform = `translate(${(dx < 0 ? lx - lw : lx).toFixed(1)}px, ${(ly - 12).toFixed(1)}px)`;
   });
 
   // ---------- 和实拍照片对照 ----------
@@ -259,6 +342,7 @@ export function startViewer(cfg: ViewerConfig) {
     // 拆开的、藏起来的层先复原，才好对照
     explode.value = '0';
     explode.dispatchEvent(new Event('input'));
+    setExplode(0);
     placeForPhoto();
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) {
@@ -305,7 +389,7 @@ export function startViewer(cfg: ViewerConfig) {
       explode.dispatchEvent(new Event('input'));
       // 小窗里拆开后各层会顶出画面：停手后往后退，把整个模型框进来
       clearTimeout(fitTimer);
-      if (Number(explode.value) > 0.02) fitTimer = window.setTimeout(fitAll, 250);
+      if (Number(explode.value) > 0.02) fitTimer = window.setTimeout(fitAll, 700);
     } else if (d.cmd === 'layer') {
       model.highlight(null);
       lightLayer(d.layer && (LAYERS as readonly string[]).includes(d.layer) ? d.layer : null);

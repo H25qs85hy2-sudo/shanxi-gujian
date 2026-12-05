@@ -209,7 +209,7 @@ export function controls(
           return;
         }
         const order = i > LAYERS.indexOf('墙门窗') ? i - 1 : i;
-        g.position.y = order * spread.up * k;
+        g.position.y = order * spread.up * stagger(k, order, LAYERS.length - 1);
       });
     },
     colorBy(m: 'material' | 'basis') {
@@ -225,6 +225,16 @@ export function controls(
       }
     },
   };
+}
+
+/**
+ * 拆开时各层错开先后：上面的层先动（先揭屋顶，再一层层往下），每层自己缓进缓出。
+ * k 是总的拆开程度 0–1，i 是这一层从下往上数第几层（0 起），n 是层数。k = 0 全合拢，k = 1 全拆开，
+ * 中间上层总比下层走得多，层与层不会穿插。
+ */
+export function stagger(k: number, i: number, n: number, lag = 0.1) {
+  const t = Math.min(1, Math.max(0, k * (1 + lag * (n - 1)) - lag * (n - 1 - i)));
+  return t * t * (3 - 2 * t);
 }
 
 /** 模型对查看器公开的接口（南禅寺、佛光寺共用） */

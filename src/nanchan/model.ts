@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildRoof } from '../roof/geometry';
 import { chiweiFin, earlyFinial, fishGeometry, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { photo } from '../roof/textures';
+import { stagger } from '../model/kit';
 import {
   COLUMNS, Db, F, FEN, JI_TOP, LAYERS, MODEL, NIU_TOP, PING_IN, PING_TOP, RAFTER_R, REACH,
   ROOF, ROOF_Y, SIZES, Wb, col, tilt, type Column, type Layer,
@@ -909,7 +910,7 @@ export function buildNanchan(): NanchanModel {
         }
         // 墙门窗向外移，不占高度
         const order = i > LAYERS.indexOf('墙门窗') ? i - 1 : i;
-        g.position.y = order * 1.7 * k;
+        g.position.y = order * 1.7 * stagger(k, order, LAYERS.length - 1);
       });
     },
     colorBy(m) {

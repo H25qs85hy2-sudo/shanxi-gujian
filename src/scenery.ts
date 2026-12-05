@@ -21,7 +21,15 @@ function seeded(seed: number) {
  * 画成一张全景图，既当背景，也用来给场景提供环境光，
  * 这样背光面会带一点天空的蓝，受光面带一点暖色。
  */
-export function skyTexture(): THREE.Texture {
+/** 三种天色：上午（默认）、清晨、黄昏。每组是从天顶到地面的渐变色标和云的颜色 */
+export const SKIES = {
+  morning: { stops: ['#5f8fc4', '#8fb4d9', '#c9dbe6', '#e4e6df', '#b9b2a2', '#8f8778'], cloud: 'rgba(255, 255, 255, 0.13)' },
+  dawn: { stops: ['#6a82ae', '#a3b3cf', '#e6cbb6', '#f1dac2', '#b8aa96', '#8b8173'], cloud: 'rgba(255, 238, 222, 0.16)' },
+  dusk: { stops: ['#3f4f7b', '#7c7ea3', '#dea482', '#efc197', '#a69481', '#7b6e61'], cloud: 'rgba(255, 212, 182, 0.18)' },
+};
+
+export function skyTexture(tone: keyof typeof SKIES = 'morning'): THREE.Texture {
+  const { stops, cloud } = SKIES[tone];
   const w = 2048;
   const h = 1024;
   const canvas = document.createElement('canvas');
@@ -30,12 +38,7 @@ export function skyTexture(): THREE.Texture {
   const ctx = canvas.getContext('2d')!;
 
   const sky = ctx.createLinearGradient(0, 0, 0, h);
-  sky.addColorStop(0, '#5f8fc4');
-  sky.addColorStop(0.3, '#8fb4d9');
-  sky.addColorStop(0.46, '#c9dbe6');
-  sky.addColorStop(0.5, '#e4e6df');
-  sky.addColorStop(0.52, '#b9b2a2');
-  sky.addColorStop(1, '#8f8778');
+  [0, 0.3, 0.46, 0.5, 0.52, 1].forEach((at, i) => sky.addColorStop(at, stops[i]));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, w, h);
 
@@ -51,7 +54,7 @@ export function skyTexture(): THREE.Texture {
       const y = cy + (rand() - 0.5) * size * flat;
       const r = size * (0.3 + rand() * 0.5);
       const puff = ctx.createRadialGradient(x, y, 0, x, y, r);
-      puff.addColorStop(0, 'rgba(255, 255, 255, 0.13)');
+      puff.addColorStop(0, cloud);
       puff.addColorStop(1, 'rgba(255, 255, 255, 0)');
       ctx.fillStyle = puff;
       ctx.save();

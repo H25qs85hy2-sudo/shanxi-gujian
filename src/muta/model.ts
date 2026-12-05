@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { plastered } from '../roof/hall';
 import { photo } from '../roof/textures';
-import { Collector, LAYERS, UP, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
+import { Collector, LAYERS, UP, stagger, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
 import { F, FUJIE, INNER, LANE, MODEL, PUPAI, PZ, RIDGE, SHA_IRON, SHA_SEAT, SIZES, T, T8, TIERS, TOP_TUAN, apo, drift, type Tier } from './params';
 
 function board(text: string) {
@@ -796,7 +796,10 @@ export function buildMuta(): MutaModel {
     group, layers, meshes, height: box3.max.y, ...ctl,
     // 木塔太高，按层拆：五个明层、四个暗层、塔顶依次往上移
     explode(k: number) {
-      for (const mesh of meshes) mesh.position.y = (mesh.userData.tier as number) * 5 * k;
+      for (const mesh of meshes) {
+        const t = mesh.userData.tier as number;
+        mesh.position.y = t * 5 * stagger(k, t, 11);
+      }
     },
     setLean,
   };
