@@ -18,6 +18,8 @@ export interface Photo {
   license: string;
   /** 维基共享资源上的原图页面 */
   source: string;
+  /** 作者指定的封面（建筑页头图、地图悬浮卡），一个单位最多一张；不写就取第一张横幅照片 */
+  cover?: boolean;
 }
 
 const BASE = import.meta.env.BASE_URL + 'photos/';
@@ -25,19 +27,20 @@ const data = (photosJson as unknown as { units: Record<string, Photo[]> }).units
 export const photosOf = (unitId: string): Photo[] => data[unitId] ?? [];
 const small = (f: string) => f.replace(/\.jpg$/, '-s.jpg');
 
-/** 悬浮卡用的封面：取第一张横幅照片（照片表里每个单位的第一张一般是全景或正立面），没有横幅的取第一张 */
+/** 封面（建筑页头图、地图悬浮卡）：作者标了 cover 的那张；没标就取第一张横幅照片（照片表里每个单位的第一张一般是全景或正立面），没有横幅的取第一张 */
 export function coverOf(unitId: string) {
   const list = photosOf(unitId);
-  const p = list.find((q) => q.w >= q.h) ?? list[0];
+  const p = list.find((q) => q.cover) ?? list.find((q) => q.w >= q.h) ?? list[0];
   return p && { photo: p, small: BASE + small(p.file), big: BASE + p.file };
 }
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** 名片里的轮播：一张大图、左右箭头、一排小图 */
-export function galleryBlock(unitId: string) {
+/** start：先显示第几张（建筑页头图已经用了封面，轮播从下一张开始） */
+export function galleryBlock(unitId: string, start = 0) {
   const list = photosOf(unitId);
   if (!list.length) return '';
-  return `<figure class="gallery" data-gallery="${esc(unitId)}">
+  return `<figure class="gallery" data-gallery="${esc(unitId)}" data-start="${start % list.length}">
     <div class="g-main">
       <button type="button" class="g-open" title="全屏看图"><img alt="" /></button>
       <button type="button" class="g-prev" aria-label="上一张">‹</button>
@@ -80,7 +83,7 @@ export function wireGallery(root: HTMLElement) {
   fig.querySelector('.g-next')!.addEventListener('click', () => show(i + 1));
   for (const b of strip) b.addEventListener('click', () => show(Number(b.dataset.i)));
   fig.querySelector('.g-open')!.addEventListener('click', () => openLightbox(list, i, show));
-  show(0);
+  show(Number(fig.dataset.start ?? 0));
 }
 
 // ---------- 全屏看图 ----------

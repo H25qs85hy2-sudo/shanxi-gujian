@@ -6,7 +6,7 @@
 
 .in-hero h1 {
   margin: 0 0 10px;
-  font-size: 34px;
+  font-size: var(--fs-3xl);
   letter-spacing: 0.15em;
 }
 
@@ -25,12 +25,12 @@
   align-items: center;
   column-gap: 12px;
   padding: 14px 18px;
-  font-size: 20px;
+  font-size: var(--fs-lg);
   color: var(--ink);
   text-decoration: none;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r);
 }
 
 .in-keys a:hover {
@@ -43,9 +43,9 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  font-size: 16px;
+  font-size: var(--fs-read);
   font-weight: normal;
-  color: #fff;
+  color: var(--on-dark);
   background: var(--accent);
   border-radius: 50%;
 }
@@ -55,7 +55,7 @@
 }
 
 .in-keys small {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -71,7 +71,7 @@
 
 .in-sec h4 {
   margin: 0 0 4px;
-  font-size: 17px;
+  font-size: var(--fs-md);
 }
 
 /* 六种屋顶 */
@@ -88,7 +88,7 @@
   padding: 10px 12px 12px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r);
 }
 
 .in-shapes img {
@@ -97,8 +97,8 @@
   aspect-ratio: 36 / 22;
   margin-bottom: 8px;
   object-fit: cover;
-  background: #e9e2d5;
-  border-radius: 5px;
+  background: var(--line-soft);
+  border-radius: var(--r-sm);
 }
 
 .in-shapes p {
@@ -108,20 +108,20 @@
 
 .in-ex {
   margin-top: 6px !important;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
 .in-small {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
 .in-frame {
   overflow: hidden;
-  background: #e9e2d5;
+  background: var(--line-soft);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r);
 }
 
 .in-frame iframe {
@@ -165,11 +165,11 @@
 .in-layers button {
   padding: 5px 12px;
   font: inherit;
-  font-size: 15px;
+  font-size: var(--fs-body);
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   cursor: pointer;
 }
 
@@ -180,21 +180,21 @@
 
 .in-btns button[aria-pressed='true'],
 .in-layers button[aria-pressed='true'] {
-  color: #fff;
+  color: var(--on-dark);
   background: var(--accent);
   border-color: var(--accent);
 }
 
 .in-part {
   margin-top: 12px !important;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   line-height: 1.7;
 }
 
 .in-struct-side .row {
   display: flex;
   justify-content: space-between;
-  font-size: 15px;
+  font-size: var(--fs-body);
 }
 
 .in-struct-side input[type='range'] {
@@ -225,12 +225,12 @@
 
 .in-layer-desc p {
   margin: 0 !important;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
 }
 
 .in-layer-desc .fact-meta {
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 /* 没选中时说明收起来，只显示构件名 */
@@ -255,7 +255,7 @@
   padding: 14px 16px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--r);
 }
 
 .in-two p {
@@ -268,7 +268,7 @@
 
 .in-note {
   padding: 10px 14px;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   color: var(--muted);
   background: var(--panel);
   border-left: 3px solid var(--line);
@@ -277,8 +277,8 @@
 .in-onsite {
   margin-top: 22px;
   padding: 12px 16px;
-  background: #f3e6d6;
-  border-radius: 8px;
+  background: var(--accent-tint);
+  border-radius: var(--r);
 }
 
 .in-onsite b {

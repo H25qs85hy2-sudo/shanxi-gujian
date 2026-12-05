@@ -11,11 +11,11 @@
 .nc-clear {
   padding: 5px 12px;
   font: inherit;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   color: var(--ink);
   background: rgba(251, 248, 242, 0.92);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--r-md);
   cursor: pointer;
 }
 
@@ -31,7 +31,7 @@
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 12px;
-  font-size: 14px;
+  font-size: var(--fs-ui);
 }
 
 .nc-layers label {
@@ -47,7 +47,7 @@
 }
 
 .nc-seg button[aria-checked='true'] {
-  color: #fff;
+  color: var(--on-dark);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -56,7 +56,7 @@
   margin: 12px 0 0;
   padding: 0;
   list-style: none;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--muted);
 }
@@ -73,7 +73,7 @@
   width: 12px;
   height: 12px;
   margin-top: 5px;
-  border-radius: 2px;
+  border-radius: var(--r-xs);
 }
 
 .nc-legend b {
@@ -88,24 +88,24 @@ body:not(.by-basis) .nc-legend {
 .nc-chip {
   display: inline-block;
   padding: 0 6px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   font-weight: normal;
   line-height: 18px;
-  color: #fff;
+  color: var(--on-dark);
   background: var(--c);
-  border-radius: 3px;
+  border-radius: var(--r-xs);
   vertical-align: 2px;
 }
 
 .nc-layer {
   margin: 2px 0 8px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
 .nc-col {
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: var(--fs-ui);
   line-height: 1.6;
 }
 
@@ -124,18 +124,18 @@ body:not(.by-basis) .nc-legend {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 14px;
+  font-size: var(--fs-ui);
 }
 
 .nc-v {
   margin-top: 2px;
-  font-size: 14px;
+  font-size: var(--fs-ui);
 }
 
 .nc-s,
 .nc-n {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--muted);
 }
@@ -149,7 +149,7 @@ body:not(.by-basis) .nc-legend {
 }
 
 .sources code {
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .nc-overlay {
@@ -167,10 +167,10 @@ body:not(.by-basis) .nc-legend {
   bottom: 8px;
   margin: 0;
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--muted);
   background: rgba(251, 248, 242, 0.85);
-  border-radius: 4px;
+  border-radius: var(--r-sm);
 }
 
 .nc-credit a {
@@ -178,7 +178,7 @@ body:not(.by-basis) .nc-legend {
 }
 
 .nc-small {
-  font-size: 13px;
+  font-size: var(--fs-sm);
   color: var(--muted);
 }
 
@@ -187,7 +187,7 @@ body:not(.by-basis) .nc-legend {
 }
 
 .nc-photos button[aria-pressed='true'] {
-  color: #fff;
+  color: var(--on-dark);
   background: var(--accent);
   border-color: var(--accent);
 }
@@ -198,7 +198,7 @@ body:not(.by-basis) .nc-legend {
 
 .nc-back {
   margin: 0 0 10px;
-  font-size: 13px;
+  font-size: var(--fs-sm);
 }
 
 .nc-back a {
@@ -243,7 +243,7 @@ html.mini main {
 
 .mini .nc-views button {
   padding: 2px 8px;
-  font-size: 12px;
+  font-size: var(--fs-xs);
 }
 
 .mini .nc-panel,

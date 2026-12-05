@@ -1717,7 +1717,8 @@
         "date": "2013",
         "author": "Artsxiang",
         "license": "CC BY-SA 3.0",
-        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E8%83%9C%E5%AF%BA_03.JPG"
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E8%83%9C%E5%AF%BA_03.JPG",
+        "cover": true
       },
       {
         "file": "guangsheng/04.jpg",
@@ -1828,7 +1829,8 @@
         "date": "2024",
         "author": "Patrick20242023",
         "license": "CC BY-SA 4.0",
-        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%B3%E9%81%A5%E5%8F%8C%E6%9E%97%E5%AF%BA%E9%87%8A%E8%BF%A6%E6%AE%BF%E4%B8%9C%E5%A3%81.jpg"
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B9%B3%E9%81%A5%E5%8F%8C%E6%9E%97%E5%AF%BA%E9%87%8A%E8%BF%A6%E6%AE%BF%E4%B8%9C%E5%A3%81.jpg",
+        "cover": true
       },
       {
         "file": "shuanglin/08.jpg",
@@ -2261,7 +2263,8 @@
         "date": "2025",
         "author": "Windmemories",
         "license": "CC BY-SA 4.0",
-        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_11.jpg"
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_11.jpg",
+        "cover": true
       },
       {
         "file": "yuhuang/07.jpg",

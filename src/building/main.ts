@@ -5,7 +5,7 @@ import '../style.css';
 import '../map/map.css';
 import './building.css';
 import { sources, units, type Source, type Unit } from '../map/data';
-import { galleryBlock, openPhoto, wireGallery } from '../map/photos';
+import { coverOf, galleryBlock, openPhoto, photosOf, wireGallery } from '../map/photos';
 import { morphHref, renderThumb, thumbFor } from '../map/thumbs';
 import { hasPlan, planSvg, type PlanSpec } from './plan';
 
@@ -97,8 +97,11 @@ function render(p: Page) {
 
   // ---------- 名片 ----------
   const tier = unit.curated?.tier ? `<span class="bp-tier">${esc(unit.curated.tier)} 级</span>` : '';
-  const hero = `<header class="bp-hero" id="card">
-    <div class="bp-hero-text">
+  // 头图：整幅封面照片，标题压在照片上；没有照片的单位用墨色底
+  const cover = coverOf(unit.id);
+  const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
+    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" /></div>` : ''}
+    <div class="bp-banner-in">
       <p class="bp-kicker">${esc(p.place)} · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</p>
       <h1>${esc(p.name)}</h1>
       <p class="bp-sub">${[
@@ -108,6 +111,15 @@ function render(p: Page) {
       ]
         .filter(Boolean)
         .join(' · ')}</p>
+    </div>
+    ${
+      cover
+        ? `<button type="button" class="bp-banner-credit" data-photo="${esc(cover.photo.file)}" title="看大图和授权">${esc(cover.photo.caption)}<span> · ${esc(cover.photo.author)} · ${esc(cover.photo.license)}</span></button>`
+        : ''
+    }
+  </section>`;
+  const hero = `<header class="bp-hero" id="card">
+    <div class="bp-hero-text">
       <dl class="bp-three">
         ${(
           [
@@ -121,7 +133,7 @@ function render(p: Page) {
       </dl>
       <p class="bp-review">${esc(p.review)}<a href="#errata">我发现了错误</a></p>
     </div>
-    <div class="bp-hero-photo">${galleryBlock(unit.id)}</div>
+    <div class="bp-hero-photo">${galleryBlock(unit.id, cover ? photosOf(unit.id).indexOf(cover.photo) + 1 : 0)}</div>
   </header>`;
 
   // ---------- 时间轴 ----------
@@ -269,7 +281,7 @@ function render(p: Page) {
   const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#card">名片</a>${sections
     .map(([sid, t]) => `<a href="#${sid}">${esc(t)}</a>`)
     .join('')}</nav>`;
-  root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>`;
+  root.innerHTML = `${banner}${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>`;
 
   wireGallery(root);
   wire(unit, thumb?.state);
@@ -295,6 +307,20 @@ function nearby(u: Unit, n: number, maxKm: number) {
 }
 
 function wire(unit: Unit, thumbState: Parameters<typeof renderThumb>[0] | undefined) {
+  // 头图：滚动时照片比文字走得慢一点（视差）；系统要求减少动效时不动
+  const media = root.querySelector<HTMLElement>('.bp-banner-media');
+  if (media && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    let ticking = false;
+    const move = () => {
+      ticking = false;
+      const y = Math.min(window.scrollY, media.offsetHeight);
+      media.style.transform = `translate3d(0, ${(y * 0.35).toFixed(1)}px, 0)`;
+    };
+    addEventListener('scroll', () => {
+      if (!ticking) (ticking = true), requestAnimationFrame(move);
+    }, { passive: true });
+  }
+
   // 认形制的示意小图
   const img = root.querySelector<HTMLImageElement>('img[data-thumb]');
   if (img && thumbState) renderThumb(thumbState).then((url) => (img.src = url));

@@ -87,7 +87,9 @@ const PHOTO_KINDS = ['全景', '立面', '屋顶', '斗拱', '梁架', '彩塑',
 for (const [id, list] of Object.entries(photos)) {
   const w = `photos ${id}`;
   if (!ids.has(id)) err(w, '在 units.json 里找不到这个单位');
+  if (list.filter((p) => p.cover).length > 1) err(w, '封面 cover 一个单位最多标一张');
   for (const p of list) {
+    if (p.cover !== undefined && p.cover !== true) err(`${w} ${p.file}`, '封面 cover 只能写 true');
     const wp = `${w} ${p.file}`;
     if (!LICENSES.test(p.license ?? '')) err(wp, `授权 ${p.license} 不在允许的范围（公有领域、CC0、CC BY、CC BY-SA）`);
     if (!p.author) err(wp, '缺作者（CC 授权要求署名）');
