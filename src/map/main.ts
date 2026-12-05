@@ -1,11 +1,11 @@
 import '../style.css';
 import './map.css';
 import { ERA_GROUPS, parseEra, type EraGroup } from './era';
-import { galleryBlock, photosOf, wireGallery } from './photos';
+import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';
 import { setupSplitter } from './splitter';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
-import { morphHref, renderThumb, thumbFor } from './thumbs';
+import { morphHref, thumbFor } from './thumbs';
 import { SPIN_VIEWS, mountTurntable, unmountTurntable } from './turntable';
 import { REGION_COLOR, rankLabel, rankOf, shortName, type MapView, type PointState } from './view';
 import {
@@ -551,22 +551,20 @@ createTerrainView(wrap)
     $<HTMLElement>('#map-hint').textContent = '立体地形没有加载成功，现在是平面示意图';
   });
 
-// ---------- 示意小图 ----------
-/** 悬浮卡里的示意小图 */
-function thumbBlock(u: Unit) {
-  const t = thumbFor(u);
-  if (!t) return '';
-  return `<figure class="hover-thumb"><img alt="${esc(t.caption)}（示意）" data-thumb="${esc(u.id)}" /><figcaption><span class="tag">示意</span>${esc(t.caption)}</figcaption></figure>`;
+// ---------- 悬浮卡的封面照片 ----------
+/** 有实拍照片的单位，悬浮卡顶上放一张封面：先放小图，大图下载好再换上，免得在高分屏上发虚 */
+function coverBlock(u: Unit) {
+  const c = coverOf(u.id);
+  if (!c) return '';
+  return `<figure class="hover-photo"><img alt="${esc(c.photo.caption)}" src="${esc(c.small)}" data-big="${esc(c.big)}" /><figcaption>${esc(c.photo.caption)}</figcaption></figure>`;
 }
-function fillThumbs(root: HTMLElement) {
-  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-thumb]')) {
-    const t = thumbFor(byId.get(img.dataset.thumb!)!);
-    if (!t) continue;
-    renderThumb(t.state)
-      .then((url) => {
-        if (img.isConnected) img.src = url;
-      })
-      .catch((e) => console.warn('示意小图渲染失败', e));
+function sharpen(root: HTMLElement) {
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-big]')) {
+    const big = new Image();
+    big.onload = () => {
+      if (img.isConnected) img.src = big.src;
+    };
+    big.src = img.dataset.big!;
   }
 }
 
@@ -584,13 +582,13 @@ function hover(id: string | null, x: number, y: number) {
     const u = byId.get(id)!;
     const what = u.curated?.card?.what.text;
     hoverEl.innerHTML = `
-      ${thumbBlock(u)}
+      ${coverBlock(u)}
       <p class="hc-kicker"><i style="background:${REGION_COLOR[u.region]}"></i>${esc(u.region)} · ${esc(u.record.county)} · ${esc(u.record.category)}</p>
       <h4>${esc(u.name)}</h4>
       <p class="hc-era">${eraText(u)}${rankOf(u) !== 'B' ? ` · ${esc(rankLabel(u))}` : ''}</p>
       ${what ? `<p class="hc-what">${esc(what)}</p>` : '<p class="hc-todo">名片还没写，点开看名录信息</p>'}
       <p class="hc-hint">点击看详情</p>`;
-    fillThumbs(hoverEl);
+    sharpen(hoverEl);
     hoverEl.hidden = false;
   }
   if (!id) return;

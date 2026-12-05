@@ -316,20 +316,55 @@
   color: var(--accent);
 }
 
-.hover-thumb {
-  margin: 0 0 8px;
+/* 封面照片：贴满卡片上沿，底部渐暗压一行说明；出现时慢慢推近一点 */
+.hover-photo {
+  position: relative;
+  margin: -10px -12px 10px;
+  overflow: hidden;
+  border-radius: 8px 8px 0 0;
+  background: linear-gradient(#ece5d8, #f6f1e8);
 }
 
-.hover-thumb img {
+.hover-photo img {
   display: block;
   width: 100%;
-  aspect-ratio: 36 / 22;
-  background: linear-gradient(#ece5d8, #f6f1e8);
-  border-radius: 5px;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  animation: hover-push 7s ease-out both;
 }
 
-.hover-thumb figcaption {
-  display: none;
+.hover-photo figcaption {
+  position: absolute;
+  inset: auto 0 0 0;
+  padding: 22px 12px 7px;
+  overflow: hidden;
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgb(255 255 255 / 0.92);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  background: linear-gradient(transparent, rgb(25 18 10 / 0.62));
+}
+
+@keyframes hover-push {
+  from { transform: scale(1.0); }
+  to { transform: scale(1.06); }
+}
+
+.hover-card:not([hidden]) {
+  animation: hover-in 0.18s ease-out;
+}
+
+@keyframes hover-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hover-photo img,
+  .hover-card:not([hidden]) {
+    animation: none;
+  }
 }
 
 .tag {
@@ -338,23 +373,6 @@
   padding: 0 5px;
   font-size: 11px;
   color: #b0682c;
-  border: 1px solid #d9a774;
-  border-radius: 3px;
-}
-
-.hover-thumb {
-  position: relative;
-}
-
-.hover-thumb::after {
-  content: '示意';
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  padding: 0 5px;
-  font-size: 11px;
-  color: #b0682c;
-  background: rgb(255 255 255 / 0.85);
   border: 1px solid #d9a774;
   border-radius: 3px;
 }

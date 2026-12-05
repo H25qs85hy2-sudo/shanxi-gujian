@@ -24,6 +24,13 @@ const BASE = import.meta.env.BASE_URL + 'photos/';
 const data = (photosJson as unknown as { units: Record<string, Photo[]> }).units;
 export const photosOf = (unitId: string): Photo[] => data[unitId] ?? [];
 const small = (f: string) => f.replace(/\.jpg$/, '-s.jpg');
+
+/** 悬浮卡用的封面：取第一张横幅照片（照片表里每个单位的第一张一般是全景或正立面），没有横幅的取第一张 */
+export function coverOf(unitId: string) {
+  const list = photosOf(unitId);
+  const p = list.find((q) => q.w >= q.h) ?? list[0];
+  return p && { photo: p, small: BASE + small(p.file), big: BASE + p.file };
+}
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** 名片里的轮播：一张大图、左右箭头、一排小图 */
