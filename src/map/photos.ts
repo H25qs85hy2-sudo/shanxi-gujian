@@ -71,6 +71,10 @@ export function wireGallery(root: HTMLElement) {
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
+    // 换图时先显示占位的浅光，读好再去掉
+    const main = img.closest<HTMLElement>('.g-main')!;
+    main.classList.add('skeleton');
+    img.onload = img.onerror = () => main.classList.remove('skeleton');
     img.sizes = `${Math.round(img.parentElement!.clientWidth || 600)}px`;
     img.srcset = srcset(p);
     img.src = BASE + p.file;

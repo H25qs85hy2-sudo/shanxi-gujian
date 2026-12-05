@@ -9,6 +9,7 @@ import { coverOf, galleryBlock, openPhoto, photosOf, wireGallery } from '../map/
 import type { MorphState } from '../roof/params';
 import { morphHref, thumbFor } from '../map/thumbspec';
 import { hasPlan, planSvg, type PlanSpec } from './plan';
+import { reveal } from '../reveal';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item {
@@ -379,12 +380,25 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
   // 拆结构、示意 3D：点了才读（另一个 WebGL 页面，很占内存）
   for (const box of root.querySelectorAll<HTMLElement>('.bp-model'))
     box.querySelector('button')?.addEventListener('click', () => {
-      box.classList.add('open');
+      box.classList.add('open', 'loading', 'skeleton');
       const src = box.dataset.src ?? `./${box.dataset.model}.html?embed`;
-      box.innerHTML = `<iframe src="${src}" title="${box.dataset.title}三维模型" loading="eager"></iframe>`;
+      box.innerHTML = `<iframe src="${src}" title="${box.dataset.title}三维模型" loading="eager"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
+      // 模型页读好会发 model-ready；屋顶变形器不发，等 iframe 读完
+      const done = () => box.classList.remove('loading', 'skeleton');
+      const frame = box.querySelector('iframe')!;
+      if (box.dataset.src) frame.addEventListener('load', done, { once: true });
+      else
+        addEventListener('message', function ok(e) {
+          if (e.source === frame.contentWindow && e.data?.type === 'model-ready') {
+            done();
+            removeEventListener('message', ok);
+          }
+        });
     });
 
   wireScrolly();
+  // 各节、时间轴各条滚到眼前再渐显
+  reveal(root, '.bp-sec > *:not(.bp-tl), .bp-tl > li');
 
   // 看点照片
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.addEventListener('click', () => openPhoto(unit.id, b.dataset.photo!));
@@ -457,9 +471,12 @@ function wireScrolly() {
   const load = (id: string) => {
     const f = frames.get(id);
     if (!f || iframes.has(id)) return;
-    f.classList.add('open');
-    f.innerHTML = `<iframe src="./${id}.html?bare&nohint" title="${esc(f.dataset.title!)}三维模型"></iframe>`;
-    iframes.set(id, f.querySelector('iframe')!);
+    f.classList.add('open', 'loading', 'skeleton');
+    f.innerHTML = `<iframe src="./${id}.html?bare&nohint" title="${esc(f.dataset.title!)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
+    const frame = f.querySelector('iframe')!;
+    iframes.set(id, frame);
+    // 万一模型页没发 model-ready，读完几秒后也把占位撤掉
+    frame.addEventListener('load', () => setTimeout(() => f.classList.remove('loading', 'skeleton'), 4000), { once: true });
   };
   for (const [id, f] of frames) f.querySelector('button')?.addEventListener('click', () => load(id));
 
@@ -500,6 +517,7 @@ function wireScrolly() {
     const d = e.data as { type: string; precision?: string; name?: string | null; layer?: string | null };
     if (d.type === 'model-ready') {
       ready.add(id);
+      frames.get(id)?.classList.remove('loading', 'skeleton');
       if (d.precision) precision.set(id, `精度：${d.precision}`);
       if (id === shown) apply(current, true);
     } else if (d.type === 'model-part' && id === shown) {

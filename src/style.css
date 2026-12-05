@@ -101,6 +101,107 @@ a {
   }
 }
 
+/* ================= 动效 =================
+ * 页面之间切换：浏览器自带的跨页面过渡（View Transitions）。页头不动，正文淡出、新页淡入并略微上浮。
+ * 不支持的浏览器照常跳转。系统要求减少动效时不做。
+ */
+@view-transition {
+  navigation: auto;
+}
+
+.site-header {
+  view-transition-name: site-header;
+}
+
+::view-transition-old(root) {
+  animation: vt-out 0.18s var(--ease) both;
+}
+
+::view-transition-new(root) {
+  animation: vt-in 0.42s var(--ease) both;
+}
+
+@keyframes vt-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes vt-in {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+/* 按下有反馈、可点的箭头链接悬停时往前挪一点。用独立的 scale、translate 属性，不碰各处已经用来定位的 transform */
+button:not(:disabled) {
+  transition: scale 0.12s var(--ease);
+}
+
+button:not(:disabled):active {
+  scale: 0.96;
+}
+
+.bp-go {
+  display: inline-block;
+  transition: translate 0.2s var(--ease), color 0.2s var(--ease);
+}
+
+.bp-go:hover {
+  translate: 3px 0;
+}
+
+/* 滚到眼前再渐显（src/reveal.ts 加 .reveal，进到画面里加 .in） */
+.reveal {
+  opacity: 0;
+  translate: 0 18px;
+  transition: opacity 0.7s var(--ease), translate 0.7s var(--ease);
+  transition-delay: var(--reveal-delay, 0s);
+}
+
+.reveal.in {
+  opacity: 1;
+  translate: none;
+}
+
+/* 读入中的占位：一道浅光从左往右扫过 */
+.skeleton {
+  background: linear-gradient(100deg, var(--line-soft) 35%, var(--paper-2) 50%, var(--line-soft) 65%) 0 0 / 300% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  @view-transition {
+    navigation: none;
+  }
+
+  button:not(:disabled):active,
+  .bp-go:hover {
+    scale: none;
+    translate: none;
+  }
+
+  .reveal {
+    opacity: 1;
+    translate: none;
+    transition: none;
+  }
+
+  .skeleton {
+    animation: none;
+  }
+}
+
 * {
   box-sizing: border-box;
 }

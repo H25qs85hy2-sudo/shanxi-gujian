@@ -1030,3 +1030,50 @@ body.bp-page {
   line-height: 1.6;
   color: var(--muted);
 }
+
+/* ---------- 读入中的占位 ---------- */
+.bp-skel-banner {
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
+  height: clamp(380px, 64vh, 680px);
+}
+
+.bp-skel-line {
+  height: 18px;
+  margin: 36px 0 0;
+  border-radius: var(--r-sm);
+}
+
+.bp-skel-line.short {
+  width: 60%;
+  margin-top: 14px;
+}
+
+/* 模型读入时：iframe 先透明，底下浅光扫过、写一行“正在读入” */
+.bp-model {
+  position: relative;
+}
+
+.bp-loading {
+  display: none;
+}
+
+.loading > .bp-loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.loading > iframe {
+  opacity: 0;
+}
+
+.bp-model iframe,
+.bp-stage-frame iframe {
+  transition: opacity 0.6s var(--ease);
+}

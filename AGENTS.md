@@ -130,6 +130,7 @@ npm run preview     # 预览构建结果
 - 照片轮播（`src/map/photos.ts`）只横向滚动小图条，不用 `scrollIntoView`：窗口矮时它会把整页往下拽
 - **视觉规范**在 `src/style.css` 开头：颜色（宣纸底、墨、朱砂、赭石、石青）、字体、字号（`--fs-2xs` 到 `--fs-hero`）、圆角、阴影（三层）、动效缓动，都是 CSS 变量。各页样式只引用变量，不写新的颜色或字号数值；确实要新的，先加进规范再用
 - **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）把每片里网站用不到的字去掉，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
+- **动效**（`src/style.css` 的“动效”一节）：页面之间用浏览器自带的跨页面过渡（`@view-transition`，页头不动，正文淡入上浮；本地 `npm run dev` 下控制台会报一条“ViewTransition opt-in disabled”，是开发服务器用 JS 注入样式造成的，构建后不出现）；按钮按下用独立的 `scale` 属性、箭头链接悬停用 `translate`，不碰各处用来定位的 `transform`；滚到眼前再渐显用 `src/reveal.ts`（建筑页、古建入门）；读入中的占位用 `.skeleton`（建筑页骨架、轮播换图、3D 模型读入）。系统要求减少动效时都不做
 - **按需下载**：建筑页只下载当前这一页的 JSON（`import.meta.glob` 不用 eager）；three.js 只在“认形制”的示意小图快滚到时才下载（示意小图的参数计算在 `src/map/thumbspec.ts`，不依赖 three.js；画图在 `thumbs.ts`）
 - 样式：`src/map/map.css` 里地图点位名字的样式只作用于 `.labels .label`（`#labels` 层里的）。别写全局的 `.label` 规则，页面别处也用这个类名（时间轴的“拖到”曾因此被拽到页面左上角）。
 
@@ -147,6 +148,7 @@ src/
   stage.ts                        通用三维舞台（渲染器、相机、灯光、地面、轨道控制）。单位：1 = 1 米
   scenery.ts                      天空、地面等环境
   style.css                       全站样式
+  reveal.ts                       滚到眼前再渐显
   roof/                           屋顶变形器和通用殿堂
     references.ts                 三个时代参照点的尺寸和出处：唐取佛光寺东大殿，宋取《营造法式》，清取《工程做法》
     params.ts                     由参照点算出模型尺寸

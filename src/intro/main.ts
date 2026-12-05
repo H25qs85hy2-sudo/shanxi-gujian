@@ -12,6 +12,7 @@ import nanchanModel from '../../data/models/nanchan.json';
 import foguangModel from '../../data/models/foguang.json';
 import { sources, units, type Source, type Unit } from '../map/data';
 import { renderThumb } from '../map/thumbs';
+import { reveal } from '../reveal';
 import type { MorphState } from '../roof/params';
 
 interface Item {
@@ -224,6 +225,7 @@ const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#top">开头
   .map(([sid, t]) => `<a href="#${sid}">${esc(t.split('：')[0])}</a>`)
   .join('')}</nav>`;
 root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>`;
+reveal(root, '.bp-sec > *');
 
 // ---------- 交互 ----------
 // 形制小图：一张张排队画，共用一个离屏画布
