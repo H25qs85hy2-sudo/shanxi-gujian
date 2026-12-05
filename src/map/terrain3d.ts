@@ -33,6 +33,8 @@ const WHITE = new THREE.Color('#fffaf0');
 /** S 级：朱红点、金边，像一方小印 */
 const S_HEAD = new THREE.Color('#b8402c');
 const S_RING = new THREE.Color('#e2b85a');
+/** S 级脚下漾开的光圈：比点边的金色深一点，浅色地形上才看得见 */
+const S_PULSE = new THREE.Color('#c98a2b');
 const S_LINE = new THREE.Color('#5a2a1c');
 const A_LINE = new THREE.Color('#3a312a');
 
@@ -353,6 +355,62 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   }
   ground.renderOrder = 0;
   shadows.renderOrder = 1;
+
+  // ---------- 地上的光圈 ----------
+  // 三种：S 级点脚下一圈圈往外漾（呼吸）；选中的点脚下朱红光圈；时间轴上刚亮起的点漾一下（涟漪）。
+  // 共用一个实例网格：每个实例一张平放的方片，着色器按半径画一道柔和的环，age（0–1）越大越淡。
+  // 不做深度测试：光圈放大后会碰到山坡，被地形切掉一半反而难看。系统要求减少动效时都不画。
+  const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const RING_MAX = 160;
+  const ringGeo = new THREE.PlaneGeometry(2, 2);
+  ringGeo.rotateX(-Math.PI / 2);
+  const ringAge = new THREE.InstancedBufferAttribute(new Float32Array(RING_MAX), 1);
+  ringAge.setUsage(THREE.DynamicDrawUsage);
+  ringGeo.setAttribute('age', ringAge);
+  const rings = new THREE.InstancedMesh(
+    ringGeo,
+    new THREE.ShaderMaterial({
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: `
+        attribute float age;
+        varying vec2 vUv;
+        varying float vAge;
+        varying vec3 vColor;
+        void main() {
+          vUv = uv * 2.0 - 1.0;
+          vAge = age;
+          vColor = instanceColor;
+          gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+        }`,
+      fragmentShader: `
+        varying vec2 vUv;
+        varying float vAge;
+        varying vec3 vColor;
+        void main() {
+          float d = length(vUv);
+          float ring = smoothstep(0.70, 0.88, d) * (1.0 - smoothstep(0.90, 1.0, d));
+          float glow = 0.18 * (1.0 - smoothstep(0.0, 0.9, d));
+          float a = (ring + glow) * pow(1.0 - vAge, 1.6);
+          if (a < 0.004) discard;
+          gl_FragColor = vec4(vColor, min(1.0, a * 1.1));
+        }`,
+    }),
+    RING_MAX,
+  );
+  rings.setColorAt(0, ACCENT);
+  rings.frustumCulled = false;
+  rings.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+  rings.renderOrder = 2;
+  rings.count = 0;
+  scene.add(rings);
+  /** 刚亮起的点：点的序号和亮起的时刻 */
+  const ripples: { i: number; t0: number }[] = [];
+  const RIPPLE_MS = 1400;
+  const PULSE_MS = 2600;
+  /** 第一次 setPoints 是页面刚打开，全部点一起亮，不漾 */
+  let primed = false;
   const tmpC = new THREE.Color();
   for (let i = 0; i < n; i++) {
     heads.setColorAt(i, regionColor[i]);
@@ -471,6 +529,10 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         vis[i] = visTo[i];
       }
     }
+    const h = renderer.domElement.clientHeight;
+    const w = renderer.domElement.clientWidth;
+    const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
+    drawRings(now, h, tanHalf);
     if (!dirty && !moving) {
       renderer.render(scene, camera);
       return;
@@ -478,9 +540,6 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     dirty = false;
     ver++;
 
-    const h = renderer.domElement.clientHeight;
-    const w = renderer.domElement.clientWidth;
-    const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
     for (let i = 0; i < n; i++) {
       const dist = camera.position.distanceTo(base[i]);
       const wpp = (2 * tanHalf * dist) / h;
@@ -526,6 +585,47 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(frame);
+
+  function drawRings(now: number, h: number, tanHalf: number) {
+    if (STILL) return;
+    let c = 0;
+    const put = (i: number, px: number, age: number, color: THREE.Color) => {
+      if (c >= RING_MAX) return;
+      const wpp = (2 * tanHalf * camera.position.distanceTo(base[i])) / h;
+      mat.compose(v.copy(base[i]).setY(base[i].y + 0.2), q, scl.setScalar(px * wpp));
+      rings.setMatrixAt(c, mat);
+      rings.setColorAt(c, color);
+      ringAge.setX(c, age);
+      c++;
+    };
+    // 刚亮起的点：一圈从点的大小漾到四倍
+    while (ripples.length && now - ripples[0].t0 > RIPPLE_MS) ripples.shift();
+    for (const r of ripples) {
+      if (vis[r.i] < 0.5) continue;
+      const k = (now - r.t0) / RIPPLE_MS;
+      const ease = 1 - Math.pow(1 - k, 3);
+      put(r.i, radius[r.i] * (1.4 + 4 * ease), k, rank[r.i] === 'S' || rank[r.i] === 'S?' ? S_RING : regionColor[r.i]);
+    }
+    // S 级：两圈错开半拍，一直往外漾；没亮、被筛掉的不画
+    for (let i = 0; i < n; i++) {
+      if (rank[i] !== 'S' || rise[i] < 0.9 || vis[i] < 0.5) continue;
+      for (const off of [0, 0.5]) {
+        const k = ((now / PULSE_MS + i * 0.137 + off) % 1 + 1) % 1;
+        put(i, radius[i] * (1.3 + 2.6 * k), 0.1 + 0.9 * k, S_PULSE);
+      }
+    }
+    // 选中的点：朱红，更快一些
+    if (selected >= 0 && vis[selected] > 0.5) {
+      const k = (now / 1600) % 1;
+      put(selected, radius[selected] * (1.6 + 3 * k), k, ACCENT);
+    }
+    rings.count = c;
+    if (c) {
+      rings.instanceMatrix.needsUpdate = true;
+      rings.instanceColor!.needsUpdate = true;
+      ringAge.needsUpdate = true;
+    }
+  }
 
   // ---------- 鼠标和触控板 ----------
   function nearest(x: number, y: number) {
@@ -619,18 +719,26 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       ver++;
     },
     setPoints(states: Map<string, PointState>) {
+      const now = performance.now();
       for (let i = 0; i < n; i++) {
         const st = states.get(located[i].id)!;
+        // 时间轴往后拖、刚亮起的点（而且没被筛掉）漾一下
+        if (primed && st.lit && riseTo[i] === 0 && st.shown && visible) ripples.push({ i, t0: now });
         visTo[i] = st.shown ? 1 : 0;
         riseTo[i] = st.lit ? 1 : 0;
       }
+      primed = true;
+      // 一下子亮起太多（直接把滑块拖到头）只留最后的，免得满屏都是圈
+      if (ripples.length > RING_MAX - 40) ripples.splice(0, ripples.length - (RING_MAX - 40));
     },
     setSelected(id) {
       selected = id ? (idx.get(id) ?? -1) : -1;
       dirty = true;
       if (selected >= 0) {
-        const d = Math.min(camera.position.distanceTo(controls.target), fullDist * 0.38);
-        flyTo(base[selected].clone().setY(0), d);
+        // 从远处选中时推近一些，飞得慢一点；本来就近的只平移过去
+        const cur = camera.position.distanceTo(controls.target);
+        const d = Math.min(cur, fullDist * 0.32);
+        flyTo(base[selected].clone().setY(0), d, undefined, STILL ? 1 : cur > d * 1.3 ? 1300 : 800);
       }
     },
     setRegions(picked) {

@@ -89,7 +89,7 @@
 - `index.html?form=歇山&era=0.50&dbl=1`：进去就摆好形制、时代和重檐（地图名片里的“到屋顶变形器认形制”按钮用它）
 - 模型页 `?embed`：嵌在建筑页里，去掉页头和返回链接
 - 模型页 `?mini`：嵌在地图名片里，只能转和缩放，有视角按钮；阴影贴图减半，不动时停止渲染
-- 模型页 `?bare`：嵌在古建入门里，去掉右侧面板，由外面的页面用 `postMessage` 控制
+- 模型页 `?bare`：嵌在古建入门和建筑页的滚动讲解里，去掉右侧面板，由外面的页面用 `postMessage` 控制；再加 `&nohint` 去掉底部操作提示（建筑页用）
 - `map.html#<单位 id>`：直接打开这个单位的名片
 
 **模型页的 `postMessage` 指令**（同源才接收，在 `src/model/viewer.ts`）：
@@ -98,10 +98,11 @@
 iframe.contentWindow.postMessage({ cmd: 'explode', k: 0.6 }, location.origin);              // 拆开程度 0–1
 iframe.contentWindow.postMessage({ cmd: 'layer', layer: '铺作' }, location.origin);          // 高亮一层，null 取消
 iframe.contentWindow.postMessage({ cmd: 'part', part: '构件 key' }, location.origin);        // 高亮一类构件，null 取消
-iframe.contentWindow.postMessage({ cmd: 'view', view: 'front' }, location.origin);           // front / corner / eave / inside / top
+iframe.contentWindow.postMessage({ cmd: 'view', view: 'front' }, location.origin);           // front / corner / eave / inside / top；加 now: true 不飞，直接到
+iframe.contentWindow.postMessage({ cmd: 'hide', layers: ['屋面', '椽'] }, location.origin);   // 藏起这几层，其余都显示
 ```
 
-模型准备好后会向父页面发 `{ type: 'model-ready' }`（`?mini` 模式不发）。
+模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 模式不发）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
 
 ---
 
@@ -174,7 +175,7 @@ src/
   huayandian/ shanhuadian/ sanqing/ jiwang/
     main.ts                       只有几行：读各自的参数表，调 src/wudian/page.ts
   building/
-    main.ts                       建筑页渲染；勘误入口链到 GitHub issue
+    main.ts                       建筑页渲染；拆结构的滚动讲解（wireScrolly）；勘误入口链到 GitHub issue
     plan.ts                       到现场必看的方位图（PLANS 登记按模型画的平面：南禅寺、圣母殿、木塔；其余按 JSON 里的 plan / plans 画）
   intro/main.ts                   古建入门
 data/                             所有内容数据（见第 5 节）
@@ -293,7 +294,8 @@ refs/                             本机的版权参考资料，不进仓库
 - `name`、`review`（审核状态，照实写，例如“这一页还没有请古建研究者审核”）必填；`model` 写了就要有对应的参数表。一页讲几座殿、各有模型时，改写 `models: [{ id, title }]`（华严寺：大雄宝殿、薄伽教藏殿），两者只写一个
 - `timeline[]`：每条有 `date`、`text`、`kind`、`src`、`where`
 - `stories[]`：`{ "title": "…", "paras": [事实…] }`。A 级可以不写，页面上就没有“故事”一栏
-- `keys.form.facts[]`、`keys.structure.facts[]`：事实。没有模型（`model` / `models` 都不写）的页，“认形制”里自动多一个“示意 3D”：嵌屋顶变形器 `index.html?embed&form=…&era=…`，形制和年代取 `src/map/thumbs.ts` 的 `thumbFor`（单位里第一座有形制的单体）；`keys.structure.pending` 里写明没有模型的原因。单位里没有屋顶形制（`thumbFor` 返回空，如应县木塔只写“塔”、平遥城墙没写形制）时，没有示意 3D，也不显示“到屋顶变形器里拖一拖”链接
+- `keys.form.facts[]`、`keys.structure.facts[]`：事实。没有模型（`model` / `models` 都不写）的页，“认形制”里自动多一个“示意 3D”：嵌屋顶变形器 `index.html?embed&form=…&era=…`，形制和年代取 `src/map/thumbs.ts` 的 `thumbFor`（单位里第一座有形制的单体）；`keys.structure.pending` 里写明没有模型的原因。
+- 有模型的页，`keys.structure`（导语）和 `keys.structure.facts[]` 每条可以带 `scene`，“拆结构”就变成滚动讲解：左边一条条读，右边模型（`?bare&nohint`）固定在屏幕上，读到哪条就照这条的 `scene` 换。`scene` 的字段：`model`（一页几个模型时写 `models` 里的 id，不写是第一个）、`view`（front / corner / eave / inside / top）、`layer` 或 `part`（高亮一层或一类构件，二选一；`part` 是参数表里的构件 key）、`explode`（0–1）、`hide`（藏起的层）。`scene` 只是演示，不算事实，不要出处；没写 `scene` 的条目，模型复原成整座、不高亮，并注明“这一条模型里看不到”。一条 `scene` 都没写的页（南禅寺）仍是原来的“点了才读”的模型框。数据检查会核对模型、视角、层、构件，以及高亮的层没被藏起来。模型在快滚到这一节时自动读入（浏览器开了省流量就等读者点）单位里没有屋顶形制（`thumbFor` 返回空，如应县木塔只写“塔”、平遥城墙没写形制）时，没有示意 3D，也不显示“到屋顶变形器里拖一拖”链接
 - 单体在 `curated.json` 里没写 `year`（年代有争议、还没定，如天台庵）时，页头副标题照录名录年代
 - `keys.grade`：`rule`（事实），`rows[]`（每行 `label`、`a`、`b`、`src`、`kind`），`with`（对比的建筑）
 - `onsite.items[]`：现场看点，`n`（编号不重复）、`title`、`text`、`kind`、`src`、`where`、`photo`（必须在 `photos.json` 里）、`at: [x, z]`
@@ -424,7 +426,7 @@ refs/                             本机的版权参考资料，不进仓库
 |---|---|---|
 | 0 骨架 | Vite + TypeScript + three.js，目录结构，Git LFS，自动部署到 GitHub Pages | 已完成 |
 | 1 屋顶变形器 | 三步面板：定基本形（五个按钮加滑块，攒尖另有“正脊长度”滑块）、加变化（重檐、卷棚）、换时代 | 第五版已完成：斗拱按《营造法式》构件尺寸重做，瓦面、光线、环境升级，鸱尾按东大殿现存鸱吻做 |
-| 2 地图层 | 531 处国保的数据整理，地图、时间轴、片区、筛选 | 第三版已完成：立体地形（晕渲底图、四周渐隐、省外淡化）、河流、点位名字、悬浮卡（有实拍照片的放封面照片）、图例、转视角，可切平面图；按层级筛选；地图和名片之间可拖动分隔线；名片按有没有建筑页分两种写法，有实拍照片轮播和原地可转的 3D（有复原模型的嵌 `?mini`，其余转素色示意殿堂），出处收成角标和底部折叠 |
+| 2 地图层 | 531 处国保的数据整理，地图、时间轴、片区、筛选 | 第三版已完成：立体地形（晕渲底图、四周渐隐、省外淡化）、河流、点位名字、悬浮卡（有实拍照片的放封面照片）、图例、转视角，可切平面图；动效：S 级点脚下光圈一直往外漾，选中的点脚下朱红光圈、镜头推近，时间轴上刚亮起的点漾一圈涟漪（平面图里是光环和弹一下），系统要求减少动效时都不做；按层级筛选；地图和名片之间可拖动分隔线；名片按有没有建筑页分两种写法，有实拍照片轮播和原地可转的 3D（有复原模型的嵌 `?mini`，其余转素色示意殿堂），出处收成角标和底部折叠 |
 | 3 第一座 S 级 | 先用南禅寺试通建模流程，再做佛光寺东大殿的完整建筑页 | 已完成，还多做了晋祠圣母殿和应县木塔（见 10.2） |
 | 4 古建入门 | 三把钥匙，复用屋顶变形器和 S 级模型 | 第一版已完成：认形制（六种屋顶示意小图配山西实例、嵌屋顶变形器、时代变化）、读等级（材分八等和总铺作次序、在佛光寺模型里数出跳、两座唐代殿对比）、拆结构（嵌南禅寺模型）、试一试；待研究者审核 |
 | 5 铺开 | 应县木塔、晋祠圣母殿，A 级批量，勘误入口，请研究者审核 | 进行中：木塔、圣母殿已做；华严寺、善化寺、永乐宫三清殿、稷王庙建筑页第一版已做，8 座 S 级都有了建筑页；华严寺薄伽教藏殿、大雄宝殿，善化寺大雄宝殿，三清殿，稷王庙大殿模型第一版已做（都标示意，后四座共用 `src/wudian/`），8 座 S 级都有了模型；勘误入口已有；A 级 15 处已定级，天台庵 A 级样板页已做（`building.html?id=tiantai`），照样板已做镇国寺、大云院、广仁王庙、开化寺、龙门寺、崇福寺、广胜寺、双林寺、悬空寺、玉皇庙、千佛庵、五台山建筑群、解州关帝庙、平遥城墙，15 处 A 级都有了建筑页；研究者审核还没开始 |
@@ -526,7 +528,7 @@ refs/                             本机的版权参考资料，不进仓库
 3. 新建 `<id>.html`（照 `foguang.html`），在 `vite.config.ts` 的 `input` 里登记
 4. 新建 `src/<id>/params.ts`、`model.ts`、`main.ts`，复用 `src/model/kit.ts` 和 `src/model/viewer.ts`。单檐庑殿殿可以直接用 `src/wudian/`：只写参数表和几行的 `main.ts`（照 `src/sanqing/main.ts`），参数表的约定见 6.3
 5. 在 `src/map/main.ts` 的 `MODEL_PAGES` 里登记，名片就会嵌 `?mini`；精度不是“依据图纸复原”、或者模型只是单位里的一座殿时，在 `MODEL_CAPTION` 里写名片说明
-6. 建筑页 JSON 里写 `model: "<id>"`。方位图二选一：在 `plan.ts` 的 `PLANS` 里按模型加平面（南禅寺、圣母殿、木塔是这样），或者继续用 JSON 里的 `plan`（佛光寺东大殿有模型，方位图仍按 JSON 里的实测柱网画）
+6. 建筑页 JSON 里写 `model: "<id>"`，给“拆结构”的各条配 `scene`（见 5.7）。方位图二选一：在 `plan.ts` 的 `PLANS` 里按模型加平面（南禅寺、圣母殿、木塔是这样），或者继续用 JSON 里的 `plan`（佛光寺东大殿有模型，方位图仍按 JSON 里的实测柱网画）
 7. 做照片叠合校验，把结果写进 `docs/sources.md`
 8. 把坐标约定补进这份文件的 6.3 节
 

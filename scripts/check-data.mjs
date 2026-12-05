@@ -170,6 +170,26 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   const k = b.keys ?? {};
   (k.form?.facts ?? []).forEach((x, i) => item(`${w} 认形制 ${i + 1}`, x));
   (k.structure?.facts ?? []).forEach((x, i) => item(`${w} 拆结构 ${i + 1}`, x));
+  // 拆结构的滚动讲解：scene 里的模型、视角、层、构件都要对得上
+  const pageModels = b.models?.map((m) => m.id) ?? (b.model ? [b.model] : []);
+  const VIEWS = ['front', 'corner', 'eave', 'inside', 'top'];
+  const SCENE_KEYS = ['model', 'view', 'layer', 'part', 'explode', 'hide'];
+  for (const [ws, sc] of [[`${w} 拆结构导语`, k.structure?.scene], ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}`, x.scene])]) {
+    if (sc === undefined) continue;
+    if (!pageModels.length) { err(ws, '没有模型的页不能写 scene'); continue; }
+    for (const key of Object.keys(sc)) if (!SCENE_KEYS.includes(key)) err(ws, `scene 里不认识 ${key}，只能写 ${SCENE_KEYS.join('、')}`);
+    const mid = sc.model ?? pageModels[0];
+    if (!pageModels.includes(mid)) { err(ws, `scene.model ${mid} 不是这一页的模型`); continue; }
+    const parts = read(`models/${mid}.json`).parts;
+    if (sc.view !== undefined && !VIEWS.includes(sc.view)) err(ws, `scene.view 只能是 ${VIEWS.join(' / ')}`);
+    if (sc.layer !== undefined && !LAYERS.includes(sc.layer)) err(ws, `scene.layer ${sc.layer} 不在 ${LAYERS.join('、')} 里`);
+    if (sc.part !== undefined && !parts[sc.part]) err(ws, `scene.part ${sc.part} 不在 models/${mid}.json 的构件里`);
+    if (sc.part !== undefined && sc.layer !== undefined) err(ws, 'scene 的 layer 和 part 只写一个');
+    if (sc.explode !== undefined && !(typeof sc.explode === 'number' && sc.explode >= 0 && sc.explode <= 1)) err(ws, 'scene.explode 是 0 到 1 的数');
+    for (const l of sc.hide ?? []) if (!LAYERS.includes(l)) err(ws, `scene.hide 里的 ${l} 不在 ${LAYERS.join('、')} 里`);
+    if (sc.part && sc.hide?.includes(parts[sc.part]?.layer)) err(ws, `scene 高亮的 ${sc.part} 所在的${parts[sc.part].layer}层被藏起来了`);
+    if (sc.layer && sc.hide?.includes(sc.layer)) err(ws, `scene 高亮的${sc.layer}层被藏起来了`);
+  }
   // 没有模型时方位图按实测柱网画：尺寸要带出处，门窗要和开间对上
   for (const [i, pl] of [...(b.plan ? [b.plan] : []), ...(b.plans ?? [])].entries()) {
     const wp = `${w} 平面 ${i + 1}`;

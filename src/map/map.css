@@ -98,6 +98,58 @@
   stroke-width: calc(2.4px * var(--s, 1));
 }
 
+/* S 级点后面的光环，一直往外漾 */
+.halo {
+  fill: none;
+  stroke: #e2b85a;
+  stroke-width: calc(1.4px * var(--s, 1));
+  pointer-events: none;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: halo 2.6s ease-out infinite;
+}
+
+.halo.hidden {
+  display: none;
+}
+
+@keyframes halo {
+  from {
+    opacity: 0.85;
+    transform: scale(1.2);
+  }
+  to {
+    opacity: 0;
+    transform: scale(3.4);
+  }
+}
+
+/* 时间轴上刚亮起的点：从小弹到大，再落回原样 */
+.dot.pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dot-pop 0.7s var(--ease);
+}
+
+@keyframes dot-pop {
+  0% {
+    transform: scale(0.2);
+  }
+  55% {
+    transform: scale(1.7);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .halo,
+  .dot.pop {
+    animation: none;
+  }
+}
+
 .dot:focus-visible {
   outline: none;
   stroke: var(--accent);

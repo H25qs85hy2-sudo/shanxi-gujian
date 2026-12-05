@@ -223,6 +223,10 @@ html.bare main {
   grid-template-rows: minmax(0, 1fr);
 }
 
+.nohint .hint {
+  display: none;
+}
+
 .bare .nc-panel,
 .bare .nc-overlay,
 .bare .nc-credit {

@@ -41,10 +41,25 @@ interface Page {
       with: string;
       rows: { label: string; a: string; b: string; src: string[]; kind: Kind; where?: string }[];
     };
-    structure?: { text: string; facts?: Item[]; pending?: string };
+    /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 AGENTS.md 5.7） */
+    structure?: { text: string; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
   };
   onsite?: { note: string; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string })[] };
   practical: { address?: Item; pending?: string };
+}
+
+/** 滚动讲解里模型的一个画面：只是演示，不是事实，不要出处 */
+interface Scene {
+  /** 一页几个模型时写是哪个（models 里的 id），不写就是第一个 */
+  model?: string;
+  view?: 'front' | 'corner' | 'eave' | 'inside' | 'top';
+  /** 高亮一层或一类构件，二选一 */
+  layer?: string;
+  part?: string;
+  /** 拆开几成，0–1 */
+  explode?: number;
+  /** 藏起来的层 */
+  hide?: string[];
 }
 
 const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
@@ -187,7 +202,27 @@ function render(p: Page) {
         )
         .join('')}</tbody></table></div>`
     : '';
-  const structKey = k.structure
+  // 有模型、而且拆结构的文字里写了 scene：做成滚动讲解，左边一条条读，右边模型固定在屏幕上跟着换
+  const scrolly = models.length > 0 && (k.structure?.facts ?? []).some((x) => x.scene);
+  const sceneAttr = (sc: Scene | undefined) => `data-scene="${esc(JSON.stringify({ model: models[0].id, view: 'corner', ...sc }))}"`;
+  const structKey = k.structure && scrolly
+    ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
+      <div class="bp-scrolly">
+        <div class="bp-steps">
+          <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，右边的模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
+          ${(k.structure.facts ?? [])
+            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${esc(x.text)}${meta(x)}</p>${x.scene ? '' : '<p class="bp-step-none">这一条模型里看不到</p>'}</div>`)
+            .join('')}
+          ${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}
+        </div>
+        <div class="bp-stage">
+          ${models.map((md) => `<div class="bp-stage-frame" data-model="${esc(md.id)}" data-title="${esc(md.title || p.name)}"${md === models[0] ? '' : ' hidden'}><button type="button" class="bp-model-open">读入 3D 模型<small>要读入不少贴图，比较占内存</small></button></div>`).join('')}
+          <div class="bp-stage-top"><span class="bp-stage-title"></span><span class="bp-stage-prec" hidden></span></div>
+          <p class="bp-stage-cap" aria-live="polite"></p>
+          <a class="bp-stage-full" href="./${esc(models[0].id)}.html">全屏打开，点构件看尺寸 →</a>
+        </div>
+      </div></div>`
+    : k.structure
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <p class="bp-lead">${esc(k.structure.text)}</p>
       ${(k.structure.facts ?? []).map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}
@@ -333,6 +368,8 @@ function wire(unit: Unit, thumbState: Parameters<typeof renderThumb>[0] | undefi
       box.innerHTML = `<iframe src="${src}" title="${box.dataset.title}三维模型" loading="eager"></iframe>`;
     });
 
+  wireScrolly();
+
   // 看点照片
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.addEventListener('click', () => openPhoto(unit.id, b.dataset.photo!));
 
@@ -377,5 +414,108 @@ function wire(unit: Unit, thumbState: Parameters<typeof renderThumb>[0] | undefi
   for (const k of links.keys()) {
     const el = document.getElementById(k);
     if (el) io.observe(el);
+  }
+}
+
+/**
+ * 拆结构的滚动讲解：读到哪一条，右边的模型（?bare 模式的模型页）就照这一条的 scene 换视角、藏层、拆开、高亮。
+ * 模型在快滚到这一节时才读入；省流量模式下等读者点按钮。
+ */
+function wireScrolly() {
+  const box = root.querySelector<HTMLElement>('.bp-scrolly');
+  if (!box) return;
+  const steps = [...box.querySelectorAll<HTMLElement>('.bp-step')];
+  const frames = new Map([...box.querySelectorAll<HTMLElement>('.bp-stage-frame')].map((f) => [f.dataset.model!, f]));
+  const iframes = new Map<string, HTMLIFrameElement>();
+  const ready = new Set<string>();
+  const precision = new Map<string, string>();
+  const title = box.querySelector<HTMLElement>('.bp-stage-title')!;
+  const prec = box.querySelector<HTMLElement>('.bp-stage-prec')!;
+  const cap = box.querySelector<HTMLElement>('.bp-stage-cap')!;
+  const full = box.querySelector<HTMLAnchorElement>('.bp-stage-full')!;
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const first = steps[0] ? (JSON.parse(steps[0].dataset.scene!) as Scene) : {};
+  let current: Scene & { model?: string } = first;
+  let shown = first.model ?? [...frames.keys()][0];
+
+  const load = (id: string) => {
+    const f = frames.get(id);
+    if (!f || iframes.has(id)) return;
+    f.classList.add('open');
+    f.innerHTML = `<iframe src="./${id}.html?bare&nohint" title="${esc(f.dataset.title!)}三维模型"></iframe>`;
+    iframes.set(id, f.querySelector('iframe')!);
+  };
+  for (const [id, f] of frames) f.querySelector('button')?.addEventListener('click', () => load(id));
+
+  const send = (id: string, msg: Record<string, unknown>) => iframes.get(id)?.contentWindow?.postMessage(msg, location.origin);
+  const apply = (sc: Scene, now = false) => {
+    const id = sc.model ?? shown;
+    if (id !== shown) {
+      shown = id;
+      for (const [k, f] of frames) f.hidden = k !== id;
+      load(id);
+      now = true;
+    }
+    title.textContent = frames.get(id)?.dataset.title ?? '';
+    prec.hidden = !precision.has(id);
+    prec.textContent = precision.get(id) ?? '';
+    full.href = `./${id}.html`;
+    cap.textContent = sc.layer ? `亮起来的是：${sc.layer}层` : '';
+    if (!ready.has(id)) return;
+    send(id, { cmd: 'hide', layers: sc.hide ?? [] });
+    send(id, { cmd: 'explode', k: sc.explode ?? 0 });
+    if (sc.view) send(id, { cmd: 'view', view: sc.view, now: now || still });
+    if (sc.part) send(id, { cmd: 'part', part: sc.part });
+    else send(id, { cmd: 'layer', layer: sc.layer ?? null });
+  };
+  const activate = (el: HTMLElement) => {
+    if (el.classList.contains('on')) return;
+    for (const s of steps) s.classList.toggle('on', s === el);
+    const sc = JSON.parse(el.dataset.scene!) as Scene;
+    // 模型里看不到的那几条：模型复原成整座、不高亮，视角不动
+    current = Object.keys(sc).length ? sc : { model: shown };
+    apply(current);
+  };
+
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin) return;
+    const id = [...iframes].find(([, f]) => f.contentWindow === e.source)?.[0];
+    if (!id) return;
+    const d = e.data as { type: string; precision?: string; name?: string | null; layer?: string | null };
+    if (d.type === 'model-ready') {
+      ready.add(id);
+      if (d.precision) precision.set(id, `精度：${d.precision}`);
+      if (id === shown) apply(current, true);
+    } else if (d.type === 'model-part' && id === shown) {
+      cap.textContent = d.name ? `亮起来的是：${d.name}（${d.layer}层）` : '';
+    }
+  });
+
+  // 读到哪一条：取屏幕中间那条线碰到的；窄屏时模型压在屏幕上半截，线挪到模型下面
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) if (e.isIntersecting) activate(e.target as HTMLElement);
+    },
+    { rootMargin: matchMedia('(max-width: 900px)').matches ? '-66% 0px -30% 0px' : '-45% 0px -50% 0px' },
+  );
+  for (const s of steps) {
+    io.observe(s);
+    s.addEventListener('click', () => activate(s));
+    s.addEventListener('focus', () => activate(s));
+  }
+  if (steps[0]) activate(steps[0]);
+
+  // 快滚到这一节时读入第一个模型；省流量模式下等读者点
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (!saveData) {
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((e) => e.isIntersecting)) return;
+        near.disconnect();
+        load(shown);
+      },
+      { rootMargin: '600px 0px' },
+    );
+    near.observe(box);
   }
 }

@@ -55,6 +55,8 @@ export function startViewer(cfg: ViewerConfig) {
     document.documentElement.classList.add('bare');
     document.body.classList.add('bare');
   }
+  // 建筑页的滚动讲解（?bare&nohint）：画面底下要写说明，操作提示由外面的页面写
+  if (query.has('nohint')) document.body.classList.add('nohint');
   const tell = (type: string, extra: Record<string, unknown> = {}) => parent !== window && parent.postMessage({ type, ...extra }, location.origin);
   if (MINI) {
     document.documentElement.classList.add('mini');
@@ -272,7 +274,8 @@ export function startViewer(cfg: ViewerConfig) {
   new ResizeObserver(placeForPhoto).observe(wrap);
 
   // ---------- 外面的页面发来的指令（古建入门用） ----------
-  // { cmd: 'explode', k } 拆开到几成；{ cmd: 'layer', layer } 高亮一层、其余变淡；{ cmd: 'part', part } 高亮一类构件；{ cmd: 'view', view } 换视角
+  // { cmd: 'explode', k } 拆开到几成；{ cmd: 'layer', layer } 高亮一层；{ cmd: 'part', part } 高亮一类构件；
+  // { cmd: 'view', view, now? } 换视角（now 为真时不飞过去，直接到）；{ cmd: 'hide', layers } 藏起几层
   function lightLayer(layer: Layer | null) {
     for (const mesh of model.meshes) {
       const on = layer !== null && MODEL.parts[mesh.userData.part]?.layer === layer;
@@ -296,22 +299,33 @@ export function startViewer(cfg: ViewerConfig) {
   }
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[] };
     if (d.cmd === 'explode') {
       explode.value = String(Math.min(1, Math.max(0, d.k ?? 0)));
       explode.dispatchEvent(new Event('input'));
       // 小窗里拆开后各层会顶出画面：停手后往后退，把整个模型框进来
       clearTimeout(fitTimer);
-      fitTimer = window.setTimeout(fitAll, 250);
+      if (Number(explode.value) > 0.02) fitTimer = window.setTimeout(fitAll, 250);
     } else if (d.cmd === 'layer') {
       model.highlight(null);
       lightLayer(d.layer && (LAYERS as readonly string[]).includes(d.layer) ? d.layer : null);
     } else if (d.cmd === 'part') {
       lightLayer(null);
-      showPart(d.part && MODEL.parts[d.part] ? d.part : null, null);
-    } else if (d.cmd === 'view' && d.view) goTo(d.view);
+      const part = d.part && MODEL.parts[d.part] ? d.part : null;
+      showPart(part, null);
+      // 建筑页的滚动讲解要在画面上写出高亮的是什么
+      if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null });
+    } else if (d.cmd === 'hide') {
+      // { cmd: 'hide', layers: [...] } 藏起这几层，其余都显示（建筑页滚动讲解：揭掉屋顶看梁架、柱网）
+      const off = new Set(d.layers ?? []);
+      for (const l of LAYERS) {
+        model.layers[l].visible = !off.has(l);
+        const box = layerBox.querySelector<HTMLInputElement>(`[data-layer="${l}"]`);
+        if (box) box.checked = !off.has(l);
+      }
+    } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
   });
-  if (!MINI) tell('model-ready');
+  if (!MINI) tell('model-ready', { precision: MODEL.precision, building: MODEL.building });
 
   // 调试用：在控制台里看模型
   Object.assign(window, { [cfg.name]: { model, camera, controls, goTo } });

@@ -573,6 +573,189 @@ body.bp-page {
   font-size: var(--fs-ui);
 }
 
+/* ---------- 拆结构的滚动讲解：左边一条条读，右边模型固定在屏幕上 ---------- */
+.bp-scrolly {
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 28px;
+  align-items: start;
+}
+
+.bp-steps {
+  /* 最后一条也能滚到屏幕中间 */
+  padding-bottom: 30vh;
+}
+
+.bp-step {
+  position: relative;
+  margin: 0 0 18vh;
+  padding: 16px 18px 16px 20px;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-left: 3px solid var(--line);
+  border-radius: var(--r);
+  opacity: 0.5;
+  cursor: pointer;
+  transition: opacity 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease), transform 0.35s var(--ease);
+}
+
+.bp-step:first-child {
+  margin-top: 4vh;
+}
+
+.bp-step.on {
+  opacity: 1;
+  border-left-color: var(--accent);
+  box-shadow: var(--shadow-2);
+  transform: translateX(4px);
+}
+
+.bp-step p {
+  margin: 0;
+}
+
+.bp-step .bp-lead {
+  margin: 0;
+}
+
+.bp-step-n {
+  display: inline-block;
+  margin-bottom: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--accent);
+}
+
+.bp-step-hint,
+.bp-step-none {
+  margin-top: 10px !important;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.bp-stage {
+  position: sticky;
+  top: 24px;
+  height: min(calc(100vh - 48px), 720px);
+  overflow: hidden;
+  background: var(--line-soft);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-1);
+}
+
+.bp-stage-frame {
+  position: absolute;
+  inset: 0;
+}
+
+.bp-stage-frame[hidden] {
+  display: none;
+}
+
+.bp-stage-frame iframe {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  animation: stage-in 0.8s var(--ease);
+}
+
+@keyframes stage-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.bp-stage-top {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.bp-stage-top span,
+.bp-stage-cap:not(:empty),
+.bp-stage-full {
+  padding: 4px 10px;
+  font-size: var(--fs-xs);
+  color: var(--ink-2);
+  background: color-mix(in srgb, var(--paper) 82%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+  backdrop-filter: blur(6px);
+}
+
+.bp-stage-top span:empty {
+  display: none;
+}
+
+.bp-stage-prec {
+  color: var(--ochre) !important;
+}
+
+.bp-stage-cap {
+  position: absolute;
+  left: 12px;
+  bottom: 12px;
+  max-width: calc(100% - 210px);
+  margin: 0;
+  pointer-events: none;
+}
+
+.bp-stage-cap:not(:empty) {
+  animation: cap-in 0.3s var(--ease);
+}
+
+@keyframes cap-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.bp-stage-full {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.bp-stage-full:hover {
+  background: var(--paper);
+}
+
+@media (max-width: 900px) {
+  .bp-scrolly {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bp-stage {
+    grid-row: 1;
+    top: 8px;
+    z-index: 2;
+    height: 46vh;
+  }
+
+  .bp-step {
+    margin-bottom: 24vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-step,
+  .bp-step.on {
+    transition: none;
+    transform: none;
+  }
+}
+
 /* 到现场必看：左边方位图跟着滚动，右边看点列表 */
 .bp-onsite {
   display: grid;

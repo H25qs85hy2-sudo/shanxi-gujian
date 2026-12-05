@@ -55,6 +55,9 @@ export function createSvgView(map: SVGSVGElement): MapView {
 
   const located = units.filter((u) => u.location).sort((a, b) => Number(!!a.curated) - Number(!!b.curated));
   const dots = new Map<string, SVGCircleElement>();
+  const halos = new Map<string, SVGCircleElement>();
+  /** 第一次 setPoints 是页面刚打开，不漾 */
+  let primed = false;
   const byId = new Map(located.map((u) => [u.id, u]));
   let hoverCb: (id: string | null, x: number, y: number) => void = () => {};
   let pickCb: (id: string | null) => void = () => {};
@@ -85,6 +88,13 @@ export function createSvgView(map: SVGSVGElement): MapView {
     });
     dot.addEventListener('blur', () => hoverCb(null, 0, 0));
     dots.set(u.id, dot);
+    // S 级点后面垫一圈往外漾的光环（CSS 动画，系统要求减少动效时不动）
+    if (rank === 'S') {
+      const halo = svgEl('circle', { cx: x.toFixed(2), cy: y.toFixed(2), class: 'halo' });
+      halo.style.animationDelay = `${(-halos.size * 0.37).toFixed(2)}s`;
+      halos.set(u.id, halo);
+      gPoints.append(halo);
+    }
     gPoints.append(dot);
   }
 
@@ -93,6 +103,7 @@ export function createSvgView(map: SVGSVGElement): MapView {
     const s = view.w / FULL.w;
     map.style.setProperty('--s', String(s));
     for (const [id, dot] of dots) dot.setAttribute('r', (pointRadius(byId.get(id)!) * 0.8 * s * (id === selected ? 1.4 : 1)).toFixed(3));
+    for (const [id, halo] of halos) halo.setAttribute('r', (pointRadius(byId.get(id)!) * 0.8 * s).toFixed(3));
     ver++;
   }
 
@@ -155,9 +166,17 @@ export function createSvgView(map: SVGSVGElement): MapView {
     setPoints(states: Map<string, PointState>) {
       for (const [id, dot] of dots) {
         const st = states.get(id)!;
+        // 时间轴上刚亮起的点弹一下
+        if (primed && st.lit && st.shown && dot.classList.contains('unlit')) {
+          dot.classList.remove('pop');
+          void dot.getBBox();
+          dot.classList.add('pop');
+        }
         dot.classList.toggle('hidden', !st.shown);
         dot.classList.toggle('unlit', !st.lit);
+        halos.get(id)?.classList.toggle('hidden', !st.shown || !st.lit);
       }
+      primed = true;
       ver++;
     },
     setSelected(id) {
