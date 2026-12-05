@@ -2195,6 +2195,217 @@
         "license": "CC BY-SA 3.0",
         "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-42-44.jpg"
       }
+    ],
+    "3-0113-3-061": [
+      {
+        "file": "yuhuang/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "庙南面的大门和两侧红墙（上传者没写是哪座门，本项目判断是头道山门）",
+        "kind": "立面",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_01.jpg"
+      },
+      {
+        "file": "yuhuang/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "中院的成汤殿（照上传者的分类）",
+        "kind": "立面",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_09.jpg"
+      },
+      {
+        "file": "yuhuang/03.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "成汤殿里的楼阁式木神龛（照上传者的分类）",
+        "kind": "细部",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_15.jpg"
+      },
+      {
+        "file": "yuhuang/04.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "玉皇殿前献亭里的方石柱和梁架（上传者归在玉皇殿分类里，本项目按方石柱判断是献亭）",
+        "kind": "梁架",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_14.jpg"
+      },
+      {
+        "file": "yuhuang/05.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "玉皇殿正面，匾上写“昊天玉帝之殿”，门里是玉帝像",
+        "kind": "立面",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_13.jpg"
+      },
+      {
+        "file": "yuhuang/06.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "玉皇殿里的玉帝和两旁的星君、侍从",
+        "kind": "彩塑",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_11.jpg"
+      },
+      {
+        "file": "yuhuang/07.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "玉皇殿里的壁画（照上传者的说明）",
+        "kind": "壁画",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_16.jpg"
+      },
+      {
+        "file": "yuhuang/08.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "二十八宿里的亢金龙：女相，长发竖起，身旁盘龙",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%BA%A2%E9%87%91%E9%BE%99.jpg"
+      },
+      {
+        "file": "yuhuang/09.jpg",
+        "w": 911,
+        "h": 1400,
+        "caption": "二十八宿里的虚日鼠",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E8%99%9A%E6%97%A5%E9%BC%A0.jpg"
+      },
+      {
+        "file": "yuhuang/10.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "二十八宿里的轸水蚓",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E8%BD%B8%E6%B0%B4%E8%9A%93.jpg"
+      },
+      {
+        "file": "yuhuang/11.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "二十八宿里的娄金狗，脚边一只小狗",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%A8%84%E9%87%91%E7%8B%97.jpg"
+      },
+      {
+        "file": "yuhuang/12.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "二十八宿里的尾火虎",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B0%BE%E7%81%AB%E8%99%8E.jpg"
+      },
+      {
+        "file": "yuhuang/13.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "二十八宿里的危月燕",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%8D%B1%E6%9C%88%E7%87%95.jpg"
+      },
+      {
+        "file": "yuhuang/14.jpg",
+        "w": 910,
+        "h": 1400,
+        "caption": "二十八宿里的氐土貉",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E6%B0%90%E5%9C%9F%E8%B2%89.jpg"
+      },
+      {
+        "file": "yuhuang/15.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "二十八宿里的翼火蛇，手抓长蛇",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%BF%BC%E7%81%AB%E8%9B%87.jpg"
+      },
+      {
+        "file": "yuhuang/16.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "参水猿（照上传者的说明，“观望鬼金羊”）",
+        "kind": "彩塑",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%8F%82%E6%B0%B4%E7%8C%BF%E8%A7%82%E6%9C%9B%E9%AC%BC%E9%87%91%E7%BE%8A.jpg"
+      },
+      {
+        "file": "yuhuang/17.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "天官像（照上传者的说明；三垣殿里供天、地、水三官）",
+        "kind": "彩塑",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_-_Heaven_Official.jpg"
+      },
+      {
+        "file": "yuhuang/18.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "十二辰里属龙的一尊，冠前饰着龙（照上传者的说明）",
+        "kind": "彩塑",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_-_Dragon_Zodiac.jpg"
+      },
+      {
+        "file": "yuhuang/19.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "国保标志碑：1988 年 1 月 13 日公布",
+        "kind": "题记",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_02.jpg"
+      }
     ]
   }
 }
