@@ -1,0 +1,82 @@
+// 建筑页目录：从 data/buildings/*.json 和 curated.json、units.json、photos.json 收出每座建筑页的名字、层级、片区、年代、封面。
+//
+// 页头导航的“建筑”下拉、建筑总目录页（buildings.html）、地图名片的“打开建筑页”都用它，
+// 所以新做一座建筑页只要加 JSON，不用再到 13 个 .html 和代码里一处处登记。
+// vite.config.ts 在构建时调用：导航直接写进每个页面的 HTML，目录作为虚拟模块 virtual:catalog 给页面代码用。
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const read = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
+
+export const REGIONS = ['晋北', '晋中', '晋东南', '晋南'];
+
+export function catalog() {
+  const curated = read('data/curated.json').units;
+  const unitsRaw = read('data/units.json');
+  const units = new Map((Array.isArray(unitsRaw) ? unitsRaw : unitsRaw.units).map((u) => [u.id, u]));
+  const photos = read('data/photos.json').units;
+  const list = [];
+  for (const f of readdirSync(join(ROOT, 'data/buildings')).filter((n) => n.endsWith('.json')).sort()) {
+    const b = read('data/buildings/' + f);
+    const u = units.get(b.unitId);
+    const c = curated[b.unitId] ?? {};
+    const bd = c.buildings?.find((x) => x.id === b.buildingId);
+    const ph = photos[b.unitId] ?? [];
+    // 封面的取法和 src/map/photos.ts 的 coverOf 一样
+    const cover = ph.find((q) => q.cover) ?? ph.find((q) => q.w >= q.h) ?? ph[0];
+    list.push({
+      id: b.id,
+      unitId: b.unitId,
+      name: b.name,
+      tier: c.tier ?? c.suggested ?? '',
+      region: u?.region ?? '',
+      place: b.place ?? '',
+      year: bd?.year?.value ?? null,
+      // 页面上写的年代：单体有确切年份写年份，没有就照录名录
+      era: bd?.year?.label ?? (u ? `名录作“${u.record.era}”` : ''),
+      model: !!(b.model || b.models?.length),
+      cover: cover ? cover.file.replace(/\.jpg$/, '-m.jpg') : null,
+      coverAlt: cover?.caption ?? '',
+    });
+  }
+  // 排序：S 级在前，同级按年代早晚，年代没定的排在后面
+  const rank = (t) => ({ S: 0, A: 1 })[t] ?? 2;
+  list.sort((a, b) => rank(a.tier) - rank(b.tier) || (a.year ?? 9999) - (b.year ?? 9999) || a.id.localeCompare(b.id));
+  return list;
+}
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+/**
+ * 页头：站名（点了回首页）、副标题、导航。page 是当前页的文件名（不带 .html）。
+ * 导航四项：地图（首页）、建筑（悬停展开全部建筑页，点了进总目录）、古建入门、屋顶变形器。
+ */
+export function siteHeader(page, list = catalog()) {
+  const cur = (on) => (on ? ' aria-current="page"' : '');
+  const isBuilding = page === 'building' || page === 'buildings' || !['index', 'intro', 'roof'].includes(page);
+  const col = (tier, title) => {
+    const items = list.filter((b) => b.tier === tier);
+    if (!items.length) return '';
+    return `<div class="nav-col"><p class="nav-col-h">${esc(title)}<span>${items.length} 座</span></p><ul>${items
+      .map((b) => `<li><a href="./building.html?id=${esc(b.id)}" data-bid="${esc(b.id)}">${esc(b.name)}<span>${esc(b.region)}</span></a></li>`)
+      .join('')}</ul></div>`;
+  };
+  return `<header class="site-header">
+      <h1><a href="./" title="回首页（地图）">观晋</a></h1>
+      <p>看懂山西古建筑</p>
+      <nav class="site-nav" aria-label="页面">
+        <a href="./"${cur(page === 'index')}>地图</a>
+        <div class="nav-menu">
+          <a href="./buildings.html"${cur(isBuilding)} aria-haspopup="true">建筑<span class="nav-caret" aria-hidden="true"></span></a>
+          <div class="nav-drop">
+            ${col('S', '旗舰 · S 级')}
+            ${col('A', '标准 · A 级')}
+            <a class="nav-all" href="./buildings.html">全部 ${list.length} 座建筑页，按片区看 →</a>
+          </div>
+        </div>
+        <a href="./intro.html"${cur(page === 'intro')}>古建入门</a>
+        <a href="./roof.html"${cur(page === 'roof')}>屋顶变形器</a>
+      </nav>
+    </header>`;
+}

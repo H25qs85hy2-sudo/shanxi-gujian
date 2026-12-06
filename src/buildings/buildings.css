@@ -1,0 +1,187 @@
+/* 建筑总目录（buildings.html） */
+body.bp-page {
+  display: block;
+  height: auto;
+  min-height: 100%;
+}
+
+main.bl {
+  display: block;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 32px 80px;
+}
+
+.bl-head h1 {
+  margin: 0 0 12px;
+  font-size: var(--fs-3xl);
+  letter-spacing: 0.08em;
+}
+
+.bl-lead {
+  max-width: 46em;
+  margin: 0;
+  font-size: var(--fs-read);
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.bl-lead a {
+  color: var(--accent);
+}
+
+.bl-jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.bl-jump a {
+  padding: 5px 14px;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
+}
+
+.bl-jump a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.bl-jump span {
+  margin-left: 6px;
+  color: var(--faint);
+}
+
+.bl-region {
+  margin-top: 48px;
+  scroll-margin-top: 16px;
+}
+
+.bl-region h2 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding-bottom: 10px;
+  font-size: var(--fs-xl);
+  border-bottom: 1px solid var(--line);
+}
+
+.bl-region h2 span {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.bl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bl-card {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-1);
+  transition: box-shadow var(--dur) var(--ease), translate var(--dur) var(--ease);
+}
+
+.bl-card:hover {
+  box-shadow: var(--shadow-2);
+  translate: 0 -2px;
+}
+
+.bl-img {
+  position: relative;
+  display: block;
+  aspect-ratio: 3 / 2;
+  overflow: hidden;
+  background: var(--paper-2);
+}
+
+.bl-img img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.6s var(--ease);
+}
+
+.bl-card:hover .bl-img img {
+  scale: 1.04;
+}
+
+.bl-img.none {
+  display: grid;
+  place-items: center;
+  font-size: var(--fs-sm);
+  color: var(--faint);
+}
+
+.bl-tier {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 2px 8px;
+  font-size: var(--fs-xs);
+  color: var(--on-dark);
+  background: rgb(20 14 8 / 0.55);
+  border-radius: var(--r-sm);
+}
+
+.bl-tier.t-S {
+  background: var(--accent);
+}
+
+.bl-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px 14px;
+}
+
+.bl-name {
+  font-size: var(--fs-md);
+  font-weight: 700;
+}
+
+.bl-meta {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.bl-tag {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  color: var(--qing);
+}
+
+@media (max-width: 700px) {
+  main.bl {
+    padding: 28px 18px 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bl-card:hover,
+  .bl-card:hover .bl-img img {
+    translate: none;
+    scale: none;
+  }
+}

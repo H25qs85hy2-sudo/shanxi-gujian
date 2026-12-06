@@ -33,7 +33,7 @@
 
 ### 信息架构（三层）
 
-1. **地图层**（`map.html`）
+1. **地图层**（首页 `index.html`）
    - 山西地图，标出古建筑点位，最终覆盖全部 531 处国保
    - 时间轴滑块：从唐拖到清，看建筑按年代一座座亮起来
    - 四个片区：晋北、晋中、晋东南、晋南，同时作为推荐路线
@@ -69,8 +69,10 @@
 
 | 页面 | 文件 | 代码 | 内容 |
 |---|---|---|---|
-| 屋顶变形器（首页） | `index.html` | `src/main.ts`、`src/roof/` | 参数化屋顶，形制、变化、时代三步面板 |
-| 地图 | `map.html` | `src/map/` | 531 处国保地图、时间轴、片区、筛选、名片 |
+| 地图（首页） | `index.html` | `src/map/` | 531 处国保地图、时间轴、片区、筛选、名片。2026-12-06 作者定首页改成地图 |
+| 屋顶变形器 | `roof.html` | `src/main.ts`、`src/roof/` | 参数化屋顶，形制、变化、时代三步面板（原来在首页） |
+| 建筑总目录 | `buildings.html` | `src/buildings/` | 全部建筑页，按四个片区排成照片卡片；导航“建筑”点进来 |
+| 旧地图地址 | `map.html` | 无 | 只把旧链接（带 `#单位 id`）转到首页；首页也会把带 `?embed`、`?form=` 等参数的旧屋顶变形器链接转到 `roof.html` |
 | 古建入门 | `intro.html` | `src/intro/` | 三把钥匙 |
 | 建筑页 | `building.html?id=<id>` | `src/building/` | S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao` |
 | 南禅寺大殿模型 | `nanchan.html` | `src/nanchan/` | 按实测尺寸的可拆模型 |
@@ -85,12 +87,12 @@
 
 **网址参数（页面被别的页面嵌入时用）**
 
-- `index.html?embed`：去掉站点页头（嵌在古建入门里）
-- `index.html?form=歇山&era=0.50&dbl=1`：进去就摆好形制、时代和重檐（地图名片里的“到屋顶变形器认形制”按钮用它）
+- `roof.html?embed`：去掉站点页头（嵌在古建入门里）
+- `roof.html?form=歇山&era=0.50&dbl=1`：进去就摆好形制、时代和重檐（地图名片里的“到屋顶变形器认形制”按钮用它）
 - 模型页 `?embed`：嵌在建筑页里，去掉页头和返回链接
 - 模型页 `?mini`：嵌在地图名片里，只能转和缩放，有视角按钮；阴影贴图减半，不动时停止渲染
 - 模型页 `?bare`：嵌在古建入门和建筑页的滚动讲解里，去掉右侧面板，由外面的页面用 `postMessage` 控制；再加 `&nohint` 去掉底部操作提示（建筑页用）
-- `map.html#<单位 id>`：直接打开这个单位的名片
+- `./#<单位 id>`（首页）：直接打开这个单位的名片；旧的 `map.html#<单位 id>` 会转过来
 
 **模型页的 `postMessage` 指令**（同源才接收，在 `src/model/viewer.ts`）：
 
@@ -109,7 +111,7 @@ iframe.contentWindow.postMessage({ cmd: 'hide', layers: ['屋面', '椽'] }, loc
 ## 3. 技术栈、环境和命令
 
 - Vite 8 + TypeScript 7 + three.js 0.187，多页应用（入口列在 `vite.config.ts` 的 `rollupOptions.input`）
-- `base: './'`，所有链接都用相对路径（`./map.html`），这样部署在 GitHub Pages 的子路径下也能正常加载
+- `base: './'`，所有链接都用相对路径（`./intro.html`，首页写 `./`），这样部署在 GitHub Pages 的子路径下也能正常加载
 - Node 24（和部署用的版本一致）
 - **Git LFS**：`*.glb *.gltf *.bin *.blend *.hdr` 用 LFS 管理。克隆前先安装 git-lfs 并运行 `git lfs install`，否则这些文件拉下来只是指针
 
@@ -126,11 +128,11 @@ npm run preview     # 预览构建结果
 - **仓库**：https://github.com/H25qs85hy2-sudo/shanxi-gujian （2026-12-03 从 `saucedadutchess-lang/shanxi-gujian` 搬过来；本地的旧地址留作远程 `old`，不再往那里推）。建筑页、古建入门的勘误入口链到这个仓库的 issue
 - 构建时会提示有的 JS 块大于 500 kB（`hall-*.js`），这是已知的，不影响部署。
 - 数据检查通过时会打印几条“提醒”（坐标落在名录所写地级市之外）。这些只是提醒，不算失败。
-- 页头导航（`src/style.css`）：链接文字不拆行（`nowrap`），一行排不下就整体换行；窗口窄于 1240 像素时链接收紧，窄于 960 像素时收起副标题。再加导航链接时在 1100 像素宽的窗口里看一下
+- **页头导航**只在 `scripts/catalog.mjs` 一处写：各页 HTML 里只有一个空的 `<header class="site-header">`，`vite.config.ts` 的插件在构建和开发服务器里把生成的页头填进去。导航四项：地图（首页）、建筑（鼠标停上去展开全部建筑页，S、A 分两栏；点了进总目录）、古建入门、屋顶变形器。建筑列表从 `data/buildings/*.json` 收（`catalog()`，同时作为虚拟模块 `virtual:catalog` 给总目录页、地图名片用），新做建筑页不用改导航。开发服务器下加了建筑页 JSON 要重开 `npm run dev`。样式在 `src/style.css`；`.site-header > p` 是副标题，别写成 `.site-header p`（会把下拉里的栏目名也藏掉）
 - 照片轮播（`src/map/photos.ts`）只横向滚动小图条，不用 `scrollIntoView`：窗口矮时它会把整页往下拽
 - **视觉规范**在 `src/style.css` 开头：颜色（宣纸底、墨、朱砂、赭石、石青）、字体、字号（`--fs-2xs` 到 `--fs-hero`）、圆角、阴影（三层）、动效缓动，都是 CSS 变量。各页样式只引用变量，不写新的颜色或字号数值；确实要新的，先加进规范再用
 - **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）把每片里网站用不到的字去掉，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
-- **动效**（`src/style.css` 的“动效”一节）：页面之间用浏览器自带的跨页面过渡（`@view-transition`，页头不动，正文淡入上浮；本地 `npm run dev` 下控制台会报一条“ViewTransition opt-in disabled”，是开发服务器用 JS 注入样式造成的，构建后不出现）；按钮按下用独立的 `scale` 属性、箭头链接悬停用 `translate`，不碰各处用来定位的 `transform`；滚到眼前再渐显用 `src/reveal.ts`（建筑页、古建入门）；读入中的占位用 `.skeleton`（建筑页骨架、轮播换图、3D 模型读入）。系统要求减少动效时都不做
+- **动效**（`src/style.css` 的“动效”一节）：页面之间不做过渡（2026-12-06 去掉了跨页面过渡 `@view-transition`：网慢时它把旧页面定格成一张图停一两秒，读者以为卡住了，别再加回来）；建筑页头图先放中图、大图下载好再换，淡入 0.4 秒；按钮按下用独立的 `scale` 属性、箭头链接悬停用 `translate`，不碰各处用来定位的 `transform`；滚到眼前再渐显用 `src/reveal.ts`（建筑页、古建入门、总目录；一打开就在第一屏里的不渐显）；读入中的占位用 `.skeleton`（建筑页骨架、轮播换图、3D 模型读入）。系统要求减少动效时都不做
 - **按需下载**：建筑页只下载当前这一页的 JSON（`import.meta.glob` 不用 eager）；three.js 只在“认形制”的示意小图快滚到时才下载（示意小图的参数计算在 `src/map/thumbspec.ts`，不依赖 three.js；画图在 `thumbs.ts`）
 - 样式：`src/map/map.css` 里地图点位名字的样式只作用于 `.labels .label`（`#labels` 层里的）。别写全局的 `.label` 规则，页面别处也用这个类名（时间轴的“拖到”曾因此被拽到页面左上角）。
 
@@ -139,7 +141,7 @@ npm run preview     # 预览构建结果
 ## 4. 目录结构
 
 ```
-index.html map.html intro.html building.html     页面入口
+index.html（地图）roof.html intro.html building.html buildings.html  页面入口；map.html 只转旧链接
 nanchan.html foguang.html shengmudian.html muta.html bojia.html  模型页
 huayandian.html shanhuadian.html sanqing.html jiwang.html
 vite.config.ts                    多页入口；加页面要在这里登记
@@ -157,7 +159,7 @@ src/
     textures.ts                   门窗图案；photo() 读照片贴图，可降饱和度和对比度
     hall.ts                       组装殿堂；鸱尾、瓦当等小件
   map/
-    main.ts                       筛选、名片、标签、悬浮卡；BUILDING_PAGES、MODEL_PAGES 登记表；MODEL_CAPTION（名片 3D 说明的例外）
+    main.ts                       筛选、名片、标签、悬浮卡；BUILDING_PAGES（由建筑页目录自动生成）、MODEL_PAGES 登记表；MODEL_CAPTION（名片 3D 说明的例外）
     terrain3d.ts                  默认的 three.js 立体地形
     svgview.ts                    平面示意图（可切换）
     view.ts                       两种画法共用的接口
@@ -183,12 +185,15 @@ src/
     main.ts                       建筑页渲染；拆结构的滚动讲解（wireScrolly）；勘误入口链到 GitHub issue
     plan.ts                       到现场必看的方位图（PLANS 登记按模型画的平面：南禅寺、圣母殿、木塔；其余按 JSON 里的 plan / plans 画）
   intro/main.ts                   古建入门
+  buildings/main.ts               建筑总目录（读 virtual:catalog）
+  catalog.d.ts                    虚拟模块 virtual:catalog 的类型
 data/                             所有内容数据（见第 5 节）
   README.md                       数据说明
 docs/sources.md                   出处清单、资料查找记录、核实情况、读图判断、已知简化、照片叠合结果
 scripts/
   check-data.mjs                  构建前的数据检查（规则见第 5 节）
   subset-font.mjs                 字体子集：每片只留网站用到的字，输出 src/fonts/
+  catalog.mjs                     建筑页目录和页头导航（构建时由 vite.config.ts 调用）
   import-guobao.mjs               由文物局名录网页和 Wikidata 查询结果生成 units.json（原始文件不进仓库）
   wikidata-shanxi-guobao.rq       Wikidata 查询语句
   import-boundaries.mjs           由 OSM 边界生成 boundaries.json
@@ -300,7 +305,7 @@ refs/                             本机的版权参考资料，不进仓库
 - `name`、`review`（审核状态，照实写，例如“这一页还没有请古建研究者审核”）必填；`model` 写了就要有对应的参数表。一页讲几座殿、各有模型时，改写 `models: [{ id, title }]`（华严寺：大雄宝殿、薄伽教藏殿），两者只写一个
 - `timeline[]`：每条有 `date`、`text`、`kind`、`src`、`where`
 - `stories[]`：`{ "title": "…", "paras": [事实…] }`。A 级可以不写，页面上就没有“故事”一栏
-- `keys.form.facts[]`、`keys.structure.facts[]`：事实。没有模型（`model` / `models` 都不写）的页，“认形制”里自动多一个“示意 3D”：嵌屋顶变形器 `index.html?embed&form=…&era=…`，形制和年代取 `src/map/thumbs.ts` 的 `thumbFor`（单位里第一座有形制的单体）；`keys.structure.pending` 里写明没有模型的原因。
+- `keys.form.facts[]`、`keys.structure.facts[]`：事实。没有模型（`model` / `models` 都不写）的页，“认形制”里自动多一个“示意 3D”：嵌屋顶变形器 `roof.html?embed&form=…&era=…`，形制和年代取 `src/map/thumbs.ts` 的 `thumbFor`（单位里第一座有形制的单体）；`keys.structure.pending` 里写明没有模型的原因。
 - 有模型的页，`keys.structure`（导语）和 `keys.structure.facts[]` 每条可以带 `scene`，“拆结构”就变成滚动讲解：左边一条条读，右边模型（`?bare&nohint`）固定在屏幕上，读到哪条就照这条的 `scene` 换。`scene` 的字段：`model`（一页几个模型时写 `models` 里的 id，不写是第一个）、`view`（front / corner / eave / inside / top）、`layer` 或 `part`（高亮一层或一类构件，二选一；`part` 是参数表里的构件 key）、`explode`（0–1）、`hide`（藏起的层）。`scene` 只是演示，不算事实，不要出处；没写 `scene` 的条目，模型复原成整座、不高亮，并注明“这一条模型里看不到”。一条 `scene` 都没写的页（南禅寺）仍是原来的“点了才读”的模型框。数据检查会核对模型、视角、层、构件，以及高亮的层没被藏起来。模型在快滚到这一节时自动读入（浏览器开了省流量就等读者点）单位里没有屋顶形制（`thumbFor` 返回空，如应县木塔只写“塔”、平遥城墙没写形制）时，没有示意 3D，也不显示“到屋顶变形器里拖一拖”链接
 - 单体在 `curated.json` 里没写 `year`（年代有争议、还没定，如天台庵）时，页头副标题照录名录年代
 - `keys.grade`：`rule`（事实），`rows[]`（每行 `label`、`a`、`b`、`src`、`kind`），`with`（对比的建筑）
@@ -524,8 +529,8 @@ refs/                             本机的版权参考资料，不进仓库
 1. 先确认这个单位在 `curated.json` 里已经有名片和对应的单体 `buildings[].id`
 2. 新建 `data/buildings/<id>.json`，结构照 `nanchan.json`，字段规则见 5.7
 3. 方位图：有模型的，在 `src/building/plan.ts` 的 `PLANS` 里加平面；没有模型的，在 JSON 里写 `plan`，按实测柱网画；一页讲几座殿的，写 `plans`，看点用 `hall` 指明在哪张图上（见 5.7）
-4. 在 `src/map/main.ts` 的 `BUILDING_PAGES` 里登记单位 id → `./building.html?id=<id>`
-5. S 级才在页头导航 `<nav class="site-nav">` 里加链接（A 级有几十座，导航放不下，从地图名片的“打开建筑页”进）。根目录 13 个 `.html` 各写了一份，要每份都改，用 `grep -rn site-nav *.html` 找全
+4. 地图名片的“打开建筑页”、页头导航的“建筑”下拉、建筑总目录都由 `scripts/catalog.mjs` 从 `data/buildings/*.json` 自动收，不用登记（导航里按层级分 S、A 两栏，同级按年代排）
+5. 本地开发时重开 `npm run dev`，看导航下拉和总目录里有没有这一座
    - A 级页的写法照 `tiantai.json`：名片、时间轴、三把钥匙（认形制里自动有示意 3D）、到现场必看清单，故事可有可无；没找到实测平面就不画方位图，看点不写 `at`
 6. 在 `docs/sources.md` 这座建筑下加一节“建筑页”，写清用了哪些资料、哪里待核
 7. `review` 字段照实写审核状态
@@ -561,7 +566,7 @@ refs/                             本机的版权参考资料，不进仓库
 - [ ] 模型尺寸都在参数表里，有依据和出处；模型有精度标注
 - [ ] 默认显示现状
 - [ ] 没有把受版权保护的资料放进仓库；照片授权合规、署名完整
-- [ ] 新页面登记了：`vite.config.ts`、导航、`BUILDING_PAGES` / `MODEL_PAGES`、`PLANS`
+- [ ] 新页面登记了：`vite.config.ts`、`MODEL_PAGES`、`PLANS`（导航和建筑页登记是自动的）
 - [ ] 在本地 `npm run dev` 里打开改过的页面看过：能加载，控制台没有报错，交互能用；嵌入模式（`?embed`、`?mini`、`?bare`）没被改坏
 - [ ] `docs/sources.md` 记下了资料、读图判断、简化和没做的部分
 - [ ] 这份文件的进度（第 10 节）和下一步（第 11 节）更新了

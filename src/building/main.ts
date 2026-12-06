@@ -71,23 +71,18 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const root = document.querySelector<HTMLElement>('#page')!;
 
 const id = new URLSearchParams(location.search).get('id') ?? '';
+// 导航“建筑”下拉里标出这一页
+document.querySelector(`.nav-col a[data-bid="${CSS.escape(id)}"]`)?.setAttribute('aria-current', 'page');
 const load = loaders[`../../data/buildings/${id}.json`];
 if (load) load().then(render);
-else
-  // 网址里的 id 不对：把已经写好的列出来（这时才下载全部页面的数据）
-  Promise.all(Object.values(loaders).map((f) => f())).then((pages) => {
-    root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的：${pages
-      .map((p) => `<a href="?id=${esc(p.id)}">${esc(p.name)}</a>`)
-      .join('、')}</p></section>`;
-  });
+// 网址里的 id 不对：指到建筑总目录
+else root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的建筑页都在<a href="./buildings.html">建筑总目录</a>里。</p></section>`;
 
 function render(p: Page) {
   const unit = units.find((u) => u.id === p.unitId)!;
   const card = unit.curated!.card!;
   const building = unit.curated!.buildings!.find((b) => b.id === p.buildingId)!;
   document.title = `${p.name}｜观晋`;
-  for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-nav a'))
-    if (a.search === `?id=${p.id}`) a.setAttribute('aria-current', 'page');
 
   // ---------- 出处：正文里写短名，页尾列全 ----------
   const used: string[] = [];
@@ -121,7 +116,7 @@ function render(p: Page) {
   // 头图：整幅封面照片，标题压在照片上；没有照片的单位用墨色底
   const cover = coverOf(unit.id);
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
-    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" /></div>` : ''}
+    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" /></div>` : ''}
     <div class="bp-banner-in">
       <p class="bp-kicker">${esc(p.place)} · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</p>
       <h1>${esc(p.name)}</h1>
@@ -288,7 +283,7 @@ function render(p: Page) {
             ? `<ol class="bp-near">${near
                 .map(
                   ({ u, km }) =>
-                    `<li><a href="./map.html#${esc(u.id)}">${esc(u.name)}</a>${u.curated?.tier || u.curated?.suggested ? `<span class="bp-tier sm">${esc((u.curated.tier ?? u.curated.suggested) + (u.curated.tier ? '' : '（建议）'))}</span>` : ''}<span class="bp-near-meta">${esc(u.record.era)} · ${esc(u.record.county)} · ${km.toFixed(0)} 公里</span></li>`,
+                    `<li><a href="./#${esc(u.id)}">${esc(u.name)}</a>${u.curated?.tier || u.curated?.suggested ? `<span class="bp-tier sm">${esc((u.curated.tier ?? u.curated.suggested) + (u.curated.tier ? '' : '（建议）'))}</span>` : ''}<span class="bp-near-meta">${esc(u.record.era)} · ${esc(u.record.county)} · ${km.toFixed(0)} 公里</span></li>`,
                 )
                 .join('')}</ol>
               <p class="bp-note">直线距离，按 Wikidata 坐标算，不是路程。点名字到地图上看名片。</p>`
@@ -348,6 +343,16 @@ function nearby(u: Unit, n: number, maxKm: number) {
 }
 
 function wire(unit: Unit, thumbState: MorphState | undefined) {
+  // 头图先放中图（几十 KB，很快出来），大图下载好再悄悄换上
+  const bannerImg = root.querySelector<HTMLImageElement>('.bp-banner-img[data-big]');
+  if (bannerImg) {
+    const big = new Image();
+    big.onload = () => {
+      if (bannerImg.isConnected) bannerImg.src = big.src;
+    };
+    big.src = bannerImg.dataset.big!;
+  }
+
   // 头图：滚动时照片比文字走得慢一点（视差）；系统要求减少动效时不动
   const media = root.querySelector<HTMLElement>('.bp-banner-media');
   if (media && !matchMedia('(prefers-reduced-motion: reduce)').matches) {

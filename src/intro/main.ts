@@ -1,5 +1,5 @@
 // 古建入门：三把钥匙（认形制、读等级、拆结构），文字在 data/intro.json，每条带类型和出处。
-// 交互都复用现成的：屋顶变形器嵌 index.html?embed，两座模型嵌 nanchan.html / foguang.html 的 ?bare 模式，
+// 交互都复用现成的：屋顶变形器嵌 roof.html?embed，两座模型嵌 nanchan.html / foguang.html 的 ?bare 模式，
 // 用 postMessage 控制拆开和高亮（指令见 src/model/viewer.ts）。
 import '../style.css';
 import '../map/map.css';
@@ -91,7 +91,7 @@ const shapes = F.shapes
       <img data-shape="${esc(s.form)}" alt="${esc(s.form)}顶示意" />
       <h4>${esc(s.form)}</h4>
       <p>${esc(s.text)}</p>
-      <p class="in-ex">${ex.length ? `山西：${ex.map((u) => `<a href="./map.html#${esc(u.id)}">${esc(u.label)}</a>`).join('、')}` : '<span class="todo">还没有整理山西的实例</span>'}</p>
+      <p class="in-ex">${ex.length ? `山西：${ex.map((u) => `<a href="./#${esc(u.id)}">${esc(u.label)}</a>`).join('、')}` : '<span class="todo">还没有整理山西的实例</span>'}</p>
     </li>`;
   })
   .join('');
@@ -104,7 +104,7 @@ const formSec = add(
   <p class="in-small"><span class="tag">示意</span>小图用屋顶变形器的示意殿堂画，不是哪一座建筑。${esc(F.shapesSrc.text)}${meta(F.shapesSrc)}</p>
   <h3>动手拖一拖</h3>
   <p>前四种其实是连续变过去的：拖“基本形”滑块，看山面从多高开始变成三角形。再拖“时代”滑块看屋面和斗拱怎么变。</p>
-  <div class="in-frame in-roof"><iframe src="./index.html?embed" title="屋顶变形器" loading="lazy"></iframe></div>
+  <div class="in-frame in-roof"><iframe src="./roof.html?embed" title="屋顶变形器" loading="lazy"></iframe></div>
   <h3>屋面陡不陡，斗拱大不大</h3>
   <p class="bp-lead">${esc(F.era.lead)}</p>
   ${F.era.facts.map(fact).join('')}

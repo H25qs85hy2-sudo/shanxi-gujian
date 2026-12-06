@@ -2,130 +2,14 @@
 <html lang="zh-CN">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>山西国保地图｜观晋</title>
-    <meta name="description" content="山西全国重点文物保护单位的地图：按年代、片区、类别筛选，点开看名录信息和出处。" />
+    <!-- 地图 2026-12-06 搬到首页（index.html）。这一页只为旧链接留着：带上 #单位 id 转过去 -->
+    <script>
+      location.replace('./' + location.hash);
+    </script>
+    <meta http-equiv="refresh" content="0; url=./" />
   </head>
   <body>
-    <header class="site-header">
-      <h1>观晋</h1>
-      <p>看懂山西古建筑</p>
-      <nav class="site-nav" aria-label="页面">
-        <a href="./map.html" aria-current="page">地图</a>
-        <a href="./intro.html">古建入门</a>
-        <a href="./index.html">屋顶变形器</a>
-        <a href="./building.html?id=foguang">佛光寺东大殿</a>
-        <a href="./building.html?id=nanchan">南禅寺大殿</a>
-        <a href="./building.html?id=shengmudian">晋祠圣母殿</a>
-        <a href="./building.html?id=muta">应县木塔</a>
-        <a href="./building.html?id=huayansi">华严寺</a>
-        <a href="./building.html?id=shanhuasi">善化寺</a>
-        <a href="./building.html?id=yonglegong">永乐宫</a>
-        <a href="./building.html?id=jiwangmiao">稷王庙</a>
-      </nav>
-    </header>
-    <main class="map-main" id="map-main">
-      <div class="map-wrap" id="map-wrap">
-        <svg id="map" role="img" aria-label="山西全国重点文物保护单位分布示意图"></svg>
-        <div class="labels" id="labels" aria-hidden="true"></div>
-        <div class="hover-card" id="hover" hidden></div>
-        <div class="map-tools">
-          <div class="seg" role="group" aria-label="地图画法">
-            <button type="button" data-mode="3d" aria-pressed="true">立体</button>
-            <button type="button" data-mode="2d" aria-pressed="false">平面</button>
-          </div>
-          <div class="map-zoom" role="group" aria-label="缩放">
-            <button type="button" data-zoom="in" aria-label="放大">＋</button>
-            <button type="button" data-zoom="out" aria-label="缩小">－</button>
-            <button type="button" data-zoom="reset" aria-label="回到全省">全省</button>
-          </div>
-          <div class="map-zoom only-3d" role="group" aria-label="视角">
-            <button type="button" data-rotate="-30" aria-label="向左转 30 度" title="向左转">⟲</button>
-            <button type="button" data-rotate="30" aria-label="向右转 30 度" title="向右转">⟳</button>
-            <button type="button" id="tilt" aria-pressed="false" title="在斜看和俯视之间切换">俯视</button>
-          </div>
-        </div>
-        <p class="map-hint" id="map-hint">拖动平移 · 滚轮或捏合缩放 · Shift＋拖动或双指左右滑动转视角</p>
-        <details class="legend" id="legend" open>
-          <summary>图例</summary>
-          <p class="lg-title">颜色：片区（S 级统一朱红）</p>
-          <ul class="lg-regions" id="lg-regions"></ul>
-          <p class="lg-title">大小：层级（据候选清单）</p>
-          <ul class="lg-sizes">
-            <li><i class="pt big"></i>S 级旗舰 8 座（朱红金边）</li>
-            <li><i class="pt mid"></i>A 级 15 处（片区色白边）</li>
-            <li><i class="pt small"></i>其余国保</li>
-            <li><i class="pt unlit"></i>时间轴上还没到它的年代</li>
-          </ul>
-          <p class="lg-note" id="lg-note"></p>
-        </details>
-        <p class="map-credit" id="map-credit">
-          示意图，非标准地图。边界、河流据 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a>（ODbL）简化；<span class="credit-3d">地形据 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>（SRTM 等，<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">署名</a>），高度放大 <span id="exag"></span> 倍；</span>点位坐标来自 Wikidata（CC0），未逐一核实。
-        </p>
-      </div>
-
-      <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-controls="panel" tabindex="0" aria-label="地图和详情栏的分隔线，拖动或按左右键调整宽度，双击恢复" title="拖动调整宽度 · 双击恢复"></div>
-
-      <aside class="panel map-panel" id="panel">
-        <section id="card" class="card" hidden aria-live="polite"></section>
-
-        <div id="filters">
-          <h2>山西国保地图</h2>
-          <p class="lead"><span id="count"></span></p>
-
-          <section>
-            <h3>时间轴</h3>
-            <div class="row">
-              <span class="label">拖到</span>
-              <output id="year-name" for="year"></output>
-            </div>
-            <input id="year" type="range" min="600" max="1912" step="1" value="1912" aria-label="时间轴：从唐拖到清" />
-            <div class="era-ticks" id="era-ticks"></div>
-            <div class="play-row">
-              <button type="button" id="play" class="chip">▶ 从唐开始播放</button>
-            </div>
-            <p class="how">亮着的点是这个年份已经有遗存的单位，按名录“年代”里最早的时代算，取那个朝代的开始年；整理过单体年代的（如佛光寺东大殿 857 年）用确切年份。唐以前的一直亮着，民国以后的拖到最右端才亮。</p>
-          </section>
-
-          <section>
-            <h3>片区</h3>
-            <div class="chips" id="f-region"></div>
-            <p class="how" id="region-note">四个片区按地级市划分，也是推荐路线的分组。路线本身还在整理。</p>
-          </section>
-
-          <section>
-            <h3>层级 <span class="sub">据候选清单</span></h3>
-            <div class="chips" id="f-rank"></div>
-          </section>
-
-          <section>
-            <h3>朝代 <span class="sub">按最早的遗存</span></h3>
-            <div class="chips" id="f-era"></div>
-          </section>
-
-          <section>
-            <h3>类别</h3>
-            <div class="chips" id="f-cat"></div>
-          </section>
-
-          <section>
-            <h3>形制和看点 <span class="sub">只有已整理的单位有</span></h3>
-            <div class="chips" id="f-form"></div>
-            <div class="chips" id="f-hl"></div>
-          </section>
-
-          <section id="list-section" hidden>
-            <h3 id="list-title"></h3>
-            <ol id="list" class="unit-list"></ol>
-          </section>
-
-          <footer class="sources">
-            <p>名录：山西省文物局《山西省全国重点文物保护单位名录》（2017）。531 处，另有 6 项与已有单位合并，一并列出。年代、类别照录原文。</p>
-            <p id="unlocated"></p>
-          </footer>
-        </div>
-      </aside>
-    </main>
-    <script type="module" src="/src/map/main.ts"></script>
+    <p>地图已经搬到<a href="./">首页</a>。</p>
   </body>
 </html>

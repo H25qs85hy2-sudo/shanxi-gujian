@@ -1,15 +1,37 @@
-import { defineConfig } from 'vite';
+import { defineConfig, type Plugin } from 'vite';
+import { catalog, siteHeader } from './scripts/catalog.mjs';
+
+// 页头导航和建筑页目录：只在 scripts/catalog.mjs 一处维护。
+// 每个页面 HTML 里的 <header class="site-header">…</header> 在构建（和开发服务器）时换成生成的页头；
+// 页面代码要用目录时 import 'virtual:catalog'。开发服务器下加了建筑页 JSON，要重开 npm run dev 导航才更新。
+function site(): Plugin {
+  const ID = 'virtual:catalog';
+  return {
+    name: 'guanjin-site',
+    resolveId: (id) => (id === ID ? '\0' + ID : undefined),
+    load(id) {
+      if (id !== '\0' + ID) return;
+      return `export default ${JSON.stringify(catalog())};`;
+    },
+    transformIndexHtml(html, ctx) {
+      const page = ctx.filename.split(/[\\/]/).pop()!.replace(/\.html$/, '');
+      return html.replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page));
+    },
+  };
+}
 
 // base 用相对路径，这样部署在 GitHub Pages 的子路径下也能正常加载
 export default defineConfig({
   base: './',
+  plugins: [site()],
   build: {
     // 字体子集的分片很小，默认会被塞进 CSS 里，那样每页都要一次下完；字体文件一律单独放，用到哪片才下载
     assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
     rollupOptions: {
-      // 多页：屋顶变形器、地图、建筑页（?id= 选哪座）、南禅寺、佛光寺模型
+      // 多页：首页是地图（index.html），屋顶变形器 roof.html，map.html 只把旧链接转到首页；建筑页 ?id= 选哪座；各座模型页
       input: {
         index: 'index.html',
+        roof: 'roof.html',
         map: 'map.html',
         nanchan: 'nanchan.html',
         foguang: 'foguang.html',
@@ -21,6 +43,7 @@ export default defineConfig({
         sanqing: 'sanqing.html',
         jiwang: 'jiwang.html',
         building: 'building.html',
+        buildings: 'buildings.html',
         intro: 'intro.html',
       },
     },

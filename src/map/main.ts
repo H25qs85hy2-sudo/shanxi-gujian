@@ -1,3 +1,4 @@
+import catalog from 'virtual:catalog';
 import '../style.css';
 import './map.css';
 import { ERA_GROUPS, parseEra, type EraGroup } from './era';
@@ -316,32 +317,8 @@ const merge = (facts: (Fact | undefined)[]): Fact | undefined => {
 };
 
 // 写了建筑页的单位、按测绘尺寸建了模型的单位（值是 data/models/ 下的模型名，页面是同名 html）
-const BUILDING_PAGES: Record<string, string> = {
-  '1-0079-3-032': './building.html?id=nanchan',
-  '1-0080-3-033': './building.html?id=foguang',
-  '1-0085-3-038': './building.html?id=shengmudian',
-  '1-0071-3-024': './building.html?id=muta',
-  '1-0091-3-044': './building.html?id=huayansi',
-  '1-0088-3-041': './building.html?id=shanhuasi',
-  '1-0093-3-046': './building.html?id=yonglegong',
-  '5-0224-3-030': './building.html?id=jiwangmiao',
-  // A 级：没有按测绘尺寸的模型，建筑页里的 3D 是屋顶变形器的示意
-  '3-0107-3-055': './building.html?id=tiantai',
-  '3-0111-3-059': './building.html?id=zhenguo',
-  '3-0112-3-060': './building.html?id=dayun',
-  '5-0248-3-054': './building.html?id=guangren',
-  '5-0269-3-075': './building.html?id=kaihua',
-  '4-0092-3-014': './building.html?id=longmen',
-  '3-0117-3-065': './building.html?id=chongfu',
-  '1-0096-3-049': './building.html?id=guangsheng',
-  '3-0120-3-068': './building.html?id=shuanglin',
-  '2-0030-3-015': './building.html?id=xuankong',
-  '3-0113-3-061': './building.html?id=yuhuang',
-  '4-0134-3-056': './building.html?id=qianfoan',
-  '6-0000-3-037': './building.html?id=wutaishan',
-  '3-0130-3-078': './building.html?id=guandimiao',
-  '3-0060-3-008': './building.html?id=pingyao',
-};
+// 有建筑页的单位 → 建筑页地址。目录由 scripts/catalog.mjs 从 data/buildings/*.json 收出来，新做的建筑页自动登记
+const BUILDING_PAGES: Record<string, string> = Object.fromEntries(catalog.map((b) => [b.unitId, `./building.html?id=${b.id}`]));
 const MODEL_PAGES: Record<string, string> = { '1-0079-3-032': 'nanchan', '1-0080-3-033': 'foguang', '1-0085-3-038': 'shengmudian', '1-0071-3-024': 'muta', '1-0091-3-044': 'bojia', '1-0088-3-041': 'shanhuadian', '1-0093-3-046': 'sanqing', '5-0224-3-030': 'jiwang' };
 /** 名片里 3D 的说明：精度不是“依据图纸复原”的，或者模型只是单位里的一座殿，在这里写 */
 const MODEL_CAPTION: Record<string, [string, string]> = {

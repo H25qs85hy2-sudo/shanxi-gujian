@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>屋顶变形器｜观晋</title>
+    <meta name="description" content="屋顶变形器：拖动滑块看庑殿、歇山、悬山、硬山、攒尖怎么一步步变过来，唐宋和明清的屋顶有什么不同。" />
+  </head>
+  <body>
+    <header class="site-header"><!-- 页头和导航由 scripts/catalog.mjs 生成，构建时填进来 --></header>
+    <main>
+      <div class="stage-wrap">
+        <canvas id="stage" aria-label="屋顶变形器的三维示意"></canvas>
+        <p class="hint">按住鼠标拖动可以旋转，滚轮缩放</p>
+      </div>
+
+      <aside class="panel">
+        <h2>屋顶变形器 <span class="badge">示意</span></h2>
+
+        <div class="result" aria-live="polite">
+          <p class="result-label">现在的屋顶</p>
+          <p id="form-name" class="result-name"></p>
+          <p id="form-parts" class="result-parts"></p>
+          <p id="form-desc" class="desc"></p>
+        </div>
+
+        <section>
+          <h3><span class="step">1</span>先定基本形</h3>
+          <div class="forms" role="group" aria-label="基本形">
+            <button type="button" data-form="0">庑殿</button>
+            <button type="button" data-form="1">歇山</button>
+            <button type="button" data-form="2">悬山</button>
+            <button type="button" data-form="3">硬山</button>
+            <button type="button" data-form="zj">攒尖</button>
+          </div>
+          <div class="form-track">
+            <input id="form" type="range" min="0" max="3" step="any" value="0" aria-label="在庑殿、歇山、悬山、硬山之间连续变化" />
+          </div>
+          <div class="ridge-track" hidden>
+            <div class="row">
+              <span class="label">正脊长度</span>
+            </div>
+            <input id="ridge" type="range" min="0" max="1" step="any" value="0" aria-label="正脊长度：从庑殿缩到攒尖" />
+            <div class="ridge-ends"><span>庑殿</span><span>攒尖</span></div>
+            <p class="how">攒尖可以看成正脊缩没了的庑殿：平面收成正方形，正脊越来越短，最后四面坡汇成一个尖，顶上换成宝顶。拖回最左端就回到庑殿。</p>
+          </div>
+          <p class="how">点一个基本形会清掉已加的变化，从头再来。</p>
+          <p class="how">前四种其实是连续的：拖动滑块，两端的山面从多高开始变成直立的三角形。从屋脊开始是庑殿，从檐口开始是悬山，中间是歇山；再把两端的出挑收回，就是硬山。攒尖从庑殿另走一条路，点它会出现第二根滑块。</p>
+        </section>
+
+        <section>
+          <h3><span class="step">2</span>再加变化（可选，可以叠加）</h3>
+          <button type="button" class="switch" role="switch" aria-checked="false" data-branch="dbl">
+            <span class="sw-text">
+              <span class="sw-name">重檐</span>
+              <span class="sw-desc" data-off="悬山、硬山不用重檐">殿身外加一圈廊，多一层屋檐</span>
+            </span>
+            <span class="sw-knob"></span>
+          </button>
+          <button type="button" class="switch" role="switch" aria-checked="false" data-branch="jp">
+            <span class="sw-text">
+              <span class="sw-name">卷棚</span>
+              <span class="sw-desc" data-off="庑殿、攒尖不用卷棚，先把基本形换成歇山、悬山或硬山">去掉正脊，前后两坡在顶部圆滑相接</span>
+            </span>
+            <span class="sw-knob"></span>
+          </button>
+        </section>
+
+        <section>
+          <h3><span class="step">3</span>换个时代看</h3>
+          <div class="row">
+            <span class="label">时代</span>
+            <output id="era-name" for="era"></output>
+          </div>
+          <input id="era" type="range" min="0" max="100" step="any" value="0" aria-label="时代" />
+          <div class="ticks">
+            <button type="button" data-for="era" data-value="0">唐</button>
+            <button type="button" data-for="era" data-value="40">宋辽金</button>
+            <button type="button" data-for="era" data-value="70">元</button>
+            <button type="button" data-for="era" data-value="100">明清</button>
+          </div>
+          <p id="era-basis" class="basis"></p>
+          <dl class="readout">
+            <dt>屋面</dt><dd id="era-slope"></dd>
+            <dt>出檐</dt><dd id="era-eave"></dd>
+            <dt>斗拱</dt><dd id="era-bracket"></dd>
+          </dl>
+          <details class="refs">
+            <summary>这些尺寸的依据</summary>
+            <table id="ref-table"></table>
+            <p class="legend"><span class="src-solid">实线</span>是实测或典籍里的数字；<span class="src-derived">虚线</span>是由它们换算的；<span class="src-assumed">灰色</span>没有出处，是暂时假定的。鼠标停在数字上看说明。</p>
+          </details>
+        </section>
+
+        <footer class="sources">
+          <p>这是示意模型，不是某一座建筑的复原。唐、宋、清三个位置的比例取自实测和营造典籍，中间是插值；元没有自己的参照。</p>
+          <p>依据：梁思成《记五台山佛光寺建筑》（1944）；清华大学《佛光寺东大殿建筑勘察研究报告》（2011，转引）；李诫《营造法式》（1103）；清工部《工程做法》。斗拱只表现层层出挑的轮廓。</p>
+        </footer>
+      </aside>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
