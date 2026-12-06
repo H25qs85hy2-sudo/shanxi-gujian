@@ -176,6 +176,13 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   }
   const k = b.keys ?? {};
   (k.form?.facts ?? []).forEach((x, i) => item(`${w} 认形制 ${i + 1}`, x));
+  // 认形制的实拍对照：照片是这个单位的，标注点在照片范围里（标注是读图判断，不算事实，不要出处）
+  if (k.form?.photo) {
+    const ph = k.form.photo;
+    if (!(photos[b.unitId] ?? []).some((p) => p.file === ph.file)) err(`${w} 认形制 照片`, `${ph.file} 不在 photos.json 这个单位下`);
+    for (const m of ph.marks ?? [])
+      if (!m.label || !(m.x >= 0 && m.x <= 1 && m.y >= 0 && m.y <= 1)) err(`${w} 认形制 标注`, `标注要有 label，x、y 是 0–1 的比例：${JSON.stringify(m)}`);
+  }
   (k.structure?.facts ?? []).forEach((x, i) => item(`${w} 拆结构 ${i + 1}`, x));
   // 拆结构的滚动讲解：scene 里的模型、视角、层、构件都要对得上
   const pageModels = b.models?.map((m) => m.id) ?? (b.model ? [b.model] : []);

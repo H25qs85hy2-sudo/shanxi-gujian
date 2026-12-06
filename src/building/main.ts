@@ -36,7 +36,8 @@ interface Page {
   /** A 级可以不写 */
   stories?: { title: string; paras: Item[] }[];
   keys: {
-    form?: { text: string; facts: Item[] };
+    /** photo：和示意对照的实拍照片，marks 是本项目读图加的标注（x、y 是照片宽高的比例） */
+    form?: { text: string; facts: Item[]; photo?: { file: string; marks: { x: number; y: number; label: string }[] } };
     grade?: {
       text: string;
       rule: Item;
@@ -182,13 +183,34 @@ function render(p: Page) {
     thumb && !models.length
       ? `<h4>示意 3D</h4><div class="bp-model" data-src="${esc(morphHref(thumb.state, true))}" data-title="${esc(p.name)}示意"><button type="button" class="bp-model-open">在这里打开示意 3D<small>屋顶变形器按${esc(thumb.caption)}摆的通用殿堂，不是这座殿的复原</small></button></div>`
       : '';
+  // 认形制的实拍对照：照片上按读图结果标出正脊、山花、翼角这些部位
+  const fp = k.form?.photo;
+  const fph = fp ? photosOf(unit.id).find((x) => x.file === fp.file) : undefined;
+  const realFig =
+    fp && fph
+      ? `<figure class="bp-real">
+          <button type="button" class="bp-real-img" data-open-photo="${esc(fph.file)}" title="看大图" style="--ar:${fph.w} / ${fph.h}">
+            <img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + fph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(fph.caption)}" />
+            ${fp.marks
+              .map((m) => `<span class="bp-mark${m.x > 0.62 ? ' left' : ''}" style="left:${(m.x * 100).toFixed(1)}%;top:${(m.y * 100).toFixed(1)}%"><i></i><b>${esc(m.label)}</b></span>`)
+              .join('')}
+          </button>
+          <figcaption><span class="tag real">实拍</span>${esc(fph.caption)}${fph.date ? `（${esc(fph.date)}）` : ''}。标注是本项目读图加的。<button type="button" class="bp-marks-toggle" aria-pressed="false">隐藏标注</button></figcaption>
+        </figure>`
+      : '';
+  const thumbFig = thumb ? `<figure class="bp-thumb"><img data-thumb alt="${esc(thumb.caption)}" /><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : '';
+  const formText = k.form
+    ? `<div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}
+        ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p>` : ''}</div>`
+    : '';
+  // 示意和实拍都有：两张并排在上，左边通用殿堂、右边这座殿，文字在下；只有一样：图在左、文字在右
   const formKey = k.form
     ? `<div class="bp-key" id="key-form"><h3><span>一</span>认形制</h3>
-      <div class="bp-form">
-        ${thumb ? `<figure><img data-thumb alt="${esc(thumb.caption)}" /><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : ''}
-        <div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}
-        ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p>` : ''}</div>
-      </div>${sketch3d}</div>`
+      ${
+        thumbFig && realFig
+          ? `<div class="bp-compare">${thumbFig}${realFig}</div><div class="bp-form-text">${formText}</div>`
+          : `<div class="bp-form">${thumbFig || realFig}${formText}</div>`
+      }${sketch3d}</div>`
     : '';
   const g = k.grade;
   const gradeKey = g
@@ -366,6 +388,16 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
       if (!ticking) (ticking = true), requestAnimationFrame(move);
     }, { passive: true });
   }
+
+  // 认形制的实拍：点了全屏看；标注可以藏起来看原样
+  for (const b of root.querySelectorAll<HTMLButtonElement>('[data-open-photo]')) b.addEventListener('click', () => openPhoto(unit.id, b.dataset.openPhoto!));
+  for (const t of root.querySelectorAll<HTMLButtonElement>('.bp-marks-toggle'))
+    t.addEventListener('click', () => {
+      const off = t.getAttribute('aria-pressed') !== 'true';
+      t.setAttribute('aria-pressed', String(off));
+      t.textContent = off ? '显示标注' : '隐藏标注';
+      t.closest('.bp-real')!.classList.toggle('no-marks', off);
+    });
 
   // 认形制的示意小图
   const img = root.querySelector<HTMLImageElement>('img[data-thumb]');

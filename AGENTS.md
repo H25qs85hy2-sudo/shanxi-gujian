@@ -308,6 +308,7 @@ refs/                             本机的版权参考资料，不进仓库
 - `stories[]`：`{ "title": "…", "paras": [事实…] }`。A 级可以不写，页面上就没有“故事”一栏
 - `keys.form.facts[]`、`keys.structure.facts[]`：事实。没有模型（`model` / `models` 都不写）的页，“认形制”里自动多一个“示意 3D”：嵌屋顶变形器 `roof.html?embed&form=…&era=…`，形制和年代取 `src/map/thumbs.ts` 的 `thumbFor`（单位里第一座有形制的单体）；`keys.structure.pending` 里写明没有模型的原因。
 - 有模型的页，`keys.structure`（导语）和 `keys.structure.facts[]` 每条可以带 `scene`，“拆结构”就变成滚动讲解：左边一条条读，右边模型（`?bare&nohint`）固定在屏幕上，读到哪条就照这条的 `scene` 换。`scene` 的字段：`model`（一页几个模型时写 `models` 里的 id，不写是第一个）、`view`（front / corner / eave / inside / top）、`layer` 或 `part`（高亮一层或一类构件，二选一；`part` 是参数表里的构件 key）、`explode`（0–1）、`hide`（藏起的层）。`scene` 只是演示，不算事实，不要出处；没写 `scene` 的条目，模型复原成整座、不高亮，并注明“这一条模型里看不到”。一条 `scene` 都没写的页（南禅寺）仍是原来的“点了才读”的模型框。数据检查会核对模型、视角、层、构件，以及高亮的层没被藏起来。模型在快滚到这一节时自动读入（浏览器开了省流量就等读者点）单位里没有屋顶形制（`thumbFor` 返回空，如应县木塔只写“塔”、平遥城墙没写形制）时，没有示意 3D，也不显示“到屋顶变形器里拖一拖”链接
+- `keys.form.photo`（可选）：认形制里和示意对照的实拍照片 `{ file, marks: [{ x, y, label }] }`。照片要是这个单位 `photos.json` 里的、拍到这一页讲的那座殿的屋顶；`marks` 是本项目读图标的部位（正脊、垂脊、戗脊、山花、鸱尾、翼角、上檐、下檐等），x、y 是照片宽、高的比例（0–1，从左上角量），标注不算事实，不要出处，但读图依据记进 `docs/sources.md`。有示意小图时两张并排（左示意、右实拍），没有时（木塔、平遥城墙）实拍放在文字左边。标的时候先把原图局部放大看清再定点
 - 单体在 `curated.json` 里没写 `year`（年代有争议、还没定，如天台庵）时，页头副标题照录名录年代
 - `keys.grade`：`rule`（事实），`rows[]`（每行 `label`、`a`、`b`、`src`、`kind`），`with`（对比的建筑）
 - `onsite.items[]`：现场看点，`n`（编号不重复）、`title`、`text`、`kind`、`src`、`where`、`photo`（必须在 `photos.json` 里）、`at: [x, z]`
