@@ -408,18 +408,114 @@ body.bp-page {
 }
 
 .bp-stories article {
-  padding: 18px 20px;
+  overflow: hidden;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r);
 }
 
-.bp-stories article p {
+.bp-story-text {
+  padding: 18px 20px 20px;
+}
+
+.bp-stories article .bp-story-text p {
   margin: 0 0 10px;
 }
 
-.bp-stories article p:last-child {
+.bp-stories article .bp-story-text p:last-child {
   margin-bottom: 0;
+}
+
+/* 故事的序号：朱砂小字，没有照片的卡片顶上再加一道朱砂线，免得一片灰 */
+.bp-stories .bp-story-n {
+  margin: 0 0 4px !important;
+  font-size: var(--fs-xs);
+  letter-spacing: 0.2em;
+  color: var(--accent);
+}
+
+.bp-stories article.no-photo {
+  border-top: 3px solid var(--accent);
+}
+
+.bp-stories article h3 {
+  margin-top: 0;
+}
+
+.bp-story-img {
+  margin: 0;
+}
+
+.bp-story-img button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--paper-2);
+  border: 0;
+  cursor: zoom-in;
+}
+
+.bp-story-img img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 2;
+  object-fit: cover;
+  transition: scale 0.5s var(--ease);
+}
+
+.bp-story-img button:hover img {
+  scale: 1.03;
+}
+
+.bp-story-img figcaption {
+  padding: 6px 20px 0;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* 第一个故事有照片：占满一行，图在左、文在右 */
+.bp-stories article.wide {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+}
+
+.bp-stories article.wide .bp-story-img {
+  display: flex;
+  flex-direction: column;
+}
+
+.bp-stories article.wide .bp-story-img button {
+  flex: 1;
+}
+
+.bp-stories article.wide .bp-story-img img {
+  height: 100%;
+  min-height: 260px;
+  aspect-ratio: auto;
+}
+
+.bp-stories article.wide .bp-story-img figcaption {
+  padding-bottom: 10px;
+}
+
+.bp-stories article.wide .bp-story-text {
+  align-self: center;
+  padding: 24px 28px;
+}
+
+@media (max-width: 760px) {
+  .bp-stories,
+  .bp-stories article.wide {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-story-img button:hover img {
+    scale: none;
+  }
 }
 
 /* 三把钥匙 */

@@ -34,7 +34,8 @@ interface Page {
   review: string;
   timeline: (Item & { date: string })[];
   /** A 级可以不写 */
-  stories?: { title: string; paras: Item[] }[];
+  /** photo：配一张拍到故事主角的实拍照片（photos.json 里这个单位的） */
+  stories?: { title: string; photo?: string; paras: Item[] }[];
   keys: {
     /** photo：和示意对照的实拍照片，marks 是本项目读图加的标注（x、y 是照片宽高的比例） */
     form?: { text: string; facts: Item[]; photo?: { file: string; marks: { x: number; y: number; label: string }[] } };
@@ -170,7 +171,14 @@ function render(p: Page) {
       '故事与典故',
       `<p class="bp-legend">每段末尾标明是<span class="kind" data-kind="史料记载">史料记载</span>、<span class="kind" data-kind="民间传说">民间传说</span>还是<span class="kind" data-kind="学界推断">学界推断</span>（研究者的推测或假说）。</p>
       <div class="bp-stories">${p.stories
-        .map((s) => `<article><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}</article>`)
+        .map((s, i) => {
+          const ph = s.photo ? photosOf(unit.id).find((x) => x.file === s.photo) : undefined;
+          const fig = ph
+            ? `<figure class="bp-story-img"><button type="button" data-open-photo="${esc(ph.file)}" title="看大图"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + ph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(ph.caption)}" /></button><figcaption><span class="tag real">实拍</span>${esc(ph.caption)}</figcaption></figure>`
+            : '';
+          // 第一个故事有照片时占满一行，图在左、文在右
+          return `<article class="${ph ? 'has-photo' : 'no-photo'}${ph && i === 0 ? ' wide' : ''}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}</div></article>`;
+        })
         .join('')}</div>`,
     );
 

@@ -172,6 +172,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   });
   for (const s of b.stories ?? []) {
     if (!s.title || !s.paras?.length) err(`${w} 故事`, '缺标题或段落');
+    if (s.photo && !(photos[b.unitId] ?? []).some((p) => p.file === s.photo)) err(`${w} 故事「${s.title}」`, `照片 ${s.photo} 不在 photos.json 这个单位下`);
     (s.paras ?? []).forEach((p, i) => item(`${w} 故事「${s.title}」第 ${i + 1} 段`, p));
   }
   const k = b.keys ?? {};
