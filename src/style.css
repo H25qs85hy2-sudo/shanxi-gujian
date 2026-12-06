@@ -33,6 +33,9 @@
   --qing: #2e5a6b;
   --qing-soft: #e6eef0;
   --qing-line: #b5cad1;
+
+  --real: #3f6b4a;           /* “实拍”标签 */
+  --real-line: #8fb39a;
   /* 深色底（头图、看图）上的字 */
   --on-dark: #fffdf9;
   --on-dark-muted: rgb(255 253 249 / 0.72);

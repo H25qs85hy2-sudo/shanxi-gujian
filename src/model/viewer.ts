@@ -4,7 +4,7 @@ import '../style.css';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
 import sourcesJson from '../../data/sources.json';
-import { photosOf } from '../map/photos';
+import { openPhoto, photosOf } from '../map/photos';
 import { createStage } from '../stage';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
 
@@ -106,6 +106,9 @@ export function startViewer(cfg: ViewerConfig) {
     if (k >= 1) flight = null;
   });
   controls.addEventListener('start', () => (flight = null));
+  function flyTo(p: THREE.Vector3, t: THREE.Vector3, fov: number) {
+    flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p, t1: t, f0: camera.fov, f1: fov, start: performance.now() };
+  }
   function goTo(v: View, animate = true) {
     const { p, t, fov = 32 } = pose(v);
     // 名片里的小窗比完整页面窄，室外几个视角往后退，台基、月台才框得全
@@ -117,7 +120,7 @@ export function startViewer(cfg: ViewerConfig) {
       camera.updateProjectionMatrix();
       return;
     }
-    flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p, t1: t, f0: camera.fov, f1: fov, start: performance.now() };
+    flyTo(p, t, fov);
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => goTo(b.dataset.view as View));
   goTo('corner', false);
@@ -153,9 +156,13 @@ export function startViewer(cfg: ViewerConfig) {
   ).join('');
   for (const input of layerBox.querySelectorAll<HTMLInputElement>('input')) {
     input.addEventListener('change', () => {
+      if (focus) endFocus(false);
       model.layers[input.dataset.layer as Layer].visible = input.checked;
     });
   }
+  const restoreLayers = () => {
+    for (const input of layerBox.querySelectorAll<HTMLInputElement>('input')) model.layers[input.dataset.layer as Layer].visible = input.checked;
+  };
 
   // ---------- 颜色：材质或依据 ----------
   const BASIS_DESC = cfg.basisDesc;
@@ -202,13 +209,27 @@ export function startViewer(cfg: ViewerConfig) {
       .join('；');
   const chip = (basis: string) => `<span class="nc-chip" style="--c:#${BASIS_COLOR[basis].toString(16).padStart(6, '0')}">${basis}</span>`;
 
+  // 构件的实拍照片（参数表的 partPhotos）：先找这个构件的，没有再找它所在层的
+  const PHOTO_BASE = import.meta.env.BASE_URL + 'photos/';
+  const unitPhotos = photosOf(MODEL.unitId);
+  function realPhotos(part: string) {
+    const own = MODEL.partPhotos?.[part];
+    const layer = MODEL.parts[part].layer;
+    const files = own ?? MODEL.partPhotos?.[layer] ?? [];
+    return { byLayer: !own, layer, list: files.map((f) => unitPhotos.find((p) => p.file === f)!).filter(Boolean) };
+  }
+
+  let current: string | null = null;
   function showPart(part: string | null, colId: string | null) {
     model.highlight(part, colId);
+    current = part;
     if (!part) pin = null;
     if (!part) {
+      if (focus) endFocus(true);
       info.innerHTML = `<p class="desc nc-empty">点模型上的构件，这里显示它叫什么、做什么用、尺寸从哪里来。</p>`;
       return;
     }
+    if (focus && MODEL.parts[part].layer !== focus.layer) endFocus(false);
     const p = MODEL.parts[part];
     let extra = '';
     if (colId) extra = `<p class="nc-col">${cfg.columnInfo(colId)}</p>`;
@@ -221,14 +242,80 @@ export function startViewer(cfg: ViewerConfig) {
           ${q.note ? `<div class="nc-n">${esc(q.note)}</div>` : ''}</li>`;
       })
       .join('');
+    const real = realPhotos(part);
+    const photos = real.list.length
+      ? `<div class="nc-real">${real.list
+          .map(
+            (ph) => `<figure><button type="button" data-real="${esc(ph.file)}" title="看大图"><img loading="lazy" src="${PHOTO_BASE + esc(ph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(ph.caption)}" /></button>
+              <figcaption><span class="tag real">实拍</span>${esc(ph.caption)}${ph.date ? `（${esc(ph.date)}）` : ''}</figcaption></figure>`,
+          )
+          .join('')}${real.byLayer ? `<p class="nc-small">照片拍的是这座建筑的${esc(real.layer)}，不单是这一个构件；对照着找它在哪里。</p>` : ''}</div>`
+      : '';
     info.innerHTML = `
       <h3>${esc(p.name)} ${chip(p.basis)}</h3>
       <p class="nc-layer">${esc(p.layer)}层</p>
       <p class="desc">${esc(p.desc)}</p>
       ${extra}
-      ${rows ? `<ul class="nc-params">${rows}</ul>` : `<p class="nc-s">出处：${esc(sourceText(p.src))}</p>`}
+      <button type="button" class="nc-focus" aria-pressed="${focus ? 'true' : 'false'}">${focus ? '回到整座' : `单独看${esc(p.layer)}层，凑近看`}</button>
+      ${photos}
+      ${
+        rows
+          ? `<details class="nc-basis"><summary>尺寸和依据（${p.params.length} 项）</summary><ul class="nc-params">${rows}</ul></details>`
+          : `<p class="nc-s">出处：${esc(sourceText(p.src))}</p>`
+      }
       <button type="button" class="nc-clear">取消选择</button>`;
     info.querySelector('.nc-clear')!.addEventListener('click', () => showPart(null, null));
+    info.querySelector('.nc-focus')!.addEventListener('click', () => (focus ? endFocus(true) : startFocus()));
+    for (const b of info.querySelectorAll<HTMLButtonElement>('[data-real]')) b.addEventListener('click', () => openPhoto(MODEL.unitId, b.dataset.real!));
+  }
+
+  // ---------- 单独看一层：别的层都藏起来，镜头凑到点中的构件跟前 ----------
+  let focus: { layer: Layer; back: { p: THREE.Vector3; t: THREE.Vector3; fov: number } } | null = null;
+  const focusPill = document.createElement('button');
+  focusPill.type = 'button';
+  focusPill.className = 'nc-focus-pill';
+  focusPill.hidden = true;
+  focusPill.addEventListener('click', () => endFocus(true));
+  function startFocus() {
+    if (!current) return;
+    const layer = MODEL.parts[current].layer;
+    focus = { layer, back: { p: camera.position.clone(), t: controls.target.clone(), fov: camera.fov } };
+    for (const l of LAYERS) model.layers[l].visible = l === layer;
+    // 凑近的点：点中的地方；没有（由外面指定的构件）就取这类构件的中心
+    const target = new THREE.Vector3();
+    if (pin) {
+      pin.obj.updateWorldMatrix(true, false);
+      pin.obj.localToWorld(target.copy(pin.local));
+    } else {
+      const box = new THREE.Box3();
+      for (const m of model.meshes) if (m.userData.part === current) box.expandByObject(m);
+      box.getCenter(target);
+    }
+    // 从建筑外面斜上方看过去；点在中轴附近（梁架、屋脊）就顺着现在的方向凑近
+    const dir = new THREE.Vector3(target.x, 0, target.z);
+    if (dir.length() < 1) dir.copy(camera.position).sub(target).setY(0);
+    dir.normalize().multiplyScalar(Math.cos(0.3)).setY(Math.sin(0.3));
+    // 离多远：一朵斗拱、一榀梁架能框进画面，又看得清构件
+    const d = Math.min(16, Math.max(5, model.height * 0.55));
+    const p = target.clone().addScaledVector(dir, d);
+    if (STILL) {
+      camera.position.copy(p);
+      controls.target.copy(target);
+    } else flyTo(p, target, 36);
+    focusPill.textContent = `只显示${layer}层 · 回到整座`;
+    focusPill.hidden = false;
+    const btn = info.querySelector('.nc-focus');
+    if (btn) (btn.textContent = '回到整座'), btn.setAttribute('aria-pressed', 'true');
+  }
+  function endFocus(flyBack: boolean) {
+    if (!focus) return;
+    const back = focus.back;
+    focus = null;
+    restoreLayers();
+    focusPill.hidden = true;
+    if (flyBack) STILL ? (camera.position.copy(back.p), controls.target.copy(back.t)) : flyTo(back.p, back.t, back.fov);
+    const btn = info.querySelector('.nc-focus');
+    if (btn && current) (btn.textContent = `单独看${MODEL.parts[current].layer}层，凑近看`), btn.setAttribute('aria-pressed', 'false');
   }
 
   const ray = new THREE.Raycaster();
@@ -255,7 +342,7 @@ export function startViewer(cfg: ViewerConfig) {
   callout.className = 'nc-callout';
   callout.hidden = true;
   callout.innerHTML = `<svg aria-hidden="true"><line /><circle r="3.5" /></svg><span></span>`;
-  wrapEl.append(callout);
+  wrapEl.append(callout, focusPill);
   const calloutLine = callout.querySelector('line')!;
   const calloutDot = callout.querySelector('circle')!;
   const calloutText = callout.querySelector('span')!;

@@ -130,6 +130,13 @@ for (const f of existsSync(modelsDir) ? readdirSync(modelsDir).filter((n) => n.e
     if (!LAYERS.includes(part.layer)) err(wp, `层 ${part.layer} 不在 ${LAYERS.join('、')} 里`);
     for (const key of part.params ?? []) if (!m.params?.[key]) err(wp, `参数 ${key} 不在参数表里`);
   }
+  // 构件的实拍照片：键是构件 key 或层名，照片要是这个单位 photos.json 里的
+  const own = new Set((photos[m.unitId] ?? []).map((p) => p.file));
+  for (const [k, files] of Object.entries(m.partPhotos ?? {})) {
+    const wp = `${w} partPhotos.${k}`;
+    if (!m.parts?.[k] && !LAYERS.includes(k)) err(wp, `${k} 既不是构件 key 也不是层名`);
+    for (const f of files) if (!own.has(f)) err(wp, `照片 ${f} 不在 photos.json 这个单位（${m.unitId}）下`);
+  }
 }
 
 // 建筑页（data/buildings/）：每条文字都要有类型、出处和页码位置；建筑页多一种类型“学界推断”，

@@ -33,6 +33,8 @@ export interface ModelTable {
   precisionNote: string;
   params: Record<string, Param>;
   parts: Record<string, Part>;
+  /** 构件的实拍照片：键是构件 key 或层名（构件 key 优先），值是 photos.json 里这个单位的照片 */
+  partPhotos?: Record<string, string[]>;
 }
 
 /** 按“依据”着色时用的颜色 */

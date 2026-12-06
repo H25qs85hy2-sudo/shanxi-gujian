@@ -4,6 +4,7 @@
   "unitId": "1-0079-3-032",
   "precision": "依据图纸复原",
   "precisionNote": "主要尺寸（柱网、柱高、柱径、斗拱、举架）取自已发表的三维扫描实测数据；阑额、梁栿、椽、门窗等论文没有给出的尺寸按《营造法式》比例或照片推测。默认展示现状，柱高的高低不齐照实测摆。",
+  "partPhotos": {"铺作": ["nanchan/07.jpg", "nanchan/06.jpg"], "chashou": ["nanchan/08.jpg"], "sichuanfu": ["nanchan/09.jpg"], "屋面": ["nanchan/05.jpg"]},
   "params": {
     "fen": {
       "value": 16.5,

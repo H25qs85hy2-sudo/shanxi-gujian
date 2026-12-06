@@ -1,6 +1,7 @@
 // 实拍照片：名片里的轮播和全屏看图。
 // 照片来自维基共享资源，授权允许转载（公有领域、CC0、CC BY、CC BY-SA），缩小后存在 public/photos/。
 // CC BY / BY-SA 要求署名：名片里不占位置，全屏看图时在说明里小字写。清单和授权由 scripts/check-data.mjs 检查。
+import './lightbox.css';
 import photosJson from '../../data/photos.json';
 
 export interface Photo {

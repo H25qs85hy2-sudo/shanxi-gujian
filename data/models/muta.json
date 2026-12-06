@@ -4,6 +4,7 @@
   "unitId": "1-0071-3-024",
   "precision": "依据图纸复原",
   "precisionNote": "各层面阔、柱高、层高、塔顶举折、总高、用材取自公开论文里的实测数；檐口和平坐的出挑从剖面小图上量，误差约 0.3 米；斗拱出跳、墙厚、门窗、屋面做法大多是推测。倾斜是示意：只按报告里的几个数让整座塔一起偏，没有逐根柱子的数。",
+  "partPhotos": {"铺作": ["yingxian/06.jpg", "yingxian/07.jpg"], "langan": ["yingxian/07.jpg"], "zaojing": ["yingxian/09.jpg"], "屋面": ["yingxian/03.jpg"]},
   "params": {
     "fujie": {
       "value": [

@@ -4,6 +4,7 @@
   "unitId": "1-0085-3-038",
   "precision": "依据图纸复原",
   "precisionNote": "柱网、槫的高低、出檐、主要梁的断面取自公开转载的平面图和剖面图上的标注；斗拱出跳、部分梁的高度是从图上量的，有几厘米误差；横栱长按《营造法式》推算；山花、丁栿、椽瓦、门窗、台帮按照片或惯例推测。原始测绘图没有核到。",
+  "partPhotos": {"铺作": ["jinci/06.jpg"], "panlong": ["jinci/05.jpg"], "feiliang": ["jinci/08.jpg"]},
   "params": {
     "bays": {
       "value": [

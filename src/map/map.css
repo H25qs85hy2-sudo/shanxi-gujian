@@ -1248,8 +1248,8 @@
 }
 
 .tag.real {
-  color: #3f6b4a;
-  border-color: #8fb39a;
+  color: var(--real);
+  border-color: var(--real-line);
 }
 
 .g-strip {
@@ -1285,89 +1285,6 @@
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: var(--r-xs);
-}
-
-/* ---------- 全屏看图 ---------- */
-.lightbox {
-  position: fixed;
-  inset: 0;
-  z-index: 100;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(20, 17, 14, 0.94);
-}
-
-.lightbox img {
-  max-width: calc(100vw - 120px);
-  max-height: calc(100vh - 110px);
-  object-fit: contain;
-  user-select: none;
-}
-
-.lightbox button {
-  position: absolute;
-  padding: 0;
-  color: var(--paper);
-  background: rgba(255, 255, 255, 0.08);
-  border: 0;
-  border-radius: var(--r-md);
-  cursor: pointer;
-}
-
-.lightbox button:hover {
-  background: var(--accent);
-}
-
-.lb-prev,
-.lb-next {
-  top: 50%;
-  width: 44px;
-  height: 64px;
-  margin-top: -32px;
-  font-size: var(--fs-3xl);
-}
-
-.lb-prev {
-  left: 12px;
-}
-
-.lb-next {
-  right: 12px;
-}
-
-.lb-close {
-  top: 12px;
-  right: 12px;
-  width: 40px;
-  height: 40px;
-  font-size: var(--fs-2xl);
-}
-
-.lb-cap {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 12px;
-  text-align: center;
-  color: var(--line-soft);
-}
-
-.lb-cap p {
-  margin: 2px 0;
-}
-
-.lb-title {
-  font-size: var(--fs-ui);
-}
-
-.lb-credit {
-  font-size: var(--fs-2xs);
-  color: #a39885;
-}
-
-.lb-credit a {
-  color: inherit;
 }
 
 .model-link {
