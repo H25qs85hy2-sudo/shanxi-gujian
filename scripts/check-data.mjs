@@ -189,7 +189,12 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   const pageModels = b.models?.map((m) => m.id) ?? (b.model ? [b.model] : []);
   const VIEWS = ['front', 'corner', 'eave', 'inside', 'top'];
   const SCENE_KEYS = ['model', 'view', 'layer', 'part', 'explode', 'hide'];
-  for (const [ws, sc] of [[`${w} 拆结构导语`, k.structure?.scene], ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}`, x.scene])]) {
+  // 故事的“在模型里看”也用 scene，规则一样
+  for (const [ws, sc] of [
+    [`${w} 拆结构导语`, k.structure?.scene],
+    ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}`, x.scene]),
+    ...(b.stories ?? []).map((x, i) => [`${w} 故事 ${i + 1}`, x.scene]),
+  ]) {
     if (sc === undefined) continue;
     if (!pageModels.length) { err(ws, '没有模型的页不能写 scene'); continue; }
     for (const key of Object.keys(sc)) if (!SCENE_KEYS.includes(key)) err(ws, `scene 里不认识 ${key}，只能写 ${SCENE_KEYS.join('、')}`);

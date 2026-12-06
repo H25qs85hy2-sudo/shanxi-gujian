@@ -304,17 +304,31 @@ body.embed > .site-header {
   height: 10px;
 }
 
-.nav-menu:hover .nav-drop,
-.nav-menu:focus-within .nav-drop {
+.nav-menu:focus-within .nav-drop,
+.nav-menu.open .nav-drop {
   opacity: 1;
   visibility: visible;
   translate: none;
   transition-delay: 0s;
 }
 
-.nav-menu:hover .nav-caret,
-.nav-menu:focus-within .nav-caret {
+.nav-menu:focus-within .nav-caret,
+.nav-menu.open .nav-caret {
   rotate: 180deg;
+}
+
+/* 悬停展开只给有鼠标的设备：手机上点一下会留下“悬停”状态，收不起来；手机上靠页头里的小脚本加 .open */
+@media (hover: hover) {
+  .nav-menu:hover .nav-drop {
+    opacity: 1;
+    visibility: visible;
+    translate: none;
+    transition-delay: 0s;
+  }
+
+  .nav-menu:hover .nav-caret {
+    rotate: 180deg;
+  }
 }
 
 .nav-col-h {
@@ -382,6 +396,26 @@ body.embed > .site-header {
 @media (max-width: 760px) {
   .nav-drop {
     grid-template-columns: auto;
+  }
+}
+
+/* 手机：下拉改成贴着整个页头的宽度，一列排，太长就在里面滚 */
+@media (max-width: 560px) {
+  .site-nav {
+    position: static;
+  }
+
+  .nav-drop {
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    max-height: 70vh;
+    overflow-y: auto;
+    margin-top: 0;
+  }
+
+  .nav-col:last-of-type ul {
+    columns: 1;
   }
 }
 

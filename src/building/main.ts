@@ -35,7 +35,7 @@ interface Page {
   timeline: (Item & { date: string })[];
   /** A 级可以不写 */
   /** photo：配一张拍到故事主角的实拍照片（photos.json 里这个单位的） */
-  stories?: { title: string; photo?: string; paras: Item[] }[];
+  stories?: { title: string; photo?: string; scene?: Scene; paras: Item[] }[];
   keys: {
     /** photo：和示意对照的实拍照片，marks 是本项目读图加的标注（x、y 是照片宽高的比例） */
     form?: { text: string; facts: Item[]; photo?: { file: string; marks: { x: number; y: number; label: string }[] } };
@@ -164,6 +164,13 @@ function render(p: Page) {
   );
 
   // ---------- 故事 ----------
+  // 讲到构件的故事带一个“在模型里看”：弹出模型，摆成 scene 写的画面
+  const pageModels = p.models ?? (p.model ? [{ id: p.model, title: '' }] : []);
+  const storyBtn = (sc: Scene | undefined) => {
+    if (!sc || !pageModels.length) return '';
+    const m = pageModels.find((x) => x.id === (sc.model ?? pageModels[0].id))!;
+    return `<button type="button" class="bp-story-3d" data-scene="${esc(JSON.stringify({ ...sc, model: m.id }))}" data-title="${esc(m.title || p.name)}">在模型里看<span aria-hidden="true">→</span></button>`;
+  };
   const stories = !p.stories?.length
     ? ''
     : add(
@@ -177,7 +184,7 @@ function render(p: Page) {
             ? `<figure class="bp-story-img"><button type="button" data-open-photo="${esc(ph.file)}" title="看大图"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + ph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(ph.caption)}" /></button><figcaption><span class="tag real">实拍</span>${esc(ph.caption)}</figcaption></figure>`
             : '';
           // 第一个故事有照片时占满一行，图在左、文在右
-          return `<article class="${ph ? 'has-photo' : 'no-photo'}${ph && i === 0 ? ' wide' : ''}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}</div></article>`;
+          return `<article class="${ph ? 'has-photo' : 'no-photo'}${ph && i === 0 ? ' wide' : ''}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}${storyBtn(s.scene)}</div></article>`;
         })
         .join('')}</div>`,
     );
@@ -185,7 +192,7 @@ function render(p: Page) {
   // ---------- 三把钥匙 ----------
   const k = p.keys;
   const thumb = thumbFor(unit);
-  const models = p.models ?? (p.model ? [{ id: p.model, title: '' }] : []);
+  const models = pageModels;
   // 没有按测绘尺寸的模型（A 级）：认形制里嵌屋顶变形器，按这座殿的形制和年代摆好，标“示意”
   const sketch3d =
     thumb && !models.length
@@ -442,6 +449,8 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
     });
 
   wireScrolly();
+  for (const b of root.querySelectorAll<HTMLButtonElement>('.bp-story-3d'))
+    b.addEventListener('click', () => openModelScene(JSON.parse(b.dataset.scene!) as Scene & { model: string }, b.dataset.title!, b));
   // 各节、时间轴各条滚到眼前再渐显
   reveal(root, '.bp-sec > *:not(.bp-tl), .bp-tl > li');
 
@@ -490,6 +499,65 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
     const el = document.getElementById(k);
     if (el) io.observe(el);
   }
+}
+
+/**
+ * 故事里的“在模型里看”：弹出一个框，读入 ?bare 模式的模型页，读好后摆成 scene 写的画面。
+ * 关掉时把焦点还给按钮。
+ */
+function openModelScene(sc: Scene & { model: string }, title: string, from: HTMLElement) {
+  const el = document.createElement('div');
+  el.className = 'bp-modal';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-modal', 'true');
+  el.setAttribute('aria-label', `${title}三维模型`);
+  el.innerHTML = `<div class="bp-modal-box">
+      <div class="bp-modal-head"><p>${esc(title)}<small></small></p><a href="./${esc(sc.model)}.html">打开完整模型 →</a><button type="button" class="bp-modal-close" aria-label="关闭（Esc）">×</button></div>
+      <div class="bp-modal-stage loading skeleton"><iframe src="./${esc(sc.model)}.html?bare&nohint" title="${esc(title)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p></div>
+      <p class="bp-modal-cap">${sc.layer ? `亮起来的是：${esc(sc.layer)}层` : ''}</p>
+    </div>`;
+  document.body.append(el);
+  const frame = el.querySelector('iframe')!;
+  const stage = el.querySelector<HTMLElement>('.bp-modal-stage')!;
+  const cap = el.querySelector<HTMLElement>('.bp-modal-cap')!;
+  const send = (msg: Record<string, unknown>) => frame.contentWindow?.postMessage(msg, location.origin);
+  const onMsg = (e: MessageEvent) => {
+    if (e.origin !== location.origin || e.source !== frame.contentWindow) return;
+    const d = e.data as { type: string; precision?: string; name?: string | null; layer?: string | null };
+    if (d.type === 'model-ready') {
+      stage.classList.remove('loading', 'skeleton');
+      if (d.precision) el.querySelector('.bp-modal-head small')!.textContent = `精度：${d.precision}`;
+      send({ cmd: 'hide', layers: sc.hide ?? [] });
+      send({ cmd: 'explode', k: sc.explode ?? 0 });
+      if (sc.view) send({ cmd: 'view', view: sc.view, now: true });
+      if (sc.part) send({ cmd: 'part', part: sc.part });
+      else send({ cmd: 'layer', layer: sc.layer ?? null });
+    } else if (d.type === 'model-part') {
+      cap.textContent = d.name ? `亮起来的是：${d.name}（${d.layer}层）` : '';
+    }
+  };
+  const close = () => {
+    el.remove();
+    removeEventListener('message', onMsg);
+    removeEventListener('keydown', key, true);
+    document.documentElement.classList.remove('bp-modal-on');
+    from.focus();
+  };
+  const key = (e: KeyboardEvent) => {
+    if (e.key !== 'Escape') return;
+    e.preventDefault();
+    close();
+  };
+  addEventListener('message', onMsg);
+  addEventListener('keydown', key, true);
+  // 万一模型页没发 model-ready，读完几秒后也把占位撤掉
+  frame.addEventListener('load', () => setTimeout(() => stage.classList.remove('loading', 'skeleton'), 4000), { once: true });
+  el.addEventListener('click', (e) => {
+    if (e.target === el) close();
+  });
+  el.querySelector('.bp-modal-close')!.addEventListener('click', close);
+  document.documentElement.classList.add('bp-modal-on');
+  el.querySelector<HTMLButtonElement>('.bp-modal-close')!.focus();
 }
 
 /**

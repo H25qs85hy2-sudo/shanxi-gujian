@@ -46,11 +46,28 @@ export function catalog() {
   return list;
 }
 
+// 手机、平板没有鼠标悬停：第一下点“建筑”展开下拉，再点一下才进总目录；点别处收起。
+// 每页都要用、又只有几行，直接写进页头，不另做模块。
+const NAV_TOUCH = `(() => {
+  const menu = document.currentScript.closest('.site-header').querySelector('.nav-menu');
+  const top = menu.querySelector(':scope > a');
+  const set = (on) => { menu.classList.toggle('open', on); top.setAttribute('aria-expanded', String(on)); };
+  top.addEventListener('click', (e) => {
+    if (matchMedia('(hover: hover)').matches || menu.classList.contains('open')) return;
+    e.preventDefault();
+    set(true);
+  });
+  document.addEventListener('click', (e) => {
+    if (menu.classList.contains('open') && !menu.contains(e.target)) { set(false); top.blur(); }
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && menu.classList.contains('open')) { set(false); top.focus(); } });
+})();`.replace(/\n\s*/g, ' ');
+
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
  * 页头：站名（点了回首页）、副标题、导航。page 是当前页的文件名（不带 .html）。
- * 导航四项：地图（首页）、建筑（悬停展开全部建筑页，点了进总目录）、古建入门、屋顶变形器。
+ * 导航四项：地图（首页）、建筑（悬停展开全部建筑页，点了进总目录；手机上第一下点是展开）、古建入门、屋顶变形器。
  */
 export function siteHeader(page, list = catalog()) {
   const cur = (on) => (on ? ' aria-current="page"' : '');
@@ -68,7 +85,7 @@ export function siteHeader(page, list = catalog()) {
       <nav class="site-nav" aria-label="页面">
         <a href="./"${cur(page === 'index')}>地图</a>
         <div class="nav-menu">
-          <a href="./buildings.html"${cur(isBuilding)} aria-haspopup="true">建筑<span class="nav-caret" aria-hidden="true"></span></a>
+          <a href="./buildings.html"${cur(isBuilding)} aria-haspopup="true" aria-expanded="false">建筑<span class="nav-caret" aria-hidden="true"></span></a>
           <div class="nav-drop">
             ${col('S', '旗舰 · S 级')}
             ${col('A', '标准 · A 级')}
@@ -78,5 +95,6 @@ export function siteHeader(page, list = catalog()) {
         <a href="./intro.html"${cur(page === 'intro')}>古建入门</a>
         <a href="./roof.html"${cur(page === 'roof')}>屋顶变形器</a>
       </nav>
+      <script>${NAV_TOUCH}</script>
     </header>`;
 }
