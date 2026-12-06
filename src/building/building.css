@@ -1450,3 +1450,116 @@ html.bp-modal-on {
     border-radius: 0;
   }
 }
+
+/* ---------- 手机（窄于 760 像素）----------
+ * 电脑上的版式是左边一栏目录、右边正文，好几处还是左右两栏；手机上都改成一栏，
+ * 目录改成正文顶上一条横着滑的标签，跟着滚动贴在屏幕顶上。古建入门也用这一套。 */
+@media (max-width: 760px) {
+  .bp-page main.bp {
+    padding: 0 16px 60px;
+  }
+
+  .bp-banner-in {
+    padding: 0 16px 28px;
+  }
+
+  .bp-hero,
+  .bp-form,
+  .bp-onsite,
+  .bp-practical {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 24px;
+  }
+
+  .bp-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .bp-toc {
+    z-index: 5;
+    flex-direction: row;
+    margin: 0 -16px;
+    padding: 0 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    background: var(--paper);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .bp-toc a {
+    flex: none;
+    padding: 10px 8px;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+  }
+
+  .bp-toc a[aria-current] {
+    border-bottom-color: var(--accent);
+  }
+
+  .bp-sec {
+    padding-top: 28px;
+    scroll-margin-top: 44px; /* 点目录跳过来时，标题不被顶上那条目录挡住 */
+  }
+
+  /* 时间轴：年份那一栏收窄 */
+  .bp-tl li {
+    grid-template-columns: 5.5em minmax(0, 1fr);
+    gap: 22px;
+  }
+
+  .bp-tl li::before {
+    left: calc(5.5em + 10px);
+  }
+
+  .bp-tl li::after {
+    left: calc(5.5em + 6px);
+  }
+
+  .bp-tl time {
+    font-size: var(--fs-body);
+  }
+
+  /* 读等级的对比表：每行改成小网格，栏名、两座建筑并排，出处挪到下面一行，不把两栏挤成一字一行 */
+  .bp-grade,
+  .bp-grade thead,
+  .bp-grade tbody {
+    display: block;
+  }
+
+  .bp-grade tr {
+    display: grid;
+    grid-template-columns: 4.5em minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 8px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .bp-grade thead tr {
+    border-bottom-width: 2px;
+  }
+
+  .bp-grade th,
+  .bp-grade td {
+    padding: 0;
+    border: 0;
+  }
+
+  .bp-grade tbody th {
+    width: auto;
+  }
+
+  .bp-grade tr > :nth-child(4) {
+    grid-column: 1 / -1;
+    margin-top: 4px;
+  }
+
+  .bp-grade thead tr > :nth-child(4) {
+    display: none;
+  }
+
+  .bp-spots li {
+    grid-template-columns: 28px minmax(0, 1fr) 64px;
+  }
+}

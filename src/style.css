@@ -248,6 +248,18 @@ body.embed > .site-header {
   }
 }
 
+/* 手机：页头左右留白收窄，导航可以折到第二行 */
+@media (max-width: 560px) {
+  .site-header {
+    flex-wrap: wrap;
+    padding: 10px 16px;
+  }
+
+  .site-nav a {
+    padding-inline: 8px;
+  }
+}
+
 .site-nav a:hover {
   color: var(--accent);
 }

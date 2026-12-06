@@ -285,3 +285,23 @@
   margin-right: 10px;
   color: var(--accent);
 }
+
+/* 手机（窄于 760 像素）：三把钥匙、形制小图、拆结构都排成一栏或两栏 */
+@media (max-width: 760px) {
+  .in-keys,
+  .in-struct,
+  .in-two {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .in-shapes {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 手机上 building.css 把对比表改成三格网格；材等表只有两栏 */
+@media (max-width: 760px) {
+  .bp-grade.in-tiers tr {
+    grid-template-columns: 4.5em minmax(0, 1fr);
+  }
+}
