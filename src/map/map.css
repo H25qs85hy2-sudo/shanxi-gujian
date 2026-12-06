@@ -1297,3 +1297,75 @@
   color: var(--accent);
   font-size: var(--fs-ui);
 }
+
+/* ---------- 手机（窄于 760 像素）：地图上的按钮、提示、图例、署名 ----------
+ * 电脑上按钮在左边竖排一列，手机上地图本来就窄，竖排会挡住晋南一大片；
+ * 改成顶上一行横排（放不下折成两行），按钮小一号；操作提示挪到底下署名上面，图例默认收起（main.ts 里按地图高度收）。 */
+@media (max-width: 760px) {
+  .map-tools {
+    top: 8px;
+    left: 8px;
+    right: 8px;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+    pointer-events: none; /* 按钮之间的空隙让给地图拖动 */
+  }
+
+  .map-tools > * {
+    pointer-events: auto;
+  }
+
+  .map-zoom {
+    flex-direction: row;
+    gap: 4px;
+  }
+
+  .map-zoom button,
+  .seg button {
+    min-width: 34px;
+    padding: 5px 7px;
+    font-size: var(--fs-sm);
+  }
+
+  /* 矮屏幕上地图不再缩：至少 420 像素高（页面那一行跟着地图的高度走） */
+  .map-main {
+    grid-template-rows: auto auto;
+  }
+
+  .map-wrap {
+    height: max(60vh, 420px);
+  }
+
+  .map-hint {
+    top: auto;
+    bottom: calc(var(--credit-h, 44px) + 12px);
+    left: 8px;
+    max-width: calc(100% - 120px);
+    transform: none;
+    font-size: var(--fs-2xs);
+  }
+
+  .legend {
+    right: 8px;
+    bottom: calc(var(--credit-h, 44px) + 12px);
+    max-width: calc(100% - 16px);
+  }
+
+  .map-credit {
+    left: 8px;
+    right: 8px;
+    bottom: 6px;
+    padding: 3px 6px;
+    font-size: var(--fs-2xs);
+    line-height: 1.45;
+  }
+}
+
+/* 手机、平板（没有鼠标）：能双指捏合缩放，就不放＋、－两个按钮，让一排按钮在小屏上也放得下；“全省”留着 */
+@media (max-width: 760px) and (hover: none) {
+  .map-zoom [data-zoom='in'],
+  .map-zoom [data-zoom='out'] {
+    display: none;
+  }
+}

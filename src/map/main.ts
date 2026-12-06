@@ -521,6 +521,7 @@ createTerrainView(wrap)
     v.show(false);
     svgView.show(true);
     setMode('3d');
+    fitInsets();
   })
   .catch((e) => {
     console.warn('立体地形没有加载成功，用平面示意图', e);
@@ -654,6 +655,30 @@ $<HTMLElement>('#lg-regions').innerHTML = REGIONS.map((r) => `<li><i class="pt m
 $<HTMLElement>('#lg-note').innerHTML = `<span class="credit-3d">地形高度放大 ${EXAGGERATION} 倍；</span>S 级、A 级的名字一直显示，放大后显示全部`;
 // 地图区域矮的时候图例先收起来，免得挡住晋南
 if (wrap.clientHeight < 700) $<HTMLDetailsElement>('#legend').open = false;
+// 手机、平板没有鼠标和 Shift：操作提示只讲手势
+if (matchMedia('(hover: none)').matches) $<HTMLElement>('#map-hint').textContent = '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角';
+// 手机上提示和图例摆在署名上面：署名折几行由屏幕宽度定，量出来交给 CSS
+const credit = $<HTMLElement>('#map-credit');
+new ResizeObserver(() => {
+  wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
+  fitInsets();
+}).observe(credit);
+new ResizeObserver(() => fitInsets()).observe(wrap);
+/** 手机上按钮横排在地图顶上、提示和署名在底下：量出盖住多高，告诉立体地图看全省时让开 */
+function fitInsets() {
+  if (!terrainView?.setInsets) return;
+  if (!matchMedia('(max-width: 760px)').matches) return terrainView.setInsets(0, 0);
+  const box = wrap.getBoundingClientRect();
+  const top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;
+  // 图例展开时会往上长一大截，那是读者自己点开的，不跟着它让
+  const legend = $<HTMLDetailsElement>('#legend');
+  const tops = [$<HTMLElement>('#map-hint'), $<HTMLElement>('#map-credit'), ...(legend.open ? [] : [legend])]
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.height > 0)
+    .map((r) => r.top);
+  const bottom = box.bottom - Math.min(box.bottom, ...tops) + 6;
+  terrainView.setInsets(Math.round(top), Math.round(bottom));
+}
 
 // ---------- 从别的页面带“#单位 id”进来（如建筑页的“附近”），直接打开它的名片 ----------
 function openFromHash() {

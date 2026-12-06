@@ -440,11 +440,16 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const TILT = 0.62;
   const FULL_DIR = new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT));
   let fullDist = 1000;
+  // 画面上下被按钮、提示盖住的高度（像素），见 setInsets
+  let insetT = 0;
+  let insetB = 0;
   const fullDistance = () => {
-    // 让全省（约 350 × 620 单位）装进画面
+    // 让全省（约 350 × 620 单位）装进画面；上下有东西盖着时，装进中间露出来的那一段
     const vfov = (camera.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
-    const byH = (640 * Math.cos(TILT) * 1.02) / (2 * Math.tan(vfov / 2));
+    const h = wrap.clientHeight || 1;
+    const free = Math.max(h * 0.5, h - insetT - insetB);
+    const byH = ((640 * Math.cos(TILT) * 1.02) / (2 * Math.tan(vfov / 2))) * (h / free);
     const byW = (400 * 1.05) / (2 * Math.tan(hfov / 2));
     return Math.max(byH, byW) * 1.08;
   };
@@ -473,6 +478,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
+    // 上下盖住的不一样多时，把画面中心挪到露出来那一段的中间
+    if (insetT || insetB) camera.setViewOffset(w, h, 0, (insetB - insetT) / 2, w, h);
+    else camera.clearViewOffset();
     camera.updateProjectionMatrix();
     fullDist = fullDistance();
     controls.maxDistance = fullDist * 1.6;
@@ -758,6 +766,22 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     reset() {
       topDown = false;
       flyTo(FULL_TARGET, fullDist, FULL_DIR);
+    },
+    setInsets(top, bottom) {
+      if (top === insetT && bottom === insetB) return;
+      const old = fullDist;
+      const atFull = Math.abs(camera.position.distanceTo(controls.target) - old) < old * 0.02;
+      insetT = top;
+      insetB = bottom;
+      resize();
+      // 正看着全省时跟着退远或拉近；已经放大看某处就不动
+      if (atFull) {
+        fly = null;
+        const dir = camera.position.clone().sub(controls.target).normalize();
+        camera.position.copy(controls.target).addScaledVector(dir, fullDist);
+        controls.update();
+        dirty = true;
+      }
     },
     zoom(f) {
       const d = camera.position.distanceTo(controls.target) * f;

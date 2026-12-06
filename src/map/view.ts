@@ -22,6 +22,8 @@ export interface MapView {
   zoom(factor: number): void;
   /** 绕竖轴转视角（度）；平面图没有 */
   rotate?(deg: number): void;
+  /** 画面上下被按钮、提示盖住的高度（像素）：看全省时把全省摆在中间露出来的那一段里。手机上用；平面图没有 */
+  setInsets?(top: number, bottom: number): void;
   /** 在斜看和俯视之间切换，返回切换后是否俯视；平面图没有 */
   toggleTilt?(): boolean;
   /** 点在地图容器里的位置（像素）；看不见时返回 null */
