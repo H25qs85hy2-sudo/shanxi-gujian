@@ -664,6 +664,236 @@
   color: var(--muted);
 }
 
+/* ---------- 搜索：贴在详情栏顶上，名片、筛选在它下面滚 ---------- */
+.map-search {
+  position: sticky;
+  top: -20px;
+  z-index: 6;
+  margin: -20px -24px 16px;
+  padding: 14px 24px 12px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.map-search input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 34px 8px 12px;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.map-search input::placeholder {
+  color: var(--faint);
+}
+
+.map-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+.q-key {
+  position: absolute;
+  top: 50%;
+  right: 34px;
+  translate: 0 -50%;
+  padding: 0 6px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xs);
+  pointer-events: none;
+}
+
+.map-search input:focus ~ .q-key,
+.map-search input:not(:placeholder-shown) ~ .q-key {
+  display: none;
+}
+
+.q-pop {
+  position: absolute;
+  left: 24px;
+  right: 24px;
+  top: calc(100% - 6px);
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+}
+
+.q-list {
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+}
+
+.q-list li {
+  display: grid;
+  gap: 1px;
+  padding: 7px 12px;
+  cursor: pointer;
+}
+
+.q-list li[aria-selected='true'] {
+  background: var(--accent-tint);
+}
+
+.q-name {
+  font-size: var(--fs-ui);
+  color: var(--ink);
+}
+
+.q-meta {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.q-list mark {
+  color: var(--accent-deep);
+  background: none;
+  font-weight: 700;
+}
+
+.q-tier {
+  margin-left: 6px;
+  padding: 0 5px;
+  font-size: var(--fs-2xs);
+  color: var(--ochre);
+  border: 1px solid var(--ochre-line);
+  border-radius: var(--r-xs);
+  vertical-align: 1px;
+}
+
+.q-tier.t-S {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.q-more {
+  margin: 0;
+  padding: 6px 12px 8px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  border-top: 1px solid var(--line-soft);
+}
+
+.q-more[hidden] {
+  display: none;
+}
+
+/* ---------- 还没写名片的单位：名录信息在上，附近已整理的在下 ---------- */
+.bare-rec {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  margin: 6px 0 14px;
+  background: var(--line-soft);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  overflow: hidden;
+}
+
+.bare-rec > div {
+  padding: 8px 12px;
+  background: var(--surface);
+}
+
+.bare-rec dt {
+  font-size: var(--fs-2xs);
+  color: var(--faint);
+}
+
+.bare-rec dd {
+  margin: 2px 0 0;
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+
+.bare-rec dd small {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.bare-near h4 {
+  margin: 0 0 6px;
+  font-size: var(--fs-ui);
+}
+
+.bare-near h4 small {
+  margin-left: 6px;
+  font-weight: normal;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.bare-near ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.bare-near li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid var(--line-soft);
+  font-size: var(--fs-ui);
+}
+
+.bare-near li button {
+  padding: 0;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+}
+
+.bare-near li button:hover {
+  color: var(--accent);
+}
+
+.bare-near .badge {
+  margin-right: 0;
+}
+
+.bare-near .km {
+  margin-left: auto;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.bare-near li a {
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.bare-note {
+  margin: 4px 0 0;
+  font-size: var(--fs-2xs);
+  color: var(--faint);
+}
+
+.bare-todo {
+  margin: 14px 0 6px;
+  font-size: var(--fs-xs);
+  color: var(--faint);
+}
+
 /* ---------- 名片 ---------- */
 .card {
   position: relative;
@@ -1350,6 +1580,15 @@
     right: 8px;
     bottom: calc(var(--credit-h, 44px) + 12px);
     max-width: calc(100% - 16px);
+  }
+
+  /* 手机上详情栏跟着整页滚，搜索框贴在屏幕顶上 */
+  .map-search {
+    top: 0;
+  }
+
+  .map-search input {
+    font-size: var(--fs-read); /* 小于 16 像素时 iPhone 一聚焦就把页面放大 */
   }
 
   .map-credit {

@@ -3,6 +3,8 @@ import '../style.css';
 import './map.css';
 import { ERA_GROUPS, parseEra, type EraGroup } from './era';
 import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';
+import { makeIndex, type Hit } from './search';
+import { nearby } from './geo';
 import { setupSplitter } from './splitter';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
@@ -340,6 +342,41 @@ function eraText(u: Unit): string {
 }
 
 
+/** 已整理（S、A 级）的单位，未整理单位的名片里推荐顺路去看 */
+const curatedUnits = units.filter((u) => u.location && (u.curated?.tier || u.curated?.suggested));
+const NEAR_KM = 60;
+
+/** 还没写名片三句话的单位：名录信息摆在最上面，再推荐附近已经整理过的 */
+function bareCard(u: Unit): string {
+  const r = u.record;
+  let near = nearby(u, curatedUnits, 3, NEAR_KM);
+  let nearTitle = `${NEAR_KM} 公里内已整理的`;
+  let nearSub = '可以顺路去看';
+  if (!near.length && u.location) {
+    // 附近没有，就推荐同片区的 S 级（最近的两处），免得硬凑一个很远的“附近”
+    near = nearby(u, curatedUnits.filter((x) => x.region === u.region && rankOf(x) === 'S'), 2);
+    nearTitle = `${u.region}的 S 级`;
+    nearSub = `${NEAR_KM} 公里内没有已整理的，这是同片区里最近的`;
+  }
+  const rec = `<dl class="bare-rec">
+      <div><dt>批次</dt><dd>第${'一二三四五六七八'[r.batch - 1]}批<small>${BATCH_DATES[r.batch]}公布</small></dd></div>
+      <div><dt>年代</dt><dd>${esc(r.era)}</dd></div>
+      <div><dt>类别</dt><dd>${esc(r.category)}</dd></div>
+      <div><dt>所在地</dt><dd>${esc(r.prefecture)}${esc(r.county)}</dd></div>
+    </dl>`;
+  const pick = near.length
+    ? `<div class="bare-near"><h4>${esc(nearTitle)}<small>${esc(nearSub)}</small></h4><ul>${near
+        .map(({ u: x, km }) => {
+          const page = BUILDING_PAGES[x.id];
+          return `<li><button type="button" data-goto="${esc(x.id)}">${esc(shortName(x.name))}</button><span class="badge${x.curated?.tier ? '' : ' soft'}">${esc(rankLabel(x))}</span><span class="km">${km.toFixed(0)} 公里</span>${
+            page ? `<a href="${page}">建筑页 →</a>` : ''
+          }</li>`;
+        })
+        .join('')}</ul><p class="bare-note">直线距离，按 Wikidata 坐标算，不是路程。</p></div>`
+    : '';
+  return rec + pick;
+}
+
 function select(id: string | null) {
   selected = id;
   view.setSelected(id);
@@ -397,7 +434,7 @@ function select(id: string | null) {
         <li><span class="q">特点</span>${esc(c.card.feature.text)}${cite.ref(c.card.feature, '特点')}</li>
         <li><span class="q">价值</span>${esc(c.card.value.text)}${cite.ref(c.card.value, '价值')}</li>
       </ol>`
-    : `<p class="todo">名片三句话还没写。名录里的信息在下面“名录与坐标”里。</p>`;
+    : bareCard(u);
 
   // ---- 入口：建筑页是主按钮；没有建筑页时名片就是终点，只给去认形制的次按钮 ----
   const morph = t3 && !model ? `<a class="btn" href="${morphHref(t3.state)}">到屋顶变形器认形制 →</a>` : '';
@@ -428,15 +465,16 @@ function select(id: string | null) {
   card.innerHTML = `
     <button type="button" class="close" aria-label="关闭">×</button>
     <button type="button" class="widen" aria-pressed="${splitter.isWide()}" title="把详情栏放大到约半屏，再点一次还原">${splitter.isWide() ? '还原' : '放大'}</button>
-    <p class="card-kicker">${esc(u.region)} · ${esc(r.category)}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
+    <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
     <h2>${esc(u.name)}</h2>
-    <p class="card-sub">${eraText(u)} · ${esc(r.prefecture)}${esc(r.county)}</p>
+    ${c?.card ? `<p class="card-sub">${eraText(u)} · ${esc(r.prefecture)}${esc(r.county)}</p>` : ''}
     ${media}
     ${three}
     ${actions}
     ${buildings}
     ${unitHighlights}
     ${cite.block()}
+    ${c?.card ? '' : `<p class="todo bare-todo">这一处的名片三句话还没写，上面只是名录里的信息。</p>`}
     <details class="fold"><summary>名录与坐标</summary>
     <dl class="info">
       <dt>批次</dt><dd>第${'一二三四五六七八'[r.batch - 1]}批（${BATCH_DATES[r.batch]}公布）</dd>
@@ -487,6 +525,7 @@ function select(id: string | null) {
       d.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     });
   }
+  for (const b of card.querySelectorAll<HTMLButtonElement>('[data-goto]')) b.addEventListener('click', () => select(b.dataset.goto!));
   card.querySelector('.close')!.addEventListener('click', () => select(null));
   const widen = card.querySelector<HTMLButtonElement>('.widen')!;
   widen.addEventListener('click', () => {
@@ -503,6 +542,110 @@ window.addEventListener('message', (e) => {
   if (!box) return;
   if (e.data?.type === 'model-ready') box.classList.remove('loading');
   if (e.data?.type === 'model-interacted') box.classList.add('spun');
+});
+
+// ---------- 搜索 ----------
+const search = makeIndex(units, new Map(catalog.map((b) => [b.unitId, b.name])));
+const qInput = $<HTMLInputElement>('#q');
+const qPop = $<HTMLElement>('#q-pop');
+const qList = $<HTMLOListElement>('#q-list');
+const qMore = $<HTMLElement>('#q-more');
+const Q_MAX = 8;
+let qHits: Hit[] = [];
+let qActive = -1;
+/** 把命中的那几个字标出来 */
+const mark = (text: string, q: string) => {
+  const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
+  return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<mark>${esc(text.slice(i, i + q.length))}</mark>${esc(text.slice(i + q.length))}`;
+};
+function qOpen(on: boolean) {
+  qPop.hidden = !on;
+  qInput.setAttribute('aria-expanded', String(on));
+  if (!on) qInput.removeAttribute('aria-activedescendant');
+}
+function qSetActive(i: number) {
+  qActive = i;
+  const items = qList.querySelectorAll<HTMLElement>('[role=option]');
+  items.forEach((el, j) => el.setAttribute('aria-selected', String(j === i)));
+  if (i >= 0 && items[i]) {
+    qInput.setAttribute('aria-activedescendant', items[i].id);
+    items[i].scrollIntoView({ block: 'nearest' });
+  } else qInput.removeAttribute('aria-activedescendant');
+}
+function qRender() {
+  const q = qInput.value.trim();
+  qHits = search(q);
+  if (!q) return qOpen(false);
+  const shown = qHits.slice(0, Q_MAX);
+  qList.innerHTML = shown
+    .map(({ u, via }, i) => {
+      const tier = rankOf(u) === 'B' ? '' : `<span class="q-tier t-${rankOf(u) === 'A' ? 'A' : 'S'}">${esc(rankLabel(u))}</span>`;
+      return `<li id="q-${i}" role="option" aria-selected="false" data-i="${i}">
+        <span class="q-name">${mark(u.name, q)}${tier}</span>
+        <span class="q-meta">${via ? `${mark(via, q)} · ` : ''}${mark(u.record.era, q)} · ${mark(u.record.prefecture + u.record.county, q)}${u.location ? '' : ' · 图上没有'}</span>
+      </li>`;
+    })
+    .join('');
+  qMore.textContent = !qHits.length
+    ? '没找到。换个字试试，或按县名、朝代搜。'
+    : qHits.length > Q_MAX
+      ? `共 ${qHits.length} 处，这里列前 ${Q_MAX} 处，多打几个字缩小范围`
+      : '';
+  qMore.hidden = !qMore.textContent;
+  qSetActive(shown.length ? 0 : -1);
+  qOpen(true);
+}
+function qPick(i: number) {
+  const hit = qHits[i];
+  if (!hit) return;
+  qInput.value = hit.u.name;
+  qOpen(false);
+  qInput.blur();
+  select(hit.u.id);
+  // 立体地图选中时自己会飞过去；平面图要另外取景
+  if (view === svgView && hit.u.location) {
+    view.fitTo([hit.u]);
+    view.zoom(2); // 只框一个点放得太大，退一些，看得见周围
+  }
+}
+qInput.addEventListener('input', qRender);
+qInput.addEventListener('focus', () => qInput.value.trim() && qRender());
+qInput.addEventListener('keydown', (e) => {
+  const n = Math.min(qHits.length, Q_MAX);
+  if (e.key === 'ArrowDown' && n) {
+    e.preventDefault();
+    if (qPop.hidden) qRender();
+    else qSetActive((qActive + 1) % n);
+  } else if (e.key === 'ArrowUp' && n) {
+    e.preventDefault();
+    qSetActive((qActive - 1 + n) % n);
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    qPick(Math.max(0, qActive));
+  } else if (e.key === 'Escape') {
+    if (!qPop.hidden) qOpen(false);
+    else {
+      qInput.value = '';
+      qInput.blur();
+    }
+  }
+});
+// 用 pointerdown 而不是 click：点下去的时候输入框还没失焦，列表还在
+qList.addEventListener('pointerdown', (e) => {
+  const li = (e.target as Element).closest<HTMLElement>('[data-i]');
+  if (!li) return;
+  e.preventDefault();
+  qPick(Number(li.dataset.i));
+});
+qInput.addEventListener('blur', () => setTimeout(() => qOpen(false), 120));
+// 按 / 键到搜索框（正在别的输入框里打字时不抢）
+window.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  const t = e.target as HTMLElement;
+  if (t.closest('input, textarea, select, [contenteditable]')) return;
+  e.preventDefault();
+  qInput.focus();
+  qInput.select();
 });
 
 // ---------- 起步 ----------

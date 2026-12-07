@@ -3,7 +3,6 @@
 import unitsJson from '../../data/units.json';
 import curatedJson from '../../data/curated.json';
 import sourcesJson from '../../data/sources.json';
-import boundariesJson from '../../data/boundaries.json';
 import { parseEra, type EraInfo } from './era';
 
 export type Kind = '史料记载' | '民间传说';
@@ -111,13 +110,3 @@ export const units: Unit[] = (unitsJson as unknown as Omit<Unit, 'era' | 'litYea
     highlights: new Set([...(c?.highlights?.value ?? []), ...(c?.buildings ?? []).flatMap((b) => b.highlights?.value ?? [])]),
   };
 });
-
-interface Rings {
-  osm: string;
-  rings: [number, number][][];
-}
-export const boundaries = boundariesJson as unknown as {
-  note: string;
-  province: Rings;
-  cities: Record<string, Rings>;
-};

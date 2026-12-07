@@ -30,11 +30,48 @@ main.bl {
   color: var(--accent);
 }
 
+.bl-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+  margin-top: 20px;
+}
+
+.bl-q {
+  flex: 0 1 280px;
+  min-width: 0;
+  padding: 6px 14px;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  transition: border-color var(--dur) var(--ease), box-shadow var(--dur) var(--ease);
+}
+
+.bl-q:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-tint);
+}
+
+.bl-none {
+  margin: 24px 0 0;
+  color: var(--muted);
+}
+
+.bl-region[hidden],
+.bl-grid > li[hidden],
+.bl-none[hidden] {
+  display: none;
+}
+
 .bl-jump {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 20px;
 }
 
 .bl-jump a {
@@ -183,5 +220,12 @@ main.bl {
   .bl-card:hover .bl-img img {
     translate: none;
     scale: none;
+  }
+}
+
+@media (max-width: 760px) {
+  .bl-q {
+    flex-basis: 100%;
+    font-size: var(--fs-read); /* 小于 16 像素时 iPhone 一聚焦就把页面放大 */
   }
 }

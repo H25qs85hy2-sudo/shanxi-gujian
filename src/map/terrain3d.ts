@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import terrainMeta from '../../data/terrain.json';
 import riversJson from '../../data/rivers.json';
-import { REGIONS, REGION_CITIES, boundaries, units, type Region, type Unit } from './data';
+import { REGIONS, REGION_CITIES, units, type Region, type Unit } from './data';
+import { boundaries } from './boundaries';
 import { REGION_COLOR, pointRadius, rankOf, type MapView, type PointState } from './view';
 
 /** 山西境内的高度放大倍数；省外再减半 */

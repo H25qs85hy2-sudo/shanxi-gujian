@@ -55,6 +55,25 @@
       <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-controls="panel" tabindex="0" aria-label="地图和详情栏的分隔线，拖动或按左右键调整宽度，双击恢复" title="拖动调整宽度 · 双击恢复"></div>
 
       <aside class="panel map-panel" id="panel">
+        <div class="map-search" role="search">
+          <input
+            id="q"
+            type="search"
+            placeholder="搜名称、县市、年代：小西天、平顺、唐……"
+            autocomplete="off"
+            spellcheck="false"
+            role="combobox"
+            aria-label="搜索国保单位"
+            aria-autocomplete="list"
+            aria-controls="q-list"
+            aria-expanded="false"
+          />
+          <kbd class="q-key" aria-hidden="true">/</kbd>
+          <div class="q-pop" id="q-pop" hidden>
+            <ol class="q-list" id="q-list" role="listbox" aria-label="搜索结果"></ol>
+            <p class="q-more" id="q-more"></p>
+          </div>
+        </div>
         <section id="card" class="card" hidden aria-live="polite"></section>
 
         <div id="filters">

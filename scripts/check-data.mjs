@@ -142,7 +142,7 @@ for (const f of existsSync(modelsDir) ? readdirSync(modelsDir).filter((n) => n.e
 // 建筑页（data/buildings/）：每条文字都要有类型、出处和页码位置；建筑页多一种类型“学界推断”，
 // 用来标论文作者的推测和假说，和史料记载、民间传说分开
 const PAGE_KINDS = [...KINDS, '学界推断'];
-// 有方位图的模型（src/building/plan.ts 的 PLANS）：建筑页写了这些模型，看点就要写 at
+// 有方位图的模型（src/building/plan.ts 的 MODEL_PLAN_IDS，和那里保持一致）：建筑页写了这些模型，看点就要写 at
 const PLAN_MODELS = new Set(['nanchan', 'shengmudian', 'muta']);
 const buildingsDir = new URL('../data/buildings/', import.meta.url);
 const photoFiles = new Set(Object.values(photos).flat().map((p) => p.file));

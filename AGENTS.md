@@ -122,6 +122,8 @@ npm run check:data  # 只跑数据检查
 npm run fonts       # 只做字体子集（src/fonts/）
 npm run build       # 数据检查 → 字体子集 → tsc --noEmit → vite build 到 dist/
 npm run preview     # 预览构建结果
+npm run smoke       # 冒烟测试：先 build，再用本机 Chrome 把每页在 1280、375、320 像素宽下打开，查报错、横向溢出、模型 model-ready（几分钟；加 -- 页名 只跑一部分）
+npm run check:links # 外链巡检：出处网址逐个访问，列出失效的（只出报告；加 -- --photos 连照片原图页一起查）
 ```
 
 - **部署**：推送到 `main` 后，`.github/workflows/deploy.yml` 自动构建并发布到 GitHub Pages。构建失败就不会部署。
@@ -129,6 +131,11 @@ npm run preview     # 预览构建结果
 - 构建时会提示有的 JS 块大于 500 kB（`hall-*.js`），这是已知的，不影响部署。
 - 数据检查通过时会打印几条“提醒”（坐标落在名录所写地级市之外）。这些只是提醒，不算失败。
 - **页头导航**只在 `scripts/catalog.mjs` 一处写：各页 HTML 里只有一个空的 `<header class="site-header">`，`vite.config.ts` 的插件在构建和开发服务器里把生成的页头填进去。导航四项：地图（首页）、建筑（鼠标停上去展开全部建筑页，S、A 分两栏；点了进总目录。手机、平板没有悬停：第一下点“建筑”展开下拉，再点才进总目录，点别处收起，靠页头里一段小脚本 `NAV_TOUCH`；窄于 560 像素时下拉贴满页头宽度、一列排）、古建入门、屋顶变形器。建筑列表从 `data/buildings/*.json` 收（`catalog()`，同时作为虚拟模块 `virtual:catalog` 给总目录页、地图名片用），新做建筑页不用改导航。开发服务器下加了建筑页 JSON 要重开 `npm run dev`。样式在 `src/style.css`；`.site-header > p` 是副标题，别写成 `.site-header p`（会把下拉里的栏目名也藏掉）
+- **冒烟测试** `scripts/smoke.mjs` 用 npm 包 `playwright-core` 驱动本机装的 Google Chrome（不另外下载浏览器），起 `vite preview` 读 `dist/`。没放进 `npm run build` 和自动部署：要几分钟。改了版式、页头、模型查看器后跑一遍
+- **外链巡检** `scripts/check-links.mjs`：同一个站一次只访问一个。省文物局网站（wwj.shanxi.gov.cn）一直拒绝自动访问，报“打不开”不代表页面没了，要用浏览器手动看
+- **地图搜索**（`src/map/search.ts`）：搜名录名、建筑页名（如“千佛庵（小西天）”）、单体名、市县、年代；不另编别名，要加别名得有出处。按 `/` 键到搜索框
+- **没写名片的单位**（`src/map/main.ts` 的 `bareCard`）：名片上方摆名录的批次、年代、类别、所在地，下面推荐 60 公里内已整理的（S、A）；60 公里内没有就推荐同片区最近的 S 级。直线距离由 `src/map/geo.ts` 算，建筑页“附近的国保”也用它
+- **建筑页的打包**：省界数据单放 `src/map/boundaries.ts`，只有地图页下载；南禅寺、圣母殿、木塔按模型画的方位图在 `src/building/plan-models.ts`，只在这三页读入（`plan.ts` 的 `loadModelPlans`）。别再让建筑页静态引用模型参数表或省界
 - 照片轮播（`src/map/photos.ts`）只横向滚动小图条，不用 `scrollIntoView`：窗口矮时它会把整页往下拽
 - **视觉规范**在 `src/style.css` 开头：颜色（宣纸底、墨、朱砂、赭石、石青）、字体、字号（`--fs-2xs` 到 `--fs-hero`）、圆角、阴影（三层）、动效缓动，都是 CSS 变量。各页样式只引用变量，不写新的颜色或字号数值；确实要新的，先加进规范再用
 - **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）把每片里网站用不到的字去掉，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
@@ -171,6 +178,9 @@ src/
     photos.ts                     实拍照片轮播和全屏看图；coverOf() 给悬浮卡取封面（第一张横幅照片，先放小图、大图下载好再换上）。没有照片的单位悬浮卡不放图
     splitter.ts                   地图和名片之间的拖动分隔线
     data.ts era.ts                数据读入、年代换算
+    boundaries.ts                 省界、市界（只有地图页用）
+    search.ts                     地图搜索的索引和排序
+    geo.ts                        直线距离、附近的单位
   model/
     kit.ts                        生成模型的小工具：收集几何体、斗、驼峰、拆开、着色
     viewer.ts                     模型查看器：视角、拆开、点构件、看依据、照片叠合；embed/mini/bare 模式和 postMessage
@@ -185,7 +195,8 @@ src/
     main.ts                       只有几行：读各自的参数表，调 src/wudian/page.ts
   building/
     main.ts                       建筑页渲染；拆结构的滚动讲解（wireScrolly）；勘误入口链到 GitHub issue
-    plan.ts                       到现场必看的方位图（PLANS 登记按模型画的平面：南禅寺、圣母殿、木塔；其余按 JSON 里的 plan / plans 画）
+    plan.ts                       到现场必看的方位图（按 JSON 里的 plan / plans 画；MODEL_PLAN_IDS 列出按模型画的几座）
+    plan-models.ts                按模型参数表画的平面：南禅寺、圣母殿、木塔（PLANS 就在这里登记，用到时才下载）
   intro/main.ts                   古建入门
   buildings/main.ts               建筑总目录（读 virtual:catalog）
   catalog.d.ts                    虚拟模块 virtual:catalog 的类型
@@ -194,6 +205,8 @@ data/                             所有内容数据（见第 5 节）
 docs/sources.md                   出处清单、资料查找记录、核实情况、读图判断、已知简化、照片叠合结果
 scripts/
   check-data.mjs                  构建前的数据检查（规则见第 5 节）
+  smoke.mjs                       冒烟测试（npm run smoke）
+  check-links.mjs                 外链巡检（npm run check:links）
   subset-font.mjs                 字体子集：每片只留网站用到的字，输出 src/fonts/
   catalog.mjs                     建筑页目录和页头导航（构建时由 vite.config.ts 调用）
   import-guobao.mjs               由文物局名录网页和 Wikidata 查询结果生成 units.json（原始文件不进仓库）
@@ -315,7 +328,7 @@ refs/                             本机的版权参考资料，不进仓库
 - `keys.grade`：`rule`（事实），`rows[]`（每行 `label`、`a`、`b`、`src`、`kind`），`with`（对比的建筑）
 - `onsite.items[]`：现场看点，`n`（编号不重复）、`title`、`text`、`kind`、`src`、`where`、`photo`（必须在 `photos.json` 里）、`at: [x, z]`
   - **`at` 一律按地图方向**：单位米，x 向东、z 向南，原点在殿身中心。朝向不是南的建筑（佛光寺东大殿朝西），方位图仍上北下南
-  - 有 `plan` / `plans`，或模型在 `plan.ts` 的 `PLANS` 里（南禅寺、圣母殿、木塔）时 `at` 必填；不在图范围内的看点写 `far: true`，不写 `at`
+  - 有 `plan` / `plans`，或模型在 `plan-models.ts` 的 `PLANS` 里（南禅寺、圣母殿、木塔）时 `at` 必填；不在图范围内的看点写 `far: true`，不写 `at`
 - `plan`（没有模型时按实测柱网画方位图）：`facing` 为 S/W/N/E；`bays`、`depths` 是米数数组；`colDia` 是 [檐柱径, 内柱径]；`inner` 是 `ring`（内柱一周）或 `none`；`front` 的长度和 `bays` 一样，每间写 `门`、`窗`（槛墙加窗）或 `墙`（实墙，例如华严寺大雄宝殿四面没有窗）；还要带 `src`、`kind`、`where`。八角形平面用 `PlanData.polys`（木塔）
   - 可选：`innerAt`（不在轴线交点上的内柱，减柱、移柱的殿用）、`boxes`（佛坛、壁藏等矩形 `[x0, z0, x1, z1]`）、`texts`（图上的字）。这三项用殿身坐标：x 从正面看向右，z 向正面
 - `plans`（一页讲几座殿时用，代替 `plan`）：数组，每座殿一张，格式同 `plan`，另要写 `title`（如“上寺 · 大雄宝殿”）。看点用 `hall` 指明画在第几张图上（从 0 数）。华严寺就是这样
@@ -449,7 +462,7 @@ refs/                             本机的版权参考资料，不进仓库
 | 3 第一座 S 级 | 先用南禅寺试通建模流程，再做佛光寺东大殿的完整建筑页 | 已完成，还多做了晋祠圣母殿和应县木塔（见 10.2） |
 | 4 古建入门 | 三把钥匙，复用屋顶变形器和 S 级模型 | 第一版已完成：认形制（六种屋顶示意小图配山西实例、嵌屋顶变形器、时代变化）、读等级（材分八等和总铺作次序、在佛光寺模型里数出跳、两座唐代殿对比）、拆结构（嵌南禅寺模型）、试一试；待研究者审核 |
 | 5 铺开 | 应县木塔、晋祠圣母殿，A 级批量，勘误入口，请研究者审核 | 进行中：木塔、圣母殿已做；华严寺、善化寺、永乐宫三清殿、稷王庙建筑页第一版已做，8 座 S 级都有了建筑页；华严寺薄伽教藏殿、大雄宝殿，善化寺大雄宝殿，三清殿，稷王庙大殿模型第一版已做（都标示意，后四座共用 `src/wudian/`），8 座 S 级都有了模型；勘误入口已有；A 级 15 处已定级，天台庵 A 级样板页已做（`building.html?id=tiantai`），照样板已做镇国寺、大云院、广仁王庙、开化寺、龙门寺、崇福寺、广胜寺、双林寺、悬空寺、玉皇庙、千佛庵、五台山建筑群、解州关帝庙、平遥城墙，15 处 A 级都有了建筑页；研究者审核还没开始 |
-| 体验优化 | 2026-12-06 按作者提的五个问题改 | 已完成：首页改成地图（屋顶变形器搬到 `roof.html`）；导航一处生成，四项加“建筑”下拉；建筑总目录 `buildings.html`；去掉页面切换的定格；模型“看依据”能单独看一层、挂了构件实拍；认形制示意和实拍并排、照片上有读图标注（19 页）；29 条故事配了实拍照片，6 条有“在模型里看”；手机上点“建筑”展开下拉；建筑页、古建入门在手机上不再横向溢出；地图首页在手机上按钮横排、全省让开按钮和提示 |
+| 体验优化 | 2026-12-06 按作者提的五个问题改 | 已完成：首页改成地图（屋顶变形器搬到 `roof.html`）；导航一处生成，四项加“建筑”下拉；建筑总目录 `buildings.html`；去掉页面切换的定格；模型“看依据”能单独看一层、挂了构件实拍；认形制示意和实拍并排、照片上有读图标注（19 页）；29 条故事配了实拍照片，6 条有“在模型里看”；手机上点“建筑”展开下拉；建筑页、古建入门在手机上不再横向溢出；地图首页在手机上按钮横排、全省让开按钮和提示。2026-12-07：地图搜索、总目录筛选；没写名片的单位改成名录信息在上、推荐附近已整理的；建筑页不再带省界和三套模型参数（预读 JS 约 162→108 KB）；70 张大图从源图重压（32.7→21.9 MB）；加了冒烟测试和外链巡检 |
 
 ### 10.2 S 级 8 座的状态
 
@@ -517,6 +530,7 @@ refs/                             本机的版权参考资料，不进仓库
 
 ---
 7. 体验上还没做的：认形制照片标注还缺 4 页（稷王庙、开化寺在维基共享资源上没有照片；千佛庵、玉皇殿只有前檐近景，2026-12-06 又找过一轮没找到）
+8. 2026-12-07 和作者定的后续清单（P0 里只剩勘误入口，等作者定不用 GitHub 账号的渠道）：P1 同比例对比（先剪影后 3D）、三句话分享图、首页“从唐开始播放”按钮做得更显眼（不自动播）、建议路线（只写串联顺序、理由、直线距离，标“本项目建议”，开放时间门票链到官方渠道）、现场手卡（打印样式、想去/去过）；P2 先把佛光寺、南禅寺、圣母殿、木塔做成可审核的标杆、示意模型只凭测绘图升级、照片征集走维基共享资源 VRT 授权；P3 静态建筑页、视觉识别、真机测 WebGL 内存、大陆镜像、南禅寺迁 kit.ts。外链巡检查出 `liang-liu-1933` 的网址已失效，要找存档
 
 
 ## 12. 常见任务怎么做
@@ -536,7 +550,7 @@ refs/                             本机的版权参考资料，不进仓库
 
 1. 先确认这个单位在 `curated.json` 里已经有名片和对应的单体 `buildings[].id`
 2. 新建 `data/buildings/<id>.json`，结构照 `nanchan.json`，字段规则见 5.7
-3. 方位图：有模型的，在 `src/building/plan.ts` 的 `PLANS` 里加平面；没有模型的，在 JSON 里写 `plan`，按实测柱网画；一页讲几座殿的，写 `plans`，看点用 `hall` 指明在哪张图上（见 5.7）
+3. 方位图：有模型的，在 `src/building/plan-models.ts` 的 `PLANS` 里加平面，并把 id 加进 `plan.ts` 的 `MODEL_PLAN_IDS`；没有模型的，在 JSON 里写 `plan`，按实测柱网画；一页讲几座殿的，写 `plans`，看点用 `hall` 指明在哪张图上（见 5.7）
 4. 地图名片的“打开建筑页”、页头导航的“建筑”下拉、建筑总目录都由 `scripts/catalog.mjs` 从 `data/buildings/*.json` 自动收，不用登记（导航里按层级分 S、A 两栏，同级按年代排）
 5. 本地开发时重开 `npm run dev`，看导航下拉和总目录里有没有这一座
    - A 级页的写法照 `tiantai.json`：名片、时间轴、三把钥匙（认形制里自动有示意 3D）、到现场必看清单，故事可有可无；没找到实测平面就不画方位图，看点不写 `at`
@@ -550,7 +564,7 @@ refs/                             本机的版权参考资料，不进仓库
 3. 新建 `<id>.html`（照 `foguang.html`），在 `vite.config.ts` 的 `input` 里登记
 4. 新建 `src/<id>/params.ts`、`model.ts`、`main.ts`，复用 `src/model/kit.ts` 和 `src/model/viewer.ts`。单檐庑殿殿可以直接用 `src/wudian/`：只写参数表和几行的 `main.ts`（照 `src/sanqing/main.ts`），参数表的约定见 6.3
 5. 在 `src/map/main.ts` 的 `MODEL_PAGES` 里登记，名片就会嵌 `?mini`；精度不是“依据图纸复原”、或者模型只是单位里的一座殿时，在 `MODEL_CAPTION` 里写名片说明
-6. 建筑页 JSON 里写 `model: "<id>"`，给“拆结构”的各条配 `scene`（见 5.7）。方位图二选一：在 `plan.ts` 的 `PLANS` 里按模型加平面（南禅寺、圣母殿、木塔是这样），或者继续用 JSON 里的 `plan`（佛光寺东大殿有模型，方位图仍按 JSON 里的实测柱网画）
+6. 建筑页 JSON 里写 `model: "<id>"`，给“拆结构”的各条配 `scene`（见 5.7）。方位图二选一：在 `plan-models.ts` 的 `PLANS` 里按模型加平面（id 同时加进 `plan.ts` 的 `MODEL_PLAN_IDS`）（南禅寺、圣母殿、木塔是这样），或者继续用 JSON 里的 `plan`（佛光寺东大殿有模型，方位图仍按 JSON 里的实测柱网画）
 7. 做照片叠合校验，把结果写进 `docs/sources.md`
 8. 把坐标约定补进这份文件的 6.3 节
 
@@ -574,8 +588,9 @@ refs/                             本机的版权参考资料，不进仓库
 - [ ] 模型尺寸都在参数表里，有依据和出处；模型有精度标注
 - [ ] 默认显示现状
 - [ ] 没有把受版权保护的资料放进仓库；照片授权合规、署名完整
-- [ ] 新页面登记了：`vite.config.ts`、`MODEL_PAGES`、`PLANS`（导航和建筑页登记是自动的）
+- [ ] 新页面登记了：`vite.config.ts`、`MODEL_PAGES`、`PLANS` 和 `MODEL_PLAN_IDS`（导航和建筑页登记是自动的）
 - [ ] 在本地 `npm run dev` 里打开改过的页面看过：能加载，控制台没有报错，交互能用；嵌入模式（`?embed`、`?mini`、`?bare`）没被改坏
+- [ ] 改了版式、页头、模型查看器的，`npm run build` 后跑 `npm run smoke` 通过
 - [ ] `docs/sources.md` 记下了资料、读图判断、简化和没做的部分
 - [ ] 这份文件的进度（第 10 节）和下一步（第 11 节）更新了
 - [ ] 提交信息用中文，写清做了什么；推送到 `main`

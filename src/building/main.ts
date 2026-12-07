@@ -8,8 +8,9 @@ import { sources, units, type Source, type Unit } from '../map/data';
 import { coverOf, galleryBlock, openPhoto, photosOf, wireGallery } from '../map/photos';
 import type { MorphState } from '../roof/params';
 import { morphHref, thumbFor } from '../map/thumbspec';
-import { hasPlan, planSvg, type PlanSpec } from './plan';
+import { MODEL_PLAN_IDS, hasPlan, loadModelPlans, planSvg, type PlanSpec } from './plan';
 import { reveal } from '../reveal';
+import { nearby } from '../map/geo';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item {
@@ -76,7 +77,12 @@ const id = new URLSearchParams(location.search).get('id') ?? '';
 // 导航“建筑”下拉里标出这一页
 document.querySelector(`.nav-col a[data-bid="${CSS.escape(id)}"]`)?.setAttribute('aria-current', 'page');
 const load = loaders[`../../data/buildings/${id}.json`];
-if (load) load().then(render);
+// 方位图按模型参数表画的几页，先把参数表读进来
+if (load)
+  load().then(async (p) => {
+    if (!p.plan && !p.plans && p.model && MODEL_PLAN_IDS.includes(p.model)) await loadModelPlans();
+    render(p);
+  });
 // 网址里的 id 不对：指到建筑总目录
 else root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的建筑页都在<a href="./buildings.html">建筑总目录</a>里。</p></section>`;
 
@@ -304,7 +310,7 @@ function render(p: Page) {
     : '';
 
   // ---------- 实用信息 ----------
-  const near = nearby(unit, 8, 60);
+  const near = nearby(unit, units, 8, 60);
   const practical = add(
     'practical',
     '实用信息',
@@ -358,25 +364,6 @@ function render(p: Page) {
 
   wireGallery(root);
   wire(unit, thumb?.state);
-}
-
-/** 直线距离最近的几处国保 */
-function nearby(u: Unit, n: number, maxKm: number) {
-  if (!u.location) return [];
-  const { lat, lng } = u.location;
-  const rad = Math.PI / 180;
-  const dist = (b: Unit) => {
-    const dLat = (b.location!.lat - lat) * rad;
-    const dLng = (b.location!.lng - lng) * rad;
-    const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat * rad) * Math.cos(b.location!.lat * rad) * Math.sin(dLng / 2) ** 2;
-    return 2 * 6371 * Math.asin(Math.sqrt(a));
-  };
-  return units
-    .filter((b) => b.id !== u.id && b.location)
-    .map((b) => ({ u: b, km: dist(b) }))
-    .filter((x) => x.km <= maxKm)
-    .sort((a, b) => a.km - b.km)
-    .slice(0, n);
 }
 
 function wire(unit: Unit, thumbState: MorphState | undefined) {

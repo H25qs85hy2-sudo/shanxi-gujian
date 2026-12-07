@@ -1,5 +1,6 @@
 // 平面示意图：OSM 边界简化的轮廓加圆点。立体地形加载不了（比如显卡不支持 WebGL）时也用它。
-import { REGIONS, REGION_CITIES, boundaries, units, type Region, type Unit } from './data';
+import { REGIONS, REGION_CITIES, units, type Region, type Unit } from './data';
+import { boundaries } from './boundaries';
 import { pointRadius, rankOf, type MapView, type PointState } from './view';
 
 const SVG = 'http://www.w3.org/2000/svg';
