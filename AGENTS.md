@@ -71,7 +71,7 @@
 |---|---|---|---|
 | 地图（首页） | `index.html` | `src/map/` | 531 处国保地图、时间轴、片区、筛选、名片。2026-12-06 作者定首页改成地图 |
 | 屋顶变形器 | `roof.html` | `src/main.ts`、`src/roof/` | 参数化屋顶，形制、变化、时代三步面板（原来在首页） |
-| 同比例对比 | `compare.html` | `src/compare/` | 9 个模型按同一比例的正面、侧面剪影，并排或叠在一起，旁边站一个 1.7 米的人；剪影由各模型的生成程序现场照出来，和模型页一致。切到“3D”是同一套模型和贴图并排放进一个场景（只能并排）。`?ids=nanchan,foguang&side=side&mode=overlay&look=3d` 预选。古建入门“读等级”链过来 |
+| 同比例对比 | `compare.html` | `src/compare/` | 9 个模型按同一比例的正面、侧面剪影，并排或叠在一起，旁边站一个 1.7 米的人；剪影由各模型的生成程序现场照出来，和模型页一致。切到“3D”是同一套模型和贴图并排放进一个场景（只能并排）。`?ids=nanchan,foguang&side=side&mode=overlay&look=3d` 预选。古建入门“读等级”、页头“建筑”下拉底部、有模型的建筑页“读等级”末尾都链过来 |
 | 建筑总目录 | `buildings.html` | `src/buildings/` | 全部建筑页，按四个片区排成照片卡片；导航“建筑”点进来 |
 | 旧地图地址 | `map.html` | 无 | 只把旧链接（带 `#单位 id`）转到首页；首页也会把带 `?embed`、`?form=` 等参数的旧屋顶变形器链接转到 `roof.html` |
 | 古建入门 | `intro.html` | `src/intro/` | 三把钥匙 |
@@ -131,7 +131,7 @@ npm run check:links # 外链巡检：出处网址逐个访问，列出失效的�
 - **仓库**：https://github.com/H25qs85hy2-sudo/shanxi-gujian （2026-12-03 从 `saucedadutchess-lang/shanxi-gujian` 搬过来；本地的旧地址留作远程 `old`，不再往那里推）。建筑页、古建入门的勘误入口链到这个仓库的 issue
 - 构建时会提示有的 JS 块大于 500 kB（`hall-*.js`），这是已知的，不影响部署。
 - 数据检查通过时会打印几条“提醒”（坐标落在名录所写地级市之外）。这些只是提醒，不算失败。
-- **页头导航**只在 `scripts/catalog.mjs` 一处写：各页 HTML 里只有一个空的 `<header class="site-header">`，`vite.config.ts` 的插件在构建和开发服务器里把生成的页头填进去。导航四项：地图（首页）、建筑（鼠标停上去展开全部建筑页，S、A 分两栏；点了进总目录。手机、平板没有悬停：第一下点“建筑”展开下拉，再点才进总目录，点别处收起，靠页头里一段小脚本 `NAV_TOUCH`；窄于 560 像素时下拉贴满页头宽度、一列排）、古建入门、屋顶变形器。建筑列表从 `data/buildings/*.json` 收（`catalog()`，同时作为虚拟模块 `virtual:catalog` 给总目录页、地图名片用），新做建筑页不用改导航。开发服务器下加了建筑页 JSON 要重开 `npm run dev`。样式在 `src/style.css`；`.site-header > p` 是副标题，别写成 `.site-header p`（会把下拉里的栏目名也藏掉）
+- **页头导航**只在 `scripts/catalog.mjs` 一处写：各页 HTML 里只有一个空的 `<header class="site-header">`，`vite.config.ts` 的插件在构建和开发服务器里把生成的页头填进去。导航四项：地图（首页）、建筑（鼠标停上去展开全部建筑页，S、A 分两栏；点了进总目录。手机、平板没有悬停：第一下点“建筑”展开下拉，再点才进总目录，点别处收起，靠页头里一段小脚本 `NAV_TOUCH`；窄于 560 像素时下拉贴满页头宽度、一列排）、古建入门、屋顶变形器。“建筑”下拉底部有“同比例对比”。建筑列表从 `data/buildings/*.json` 收（`catalog()`，同时作为虚拟模块 `virtual:catalog` 给总目录页、地图名片用），新做建筑页不用改导航。开发服务器下加了建筑页 JSON 要重开 `npm run dev`。样式在 `src/style.css`；`.site-header > p` 是副标题，别写成 `.site-header p`（会把下拉里的栏目名也藏掉）
 - **冒烟测试** `scripts/smoke.mjs` 用 npm 包 `playwright-core` 驱动本机装的 Google Chrome（不另外下载浏览器），起 `vite preview` 读 `dist/`。没放进 `npm run build` 和自动部署：要几分钟。改了版式、页头、模型查看器后跑一遍
 - **外链巡检** `scripts/check-links.mjs`：同一个站一次只访问一个。省文物局网站（wwj.shanxi.gov.cn）一直拒绝自动访问，报“打不开”不代表页面没了，要用浏览器手动看
 - **地图搜索**（`src/map/search.ts`）：搜名录名、建筑页名（如“千佛庵（小西天）”）、单体名、市县、年代；不另编别名，要加别名得有出处。按 `/` 键到搜索框

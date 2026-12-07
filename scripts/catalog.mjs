@@ -91,6 +91,7 @@ export function siteHeader(page, list = catalog()) {
             ${col('S', '旗舰 · S 级')}
             ${col('A', '标准 · A 级')}
             <a class="nav-all" href="./buildings.html">全部 ${list.length} 座建筑页，按片区看 →</a>
+            <a class="nav-compare" href="./compare.html">同比例对比 →</a>
           </div>
         </div>
         <a href="./intro.html"${cur(page === 'intro')}>古建入门</a>

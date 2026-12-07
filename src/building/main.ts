@@ -70,6 +70,8 @@ interface Scene {
 }
 
 const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
+// 与 src/compare/main.ts 的 ENTRIES 保持一致。
+const COMPARE_MODELS = new Set(['nanchan', 'foguang', 'shengmudian', 'jiwang', 'bojia', 'muta', 'shanhuadian', 'huayandian', 'sanqing']);
 // 各页的数据分开打包，只下载打开的这一页
 const loaders = import.meta.glob<Page>('../../data/buildings/*.json', { import: 'default' });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -243,6 +245,14 @@ function render(p: Page) {
       }${sketch3d}</div>`
     : '';
   const g = k.grade;
+  const compareIds = models.map((m) => m.id).filter((id) => COMPARE_MODELS.has(id));
+  // 本页已有佛光寺东大殿时，换南禅寺大殿做参照。
+  const [referenceId, referenceName] = compareIds.includes('foguang')
+    ? ['nanchan', '南禅寺大殿']
+    : ['foguang', '佛光寺东大殿'];
+  const compareLink = compareIds.length
+    ? `<p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=${[...new Set([...compareIds, referenceId])].join(',')}">和${referenceName}按同一比例摆在一起看 →</a></p>`
+    : '';
   const gradeKey = g
     ? `<div class="bp-key" id="key-grade"><h3><span>二</span>读等级</h3>
       <p class="bp-lead">${esc(g.text)}</p>
@@ -253,7 +263,7 @@ function render(p: Page) {
           (r) =>
             `<tr><th>${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}</td><td>${meta(r)}</td></tr>`,
         )
-        .join('')}</tbody></table></div>`
+        .join('')}</tbody></table>${compareLink}</div>`
     : '';
   // 有模型、而且拆结构的文字里写了 scene：做成滚动讲解，左边一条条读，右边模型固定在屏幕上跟着换
   const scrolly = models.length > 0 && (k.structure?.facts ?? []).some((x) => x.scene);

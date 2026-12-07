@@ -394,14 +394,22 @@ body.embed > .site-header {
   background: var(--accent-tint);
 }
 
-.site-nav .nav-all {
+.site-nav .nav-all,
+.site-nav .nav-compare {
   grid-column: 1 / -1;
+  font-size: var(--fs-sm);
+}
+
+.site-nav .nav-all {
   margin-top: 8px;
   padding: 8px 8px 0;
-  font-size: var(--fs-sm);
   color: var(--accent);
   border-top: 1px solid var(--line-soft);
   border-radius: 0;
+}
+
+.site-nav .nav-compare {
+  padding: 4px 8px;
 }
 
 /* 窗口窄：S、A 上下排，A 级仍分两列 */
