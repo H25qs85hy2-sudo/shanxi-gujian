@@ -11,6 +11,7 @@ import { morphHref, thumbFor } from '../map/thumbspec';
 import { MODEL_PLAN_IDS, hasPlan, loadModelPlans, planSvg, type PlanSpec } from './plan';
 import { reveal } from '../reveal';
 import { nearby } from '../map/geo';
+import { wireShare } from '../share/ui';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item {
@@ -121,6 +122,10 @@ function render(p: Page) {
 
   // ---------- 名片 ----------
   const tier = unit.curated?.tier ? `<span class="bp-tier">${esc(unit.curated.tier)} 级</span>` : '';
+  // 单体没写年份（年代有争议、没定）时照录名录
+  const era = building.year
+    ? building.year.label + (building.year.check ? `（${building.year.check}）` : '')
+    : `名录作“${unit.record.era}”`;
   // 头图：整幅封面照片，标题压在照片上；没有照片的单位用墨色底
   const cover = coverOf(unit.id);
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
@@ -129,12 +134,12 @@ function render(p: Page) {
       <p class="bp-kicker">${esc(p.place)} · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</p>
       <h1>${esc(p.name)}</h1>
       <p class="bp-sub">${[
-        // 单体没写年份（年代有争议、没定）时照录名录
-        building.year ? esc(building.year.label) + (building.year.check ? `（${esc(building.year.check)}）` : '') : `名录作“${esc(unit.record.era)}”`,
+        esc(era),
         building.form ? esc(building.form.value.join('、')) : '',
       ]
         .filter(Boolean)
         .join(' · ')}</p>
+      <button type="button" class="share-trigger share-trigger-banner" aria-haspopup="dialog">生成分享图</button>
     </div>
     ${
       cover
@@ -362,6 +367,13 @@ function render(p: Page) {
     .join('')}</nav>`;
   root.innerHTML = `${banner}${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>`;
 
+  wireShare(root.querySelector<HTMLButtonElement>('.share-trigger')!, {
+    unit,
+    name: p.name,
+    era,
+    place: p.place,
+    page: { id: p.id, review: p.review },
+  });
   wireGallery(root);
   wire(unit, thumb?.state);
 }

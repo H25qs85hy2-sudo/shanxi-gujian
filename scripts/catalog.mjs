@@ -38,6 +38,7 @@ export function catalog() {
       model: !!(b.model || b.models?.length),
       cover: cover ? cover.file.replace(/\.jpg$/, '-m.jpg') : null,
       coverAlt: cover?.caption ?? '',
+      review: b.review ?? '',
     });
   }
   // 排序：S 级在前，同级按年代早晚，年代没定的排在后面

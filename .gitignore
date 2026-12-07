@@ -6,3 +6,5 @@ dist/
 refs/
 # 字体子集，由 scripts/subset-font.mjs 生成
 src/fonts/
+# 本机生成的分享图预览
+/.share-preview/

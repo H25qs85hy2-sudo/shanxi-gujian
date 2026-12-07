@@ -958,3 +958,111 @@ input[type='range']:disabled {
   font-size: var(--fs-sm);
   color: var(--muted);
 }
+
+/* ================= 三句话分享图 ================= */
+.share-trigger,
+.share-download {
+  padding: 7px 12px;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--accent);
+  background: var(--surface);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.share-trigger:hover {
+  background: var(--accent-tint);
+}
+
+.share-trigger-banner {
+  margin-top: 12px;
+  color: var(--on-dark);
+  background: var(--ink);
+  border-color: var(--on-dark-muted);
+}
+
+.share-trigger-banner:hover {
+  background: var(--ink-2);
+}
+
+.share-trigger-map {
+  align-self: flex-start;
+}
+
+.share-dialog {
+  width: min(420px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  padding: 0;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-3);
+}
+
+.share-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+
+html:has(.share-dialog[open]) {
+  overflow: hidden;
+}
+
+.share-panel {
+  padding: 12px 16px 16px;
+  text-align: center;
+}
+
+.share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.share-head h2 {
+  margin: 0;
+  font-size: var(--fs-md);
+}
+
+.share-close {
+  min-width: 36px;
+  min-height: 36px;
+  font: inherit;
+  font-size: var(--fs-xl);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.share-result img {
+  display: block;
+  max-width: 100%;
+  max-height: min(66dvh, 680px);
+  height: auto;
+  width: auto;
+  margin: 0 auto 12px;
+}
+
+.share-download {
+  display: inline-block;
+  color: var(--on-dark);
+  background: var(--accent);
+  text-decoration: none;
+}
+
+.share-download:hover {
+  background: var(--accent-deep);
+}
+
+.share-hint {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}

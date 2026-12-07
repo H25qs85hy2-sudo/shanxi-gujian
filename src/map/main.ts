@@ -5,6 +5,7 @@ import { ERA_GROUPS, parseEra, type EraGroup } from './era';
 import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';
 import { makeIndex, type Hit } from './search';
 import { nearby } from './geo';
+import { wireShare } from '../share/ui';
 import { setupSplitter } from './splitter';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
@@ -263,7 +264,7 @@ function update() {
       const li = document.createElement('li');
       const b = document.createElement('button');
       b.type = 'button';
-      b.innerHTML = `<span class="nm">${esc(u.name)}</span><span class="meta">${eraText(u)} · ${esc(u.record.county)}</span>`;
+      b.innerHTML = `<span class="nm">${esc(u.name)}</span><span class="meta">${esc(eraText(u))} · ${esc(u.record.county)}</span>`;
       if (!u.location) b.title = '暂无坐标，图上没有这一处';
       b.addEventListener('click', () => select(u.id));
       li.append(b);
@@ -335,10 +336,10 @@ const MODEL_CAPTION: Record<string, [string, string]> = {
 function eraText(u: Unit): string {
   const r = u.record;
   const b = (u.curated?.buildings ?? []).filter((x) => x.year).sort((x, y) => x.year!.value - y.year!.value)[0];
-  if (!b?.year || b.year.value >= u.era.year) return esc(r.era);
+  if (!b?.year || b.year.value >= u.era.year) return r.era;
   const name = parseEra(b.year.label).name;
-  if (!name || r.era.includes(name)) return esc(r.era);
-  return `${esc(name)}（名录作“${esc(r.era)}”）`;
+  if (!name || r.era.includes(name)) return r.era;
+  return `${name}（名录作“${r.era}”）`;
 }
 
 
@@ -436,13 +437,16 @@ function select(id: string | null) {
       </ol>`
     : bareCard(u);
 
-  // ---- 入口：建筑页是主按钮；没有建筑页时名片就是终点，只给去认形制的次按钮 ----
+  // ---- 入口：建筑页是主按钮；分享图放在动作区末尾 ----
   const morph = t3 && !model ? `<a class="btn" href="${morphHref(t3.state)}">到屋顶变形器认形制 →</a>` : '';
-  const actions = page
-    ? `<div class="card-actions"><a class="btn primary" href="${page}">打开建筑页 →<small>时间轴、故事、三把钥匙、到现场必看</small></a>${
-        model ? `<a class="btn" href="./${model}.html">拆开 3D 模型</a>` : ''
-      }</div>`
-    : `${c?.tier === 'S' ? '<p class="card-soon">S 级，建筑页编写中。</p>' : ''}${morph ? `<div class="card-actions">${morph}</div>` : ''}`;
+  const actions = `${!page && c?.tier === 'S' ? '<p class="card-soon">S 级，建筑页编写中。</p>' : ''}
+    <div class="card-actions">${page
+      ? `<a class="btn primary" href="${page}">打开建筑页 →<small>时间轴、故事、三把钥匙、到现场必看</small></a>${
+          model ? `<a class="btn" href="./${model}.html">拆开 3D 模型</a>` : ''
+        }`
+      : morph}
+      <button type="button" class="share-trigger share-trigger-map" aria-haspopup="dialog">生成分享图</button>
+    </div>`;
 
   // 有建筑页的，单体、看点交给建筑页
   const buildings =
@@ -467,7 +471,7 @@ function select(id: string | null) {
     <button type="button" class="widen" aria-pressed="${splitter.isWide()}" title="把详情栏放大到约半屏，再点一次还原">${splitter.isWide() ? '还原' : '放大'}</button>
     <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
     <h2>${esc(u.name)}</h2>
-    ${c?.card ? `<p class="card-sub">${eraText(u)} · ${esc(r.prefecture)}${esc(r.county)}</p>` : ''}
+    ${c?.card ? `<p class="card-sub">${esc(eraText(u))} · ${esc(r.prefecture)}${esc(r.county)}</p>` : ''}
     ${media}
     ${three}
     ${actions}
@@ -487,6 +491,15 @@ function select(id: string | null) {
     </dl>
     <p class="fact-src">名录信息出处：${factMeta(r)}</p></details>`;
   card.hidden = false;
+  // 有建筑页的单位，分享图的二维码指向建筑页（比地图名片讲得全）
+  const pageEntry = catalog.find((b) => b.unitId === u.id);
+  wireShare(card.querySelector<HTMLButtonElement>('.share-trigger')!, {
+    unit: u,
+    name: u.name,
+    era: eraText(u),
+    place: r.prefecture + r.county,
+    page: pageEntry ? { id: pageEntry.id, review: pageEntry.review } : undefined,
+  });
   wireGallery(card);
 
   // 图像区切换；3D 第一次露出来时才生成
@@ -706,7 +719,7 @@ function hover(id: string | null, x: number, y: number) {
       ${coverBlock(u)}
       <p class="hc-kicker"><i style="background:${REGION_COLOR[u.region]}"></i>${esc(u.region)} · ${esc(u.record.county)} · ${esc(u.record.category)}</p>
       <h4>${esc(u.name)}</h4>
-      <p class="hc-era">${eraText(u)}${rankOf(u) !== 'B' ? ` · ${esc(rankLabel(u))}` : ''}</p>
+      <p class="hc-era">${esc(eraText(u))}${rankOf(u) !== 'B' ? ` · ${esc(rankLabel(u))}` : ''}</p>
       ${what ? `<p class="hc-what">${esc(what)}</p>` : '<p class="hc-todo">名片还没写，点开看名录信息</p>'}
       <p class="hc-hint">点击看详情</p>`;
     sharpen(hoverEl);

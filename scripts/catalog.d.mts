@@ -13,6 +13,8 @@ export interface CatalogEntry {
   /** public/photos/ 下中图的路径；没有照片是 null */
   cover: string | null;
   coverAlt: string;
+  /** 审核状态（建筑页 JSON 的 review 原文） */
+  review: string;
 }
 export const REGIONS: string[];
 export function catalog(): CatalogEntry[];

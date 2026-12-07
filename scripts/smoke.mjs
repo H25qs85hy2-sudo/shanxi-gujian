@@ -24,7 +24,8 @@ const WIDTHS = [1280, 375, 320];
 function watch(page, errors) {
   page.on('console', (m) => m.type() === 'error' && !m.text().startsWith('Failed to load resource') && errors.push(m.text()));
   page.on('pageerror', (e) => errors.push(String(e)));
-  page.on('response', (r) => r.status() >= 400 && errors.push(`${r.status()} ${r.url().replace(base, '/')}`));
+  // 浏览器自己会去取 /favicon.ico（网站没有这个文件），有时报 404，不算页面的问题
+  page.on('response', (r) => r.status() >= 400 && !r.url().endsWith('/favicon.ico') && errors.push(`${r.status()} ${r.url().replace(base, '/')}`));
   page.on('requestfailed', (r) => !/ERR_ABORTED/.test(r.failure()?.errorText ?? '') && errors.push(`请求失败 ${r.url().replace(base, '/')} ${r.failure()?.errorText ?? ''}`));
 }
 const pick = (name) => !only.length || only.some((k) => name.includes(k));
