@@ -21,8 +21,9 @@ export function createSvgView(map: SVGSVGElement): MapView {
   const gCities = svgEl('g', { class: 'cities' });
   const gProvince = svgEl('g', { class: 'province' });
   const gLabels = svgEl('g', { class: 'city-labels' });
+  const gRoute = svgEl('g', { class: 'route' });
   const gPoints = svgEl('g', { class: 'points' });
-  map.append(gCities, gProvince, gLabels, gPoints);
+  map.append(gCities, gProvince, gLabels, gRoute, gPoints);
 
   const ringPath = (rings: [number, number][][]) =>
     rings.map((r) => 'M' + r.map(([x, y]) => project(x, y).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join('');
@@ -188,6 +189,14 @@ export function createSvgView(map: SVGSVGElement): MapView {
     },
     setRegions(picked) {
       for (const [city, path] of cityPaths) path.classList.toggle('dim', picked.size > 0 && !picked.has(regionOfCity(city)));
+    },
+    setRoutes(lines) {
+      gRoute.replaceChildren(
+        ...lines.flatMap((l) => {
+          const d = 'M' + l.map(([lng, lat]) => project(lng, lat).map((v) => v.toFixed(2)).join(',')).join('L');
+          return [svgEl('path', { d, class: 'route-casing' }), svgEl('path', { d, class: 'route-line' })];
+        }),
+      );
     },
     fitTo(list: Unit[]) {
       const pts = list.filter((u) => u.location).map((u) => project(u.location!.lng, u.location!.lat));

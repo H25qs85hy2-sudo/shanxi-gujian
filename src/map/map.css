@@ -1684,3 +1684,114 @@
     display: none;
   }
 }
+
+/* ---------- 建议路线（片区里） ---------- */
+.route-casing,
+.route-line {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+
+.route-casing {
+  stroke: var(--surface);
+  stroke-width: 5px;
+  opacity: 0.9;
+}
+
+.route-line {
+  stroke: var(--accent);
+  stroke-width: 2.4px;
+  stroke-dasharray: 7 5;
+}
+
+.routes {
+  margin: 12px 0 4px;
+}
+
+.route {
+  margin: 0 0 10px;
+  padding: 12px 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.route h4 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin: 0;
+  font-size: var(--fs-read);
+}
+
+.route h4 .tag {
+  margin: 0;
+}
+
+.route-sum {
+  margin: 2px 0 8px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.route-stops {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.route-stops .stop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.route-stops button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.route-stops button:hover {
+  color: var(--accent);
+}
+
+.route-stops b {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  font-size: var(--fs-2xs);
+  color: var(--on-dark);
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+/* 两站之间的竖线和直线距离 */
+.route-stops .leg {
+  margin-left: 9px;
+  padding: 1px 0 1px 18px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  border-left: 2px dotted var(--line-strong);
+}
+
+.route-why {
+  margin: 8px 0 0;
+  font-size: var(--fs-sm);
+  line-height: 1.7;
+  color: var(--ink-2);
+}

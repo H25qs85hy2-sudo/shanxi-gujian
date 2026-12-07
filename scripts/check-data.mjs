@@ -279,6 +279,28 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   item(`${w} 试一试`, it.tryit);
 }
 
+// 建议路线（data/routes.json）：本项目建议，不是事实，不要出处；只核对每站都是已整理的单位、在这个片区里、不重复
+const routes = read('routes.json').routes;
+const routeRegions = new Set();
+for (const [i, r] of routes.entries()) {
+  const w = `routes[${i}]`;
+  if (!REGIONS[r.region]) err(w, `片区 ${r.region} 不对`);
+  if (routeRegions.has(r.region)) err(w, `片区 ${r.region} 已经有一条路线`);
+  routeRegions.add(r.region);
+  if (!r.title || !r.reason) err(w, '缺 title 或 reason');
+  if (!Array.isArray(r.stops) || r.stops.length < 2) err(w, '至少要两站');
+  if (new Set(r.stops).size !== r.stops.length) err(w, '有重复的站');
+  for (const id of r.stops ?? []) {
+    const u = units.find((x) => x.id === id);
+    if (!u) err(w, `单位 ${id} 在 units.json 里找不到`);
+    else {
+      if (u.region !== r.region) err(w, `${u.name} 在${u.region}，不在${r.region}`);
+      if (!u.location) err(w, `${u.name} 没有坐标，算不出距离`);
+    }
+    if (!curated[id]?.card) err(w, `单位 ${id} 还没有名片`);
+  }
+}
+
 fact('boundaries', boundaries, { needKind: false });
 fact('rivers', rivers, { needKind: false });
 fact('terrain', terrain, { needKind: false });

@@ -111,7 +111,7 @@ const NEIGHBORS: [string, number, number][] = [
   ['河 南', 113.7, 34.75],
 ];
 
-function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>) {
+function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>, routes: [number, number][][] = []) {
   const ctx = canvas.getContext('2d')!;
   const province = ringsPath(boundaries.province.rings);
   const outside = new Path2D();
@@ -198,6 +198,21 @@ function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<R
   ctx.stroke(province);
 
   // 市名，平铺在地上
+  // 建议路线：白边衬底，朱红虚线，画在地面上，随地形起伏
+  for (const l of routes) {
+    const path = new Path2D();
+    l.forEach(([lng, lat], i) => (i ? path.lineTo(px(lng), py(lat)) : path.moveTo(px(lng), py(lat))));
+    ctx.setLineDash([]);
+    ctx.strokeStyle = 'rgba(255, 252, 245, 0.9)';
+    ctx.lineWidth = 16;
+    ctx.stroke(path);
+    ctx.setLineDash([26, 14]);
+    ctx.strokeStyle = 'rgba(156, 59, 46, 0.95)';
+    ctx.lineWidth = 7;
+    ctx.stroke(path);
+    ctx.setLineDash([]);
+  }
+
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.font = `600 36px 'Songti SC', 'Noto Serif SC', serif`;
@@ -306,7 +321,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const texCanvas = document.createElement('canvas');
   texCanvas.width = TW;
   texCanvas.height = TH;
-  paintBase(texCanvas, relief, new Set());
+  let pickedNow: Set<Region> = new Set();
+  let routesNow: [number, number][][] = [];
+  paintBase(texCanvas, relief, pickedNow);
   const tex = new THREE.CanvasTexture(texCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -751,7 +768,14 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       }
     },
     setRegions(picked) {
-      paintBase(texCanvas, relief, picked);
+      pickedNow = picked;
+      paintBase(texCanvas, relief, pickedNow, routesNow);
+      tex.needsUpdate = true;
+      dirty = true;
+    },
+    setRoutes(lines) {
+      routesNow = lines;
+      paintBase(texCanvas, relief, pickedNow, routesNow);
       tex.needsUpdate = true;
       dirty = true;
     },

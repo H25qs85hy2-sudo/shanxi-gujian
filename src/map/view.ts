@@ -17,6 +17,8 @@ export interface MapView {
   setSelected(id: string | null): void;
   /** 有片区筛选时，其余片区变淡 */
   setRegions(picked: Set<Region>): void;
+  /** 画建议路线：每条是按到访先后排的 [经度, 纬度]；空数组就不画 */
+  setRoutes(lines: [number, number][][]): void;
   fitTo(list: Unit[]): void;
   reset(): void;
   zoom(factor: number): void;

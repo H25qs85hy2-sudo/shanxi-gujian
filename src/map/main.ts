@@ -4,7 +4,8 @@ import './map.css';
 import { ERA_GROUPS, parseEra, type EraGroup } from './era';
 import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';
 import { makeIndex, type Hit } from './search';
-import { nearby } from './geo';
+import { kmBetween, nearby } from './geo';
+import routesJson from '../../data/routes.json';
 import { wireShare } from '../share/ui';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
 import { setupSplitter } from './splitter';
@@ -67,6 +68,7 @@ function wireView(v: MapView) {
 function syncView() {
   view.setPoints(pointStates());
   view.setRegions(state.region);
+  view.setRoutes(routeLines());
   view.setSelected(selected);
   const picked = units.filter((u) => state.region.has(u.region));
   if (picked.length) view.fitTo(picked);
@@ -147,9 +149,56 @@ function chips<T extends string>(container: string, options: readonly T[], set: 
 chips('#f-region', REGIONS, state.region, (v) => units.filter((u) => u.region === v).length, () => {
   const picked = units.filter((u) => state.region.has(u.region));
   view.setRegions(state.region);
+  renderRoutes();
   if (picked.length) view.fitTo(picked);
   else view.reset();
 });
+
+// ---------- 建议路线：选了片区就列出这片的路线，地图上连线 ----------
+// 本项目建议，不是事实；距离按坐标现算，是直线距离。见 data/routes.json 的说明。
+interface Route {
+  region: Region;
+  title: string;
+  stops: string[];
+  reason: string;
+}
+const ROUTES = routesJson.routes as Route[];
+const routesEl = $<HTMLElement>('#routes');
+const pageName = new Map(catalog.map((b) => [b.unitId, b.name]));
+const kmText = (km: number) => (km < 1 ? '不到 1 公里' : `${Math.round(km)} 公里`);
+function pickedRoutes() {
+  return ROUTES.filter((r) => state.region.has(r.region));
+}
+const routeLines = () => pickedRoutes().map((r) => r.stops.map((id) => [byId.get(id)!.location!.lng, byId.get(id)!.location!.lat] as [number, number]));
+function renderRoutes() {
+  const list = pickedRoutes();
+  view.setRoutes(routeLines());
+  routesEl.hidden = !list.length;
+  routesEl.innerHTML = list
+    .map((r) => {
+      const stops = r.stops.map((id) => byId.get(id)!);
+      const legs = stops.slice(1).map((u, i) => kmBetween(stops[i], u));
+      const total = legs.reduce((a, b) => a + b, 0);
+      return `<article class="route">
+        <h4>${esc(r.region)}路线 · ${esc(r.title)}<span class="tag">本项目建议</span></h4>
+        <p class="route-sum">${stops.length} 处，直线距离合计约 ${Math.round(total)} 公里</p>
+        <ol class="route-stops">${stops
+          .map(
+            (u, i) =>
+              `${i ? `<li class="leg" aria-hidden="true">${kmText(legs[i - 1])}</li>` : ''}<li class="stop"><button type="button" data-goto="${esc(u.id)}"><b>${i + 1}</b>${esc(pageName.get(u.id) ?? shortName(u.name))}</button><span class="badge">${esc(rankLabel(u))}</span></li>`,
+          )
+          .join('')}</ol>
+        <p class="route-why">${esc(r.reason)}</p>
+      </article>`;
+    })
+    .join('');
+  if (list.length)
+    routesEl.insertAdjacentHTML(
+      'beforeend',
+      '<p class="how">距离按点位坐标算（Wikidata，未逐一核实），是直线距离，不是开车的里程。开放时间、门票、交通没有可靠出处，这里不写，出发前请向景区或当地文旅部门确认。</p>',
+    );
+  for (const b of routesEl.querySelectorAll<HTMLButtonElement>('[data-goto]')) b.addEventListener('click', () => select(b.dataset.goto!));
+}
 chips('#f-rank', RANK_GROUPS, state.rank, (v) => units.filter((u) => rankGroup(u) === v).length);
 chips('#f-era', ERA_GROUPS, state.era, (v) => units.filter((u) => u.era.group === v).length);
 chips('#f-cat', CATEGORIES, state.cat, (v) => units.filter((u) => u.record.category === v).length);
