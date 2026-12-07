@@ -18,7 +18,7 @@ const buildingIds = readdirSync(join(ROOT, 'data/buildings'))
   .filter((f) => f.endsWith('.json'))
   .map((f) => f.replace(/\.json$/, ''));
 const MODELS = ['nanchan', 'foguang', 'shengmudian', 'muta', 'bojia', 'huayandian', 'shanhuadian', 'sanqing', 'jiwang'];
-const PAGES = ['index.html', 'roof.html', 'intro.html', 'buildings.html', ...buildingIds.map((id) => `building.html?id=${id}`)];
+const PAGES = ['index.html', 'roof.html', 'intro.html', 'buildings.html', 'compare.html', ...buildingIds.map((id) => `building.html?id=${id}`)];
 const WIDTHS = [1280, 375, 320];
 /** 收集报错：脚本异常、控制台报错、请求失败（写出网址；控制台那句笼统的“Failed to load resource”不重复记） */
 function watch(page, errors) {

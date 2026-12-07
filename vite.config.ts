@@ -44,6 +44,7 @@ export default defineConfig({
         jiwang: 'jiwang.html',
         building: 'building.html',
         buildings: 'buildings.html',
+        compare: 'compare.html',
         intro: 'intro.html',
       },
     },

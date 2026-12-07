@@ -143,6 +143,7 @@ const gradeSec = add(
   <p>${esc(G.compare)}</p>
   <table class="bp-grade"><thead><tr><th></th><th>南禅寺大殿</th><th>${esc(NG.with)}</th><th>出处</th></tr></thead><tbody>${compareRows}</tbody></table>
   <p class="in-note">${esc(G.note)}</p>
+  <p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=nanchan,foguang&mode=overlay">把这两座按同一比例摆在一起看 →</a></p>
   ${onsite(G.onsite)}`,
 );
 
