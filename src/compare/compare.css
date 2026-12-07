@@ -45,6 +45,8 @@ main.cmp {
 
 .cmp-opts {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 10px;
 }
 
@@ -152,13 +154,7 @@ main.cmp .cmp-stage {
   transition: left 0.5s var(--ease), width 0.5s var(--ease), height 0.5s var(--ease);
 }
 
-/* 示意模型：颜色淡一些，和按图纸复原的分开 */
-.cmp-shape.rough {
-  opacity: 0.55;
-}
-
 .cmp-canvas.overlay .cmp-shape {
-  opacity: 0.5;
   mix-blend-mode: multiply;
 }
 

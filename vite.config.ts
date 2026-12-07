@@ -15,7 +15,11 @@ function site(): Plugin {
     },
     transformIndexHtml(html, ctx) {
       const page = ctx.filename.split(/[\\/]/).pop()!.replace(/\.html$/, '');
-      return html.replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page));
+      const withHeader = html.replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page));
+      return withHeader.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, (head) => {
+        const hasIcon = /<link\b[^>]*\srel\s*=\s*(?:"(?:[^"]*\s)?icon(?:\s[^"]*)?"|'(?:[^']*\s)?icon(?:\s[^']*)?'|icon(?=[\s/>]))/i.test(head);
+        return hasIcon ? head : head.replace(/<\/head>$/i, '  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />\n  </head>');
+      });
     },
   };
 }

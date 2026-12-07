@@ -10,7 +10,7 @@ export interface Hit {
   via?: string;
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[\s·・,，、。（）()“”"]/g, '');
+export const normalizeSearch = (s: string) => s.toLowerCase().replace(/[\s·・,，、。（）()“”"]/g, '');
 
 interface Entry {
   u: Unit;
@@ -26,23 +26,23 @@ export function makeIndex(units: Unit[], pageNames: Map<string, string>) {
   const entries: Entry[] = units.map((u) => {
     const alt = new Map<string, string>();
     const page = pageNames.get(u.id);
-    if (page && norm(page) !== norm(u.name)) alt.set(norm(page), page);
+    if (page && normalizeSearch(page) !== normalizeSearch(u.name)) alt.set(normalizeSearch(page), page);
     for (const b of u.curated?.buildings ?? []) {
       // 单体名大多是“大殿”“东大殿”，单独搜意义不大，和单位名连起来也能搜到
-      alt.set(norm(u.name + b.name), `${u.name}${b.name}`);
-      if (b.name.length >= 3) alt.set(norm(b.name), b.name);
+      alt.set(normalizeSearch(u.name + b.name), `${u.name}${b.name}`);
+      if (b.name.length >= 3) alt.set(normalizeSearch(b.name), b.name);
     }
     return {
       u,
-      name: norm(u.name),
+      name: normalizeSearch(u.name),
       alt: [...alt].map(([key, label]) => ({ key, label })),
-      place: norm(u.record.prefecture + u.record.county),
-      era: norm(u.record.era),
+      place: normalizeSearch(u.record.prefecture + u.record.county),
+      era: normalizeSearch(u.record.era),
     };
   });
 
   return function search(q: string): Hit[] {
-    const k = norm(q);
+    const k = normalizeSearch(q);
     if (!k) return [];
     const hits: Hit[] = [];
     for (const e of entries) {

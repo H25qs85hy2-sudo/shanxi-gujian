@@ -13,6 +13,7 @@ import { reveal } from '../reveal';
 import { nearby } from '../map/geo';
 import { wireShare } from '../share/ui';
 import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
+import { COMPARE_MODEL_IDS } from '../compare/ids';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item {
@@ -70,8 +71,7 @@ interface Scene {
 }
 
 const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
-// 与 src/compare/main.ts 的 ENTRIES 保持一致。
-const COMPARE_MODELS = new Set(['nanchan', 'foguang', 'shengmudian', 'jiwang', 'bojia', 'muta', 'shanhuadian', 'huayandian', 'sanqing']);
+const COMPARE_MODELS = new Set<string>(COMPARE_MODEL_IDS);
 // 各页的数据分开打包，只下载打开的这一页
 const loaders = import.meta.glob<Page>('../../data/buildings/*.json', { import: 'default' });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);

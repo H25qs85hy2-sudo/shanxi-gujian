@@ -3,7 +3,7 @@ import '../style.css';
 import './map.css';
 import { ERA_GROUPS, parseEra, type EraGroup } from './era';
 import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';
-import { makeIndex, type Hit } from './search';
+import { makeIndex, normalizeSearch, type Hit } from './search';
 import { kmBetween, nearby } from './geo';
 import routesJson from '../../data/routes.json';
 import { wireShare } from '../share/ui';
@@ -56,6 +56,8 @@ function setMode(mode: '3d' | '2d') {
   view = next;
   view.show(true);
   wireView(view);
+  // 先量遮挡，再取景，免得调整全省视图时中断飞往片区的镜头。
+  fitInsets();
   syncView();
 }
 for (const b of modeButtons) b.addEventListener('click', () => setMode(b.dataset.mode as '3d' | '2d'));
@@ -67,12 +69,20 @@ function wireView(v: MapView) {
 /** 换画法后把筛选、选中、片区都同步过去 */
 function syncView() {
   view.setPoints(pointStates());
+  view.setSelected(selected);
+  syncRegions();
+  labelsVersion = -1;
+}
+
+function syncRegions(reset = false) {
   view.setRegions(state.region);
   view.setRoutes(routeLines());
-  view.setSelected(selected);
   const picked = units.filter((u) => state.region.has(u.region));
   if (picked.length) view.fitTo(picked);
-  labelsVersion = -1;
+  else if (reset) {
+    svgView.reset();
+    terrainView?.reset();
+  }
 }
 
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-rotate]')) {
@@ -116,9 +126,10 @@ const rankGroup = (u: Unit): RankGroup => {
   return r === 'S' || r === 'S?' ? 'S 级' : r === 'A' ? 'A 级' : '其余';
 };
 const CATEGORIES = [...new Set(units.map((u) => u.record.category))];
+const regionParam = new URLSearchParams(location.search).get('region')?.split(',').map((r) => r.trim()) ?? [];
 const state = {
   year: 1912,
-  region: new Set<Region>(),
+  region: new Set(REGIONS.filter((r) => regionParam.includes(r))),
   rank: new Set<RankGroup>(),
   mark: new Set<Mark>(),
   era: new Set<EraGroup>(),
@@ -131,10 +142,11 @@ function chips<T extends string>(container: string, options: readonly T[], set: 
   const el = $<HTMLElement>(container);
   return options.map((v) => {
     const b = document.createElement('button');
+    const n = count(v);
     b.type = 'button';
     b.className = 'chip';
-    b.setAttribute('aria-pressed', 'false');
-    b.innerHTML = `${esc(label(v))} <span class="n">${count(v)}</span>`;
+    b.setAttribute('aria-pressed', String(set.has(v)));
+    b.innerHTML = `${esc(label(v))} <span class="n">${n}</span>`;
     b.addEventListener('click', () => {
       if (set.has(v)) set.delete(v);
       else set.add(v);
@@ -143,15 +155,16 @@ function chips<T extends string>(container: string, options: readonly T[], set: 
       update();
     });
     el.append(b);
-    return b;
+    return { value: v, count: n, button: b };
   });
 }
-chips('#f-region', REGIONS, state.region, (v) => units.filter((u) => u.region === v).length, () => {
-  const picked = units.filter((u) => state.region.has(u.region));
-  view.setRegions(state.region);
+const regionChips = chips('#f-region', REGIONS, state.region, (v) => units.filter((u) => u.region === v).length, () => {
   renderRoutes();
-  if (picked.length) view.fitTo(picked);
-  else view.reset();
+  syncRegions(true);
+  const url = new URL(location.href);
+  if (state.region.size) url.searchParams.set('region', [...state.region].join(','));
+  else url.searchParams.delete('region');
+  history.replaceState(history.state, '', url);
 });
 
 // ---------- 建议路线：选了片区就列出这片的路线，地图上连线 ----------
@@ -172,7 +185,6 @@ function pickedRoutes() {
 const routeLines = () => pickedRoutes().map((r) => r.stops.map((id) => [byId.get(id)!.location!.lng, byId.get(id)!.location!.lat] as [number, number]));
 function renderRoutes() {
   const list = pickedRoutes();
-  view.setRoutes(routeLines());
   routesEl.hidden = !list.length;
   routesEl.innerHTML = list
     .map((r) => {
@@ -202,8 +214,8 @@ function renderRoutes() {
 chips('#f-rank', RANK_GROUPS, state.rank, (v) => units.filter((u) => rankGroup(u) === v).length);
 chips('#f-era', ERA_GROUPS, state.era, (v) => units.filter((u) => u.era.group === v).length);
 chips('#f-cat', CATEGORIES, state.cat, (v) => units.filter((u) => u.record.category === v).length);
-chips('#f-form', FORMS, state.form, (v) => units.filter((u) => u.forms.has(v)).length);
-chips('#f-hl', HIGHLIGHTS, state.hl, (v) => units.filter((u) => u.highlights.has(v)).length);
+const formChips = chips('#f-form', FORMS, state.form, (v) => units.filter((u) => u.forms.has(v)).length);
+const highlightChips = chips('#f-hl', HIGHLIGHTS, state.hl, (v) => units.filter((u) => u.highlights.has(v)).length);
 
 const markOptions = ['want', 'been'] as const;
 const markSection = $<HTMLElement>('#mark-filter');
@@ -222,7 +234,7 @@ function refreshMarkFilter() {
   markHint.hidden = !empty;
   if (empty || markSection.hidden) state.mark.clear();
   markOptions.forEach((mark, i) => {
-    const chip = markChips[i];
+    const { button: chip } = markChips[i];
     chip.hidden = empty;
     chip.querySelector('.n')!.textContent = String(counts[mark]);
     chip.setAttribute('aria-pressed', String(state.mark.has(mark)));
@@ -648,13 +660,18 @@ window.addEventListener('message', (e) => {
 });
 
 // ---------- 搜索 ----------
-const search = makeIndex(units, new Map(catalog.map((b) => [b.unitId, b.name])));
+const search = makeIndex(units, pageName);
+const filterSuggestions = [
+  { group: '片区', chips: regionChips },
+  { group: '形制', chips: formChips },
+  { group: '看点', chips: highlightChips },
+].flatMap(({ group, chips }) => chips.map((chip) => ({ ...chip, group, key: normalizeSearch(chip.value) })));
 const qInput = $<HTMLInputElement>('#q');
 const qPop = $<HTMLElement>('#q-pop');
 const qList = $<HTMLOListElement>('#q-list');
 const qMore = $<HTMLElement>('#q-more');
 const Q_MAX = 8;
-let qHits: Hit[] = [];
+let qItems: (Hit | (typeof filterSuggestions)[number])[] = [];
 let qActive = -1;
 /** 把命中的那几个字标出来 */
 const mark = (text: string, q: string) => {
@@ -677,11 +694,22 @@ function qSetActive(i: number) {
 }
 function qRender() {
   const q = qInput.value.trim();
-  qHits = search(q);
+  const key = normalizeSearch(q);
+  qItems = [];
   if (!q) return qOpen(false);
-  const shown = qHits.slice(0, Q_MAX);
-  qList.innerHTML = shown
-    .map(({ u, via }, i) => {
+  // 只给一条建议，完整匹配优先，其余按筛选按钮的顺序找。只打一个字（如“晋”“山”）时不猜，免得打扰正常搜名字。
+  const suggestion = key && (filterSuggestions.find((s) => s.key === key) ?? (key.length >= 2 ? filterSuggestions.find((s) => s.key.includes(key)) : undefined));
+  const hits = search(q);
+  if (suggestion) qItems.push(suggestion);
+  qItems.push(...hits.slice(0, Q_MAX));
+  qList.innerHTML = qItems
+    .map((item, i) => {
+      if ('button' in item) {
+        return `<li class="q-suggestion" id="q-${i}" role="option" aria-selected="false" data-i="${i}">
+          <span class="q-name">按${item.group}筛选：${esc(item.value)}（${item.count} 处）</span>
+        </li>`;
+      }
+      const { u, via } = item;
       const tier = rankOf(u) === 'B' ? '' : `<span class="q-tier t-${rankOf(u) === 'A' ? 'A' : 'S'}">${esc(rankLabel(u))}</span>`;
       return `<li id="q-${i}" role="option" aria-selected="false" data-i="${i}">
         <span class="q-name">${mark(u.name, q)}${tier}</span>
@@ -689,40 +717,48 @@ function qRender() {
       </li>`;
     })
     .join('');
-  qMore.textContent = !qHits.length
+  qMore.textContent = !qItems.length
     ? '没找到。换个字试试，或按县名、朝代搜。'
-    : qHits.length > Q_MAX
-      ? `共 ${qHits.length} 处，这里列前 ${Q_MAX} 处，多打几个字缩小范围`
+    : hits.length > Q_MAX
+      ? `共 ${hits.length} 处，这里列前 ${Q_MAX} 处，多打几个字缩小范围`
       : '';
   qMore.hidden = !qMore.textContent;
-  qSetActive(shown.length ? 0 : -1);
+  qSetActive(qItems.length ? 0 : -1);
   qOpen(true);
+  qPop.scrollTop = 0;
 }
 function qPick(i: number) {
-  const hit = qHits[i];
-  if (!hit) return;
-  qInput.value = hit.u.name;
+  const item = qItems[i];
+  if (!item) return;
+  const suggest = 'button' in item;
+  qInput.value = suggest ? '' : item.u.name;
   qOpen(false);
   qInput.blur();
-  select(hit.u.id);
+  if (suggest) {
+    if (item.button.getAttribute('aria-pressed') !== 'true') item.button.click();
+    return;
+  }
+  select(item.u.id);
   // 立体地图选中时自己会飞过去；平面图要另外取景
-  if (view === svgView && hit.u.location) {
-    view.fitTo([hit.u]);
+  if (view === svgView && item.u.location) {
+    view.fitTo([item.u]);
     view.zoom(2); // 只框一个点放得太大，退一些，看得见周围
   }
 }
 qInput.addEventListener('input', qRender);
 qInput.addEventListener('focus', () => qInput.value.trim() && qRender());
 qInput.addEventListener('keydown', (e) => {
-  const n = Math.min(qHits.length, Q_MAX);
+  if (e.isComposing) return;
+  const n = qItems.length;
   if (e.key === 'ArrowDown' && n) {
     e.preventDefault();
     if (qPop.hidden) qRender();
     else qSetActive((qActive + 1) % n);
   } else if (e.key === 'ArrowUp' && n) {
     e.preventDefault();
+    if (qPop.hidden) qRender();
     qSetActive((qActive - 1 + n) % n);
-  } else if (e.key === 'Enter') {
+  } else if (e.key === 'Enter' && !qPop.hidden) {
     e.preventDefault();
     qPick(Math.max(0, qActive));
   } else if (e.key === 'Escape') {
@@ -733,12 +769,13 @@ qInput.addEventListener('keydown', (e) => {
     }
   }
 });
-// 用 pointerdown 而不是 click：点下去的时候输入框还没失焦，列表还在
+// 按下时留住输入框的焦点，松开时再选中这一行。
 qList.addEventListener('pointerdown', (e) => {
+  if ((e.target as Element).closest('[data-i]')) e.preventDefault();
+});
+qList.addEventListener('click', (e) => {
   const li = (e.target as Element).closest<HTMLElement>('[data-i]');
-  if (!li) return;
-  e.preventDefault();
-  qPick(Number(li.dataset.i));
+  if (li) qPick(Number(li.dataset.i));
 });
 qInput.addEventListener('blur', () => setTimeout(() => qOpen(false), 120));
 // 按 / 键到搜索框（正在别的输入框里打字时不抢）
@@ -758,6 +795,8 @@ $<HTMLElement>('#unlocated').textContent = unlocated.length
   : '';
 wireView(svgView);
 refreshMarkFilter();
+renderRoutes();
+syncRegions();
 update();
 const syncMarks = () => {
   refreshCardMarks?.();
@@ -779,7 +818,6 @@ createTerrainView(wrap)
     v.show(false);
     svgView.show(true);
     setMode('3d');
-    fitInsets();
   })
   .catch((e) => {
     console.warn('立体地形没有加载成功，用平面示意图', e);
@@ -917,15 +955,14 @@ if (wrap.clientHeight < 700) $<HTMLDetailsElement>('#legend').open = false;
 if (matchMedia('(hover: none)').matches) $<HTMLElement>('#map-hint').textContent = '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角';
 // 手机上提示和图例摆在署名上面：署名折几行由屏幕宽度定，量出来交给 CSS
 const credit = $<HTMLElement>('#map-credit');
-new ResizeObserver(() => {
-  wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
-  fitInsets();
-}).observe(credit);
-new ResizeObserver(() => fitInsets()).observe(wrap);
+const insetObserver = new ResizeObserver(fitInsets);
+insetObserver.observe(credit);
+insetObserver.observe(wrap);
 /** 手机上按钮横排在地图顶上、提示和署名在底下：量出盖住多高，告诉立体地图看全省时让开 */
 function fitInsets() {
-  if (!terrainView?.setInsets) return;
-  if (!matchMedia('(max-width: 760px)').matches) return terrainView.setInsets(0, 0);
+  wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
+  if (!view.setInsets) return;
+  if (!matchMedia('(max-width: 760px)').matches) return view.setInsets(0, 0);
   const box = wrap.getBoundingClientRect();
   const top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;
   // 图例展开时会往上长一大截，那是读者自己点开的，不跟着它让
@@ -935,7 +972,7 @@ function fitInsets() {
     .filter((r) => r.height > 0)
     .map((r) => r.top);
   const bottom = box.bottom - Math.min(box.bottom, ...tops) + 6;
-  terrainView.setInsets(Math.round(top), Math.round(bottom));
+  view.setInsets(Math.round(top), Math.round(bottom));
 }
 
 // ---------- 从别的页面带“#单位 id”进来（如建筑页的“附近”），直接打开它的名片 ----------

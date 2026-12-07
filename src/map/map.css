@@ -828,6 +828,11 @@
   color: var(--ink);
 }
 
+.q-suggestion .q-name {
+  color: var(--accent);
+  font-weight: 700;
+}
+
 .q-meta {
   font-size: var(--fs-xs);
   color: var(--muted);

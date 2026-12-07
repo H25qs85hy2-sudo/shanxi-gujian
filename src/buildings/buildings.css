@@ -68,14 +68,17 @@ main.bl {
   display: none;
 }
 
-.bl-jump {
+.bl-jump,
+.bl-marks:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
 }
 
-.bl-jump a {
+.bl-jump a,
+.bl-marks button {
   padding: 5px 14px;
+  font-family: inherit;
   font-size: var(--fs-ui);
   color: var(--ink);
   text-decoration: none;
@@ -85,8 +88,19 @@ main.bl {
   transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease);
 }
 
-.bl-jump a:hover {
+.bl-jump a:hover,
+.bl-marks button:hover {
   color: var(--accent);
+  border-color: var(--accent);
+}
+
+.bl-marks button {
+  cursor: pointer;
+}
+
+.bl-marks button[aria-pressed='true'] {
+  color: var(--on-dark);
+  background: var(--accent);
   border-color: var(--accent);
 }
 
@@ -102,6 +116,7 @@ main.bl {
 
 .bl-region h2 {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: 10px;
   margin: 0 0 16px;
@@ -110,10 +125,16 @@ main.bl {
   border-bottom: 1px solid var(--line);
 }
 
-.bl-region h2 span {
+.bl-region h2 span,
+.bl-region h2 a {
   font-size: var(--fs-sm);
   font-weight: 400;
   color: var(--muted);
+}
+
+.bl-region h2 a {
+  margin-inline-start: auto;
+  color: var(--accent);
 }
 
 .bl-grid {
@@ -171,19 +192,37 @@ main.bl {
   color: var(--faint);
 }
 
-.bl-tier {
+.bl-tier,
+.bl-mark,
+.bl-stop {
   position: absolute;
-  top: 10px;
-  left: 10px;
   padding: 2px 8px;
   font-size: var(--fs-xs);
   color: var(--on-dark);
-  background: rgb(20 14 8 / 0.55);
   border-radius: var(--r-sm);
+}
+
+.bl-tier {
+  top: 10px;
+  left: 10px;
+  background: rgb(20 14 8 / 0.55);
 }
 
 .bl-tier.t-S {
   background: var(--accent);
+}
+
+.bl-mark {
+  top: 10px;
+  right: 10px;
+  background: var(--qing);
+}
+
+.bl-stop {
+  bottom: 10px;
+  left: 10px;
+  color: var(--ink);
+  background: var(--paper);
 }
 
 .bl-text {
