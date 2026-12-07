@@ -991,6 +991,20 @@ input[type='range']:disabled {
   align-self: flex-start;
 }
 
+.visit-marks:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+@media (max-width: 760px) {
+  .visit-mark,
+  #f-marks .chip,
+  .bp-print-trigger {
+    min-height: 32px;
+  }
+}
+
 .share-dialog {
   width: min(420px, calc(100% - 24px));
   max-width: none;

@@ -7,7 +7,12 @@ const MAP_MIN = 0.38;
 
 export function setupSplitter(main: HTMLElement, splitter: HTMLElement) {
   /** 想要的宽度；窗口太窄时实际宽度 width 会小一些，窗口放宽后回到想要的宽度 */
-  let wanted = Number(localStorage.getItem(KEY)) || DEFAULT_WIDTH;
+  let wanted = DEFAULT_WIDTH;
+  try {
+    wanted = Number(localStorage.getItem(KEY)) || DEFAULT_WIDTH;
+  } catch {
+    // 禁用本地存储时仍可调整当前页面的宽度。
+  }
   let width = wanted;
   /** 点“放大”之前的宽度，再点一次回到这里 */
   let beforeWide: number | null = null;
@@ -19,7 +24,11 @@ export function setupSplitter(main: HTMLElement, splitter: HTMLElement) {
     if (save) wanted = width;
     main.style.setProperty('--panel-w', `${width}px`);
     splitter.setAttribute('aria-valuenow', String(Math.round((width / main.clientWidth) * 100)));
-    if (save) localStorage.setItem(KEY, String(width));
+    if (save) {
+      try {
+        localStorage.setItem(KEY, String(width));
+      } catch {}
+    }
     for (const cb of listeners) cb();
   }
   splitter.setAttribute('aria-valuemin', String(Math.round((MIN / Math.max(1, main.clientWidth)) * 100)));
@@ -46,8 +55,11 @@ export function setupSplitter(main: HTMLElement, splitter: HTMLElement) {
   splitter.addEventListener('pointercancel', end);
   splitter.addEventListener('dblclick', () => {
     beforeWide = null;
-    set(DEFAULT_WIDTH);
-    localStorage.removeItem(KEY);
+    wanted = DEFAULT_WIDTH;
+    set(DEFAULT_WIDTH, false);
+    try {
+      localStorage.removeItem(KEY);
+    } catch {}
   });
   splitter.addEventListener('keydown', (e) => {
     const step = e.shiftKey ? 80 : 24;

@@ -12,6 +12,7 @@ import { MODEL_PLAN_IDS, hasPlan, loadModelPlans, planSvg, type PlanSpec } from 
 import { reveal } from '../reveal';
 import { nearby } from '../map/geo';
 import { wireShare } from '../share/ui';
+import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item {
@@ -131,7 +132,7 @@ function render(p: Page) {
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
     ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" /></div>` : ''}
     <div class="bp-banner-in">
-      <p class="bp-kicker">${esc(p.place)} · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</p>
+      <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</span></p>
       <h1>${esc(p.name)}</h1>
       <p class="bp-sub">${[
         esc(era),
@@ -139,7 +140,10 @@ function render(p: Page) {
       ]
         .filter(Boolean)
         .join(' · ')}</p>
-      <button type="button" class="share-trigger share-trigger-banner" aria-haspopup="dialog">生成分享图</button>
+      <div class="bp-banner-actions">
+        <button type="button" class="share-trigger share-trigger-banner" aria-haspopup="dialog">生成分享图</button>
+        ${marksBlock(unit.id)}
+      </div>
     </div>
     ${
       cover
@@ -294,22 +298,32 @@ function render(p: Page) {
   const markersOf = (hall?: number) => (os?.items ?? []).flatMap((o) => (o.at && (hall === undefined || (o.hall ?? 0) === hall) ? [{ n: o.n, at: o.at, title: o.title }] : []));
   const planHtml = () =>
     p.plans
-      ? p.plans.map((s, i) => `<h4>${esc(s.title)}</h4>${planSvg(undefined, markersOf(i), s)}<p class="bp-plan-src">${esc(s.text)}${meta(s)}</p>`).join('')
+      ? p.plans
+          .map((s, i) => `<div class="bp-plan-sheet"><h4>${esc(s.title)}</h4>${planSvg(undefined, markersOf(i), s)}<p class="bp-plan-src">${esc(s.text)}${meta(s)}</p></div>`)
+          .join('')
       : planSvg(p.model, markersOf(), p.plan);
+  const unitPhotos = photosOf(unit.id);
   const onsite = os
     ? add(
         'onsite',
         '到现场必看',
-        `<div class="bp-onsite"${planned ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}>
+        `<button type="button" class="chip bp-print-trigger">打印现场手卡</button>
+        <div class="bp-onsite"${planned ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}>
         ${planned ? `<figure class="bp-plan">${planHtml()}<figcaption><span class="tag">示意</span>${esc(os.note)}${p.plan ? meta(p.plan) : ''}</figcaption></figure>` : ''}
         <ol class="bp-spots">${os.items
-          .map(
-            (o) => `<li data-n="${o.n}" id="spot-${o.n}"><b class="n">${o.n}</b><div><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${meta(o)}</div>${
-              o.photo
-                ? `<button type="button" class="bp-spot-photo" data-photo="${esc(o.photo)}" title="看照片"><img loading="lazy" src="${import.meta.env.BASE_URL}photos/${esc(o.photo.replace(/\.jpg$/, '-s.jpg'))}" alt="" /></button>`
-                : ''
-            }</li>`,
-          )
+          .map((o) => {
+            const photo = unitPhotos.find((p) => p.file === o.photo);
+            const credit = photo
+              ? `<a class="bp-spot-credit" href="${esc(photo.source)}">照片：${esc(photo.author)} · ${esc(photo.license)}</a>`
+              : '';
+            const thumb = photo
+              ? `<div class="bp-spot-photo">
+                  <img fetchpriority="low" src="${import.meta.env.BASE_URL}photos/${esc(photo.file.replace(/\.jpg$/, '-s.jpg'))}" alt="" />
+                  <button type="button" data-photo="${esc(photo.file)}" aria-label="看照片" title="看照片"></button>
+                </div>`
+              : '';
+            return `<li data-n="${o.n}" id="spot-${o.n}"><b class="n">${o.n}</b>${thumb}<div><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${meta(o)}${credit}</div></li>`;
+          })
           .join('')}</ol></div>`,
       )
     : '';
@@ -321,7 +335,7 @@ function render(p: Page) {
     '实用信息',
     `<div class="bp-practical">
       <div>
-        ${p.practical.address ? `<h3>地址</h3><p>${esc(p.practical.address.text)}${meta(p.practical.address)}</p>` : ''}
+        ${p.practical.address ? `<h3 class="bp-address-label">地址</h3><p class="bp-address">${esc(p.practical.address.text)}${meta(p.practical.address)}</p>` : ''}
         <h3>开放时间、门票、交通</h3><p class="todo">${esc(p.practical.pending ?? '待核实。')}</p>
       </div>
       <div>
@@ -365,8 +379,19 @@ function render(p: Page) {
   const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#card">名片</a>${sections
     .map(([sid, t]) => `<a href="#${sid}">${esc(t)}</a>`)
     .join('')}</nav>`;
-  root.innerHTML = `${banner}${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>`;
+  const pageUrl = new URL(`./building.html?id=${encodeURIComponent(p.id)}`, location.href).href;
+  const printFooter = os ? `<footer class="bp-print-footer"><span>观晋｜看懂山西古建筑</span><span>${esc(pageUrl)}</span></footer>` : '';
+  root.innerHTML = `${banner}${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>${printFooter}`;
 
+  const refreshMarks = wireMarks(root, unit.id);
+  if (refreshMarks) {
+    window.addEventListener('storage', (e) => {
+      if (e.key === MARKS_KEY || e.key === null) refreshMarks();
+    });
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) refreshMarks();
+    });
+  }
   wireShare(root.querySelector<HTMLButtonElement>('.share-trigger')!, {
     unit,
     name: p.name,
@@ -379,6 +404,18 @@ function render(p: Page) {
 }
 
 function wire(unit: Unit, thumbState: MorphState | undefined) {
+  const print = root.querySelector<HTMLButtonElement>('.bp-print-trigger');
+  print?.addEventListener('click', async () => {
+    print.disabled = true;
+    const thumbs = root.querySelectorAll<HTMLImageElement>('.bp-spot-photo img');
+    try {
+      await Promise.allSettled([...thumbs].map((img) => img.decode()));
+      window.print();
+    } finally {
+      print.disabled = false;
+    }
+  });
+
   // 头图先放中图（几十 KB，很快出来），大图下载好再悄悄换上
   const bannerImg = root.querySelector<HTMLImageElement>('.bp-banner-img[data-big]');
   if (bannerImg) {

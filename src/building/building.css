@@ -160,6 +160,28 @@ body.bp-page {
   letter-spacing: 0.08em;
 }
 
+.bp-banner-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.bp-banner-actions .share-trigger-banner {
+  margin-top: 0;
+}
+
+.bp-banner-actions .visit-mark {
+  color: var(--on-dark);
+  background: var(--ink);
+  border-color: var(--on-dark-muted);
+}
+
+.bp-banner-actions .visit-mark[aria-pressed='true'] {
+  background: var(--accent);
+}
+
 .bp-banner-credit {
   position: absolute;
   right: 20px;
@@ -993,6 +1015,10 @@ body.bp-page {
 }
 
 /* 到现场必看：左边方位图跟着滚动，右边看点列表 */
+.bp-print-trigger {
+  margin-bottom: 12px;
+}
+
 .bp-onsite {
   display: grid;
   grid-template-columns: minmax(0, 0.95fr) minmax(0, 1fr);
@@ -1159,13 +1185,25 @@ body.bp-page {
 }
 
 .bp-spot-photo {
+  position: relative;
+  grid-area: 1 / 3;
   align-self: start;
-  padding: 0;
-  border: 0;
   border-radius: var(--r-sm);
   overflow: hidden;
-  cursor: zoom-in;
   background: var(--line-soft);
+}
+
+.bp-spot-photo button {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.bp-spot-photo button:focus-visible {
+  outline-offset: -2px;
 }
 
 .bp-spot-photo img {
@@ -1173,6 +1211,11 @@ body.bp-page {
   width: 88px;
   height: 66px;
   object-fit: cover;
+}
+
+.bp-print-footer,
+.bp-spot-credit {
+  display: none;
 }
 
 /* 实用信息 */
@@ -1561,5 +1604,270 @@ html.bp-modal-on {
 
   .bp-spots li {
     grid-template-columns: 28px minmax(0, 1fr) 64px;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  :root,
+  body.bp-page {
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+    color: var(--ink);
+    background: none;
+  }
+
+  body.bp-page > :not(main.bp),
+  .bp > :not(.bp-banner, .bp-body, .bp-print-footer),
+  .bp .bp-banner-media,
+  .bp .bp-banner::after,
+  .bp .bp-banner-actions,
+  .bp .bp-kicker-details,
+  .bp .bp-toc,
+  .bp-main > :not(#onsite, #practical),
+  .bp button,
+  #practical > h2,
+  #practical:not(:has(.bp-address)),
+  .bp-practical > :not(:first-child),
+  .bp-practical > :first-child > :not(.bp-address-label, .bp-address) {
+    display: none;
+  }
+
+  .bp-page main.bp {
+    max-width: none;
+    padding: 0;
+    font-size: var(--fs-sm);
+    line-height: 1.25;
+  }
+
+  .bp .bp-banner,
+  .bp .bp-banner.no-photo {
+    display: block;
+    width: auto;
+    height: auto;
+    margin: 0 0 4mm;
+    padding-bottom: 2mm;
+    overflow: visible;
+    color: var(--ink);
+    background: none;
+    border-bottom: 1px solid var(--line);
+    break-inside: avoid;
+  }
+
+  .bp-banner-in {
+    padding: 0;
+    animation: none;
+  }
+
+  .bp-banner h1 {
+    margin: 1mm 0;
+    font-size: var(--fs-xl);
+    letter-spacing: normal;
+    text-shadow: none;
+  }
+
+  .bp-banner .bp-sub,
+  .bp-banner .bp-kicker {
+    font-size: var(--fs-sm);
+    line-height: inherit;
+    color: var(--ink);
+    letter-spacing: normal;
+  }
+
+  .bp .reveal {
+    opacity: 1;
+    translate: none;
+    transition: none;
+  }
+
+  .bp-body,
+  .bp-onsite,
+  .bp-practical {
+    display: block;
+  }
+
+  .bp-sec {
+    padding: 0;
+    border: 0;
+  }
+
+  .bp-sec > h2 {
+    margin: 0 0 2mm;
+    font-size: var(--fs-md);
+    letter-spacing: normal;
+    break-after: avoid;
+  }
+
+  .bp-plan {
+    position: static;
+    margin: 0 0 3mm;
+    padding: 0;
+    border: 0;
+    background: none;
+    break-inside: avoid;
+  }
+
+  .bp-plan:has(.bp-plan-sheet) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 5mm;
+  }
+
+  .bp-plan .plan {
+    width: min(100%, 110mm);
+    max-height: 90mm;
+    margin: 0 auto;
+  }
+
+  /* 看点多时方位图让出地方，保证一张 A4 放得下 */
+  .bp-onsite:has(.bp-spots > li:nth-child(8)) .bp-plan > .plan {
+    max-height: 72mm;
+  }
+
+  .bp-onsite:has(.bp-spots > li:nth-child(10)) .bp-plan > .plan {
+    max-height: 54mm;
+  }
+
+  .bp-onsite:has(.bp-spots > li:nth-child(12)) .bp-plan > .plan {
+    max-height: 48mm;
+  }
+
+  .bp-plan-sheet .plan {
+    max-height: 65mm;
+  }
+
+  .bp-onsite:has(.bp-spots > li:nth-child(10)) .bp-plan-sheet .plan {
+    max-height: 54mm;
+  }
+
+  /* 看点到 12 条，字再小一号 */
+  .bp-spots:has(> li:nth-child(12)) {
+    font-size: var(--fs-xs);
+  }
+
+  .bp-plan h4 {
+    margin: 0;
+    font-size: var(--fs-sm);
+  }
+
+  .bp-plan figcaption {
+    grid-column: 1 / -1;
+  }
+
+  .bp-plan figcaption,
+  .bp p.bp-plan-src {
+    margin: 1mm 0 0;
+    font-size: var(--fs-2xs);
+    line-height: inherit;
+    color: var(--ink);
+  }
+
+  .bp-spots:has(> li:nth-child(7)) {
+    column-count: 2;
+    column-gap: 5mm;
+  }
+
+  .bp-spots li {
+    position: relative;
+    display: flow-root;
+    padding: 0.75mm 0 0.75mm 6.5mm;
+    break-inside: avoid;
+  }
+
+  .bp-spots li.on {
+    background: none;
+    box-shadow: none;
+  }
+
+  .bp-spots .n {
+    position: absolute;
+    top: 0.75mm;
+    left: 0;
+    width: 5mm;
+    height: auto;
+    font-size: var(--fs-sm);
+    color: var(--accent);
+    background: none;
+  }
+
+  .bp-spots h3,
+  .bp-spots p,
+  .bp .bp-address,
+  .bp .bp-address-label {
+    margin: 0;
+    font-size: inherit;
+    line-height: inherit;
+  }
+
+  .bp-spot-photo {
+    float: right;
+    margin: 0 0 0.5mm 1.5mm;
+    background: none;
+  }
+
+  .bp-spot-photo img {
+    width: 14mm;
+    height: auto;
+    max-height: 14mm;
+    object-fit: contain;
+    object-position: right top;
+  }
+
+  .bp .fact-meta,
+  .bp .fact-meta .kind,
+  .bp .bp-spot-credit,
+  .bp-print-footer {
+    font-size: var(--fs-2xs);
+    line-height: 1.3;
+    color: var(--ink);
+  }
+
+  .bp .fact-meta .kind {
+    padding: 0;
+    background: none;
+    border: 0;
+  }
+
+  .bp .fact-meta a,
+  .bp .bp-spot-credit {
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .bp .bp-spot-credit {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+
+  #practical {
+    margin-top: 2mm;
+    padding-top: 2mm;
+    break-inside: avoid;
+  }
+
+  .bp-address-label,
+  .bp-address {
+    display: inline;
+  }
+
+  .bp-address-label {
+    padding-right: 1mm;
+  }
+
+  .bp-print-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 0 3mm;
+    margin-top: 2mm;
+    padding-top: 2mm;
+    border-top: 1px solid var(--line);
+    overflow-wrap: anywhere;
+    break-inside: avoid;
   }
 }

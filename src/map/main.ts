@@ -6,6 +6,7 @@ import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';
 import { makeIndex, type Hit } from './search';
 import { nearby } from './geo';
 import { wireShare } from '../share/ui';
+import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
 import { setupSplitter } from './splitter';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
@@ -117,20 +118,21 @@ const state = {
   year: 1912,
   region: new Set<Region>(),
   rank: new Set<RankGroup>(),
+  mark: new Set<Mark>(),
   era: new Set<EraGroup>(),
   cat: new Set<string>(),
   form: new Set<string>(),
   hl: new Set<string>(),
 };
 
-function chips<T extends string>(container: string, options: readonly T[], set: Set<T>, count: (v: T) => number, onChange?: () => void) {
+function chips<T extends string>(container: string, options: readonly T[], set: Set<T>, count: (v: T) => number, onChange?: () => void, label: (v: T) => string = (v) => v) {
   const el = $<HTMLElement>(container);
-  for (const v of options) {
+  return options.map((v) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'chip';
     b.setAttribute('aria-pressed', 'false');
-    b.innerHTML = `${esc(v)} <span class="n">${count(v)}</span>`;
+    b.innerHTML = `${esc(label(v))} <span class="n">${count(v)}</span>`;
     b.addEventListener('click', () => {
       if (set.has(v)) set.delete(v);
       else set.add(v);
@@ -139,7 +141,8 @@ function chips<T extends string>(container: string, options: readonly T[], set: 
       update();
     });
     el.append(b);
-  }
+    return b;
+  });
 }
 chips('#f-region', REGIONS, state.region, (v) => units.filter((u) => u.region === v).length, () => {
   const picked = units.filter((u) => state.region.has(u.region));
@@ -153,10 +156,36 @@ chips('#f-cat', CATEGORIES, state.cat, (v) => units.filter((u) => u.record.categ
 chips('#f-form', FORMS, state.form, (v) => units.filter((u) => u.forms.has(v)).length);
 chips('#f-hl', HIGHLIGHTS, state.hl, (v) => units.filter((u) => u.highlights.has(v)).length);
 
+const markOptions = ['want', 'been'] as const;
+const markSection = $<HTMLElement>('#mark-filter');
+const markHint = $<HTMLElement>('#mark-hint');
+const markChips = chips('#f-marks', markOptions, state.mark, () => 0, undefined, (v) => MARK_LABELS[v]);
+let marked = allMarks();
+function refreshMarkFilter() {
+  marked = allMarks();
+  markSection.hidden = !marksAvailable();
+  const counts = { want: 0, been: 0 };
+  for (const u of units) {
+    const mark = marked[u.id];
+    if (mark) counts[mark]++;
+  }
+  const empty = !(counts.want || counts.been);
+  markHint.hidden = !empty;
+  if (empty || markSection.hidden) state.mark.clear();
+  markOptions.forEach((mark, i) => {
+    const chip = markChips[i];
+    chip.hidden = empty;
+    chip.querySelector('.n')!.textContent = String(counts[mark]);
+    chip.setAttribute('aria-pressed', String(state.mark.has(mark)));
+  });
+}
+
 const anyOf = (wanted: Set<string>, have: Set<string>) => [...wanted].some((v) => have.has(v));
 function matches(u: Unit) {
   if (state.region.size && !state.region.has(u.region)) return false;
   if (state.rank.size && !state.rank.has(rankGroup(u))) return false;
+  const mark = marked[u.id];
+  if (state.mark.size && (!mark || !state.mark.has(mark))) return false;
   if (state.era.size && !state.era.has(u.era.group)) return false;
   if (state.cat.size && !state.cat.has(u.record.category)) return false;
   if (state.form.size && !anyOf(state.form, u.forms)) return false;
@@ -276,6 +305,7 @@ function update() {
 // ---------- 名片 ----------
 const card = $<HTMLElement>('#card');
 let selected: string | null = null;
+let refreshCardMarks: (() => void) | undefined;
 
 // 名片里的出处：正文只放角标，名片底部“出处”里列全。
 // 类型只标例外（民间传说等），史料记载是常态，不打标签。
@@ -385,6 +415,7 @@ function select(id: string | null) {
   labelsVersion = -1;
   if (!id) {
     card.hidden = true;
+    refreshCardMarks = undefined;
     unmountTurntable();
     return;
   }
@@ -445,6 +476,7 @@ function select(id: string | null) {
           model ? `<a class="btn" href="./${model}.html">拆开 3D 模型</a>` : ''
         }`
       : morph}
+      ${marksBlock(u.id)}
       <button type="button" class="share-trigger share-trigger-map" aria-haspopup="dialog">生成分享图</button>
     </div>`;
 
@@ -491,6 +523,10 @@ function select(id: string | null) {
     </dl>
     <p class="fact-src">名录信息出处：${factMeta(r)}</p></details>`;
   card.hidden = false;
+  refreshCardMarks = wireMarks(card, u.id, () => {
+    refreshMarkFilter();
+    update();
+  });
   // 有建筑页的单位，分享图的二维码指向建筑页（比地图名片讲得全）
   const pageEntry = catalog.find((b) => b.unitId === u.id);
   wireShare(card.querySelector<HTMLButtonElement>('.share-trigger')!, {
@@ -667,7 +703,19 @@ $<HTMLElement>('#unlocated').textContent = unlocated.length
   ? `暂无坐标、图上没有标出的 ${unlocated.length} 条：${unlocated.map((u) => u.name).join('、')}。`
   : '';
 wireView(svgView);
+refreshMarkFilter();
 update();
+const syncMarks = () => {
+  refreshCardMarks?.();
+  refreshMarkFilter();
+  update();
+};
+window.addEventListener('storage', (e) => {
+  if (e.key === MARKS_KEY || e.key === null) syncMarks();
+});
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) syncMarks();
+});
 requestAnimationFrame(layoutLabels);
 
 // 立体地形要先读高程图；显卡不支持 WebGL 或读取失败时留在平面图
