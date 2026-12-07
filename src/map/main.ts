@@ -240,19 +240,24 @@ yearSlider.addEventListener('input', () => {
 
 let playing: number | null = null;
 const playBtn = $<HTMLButtonElement>('#play');
+const playTitle = playBtn.querySelector('b')!;
 function stopPlay() {
   if (playing !== null) cancelAnimationFrame(playing);
   playing = null;
-  playBtn.textContent = '▶ 从唐开始播放';
+  playTitle.textContent = '从唐开始播放';
+  playBtn.setAttribute('aria-pressed', 'false');
+  playBtn.style.removeProperty('--k');
 }
 playBtn.addEventListener('click', () => {
   if (playing !== null) return stopPlay();
-  playBtn.textContent = '■ 停止';
+  playTitle.textContent = '停止';
+  playBtn.setAttribute('aria-pressed', 'true');
   const start = performance.now();
   const from = 618;
   const dur = 14000;
   const step = (t: number) => {
     const k = Math.min(1, (t - start) / dur);
+    playBtn.style.setProperty('--k', String(k));
     setYear(Math.round(from + (MAX - from) * k));
     if (k < 1) playing = requestAnimationFrame(step);
     else stopPlay();
