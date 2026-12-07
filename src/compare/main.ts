@@ -124,6 +124,8 @@ const state = {
   picked: new Set(qIds.length ? qIds : DEFAULT),
   side: (qs.get('side') === 'side' ? 'side' : 'front') as Side,
   mode: (qs.get('mode') === 'overlay' ? 'overlay' : 'row') as 'row' | 'overlay',
+  /** 剪影还是 3D */
+  look: (qs.get('look') === '3d' ? '3d' : 'flat') as 'flat' | '3d',
 };
 const TINTS = ['--ink', '--accent', '--qing', '--ochre', '--real'];
 
@@ -135,6 +137,10 @@ root.innerHTML = `
   <section class="cmp-tools" aria-label="选择和画法">
     <div class="cmp-picks" id="picks" role="group" aria-label="选哪几座"></div>
     <div class="cmp-opts">
+      <div class="seg" role="group" aria-label="剪影还是 3D">
+        <button type="button" data-look="flat" aria-pressed="${state.look === 'flat'}">剪影</button>
+        <button type="button" data-look="3d" aria-pressed="${state.look === '3d'}">3D</button>
+      </div>
       <div class="seg" role="group" aria-label="从哪面看">
         <button type="button" data-side="front" aria-pressed="${state.side === 'front'}">正面</button>
         <button type="button" data-side="side" aria-pressed="${state.side === 'side'}">侧面</button>
@@ -145,13 +151,14 @@ root.innerHTML = `
       </div>
     </div>
   </section>
-  <figure class="cmp-stage" id="cmp-stage" aria-live="polite"><p class="cmp-wait">正在读入模型……</p></figure>
+  <figure class="cmp-stage" id="cmp-stage" aria-live="polite"><div class="cmp-flat" id="cmp-flat"><p class="cmp-wait">正在读入模型……</p></div></figure>
   <ol class="cmp-legend" id="legend"></ol>
   <p class="cmp-note">宽、高按模型量：宽是正面（或侧面）屋檐最外两端的距离，高从地面量到屋脊（塔量到塔刹）顶，都含台基。应县木塔按现状画了倾斜（示意）。模型的每个尺寸、依据和出处，在各模型页点构件看。</p>
 `;
 
 const picksEl = document.getElementById('picks')!;
 const stage = document.getElementById('cmp-stage')!;
+const flat = document.getElementById('cmp-flat')!;
 const legend = document.getElementById('legend')!;
 let infos: Info[] = [];
 
@@ -177,15 +184,26 @@ Promise.all(ENTRIES.map(infoOf)).then((list) => {
   draw();
 });
 
-for (const b of document.querySelectorAll<HTMLButtonElement>('[data-side], [data-mode]')) {
+function syncButtons() {
+  for (const x of document.querySelectorAll<HTMLButtonElement>('[data-side]')) x.setAttribute('aria-pressed', String(x.dataset.side === state.side));
+  for (const x of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
+    x.setAttribute('aria-pressed', String(x.dataset.mode === state.mode));
+    // 3D 只能并排：几座模型叠在一个地方会互相穿插
+    x.disabled = state.look === '3d' && x.dataset.mode === 'overlay';
+  }
+  for (const x of document.querySelectorAll<HTMLButtonElement>('[data-look]')) x.setAttribute('aria-pressed', String(x.dataset.look === state.look));
+  stage.classList.toggle('is-3d', state.look === '3d');
+}
+for (const b of document.querySelectorAll<HTMLButtonElement>('[data-side], [data-mode], [data-look]')) {
   b.addEventListener('click', () => {
     if (b.dataset.side) state.side = b.dataset.side as Side;
     if (b.dataset.mode) state.mode = b.dataset.mode as 'row' | 'overlay';
-    for (const x of document.querySelectorAll<HTMLButtonElement>('[data-side]')) x.setAttribute('aria-pressed', String(x.dataset.side === state.side));
-    for (const x of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) x.setAttribute('aria-pressed', String(x.dataset.mode === state.mode));
+    if (b.dataset.look) state.look = b.dataset.look as 'flat' | '3d';
+    syncButtons();
     draw();
   });
 }
+syncButtons();
 
 let drawing = 0;
 async function draw() {
@@ -199,7 +217,14 @@ async function draw() {
     if (ticket !== drawing) return; // 读的时候又换了选择
   }
   stage.classList.remove('loading');
-  layout(got);
+  if (state.look === '3d') {
+    flat.hidden = true;
+    await show3d(got);
+  } else {
+    three?.stop();
+    flat.hidden = false;
+    layout(got);
+  }
 }
 
 /** 摆放：并排时从左到右（人在最左），叠在一起时都以中线对齐 */
@@ -226,10 +251,15 @@ function layout(got: { i: Info; s: Shape }[]) {
       }`;
     })
     .join('');
-  stage.innerHTML = `<div class="cmp-canvas${overlay ? ' overlay' : ''}" style="width:${px(spanW)};height:${px(spanH)}">
+  flat.innerHTML = `<div class="cmp-canvas${overlay ? ' overlay' : ''}" style="width:${px(spanW)};height:${px(spanH)}">
       <svg class="cmp-person" viewBox="0 0 30 85" style="left:0;width:${px(personW)};height:${px(PERSON)}" aria-label="${PERSON} 米高的人" role="img"><circle cx="15" cy="9" r="7"/><path d="M8 19h14l4 30h-5l-1 36h-6l-1-28h-2l-1 28H4l-1-36H2z"/></svg>
       ${figs}
     </div><div class="cmp-ground" style="width:${px(spanW)}"></div>`;
+  fillLegend(got, overlay);
+}
+
+function fillLegend(got: { i: Info; s: Shape }[], overlay: boolean) {
+  const tint = (n: number) => `var(${TINTS[n % TINTS.length]})`;
   legend.innerHTML = got
     .map(
       ({ i, s }, n) => `<li>
@@ -241,6 +271,115 @@ function layout(got: { i: Info; s: Shape }[]) {
       </li>`,
     )
     .join('');
+}
+
+// ---------- 3D：同一套模型和贴图，按剪影的位置并排放在一个场景里 ----------
+let three: { stop(): void } | null = null;
+let stage3d: Awaited<ReturnType<typeof make3d>> | null = null;
+
+async function make3d() {
+  const { createStage } = await import('../stage');
+  const box = document.createElement('div');
+  box.className = 'cmp-3d';
+  box.innerHTML = `<canvas aria-label="几座模型按同一比例并排的三维场景，拖动旋转，滚轮或捏合缩放"></canvas><div class="cmp-3d-labels"></div><p class="cmp-3d-hint">拖动旋转 · 滚轮或捏合缩放 · 右键拖动平移</p>`;
+  stage.append(box);
+  const st = createStage(box.querySelector('canvas')!);
+  // 人：一根 1.7 米高的朱红小柱子做比例参照
+  const person = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.22, PERSON - 0.44, 4, 12),
+    new THREE.MeshStandardMaterial({ color: new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--accent').trim()) }),
+  );
+  person.position.y = PERSON / 2;
+  person.castShadow = true;
+  st.scene.add(person);
+  const holder = new THREE.Group();
+  st.scene.add(holder);
+  const labels = box.querySelector<HTMLElement>('.cmp-3d-labels')!;
+  let tags: { el: HTMLElement; at: THREE.Vector3 }[] = [];
+  const v = new THREE.Vector3();
+  st.beforeRender.push(() => {
+    const w = box.clientWidth;
+    const h = box.clientHeight;
+    for (const t of tags) {
+      v.copy(t.at).project(st.camera);
+      const off = v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1;
+      t.el.style.opacity = off ? '0' : '1';
+      t.el.style.translate = `${((v.x + 1) / 2) * w}px ${((1 - v.y) / 2) * h}px`;
+    }
+  });
+  return {
+    box,
+    st,
+    async place(got: { i: Info; s: Shape }[]) {
+      holder.clear();
+      const gap = 6;
+      const groups = await Promise.all(got.map(({ i }) => model(i.e)));
+      // 每座按自己正面的宽度排开，人站在最左边
+      const boxes = groups.map((g) => {
+        g.position.x = 0;
+        g.position.z = 0;
+        g.updateMatrixWorld(true);
+        return new THREE.Box3().setFromObject(g);
+      });
+      const widths = boxes.map((b) => b.max.x - b.min.x);
+      const span = widths.reduce((a, w) => a + w + gap, 0) - gap;
+      let x = -span / 2;
+      tags = [];
+      labels.innerHTML = '';
+      groups.forEach((g, n) => {
+        const b = boxes[n];
+        g.position.x = x - b.min.x;
+        g.position.z = -(b.min.z + b.max.z) / 2;
+        holder.add(g);
+        const el = document.createElement('span');
+        el.className = 'cmp-3d-tag';
+        el.textContent = got[n].i.name;
+        labels.append(el);
+        tags.push({ el, at: new THREE.Vector3(x + widths[n] / 2, b.max.y + 1.5, 0) });
+        x += widths[n] + gap;
+      });
+      person.position.x = -span / 2 - 2.5;
+      // 阴影、雾、镜头距离按整排的大小放
+      const H = Math.max(...boxes.map((b) => b.max.y));
+      const S = Math.max(span / 2 + 6, H) + 8;
+      st.scene.traverse((o) => {
+        if (!(o instanceof THREE.DirectionalLight) || !o.castShadow) return;
+        const c = o.shadow.camera;
+        c.left = c.bottom = -S;
+        c.right = c.top = S;
+        c.far = S * 5;
+        c.updateProjectionMatrix();
+        o.position.setLength(S * 2);
+      });
+      const cam = st.camera;
+      const fit = Math.max((span / 2 + 6) / Math.tan(((cam.fov * cam.aspect) / 2) * (Math.PI / 180)), (H * 0.6) / Math.tan((cam.fov / 2) * (Math.PI / 180)));
+      const dist = fit * 1.15;
+      const fog = st.scene.fog as THREE.Fog;
+      fog.near = dist * 1.2;
+      fog.far = dist * 4;
+      st.camera.far = dist * 6;
+      st.camera.updateProjectionMatrix();
+      st.controls.maxDistance = dist * 2;
+      st.controls.target.set(0, H * 0.35, 0);
+      const dir = state.side === 'front' ? new THREE.Vector3(0.18, 0.22, 1) : new THREE.Vector3(1, 0.22, 0.18);
+      st.camera.position.copy(st.controls.target).addScaledVector(dir.normalize(), dist);
+      st.controls.update();
+    },
+  };
+}
+
+async function show3d(got: { i: Info; s: Shape }[]) {
+  stage3d ??= await make3d();
+  stage3d.box.hidden = false;
+  stage3d.st.setRunning(true);
+  three = {
+    stop() {
+      stage3d!.st.setRunning(false);
+      stage3d!.box.hidden = true;
+    },
+  };
+  await stage3d.place(got);
+  fillLegend(got, false);
 }
 
 let resizeTimer = 0;
