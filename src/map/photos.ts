@@ -1,5 +1,5 @@
 // 实拍照片：名片里的轮播和全屏看图。
-// 照片来自维基共享资源，授权允许转载（公有领域、CC0、CC BY、CC BY-SA），缩小后存在 public/photos/。
+// 照片来自维基共享资源和 Flickr，授权允许转载（公有领域、CC0、CC BY、CC BY-SA），缩小后存在 public/photos/。
 // CC BY / BY-SA 要求署名：名片里不占位置，全屏看图时在说明里小字写。清单和授权由 scripts/check-data.mjs 检查。
 import './lightbox.css';
 import photosJson from '../../data/photos.json';
@@ -17,7 +17,7 @@ export interface Photo {
   date?: string;
   author: string;
   license: string;
-  /** 维基共享资源上的原图页面 */
+  /** 原图页面：维基共享资源的文件页或 Flickr 的照片页 */
   source: string;
   /** 作者指定的封面（建筑页头图、地图悬浮卡），一个单位最多一张；不写就取第一张横幅照片 */
   cover?: boolean;
@@ -26,6 +26,8 @@ export interface Photo {
 const BASE = import.meta.env.BASE_URL + 'photos/';
 const data = (photosJson as unknown as { units: Record<string, Photo[]> }).units;
 export const photosOf = (unitId: string): Photo[] => data[unitId] ?? [];
+/** 署名里原图链接的字 */
+export const sourceName = (p: Photo) => (/^https:\/\/www\.flickr\.com\//.test(p.source) ? 'Flickr 原图' : '维基共享资源原图');
 const small = (f: string) => f.replace(/\.jpg$/, '-s.jpg');
 /** 中图：长边 800 像素，悬浮卡和轮播在普通屏幕上用它，比大图小七八倍 */
 const mid = (f: string) => f.replace(/\.jpg$/, '-m.jpg');
@@ -123,7 +125,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     img.src = BASE + p.file;
     img.alt = p.caption;
     el.querySelector('.lb-title')!.textContent = `${i + 1} / ${list.length}　${p.caption}${p.date ? `（${p.date}）` : ''}`;
-    el.querySelector('.lb-credit')!.innerHTML = `${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">维基共享资源原图</a>`;
+    el.querySelector('.lb-credit')!.innerHTML = `${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a>`;
     onIndex(i);
     // 预读下一张
     const next = list[(i + 1) % list.length];

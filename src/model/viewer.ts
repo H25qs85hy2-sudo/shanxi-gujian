@@ -4,7 +4,7 @@ import '../style.css';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
 import sourcesJson from '../../data/sources.json';
-import { openPhoto, photosOf } from '../map/photos';
+import { openPhoto, photosOf, sourceName } from '../map/photos';
 import { createStage } from '../stage';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
 
@@ -424,7 +424,7 @@ export function startViewer(cfg: ViewerConfig) {
     const p = photoOf(id);
     overlay.src = `${import.meta.env.BASE_URL}photos/${p.file}`;
     overlay.style.opacity = photoOp.value;
-    credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">维基共享资源原图</a>`;
+    credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a>`;
     $('#photo-note').textContent = PHOTO_POSES[id].note;
     // 拆开的、藏起来的层先复原，才好对照
     explode.value = '0';

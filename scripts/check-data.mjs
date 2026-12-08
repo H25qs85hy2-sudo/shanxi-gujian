@@ -93,7 +93,9 @@ for (const [id, list] of Object.entries(photos)) {
     const wp = `${w} ${p.file}`;
     if (!LICENSES.test(p.license ?? '')) err(wp, `授权 ${p.license} 不在允许的范围（公有领域、CC0、CC BY、CC BY-SA）`);
     if (!p.author) err(wp, '缺作者（CC 授权要求署名）');
-    if (!/^https:\/\/commons\.wikimedia\.org\/wiki\/File:/.test(p.source ?? '')) err(wp, '缺维基共享资源原图链接');
+    // 原图页：维基共享资源的文件页，或 Flickr 的照片页（2026-12-08 作者同意放宽）
+    if (!/^https:\/\/(commons\.wikimedia\.org\/wiki\/File:|www\.flickr\.com\/photos\/[^/]+\/\d+\/?$)/.test(p.source ?? ''))
+      err(wp, '缺原图链接（维基共享资源文件页或 Flickr 照片页）');
     if (!p.caption) err(wp, '缺说明');
     if (!PHOTO_KINDS.includes(p.kind)) err(wp, `类别 ${p.kind} 不在 ${PHOTO_KINDS.join('、')} 里`);
     for (const f of [p.file, p.file?.replace(/\.jpg$/, '-s.jpg'), p.file?.replace(/\.jpg$/, '-m.jpg')])
