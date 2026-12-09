@@ -4,7 +4,7 @@
 import '../style.css';
 import '../map/map.css';
 import './building.css';
-import { sources, units, type Source, type Unit } from '../map/data';
+import { sources, units, type Unit } from '../map/data';
 import { coverOf, galleryBlock, openPhoto, photosOf, wireGallery } from '../map/photos';
 import type { MorphState } from '../roof/params';
 import { morphHref, thumbFor } from '../map/thumbspec';
@@ -14,12 +14,12 @@ import { nearby } from '../map/geo';
 import { wireShare } from '../share/ui';
 import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
+import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
-interface Item {
+interface Item extends Citation {
   text: string;
   kind: Kind;
-  src: string[];
   where: string;
 }
 interface Page {
@@ -47,7 +47,7 @@ interface Page {
       text: string;
       rule: Item;
       with: string;
-      rows: { label: string; a: string; b: string; src: string[]; kind: Kind; where?: string }[];
+      rows: (Citation & { label: string; a: string; b: string; kind: Kind })[];
     };
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 AGENTS.md 5.7） */
     structure?: { text: string; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
@@ -96,31 +96,11 @@ function render(p: Page) {
   const building = unit.curated!.buildings!.find((b) => b.id === p.buildingId)!;
   document.title = `${p.name}｜观晋`;
 
-  // ---------- 出处：正文里写短名，页尾列全 ----------
-  const used: string[] = [];
-  const short = (sid: string) => {
-    if (!used.includes(sid)) used.push(sid);
-    const s = sources[sid];
-    if (!s.author) return `《${s.title}》`;
-    const names = s.author.split('、');
-    const who = `${names[0]}${names.length > 1 ? '等' : ''}`;
-    // 同一作者同一年有两条出处时（如梁思成 1944 的佛光寺文章和《中国建筑史》），后登记的那条改写书名，免得读者分不清
-    const twin = Object.entries(sources).find(([k, o]) => o.author === s.author && o.date === s.date && k !== sid);
-    const ids = Object.keys(sources);
-    if (twin && ids.indexOf(sid) > ids.indexOf(twin[0])) return `${who}《${s.title}》`;
-    return `${who}${s.date ? ' ' + s.date : ''}`;
-  };
-  const refs = (src: string[], where?: string) =>
-    `${src.map((s) => `<a href="#src-${esc(s)}">${esc(short(s))}</a>`).join('；')}${where ? `，${esc(where)}` : ''}`;
-  const meta = (f: { kind?: string; src: string[]; where?: string; check?: string }) =>
-    `<span class="fact-meta">${f.kind ? `<span class="kind" data-kind="${esc(f.kind)}">${esc(f.kind)}</span>` : ''}${refs(f.src, f.where)}${
-      f.check ? `<span class="check">${esc(f.check)}</span>` : ''
-    }</span>`;
-
+  const cite = createCitations();
   const sections: [string, string][] = [];
   const add = (sid: string, title: string, html: string) => {
     sections.push([sid, title]);
-    return `<section class="bp-sec" id="${sid}"><h2>${esc(title)}</h2>${html}</section>`;
+    return `<section class="bp-sec" id="${sid}"><h2>${sectionNumber(sections.length)}${esc(title)}</h2>${html}</section>`;
   };
 
   // ---------- 名片 ----------
@@ -163,7 +143,7 @@ function render(p: Page) {
             ['价值', card.value],
           ] as const
         )
-          .map(([k, f]) => `<div><dt>${k}</dt><dd><p>${esc(f.text)}</p>${meta(f)}</dd></div>`)
+          .map(([k, f]) => `<div><dt>${k}</dt><dd><p>${cite.text(f)}</p></dd></div>`)
           .join('')}
       </dl>
       <p class="bp-review">${esc(p.review)}<a href="#errata">我发现了错误</a></p>
@@ -176,7 +156,7 @@ function render(p: Page) {
     'timeline',
     '时间轴',
     `<ol class="bp-tl">${p.timeline
-      .map((t) => `<li data-kind="${esc(t.kind)}"><time>${esc(t.date)}</time><div><p>${esc(t.text)}</p>${meta(t)}</div></li>`)
+      .map((t) => `<li data-kind="${esc(t.kind)}"><time>${esc(t.date)}</time><div><p>${esc(t.text)}${cite.ref(t)}</p></div></li>`)
       .join('')}</ol>`,
   );
 
@@ -193,7 +173,7 @@ function render(p: Page) {
     : add(
       'stories',
       '故事与典故',
-      `<p class="bp-legend">每段末尾标明是<span class="kind" data-kind="史料记载">史料记载</span>、<span class="kind" data-kind="民间传说">民间传说</span>还是<span class="kind" data-kind="学界推断">学界推断</span>（研究者的推测或假说）。</p>
+      `<p class="bp-legend">段首的“传说”和“推断”标出内容类型，段末的数字角标可查看出处和待核说明。</p>
       <div class="bp-stories">${p.stories
         .map((s, i) => {
           const ph = s.photo ? photosOf(unit.id).find((x) => x.file === s.photo) : undefined;
@@ -201,7 +181,7 @@ function render(p: Page) {
             ? `<figure class="bp-story-img"><button type="button" data-open-photo="${esc(ph.file)}" title="看大图"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + ph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(ph.caption)}" /></button><figcaption><span class="tag real">实拍</span>${esc(ph.caption)}</figcaption></figure>`
             : '';
           // 第一个故事有照片时占满一行，图在左、文在右
-          return `<article class="${ph ? 'has-photo' : 'no-photo'}${ph && i === 0 ? ' wide' : ''}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}${storyBtn(s.scene)}</div></article>`;
+          return `<article class="${ph ? 'has-photo' : 'no-photo'}${ph && i === 0 ? ' wide' : ''}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${cite.text(x)}</p>`).join('')}${storyBtn(s.scene)}</div></article>`;
         })
         .join('')}</div>`,
     );
@@ -232,7 +212,7 @@ function render(p: Page) {
       : '';
   const thumbFig = thumb ? `<figure class="bp-thumb"><img data-thumb alt="${esc(thumb.caption)}" /><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : '';
   const formText = k.form
-    ? `<div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}
+    ? `<div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${cite.text(x)}</p>`).join('')}
         ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p>` : ''}</div>`
     : '';
   // 示意和实拍都有：两张并排在上，左边通用殿堂、右边这座殿，文字在下；只有一样：图在左、文字在右
@@ -256,12 +236,12 @@ function render(p: Page) {
   const gradeKey = g
     ? `<div class="bp-key" id="key-grade"><h3><span>二</span>读等级</h3>
       <p class="bp-lead">${esc(g.text)}</p>
-      <p>${esc(g.rule.text)}${meta(g.rule)}</p>
-      <table class="bp-grade"><thead><tr><th></th><th>${esc(p.name)}</th><th>${esc(g.with)}</th><th>出处</th></tr></thead>
+      <p>${cite.text(g.rule)}</p>
+      <table class="bp-grade"><thead><tr><th></th><th>${esc(p.name)}</th><th>${esc(g.with)}</th></tr></thead>
       <tbody>${g.rows
         .map(
           (r) =>
-            `<tr><th>${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}</td><td>${meta(r)}</td></tr>`,
+            `<tr><th scope="row">${citationKind(r)}${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}${cite.ref(r)}</td></tr>`,
         )
         .join('')}</tbody></table>${compareLink}</div>`
     : '';
@@ -274,7 +254,7 @@ function render(p: Page) {
         <div class="bp-steps">
           <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，右边的模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
           ${(k.structure.facts ?? [])
-            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${esc(x.text)}${meta(x)}</p>${x.scene ? '' : '<p class="bp-step-none">这一条模型里看不到</p>'}</div>`)
+            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${cite.text(x)}</p>${x.scene ? '' : '<p class="bp-step-none">这一条模型里看不到</p>'}</div>`)
             .join('')}
           ${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}
         </div>
@@ -288,7 +268,7 @@ function render(p: Page) {
     : k.structure
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <p class="bp-lead">${esc(k.structure.text)}</p>
-      ${(k.structure.facts ?? []).map((x) => `<p>${esc(x.text)}${meta(x)}</p>`).join('')}
+      ${(k.structure.facts ?? []).map((x) => `<p>${cite.text(x)}</p>`).join('')}
       ${
         models.length
           ? `${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}${models
@@ -309,7 +289,7 @@ function render(p: Page) {
   const planHtml = () =>
     p.plans
       ? p.plans
-          .map((s, i) => `<div class="bp-plan-sheet"><h4>${esc(s.title)}</h4>${planSvg(undefined, markersOf(i), s)}<p class="bp-plan-src">${esc(s.text)}${meta(s)}</p></div>`)
+          .map((s, i) => `<div class="bp-plan-sheet"><h4>${esc(s.title)}</h4>${planSvg(undefined, markersOf(i), s)}<p class="bp-plan-src">${cite.text(s)}${printCitation(s)}</p></div>`)
           .join('')
       : planSvg(p.model, markersOf(), p.plan);
   const unitPhotos = photosOf(unit.id);
@@ -319,7 +299,7 @@ function render(p: Page) {
         '到现场必看',
         `<button type="button" class="chip bp-print-trigger">打印现场手卡</button>
         <div class="bp-onsite"${planned ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}>
-        ${planned ? `<figure class="bp-plan">${planHtml()}<figcaption><span class="tag">示意</span>${esc(os.note)}${p.plan ? meta(p.plan) : ''}</figcaption></figure>` : ''}
+        ${planned ? `<figure class="bp-plan">${planHtml()}<figcaption><span class="tag">示意</span>${p.plan ? citationKind(p.plan) : ''}${esc(os.note)}${p.plan ? cite.ref(p.plan) + printCitation(p.plan) : ''}</figcaption></figure>` : ''}
         <ol class="bp-spots">${os.items
           .map((o) => {
             const photo = unitPhotos.find((p) => p.file === o.photo);
@@ -338,7 +318,7 @@ function render(p: Page) {
                   .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`)
                   .join('<span aria-hidden="true"> · </span>')}</p>`
               : '';
-            return `<li data-n="${o.n}" id="spot-${o.n}"><b class="n">${o.n}</b>${thumb}<div><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${meta(o)}${links}${credit}</div></li>`;
+            return `<li data-n="${o.n}" id="spot-${o.n}"><b class="n">${o.n}</b>${thumb}<div><h3>${esc(o.title)}</h3><p>${cite.text(o)}</p>${printCitation(o)}${links}${credit}</div></li>`;
           })
           .join('')}</ol></div>`,
       )
@@ -351,7 +331,7 @@ function render(p: Page) {
     '实用信息',
     `<div class="bp-practical">
       <div>
-        ${p.practical.address ? `<h3 class="bp-address-label">地址</h3><p class="bp-address">${esc(p.practical.address.text)}${meta(p.practical.address)}</p>` : ''}
+        ${p.practical.address ? `<h3 class="bp-address-label">地址</h3><p class="bp-address">${cite.text(p.practical.address)}${printCitation(p.practical.address)}</p>` : ''}
         <h3>开放时间、门票、交通</h3><p class="todo">${esc(p.practical.pending ?? '待核实。')}</p>
       </div>
       <div>
@@ -379,15 +359,7 @@ function render(p: Page) {
   const biblio = add(
     'sources',
     '出处',
-    `<ol class="bp-biblio">${used
-      .map((sid) => {
-        const s: Source = sources[sid];
-        const title = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">《${esc(s.title)}》</a>` : `《${esc(s.title)}》`;
-        return `<li id="src-${esc(sid)}">${s.author ? esc(s.author) + '，' : ''}${title}${s.publisher ? '，' + esc(s.publisher) : ''}${s.date && !s.publisher?.includes(s.date) ? '，' + esc(s.date) : ''}${
-          s.note ? `<span class="bp-note">${esc(s.note)}</span>` : ''
-        }</li>`;
-      })
-      .join('')}</ol>
+    `${cite.list()}
     <div class="bp-errata" id="errata"><h3>我发现了错误</h3>
       <p>${esc(p.review)}发现年代、尺寸、说法有错，或者有更好的出处，请<a href="${esc(issue)}" target="_blank" rel="noopener">在 GitHub 上提一条勘误</a>（需要 GitHub 账号），写明哪一条、应该是什么、依据是什么。</p></div>`,
   );
@@ -399,6 +371,7 @@ function render(p: Page) {
   const printFooter = os ? `<footer class="bp-print-footer"><span>观晋｜看懂山西古建筑</span><span>${esc(pageUrl)}</span></footer>` : '';
   root.innerHTML = `${banner}${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>${printFooter}`;
 
+  cite.wire(root);
   const refreshMarks = wireMarks(root, unit.id);
   if (refreshMarks) {
     window.addEventListener('storage', (e) => {
@@ -417,6 +390,21 @@ function render(p: Page) {
   });
   wireGallery(root);
   wire(unit, thumb?.state);
+}
+
+// 手卡沿用原来的短式出处、位置和待核说明，留在各看点旁。
+function printCitation(f: Citation) {
+  const refs = f.src.map((sid) => {
+    const s = sources[sid];
+    if (!s.author) return `《${esc(s.title)}》`;
+    const names = s.author.split('、');
+    const who = esc(names[0]) + (names.length > 1 ? '等' : '');
+    const twin = Object.entries(sources).find(([k, o]) => o.author === s.author && o.date === s.date && k !== sid);
+    const ids = Object.keys(sources);
+    if (twin && ids.indexOf(sid) > ids.indexOf(twin[0])) return `${who}《${esc(s.title)}》`;
+    return who + (s.date ? ' ' + esc(s.date) : '');
+  }).join('；');
+  return `<span class="bp-print-cite">${f.kind ? `<span class="cite-kind">${esc(f.kind)}</span>` : ''}${refs}${f.where ? `，${esc(f.where)}` : ''}${f.check ? `<span class="cite-check">· ${esc(f.check)}</span>` : ''}</span>`;
 }
 
 function wire(unit: Unit, thumbState: MorphState | undefined) {
@@ -699,7 +687,9 @@ function wireScrolly() {
   );
   for (const s of steps) {
     io.observe(s);
-    s.addEventListener('click', () => activate(s));
+    s.addEventListener('click', (e) => {
+      if (!(e.target as Element).closest('.cite-ref, .cite-card')) activate(s);
+    });
     s.addEventListener('focus', () => activate(s));
   }
   if (steps[0]) activate(steps[0]);

@@ -37,8 +37,7 @@
   border-color: var(--accent);
 }
 
-.in-keys b,
-.in-n {
+.in-keys b {
   display: inline-grid;
   place-items: center;
   width: 32px;
@@ -48,21 +47,12 @@
   color: var(--on-dark);
   background: var(--accent);
   border-radius: 50%;
-}
-
-.in-keys b {
   grid-row: span 2;
 }
 
 .in-keys small {
   font-size: var(--fs-sm);
   color: var(--muted);
-}
-
-.in-sec > h2 {
-  display: flex;
-  align-items: center;
-  gap: 12px;
 }
 
 .in-sec h3 {
@@ -229,10 +219,6 @@
   line-height: 1.6;
 }
 
-.in-layer-desc .fact-meta {
-  font-size: var(--fs-xs);
-}
-
 /* 没选中时说明收起来，只显示构件名 */
 .in-layers li:not(.on) .in-layer-desc p {
   display: -webkit-box;
@@ -241,7 +227,7 @@
   -webkit-box-orient: vertical;
 }
 
-.in-layers li:not(.on) .in-layer-desc .fact-meta {
+.in-layers li:not(.on) .in-layer-desc .cite-ref {
   display: none;
 }
 

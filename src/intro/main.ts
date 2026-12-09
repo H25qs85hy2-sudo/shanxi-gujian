@@ -10,22 +10,15 @@ import nanchanPage from '../../data/buildings/nanchan.json';
 import foguangPage from '../../data/buildings/foguang.json';
 import nanchanModel from '../../data/models/nanchan.json';
 import foguangModel from '../../data/models/foguang.json';
-import { sources, units, type Source, type Unit } from '../map/data';
+import { units, type Unit } from '../map/data';
 import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
 import type { MorphState } from '../roof/params';
+import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 
-interface Item {
-  text: string;
-  kind: string;
-  src: string[];
-  where: string;
-  check?: string;
-}
-interface ModelPart {
+interface ModelPart extends Citation {
   name: string;
   layer: string;
-  src: string[];
   desc: string;
 }
 
@@ -35,28 +28,14 @@ const root = document.querySelector<HTMLElement>('#page')!;
 const NC = nanchanModel.parts as Record<string, ModelPart>;
 const FG = foguangModel.parts as Record<string, ModelPart>;
 
-// ---------- 出处：正文里写短名，页尾列全 ----------
-const used: string[] = [];
-const short = (sid: string) => {
-  if (!used.includes(sid)) used.push(sid);
-  const s = sources[sid];
-  if (!s.author) return `《${s.title}》`;
-  const names = s.author.split('、');
-  return `${names[0]}${names.length > 1 ? '等' : ''}${s.date ? ' ' + s.date : ''}`;
-};
-const refs = (src: string[], where?: string) =>
-  `${src.map((s) => `<a href="#src-${esc(s)}">${esc(short(s))}</a>`).join('；')}${where ? `，${esc(where)}` : ''}`;
-const meta = (f: { kind?: string; src: string[]; where?: string; check?: string }) =>
-  `<span class="fact-meta">${f.kind ? `<span class="kind" data-kind="${esc(f.kind)}">${esc(f.kind)}</span>` : ''}${refs(f.src, f.where)}${
-    f.check ? `<span class="check">${esc(f.check)}</span>` : ''
-  }</span>`;
-const fact = (f: Item) => `<p>${esc(f.text)}${meta(f)}</p>`;
+const cite = createCitations();
+const fact = (f: Citation & { text: string }) => `<p>${cite.text(f)}</p>`;
 const onsite = (t: string) => `<p class="in-onsite"><b>到现场</b>${esc(t)}</p>`;
 
 const sections: [string, string][] = [];
-const add = (sid: string, n: string, title: string, html: string) => {
+const add = (sid: string, title: string, html: string) => {
   sections.push([sid, title]);
-  return `<section class="bp-sec in-sec" id="${sid}"><h2>${n ? `<span class="in-n">${n}</span>` : ''}${esc(title)}</h2>${html}</section>`;
+  return `<section class="bp-sec in-sec" id="${sid}"><h2>${sectionNumber(sections.length)}${esc(title)}</h2>${html}</section>`;
 };
 
 // ---------- 一、认形制 ----------
@@ -97,11 +76,10 @@ const shapes = F.shapes
   .join('');
 const formSec = add(
   'form',
-  '一',
   '认形制：先看屋顶',
   `<p class="bp-lead">${esc(F.lead)}</p>
   <ul class="in-shapes">${shapes}</ul>
-  <p class="in-small"><span class="tag">示意</span>小图用屋顶变形器的示意殿堂画，不是哪一座建筑。${esc(F.shapesSrc.text)}${meta(F.shapesSrc)}</p>
+  <p class="in-small"><span class="tag">示意</span>小图用屋顶变形器的示意殿堂画，不是哪一座建筑。${cite.text(F.shapesSrc)}</p>
   <h3>动手拖一拖</h3>
   <p>前四种其实是连续变过去的：拖“基本形”滑块，看山面从多高开始变成三角形。再拖“时代”滑块看屋面和斗拱怎么变。</p>
   <div class="in-frame in-roof"><iframe src="./roof.html?embed" title="屋顶变形器" loading="lazy"></iframe></div>
@@ -114,19 +92,15 @@ const formSec = add(
 // ---------- 二、读等级 ----------
 const G = intro.grade;
 const NG = nanchanPage.keys.grade;
-const compareRows = NG.rows
-  .map((r) => `<tr><th>${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}</td><td>${meta(r as unknown as Item)}</td></tr>`)
-  .join('');
 const gradeSec = add(
   'grade',
-  '二',
   '读等级：这座房子地位多高',
   `<p class="bp-lead">${esc(G.lead)}</p>
   <h3>材：一切尺寸的基本单位</h3>
   ${fact(G.rule)}
   <table class="bp-grade in-tiers"><thead><tr><th>材等</th><th>用在什么房子上</th></tr></thead>
   <tbody>${G.tiers.rows.map(([a, b]) => `<tr><th>${esc(a)}</th><td>${esc(b)}</td></tr>`).join('')}</tbody></table>
-  <p class="in-small">${esc(G.tiers.text)}${meta(G.tiers)}</p>
+  <p class="in-small">${cite.text(G.tiers)}</p>
   <h3>斗拱出几跳</h3>
   ${fact(G.puzuo)}
   <div class="in-count">
@@ -141,7 +115,9 @@ const gradeSec = add(
   </div>
   <h3>两座唐代殿放在一起</h3>
   <p>${esc(G.compare)}</p>
-  <table class="bp-grade"><thead><tr><th></th><th>南禅寺大殿</th><th>${esc(NG.with)}</th><th>出处</th></tr></thead><tbody>${compareRows}</tbody></table>
+  <table class="bp-grade"><thead><tr><th></th><th>南禅寺大殿</th><th>${esc(NG.with)}</th></tr></thead><tbody>${NG.rows
+    .map((r) => `<tr><th scope="row">${citationKind(r)}${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}${cite.ref(r)}</td></tr>`)
+    .join('')}</tbody></table>
   <p class="in-note">${esc(G.note)}</p>
   <p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=nanchan,foguang&mode=overlay">把这两座按同一比例摆在一起看 →</a></p>
   ${onsite(G.onsite)}`,
@@ -153,7 +129,6 @@ const inner = NG.rows.find((r) => r.label === '殿内柱子')!;
 const FS = foguangPage.keys.structure;
 const structSec = add(
   'structure',
-  '三',
   '拆结构：房子是怎么搭起来的',
   `<p class="bp-lead">${esc(S.lead)}</p>
   <p>${esc(S.how)}</p>
@@ -166,7 +141,7 @@ const structSec = add(
         .map(([layer, part]) => {
           const p = NC[part];
           return `<li><button type="button" data-layer="${esc(layer)}" data-part="${esc(part)}">${esc(layer)}</button>
-            <div class="in-layer-desc"><p><b>${esc(p.name)}</b>：${esc(p.desc)}</p><span class="fact-meta">南禅寺模型参数表 · ${refs(p.src)}</span></div></li>`;
+            <div class="in-layer-desc"><p>${citationKind(p)}<b>${esc(p.name)}</b>：${esc(p.desc)}${cite.ref(p, '南禅寺模型参数表')}</p></div></li>`;
         })
         .join('')}</ol>
       <p class="in-part" id="struct-part" aria-live="polite"></p>
@@ -175,7 +150,7 @@ const structSec = add(
   <h3>殿里有没有柱子</h3>
   <p>${esc(S.contrast)}</p>
   <div class="in-two">
-    <div><h4>南禅寺大殿</h4><p>殿里${esc(inner.a.replace(/^没有，/, '没有柱子，'))}：四椽栿从前檐一跨架到后檐，上面是平梁和大叉手。</p>${meta(inner as unknown as Item)}</div>
+    <div><h4>南禅寺大殿</h4><p>${citationKind(inner)}殿里${esc(inner.a.replace(/^没有，/, '没有柱子，'))}：四椽栿从前檐一跨架到后檐，上面是平梁和大叉手。${cite.ref(inner)}</p></div>
     <div><h4>佛光寺东大殿</h4><p>${esc(FS.text)}</p>${FS.facts.slice(1, 2).map(fact).join('')}</div>
   </div>
   ${onsite(S.onsite)}`,
@@ -185,7 +160,6 @@ const structSec = add(
 const T = intro.tryit;
 const trySec = add(
   'try',
-  '',
   '试一试',
   `${fact(T)}<p><a class="bp-go" href="./building.html?id=nanchan">到南禅寺大殿的建筑页看三把钥匙怎么用 →</a>　<a class="bp-go" href="./building.html?id=foguang">佛光寺东大殿 →</a></p>`,
 );
@@ -197,17 +171,8 @@ const issue = `${REPO}/issues/new?title=${encodeURIComponent('勘误：古建入
 const body = formSec + gradeSec + structSec + trySec;
 const biblio = add(
   'sources',
-  '',
   '出处',
-  `<ol class="bp-biblio">${used
-    .map((sid) => {
-      const s: Source = sources[sid];
-      const title = s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">《${esc(s.title)}》</a>` : `《${esc(s.title)}》`;
-      return `<li id="src-${esc(sid)}">${s.author ? esc(s.author) + '，' : ''}${title}${s.publisher ? '，' + esc(s.publisher) : ''}${s.date && !s.publisher?.includes(s.date) ? '，' + esc(s.date) : ''}${
-        s.note ? `<span class="bp-note">${esc(s.note)}</span>` : ''
-      }</li>`;
-    })
-    .join('')}</ol>
+  `${cite.list()}
   <div class="bp-errata" id="errata"><h3>我发现了错误</h3>
     <p>${esc(intro.review)}发现说法有错，或者有更好的出处，请<a href="${esc(issue)}" target="_blank" rel="noopener">在 GitHub 上提一条勘误</a>（需要 GitHub 账号），写明哪一条、应该是什么、依据是什么。</p></div>`,
 );
@@ -226,6 +191,15 @@ const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#top">开头
   .map(([sid, t]) => `<a href="#${sid}">${esc(t.split('：')[0])}</a>`)
   .join('')}</nav>`;
 root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>`;
+cite.wire(root, (button) => {
+  // 回到折起的构件说明时，先展开这一层，让角标能接到焦点。
+  const layer = button.closest('.in-layers li')?.querySelector<HTMLButtonElement>('[data-layer]')?.dataset.layer;
+  if (layer) {
+    markLayer(layer);
+    structPart.textContent = '';
+    send('nanchan', { cmd: 'layer', layer });
+  }
+});
 reveal(root, '.bp-sec > *');
 
 // ---------- 交互 ----------

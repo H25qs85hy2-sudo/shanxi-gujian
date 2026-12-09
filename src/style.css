@@ -104,6 +104,49 @@ a {
   }
 }
 
+/* ================= 视觉识别 =================
+ * 2026-12-09 作者定：标志用白文方印（朱砂底、宣纸色“观晋”两字），出处用上标数字角标，各节标题前是朱砂小印编号。
+ * 节编号：<span class="sec-no">壹</span>标题；数字用大写（壹贰叁肆伍陆柒捌玖拾）
+ */
+.sec-no {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.7em;
+  height: 1.7em;
+  padding: 0 0.3em;
+  margin-right: 0.55em;
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  color: var(--surface);
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.08em;
+  vertical-align: 0.2em;
+}
+
+/* 图标（src/icons.ts）：线描，颜色跟文字；朱砂那一笔在普通状态是 --accent，按钮选中（实心底）时跟字色一样 */
+.icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.icon .a {
+  stroke: var(--accent);
+}
+
+[aria-pressed='true'] > .icon .a,
+[aria-checked='true'] > .icon .a,
+.on > .icon .a {
+  stroke: currentColor;
+}
+
 /* ================= 动效 =================
  * 页面之间不做过渡动画：跨页面过渡（View Transitions）在网慢时会把旧页面定格成一张图停一两秒，像卡住了，2026-12-06 去掉。
  * 系统要求减少动效时，下面的动效都不做。
@@ -191,7 +234,7 @@ body {
   position: relative;
   z-index: 50; /* 导航的下拉要盖住地图、模型 */
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 12px;
   padding: 14px 24px;
   background: var(--paper);
@@ -211,8 +254,25 @@ body.embed > .site-header {
 }
 
 .site-header h1 a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
   color: inherit;
   text-decoration: none;
+}
+
+/* 标志印章：盖在“观晋”两字左边，悬停时像刚盖上去那样轻轻一压 */
+.site-header .seal {
+  width: 30px;
+  height: 30px;
+  flex-shrink: 0;
+  border-radius: var(--r-sm);
+  transition: scale var(--dur) var(--ease), filter var(--dur) var(--ease);
+}
+
+.site-header h1 a:hover .seal {
+  scale: 0.94;
+  filter: saturate(1.15);
 }
 
 .site-header > p {

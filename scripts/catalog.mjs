@@ -5,6 +5,7 @@
 // vite.config.ts 在构建时调用：导航直接写进每个页面的 HTML，目录作为虚拟模块 virtual:catalog 给页面代码用。
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sealSvg } from './seal.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 const read = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
@@ -81,7 +82,7 @@ export function siteHeader(page, list = catalog()) {
       .join('')}</ul></div>`;
   };
   return `<header class="site-header">
-      <h1><a href="./" title="回首页（地图）">观晋</a></h1>
+      <h1><a href="./" title="回首页（地图）">${sealSvg({ attrs: ' class="seal" aria-hidden="true" focusable="false"' })}<span>观晋</span></a></h1>
       <p>看懂山西古建筑</p>
       <nav class="site-nav" aria-label="页面">
         <a href="./"${cur(page === 'index')}>地图</a>

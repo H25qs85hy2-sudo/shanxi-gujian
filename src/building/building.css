@@ -26,8 +26,8 @@ body.bp-page {
   color: var(--accent);
 }
 
-/* 类型标签：史料记载素色，民间传说暖色，学界推断冷色 */
-.bp .kind {
+/* 出处角标和正文里的例外类型 */
+.cite-kind {
   display: inline-block;
   margin-right: 6px;
   padding: 0 5px;
@@ -39,29 +39,95 @@ body.bp-page {
   border-radius: var(--r-xs);
 }
 
-.bp .kind[data-kind='民间传说'] {
-  color: #9a5a1c;
-  background: #f8ecd9;
-  border-color: #e3c49a;
+.cite-kind[data-kind='民间传说'] {
+  color: var(--ochre);
+  border-color: var(--ochre);
 }
 
-.bp .kind[data-kind='学界推断'] {
+.cite-kind[data-kind='学界推断'] {
   color: var(--qing);
-  background: var(--qing-soft);
-  border-color: var(--qing-line);
+  border-color: var(--qing);
 }
 
-.bp .fact-meta {
-  margin-top: 2px;
+.cite-ref {
+  font-size: var(--fs-2xs);
+  line-height: 0;
+  vertical-align: super;
 }
 
-.bp .fact-meta a {
-  color: var(--muted);
-  text-decoration-color: var(--line);
-}
-
-.bp .fact-meta a:hover {
+.bp .cite-ref button {
+  width: auto;
+  margin-left: 0.15em;
+  padding: 0 0.2em;
+  border: 0;
+  border-radius: var(--r-xs);
   color: var(--accent);
+  background: none;
+  font: inherit;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  scroll-margin-top: 56px;
+}
+
+.bp .cite-ref button:hover,
+.bp .cite-ref button[aria-expanded='true'],
+.bp .cite-ref button:target {
+  background: var(--accent-tint);
+}
+
+.cite-card {
+  position: fixed;
+  inset: auto;
+  box-sizing: border-box;
+  width: min(22rem, calc(100% - 16px));
+  margin: 0;
+  padding: 12px 14px;
+  overflow: auto;
+  overflow-wrap: anywhere;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-2);
+  font-size: var(--fs-sm);
+  line-height: 1.6;
+}
+
+.cite-card:not(:popover-open) {
+  display: none;
+}
+
+@media (max-width: 480px) {
+  .cite-card {
+    width: calc(100% - 16px);
+  }
+}
+
+.cite-source,
+.cite-check,
+.cite-origin {
+  display: block;
+}
+
+.cite-card .cite-source,
+.cite-card .cite-check {
+  margin-top: 4px;
+}
+
+.cite-check,
+.cite-origin {
+  color: var(--muted);
+}
+
+.cite-all {
+  display: block;
+  width: fit-content;
+  margin-top: 8px;
+}
+
+.bp-print-cite {
+  display: none;
 }
 
 /* ---------- 名片 ---------- */
@@ -778,10 +844,6 @@ body.bp-page {
   font-weight: 600;
 }
 
-.bp-grade td:last-child {
-  width: 15em;
-}
-
 .bp-model {
   height: 180px;
   overflow: hidden;
@@ -1284,15 +1346,24 @@ body.bp-page {
   padding-left: 1.4em;
   font-size: var(--fs-ui);
   line-height: 1.7;
+  overflow-wrap: anywhere; /* 出处里的长网址在手机上要能断开，不然撑出横向滚动 */
 }
 
-.bp-biblio li {
-  margin-bottom: 8px;
-  scroll-margin-top: 12px;
+.bp-biblio > li {
+  padding-bottom: 12px;
+  margin-bottom: 12px;
+  border-bottom: 1px solid var(--line-soft);
 }
 
-.bp-biblio li:target {
-  background: #f8ecd9;
+.bp-biblio > li::marker {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.cite-back {
+  display: inline-block;
+  padding: 0 0.3em;
+  text-decoration: none;
 }
 
 .bp-errata {
@@ -1586,7 +1657,7 @@ html.bp-modal-on {
     font-size: var(--fs-body);
   }
 
-  /* 读等级的对比表：每行改成小网格，栏名、两座建筑并排，出处挪到下面一行，不把两栏挤成一字一行 */
+  /* 读等级的对比表：每行改成小网格，栏名、两座建筑并排 */
   .bp-grade,
   .bp-grade thead,
   .bp-grade tbody {
@@ -1613,15 +1684,6 @@ html.bp-modal-on {
 
   .bp-grade tbody th {
     width: auto;
-  }
-
-  .bp-grade tr > :nth-child(4) {
-    grid-column: 1 / -1;
-    margin-top: 4px;
-  }
-
-  .bp-grade thead tr > :nth-child(4) {
-    display: none;
   }
 
   .bp-spots li {
@@ -1653,6 +1715,10 @@ html.bp-modal-on {
   .bp .bp-toc,
   .bp-main > :not(#onsite, #practical),
   .bp button,
+  .bp-sec > h2 .sec-no,
+  .bp .cite-ref,
+  .bp .cite-card,
+  .bp .cite-kind,
   #practical > h2,
   #practical:not(:has(.bp-address)),
   .bp-practical > :not(:first-child),
@@ -1840,8 +1906,8 @@ html.bp-modal-on {
     object-position: right top;
   }
 
-  .bp .fact-meta,
-  .bp .fact-meta .kind,
+  .bp .bp-print-cite,
+  .bp .bp-print-cite .cite-kind,
   .bp .bp-spot-credit,
   .bp-print-footer {
     font-size: var(--fs-2xs);
@@ -1849,16 +1915,27 @@ html.bp-modal-on {
     color: var(--ink);
   }
 
-  .bp .fact-meta .kind {
+  .bp .bp-print-cite {
+    display: block;
+    margin-top: 2px;
+  }
+
+  .bp .bp-print-cite .cite-kind {
+    display: inline-block;
     padding: 0;
     background: none;
     border: 0;
   }
 
-  .bp .fact-meta a,
   .bp .bp-spot-credit {
     color: inherit;
     text-decoration: none;
+  }
+
+  .bp .bp-print-cite .cite-check {
+    display: inline;
+    margin-left: 6px;
+    color: var(--ochre);
   }
 
   .bp .bp-spot-credit {
