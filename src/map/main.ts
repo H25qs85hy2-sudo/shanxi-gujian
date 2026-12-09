@@ -39,6 +39,7 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const wrap = $<HTMLElement>('#map-wrap');
 const svgView = createSvgView($<SVGSVGElement>('#map'));
 let terrainView: MapView | null = null;
+const STILL_MOTION = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let view: MapView = svgView;
 const located = units.filter((u) => u.location);
 const byId = new Map(units.map((u) => [u.id, u]));
@@ -513,10 +514,12 @@ function select(id: string | null) {
   const hasPhotos = photosOf(u.id).length > 0;
   // 有复原模型的嵌模型页的精简模式（同一套光照、阴影、地面）；其余用示意殿堂的转台
   const spin = !!model || !!t3;
+  // 有复原模型的（S 级）名片顶上先放可以转的模型，照片在旁边的签里（2026-12-09“飞到这座”）
+  const first3d = !!model;
 
   // ---- 图像区：实拍照片和 3D 共用一块，有两样时上面切换 ----
   const spinBlock = spin
-    ? `<figure class="media-3d"${hasPhotos ? ' hidden' : ''}>
+    ? `<figure class="media-3d"${hasPhotos && !first3d ? ' hidden' : ''}>
         ${
           model
             ? `<div class="spin-box model-box loading"><span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在读入模型…</span>
@@ -539,9 +542,9 @@ function select(id: string | null) {
     hasPhotos || spin
       ? `<div class="media">${
           hasPhotos && spin
-            ? `<div class="media-tabs" role="tablist" aria-label="看照片还是 3D"><button type="button" role="tab" data-tab="photo" aria-selected="true">实拍照片</button><button type="button" role="tab" data-tab="3d" aria-selected="false">${model && !MODEL_CAPTION[model] ? '3D 复原' : '3D 示意'}</button></div>`
+            ? `<div class="media-tabs" role="tablist" aria-label="看照片还是 3D"><button type="button" role="tab" data-tab="photo" aria-selected="${!first3d}">实拍照片</button><button type="button" role="tab" data-tab="3d" aria-selected="${first3d}">${model && !MODEL_CAPTION[model] ? '3D 复原' : '3D 示意'}</button></div>`
             : ''
-        }${hasPhotos ? `<div class="media-photo">${galleryBlock(u.id)}</div>` : ''}${spinBlock}</div>`
+        }${hasPhotos ? `<div class="media-photo"${first3d ? ' hidden' : ''}>${galleryBlock(u.id)}</div>` : ''}${spinBlock}</div>`
       : '';
 
   const three = c?.card
@@ -638,7 +641,11 @@ function select(id: string | null) {
     } else mountTurntable(box, { kind: 'hall', state: t3!.state });
   };
   unmountTurntable();
-  if (spinFig && !spinFig.hidden) show3d();
+  // 模型页读起来重：等地图上镜头飞得差不多了再读，免得飞的时候卡
+  if (spinFig && !spinFig.hidden) {
+    if (first3d && view === terrainView && !STILL_MOTION) window.setTimeout(() => selected === u.id && show3d(), 1100);
+    else show3d();
+  }
   for (const tab of card.querySelectorAll<HTMLButtonElement>('.media-tabs [data-tab]')) {
     tab.addEventListener('click', () => {
       const is3d = tab.dataset.tab === '3d';
@@ -665,7 +672,17 @@ function select(id: string | null) {
     splitter.toggleWide();
   });
   card.scrollTop = 0;
-  card.scrollIntoView({ block: 'nearest' });
+  // 名片顶（单位名）要露出来，别被贴顶的搜索框盖住；手机上名片在地图下面，滚到眼前
+  if (matchMedia('(max-width: 760px)').matches) card.scrollIntoView({ block: 'nearest' });
+  else {
+    const panel = $<HTMLElement>('#panel');
+    const gap = card.getBoundingClientRect().top - $<HTMLElement>('.map-search').getBoundingClientRect().bottom - 12;
+    if (gap < 0 || gap > panel.clientHeight * 0.5) panel.scrollTop += gap;
+  }
+  // 名片从右边滑进来（每换一座重放一次）
+  card.classList.remove('card-in');
+  void card.offsetWidth;
+  card.classList.add('card-in');
 }
 
 // 名片里嵌的模型页读好、被拖动时会告诉这里，收起“正在读入”和操作提示

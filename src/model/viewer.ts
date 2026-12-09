@@ -9,6 +9,7 @@ import { openPhoto, photosOf, sourceName } from '../map/photos';
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
+import { createTour, type TourStop } from './tour';
 
 export type View = 'front' | 'corner' | 'eave' | 'inside' | 'top';
 export interface Pose {
@@ -37,6 +38,8 @@ export interface ViewerConfig {
   shadowSpan?: number;
   /** 最大仰角对应的极角；高塔要能抬头看 */
   maxPolar?: number;
+  /** 自定义导览站点，省略时按参数表生成 */
+  tour?: TourStop[];
 }
 
 export function startViewer(cfg: ViewerConfig) {
@@ -177,11 +180,17 @@ export function startViewer(cfg: ViewerConfig) {
     model.explode(k);
     cut?.updateBounds();
   };
-  explode.addEventListener('input', () => {
+  function setExplodeTarget(k: number, instant = STILL) {
+    explode.value = String(k);
     exTo = Number(explode.value);
     updateRange(explode);
-    if (STILL) setExplode(exTo);
+    if (instant) setExplode(exTo);
     explodeOut.textContent = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
+  }
+  explode.addEventListener('input', () => {
+    const k = Number(explode.value);
+    tour.stop();
+    setExplodeTarget(k);
   });
   stage.beforeRender.push(() => {
     const now = performance.now();
@@ -353,16 +362,25 @@ export function startViewer(cfg: ViewerConfig) {
   }
 
   let current: string | null = null;
+  let currentCol: string | null = null;
+  let partHighlighted = false;
+  let highlightedLayer: Layer | null = null;
   function showPart(part: string | null, colId: string | null) {
     model.highlight(part, colId);
     current = part;
+    currentCol = colId;
+    partHighlighted = part !== null;
+    highlightedLayer = null;
     if (!part) pin = null;
+    if (focus && !part) endFocus(true);
+    else if (focus && part && MODEL.parts[part].layer !== focus.layer) endFocus(false);
+    renderPart(part, colId);
+  }
+  function renderPart(part: string | null, colId: string | null, touring = false) {
     if (!part) {
-      if (focus) endFocus(true);
-      info.innerHTML = `<p class="desc nc-empty">点模型上的构件，这里显示它叫什么、做什么用、尺寸从哪里来。</p>`;
+      info.innerHTML = touring ? '' : `<p class="desc nc-empty">点模型上的构件，这里显示它叫什么、做什么用、尺寸从哪里来。</p>`;
       return;
     }
-    if (focus && MODEL.parts[part].layer !== focus.layer) endFocus(false);
     const p = MODEL.parts[part];
     let extra = '';
     if (colId) extra = `<p class="nc-col">${cfg.columnInfo(colId)}</p>`;
@@ -389,16 +407,18 @@ export function startViewer(cfg: ViewerConfig) {
       <p class="nc-layer">${esc(p.layer)}层</p>
       <p class="desc">${esc(p.desc)}</p>
       ${extra}
-      <button type="button" class="nc-focus" aria-pressed="${focus ? 'true' : 'false'}">${focus ? '回到整座' : `单独看${esc(p.layer)}层，凑近看`}</button>
+      ${touring ? '' : `<button type="button" class="nc-focus" aria-pressed="${focus ? 'true' : 'false'}">${focus ? '回到整座' : `单独看${esc(p.layer)}层，凑近看`}</button>`}
       ${photos}
       ${
         rows
           ? `<details class="nc-basis"><summary>尺寸和依据（${p.params.length} 项）</summary><ul class="nc-params">${rows}</ul></details>`
-          : `<p class="nc-s">出处：${esc(sourceText(p.src))}</p>`
+          : touring
+            ? `<details class="nc-basis"><summary>尺寸和依据</summary><p class="nc-s">出处：${esc(sourceText(p.src))}</p></details>`
+            : `<p class="nc-s">出处：${esc(sourceText(p.src))}</p>`
       }
-      <button type="button" class="nc-clear">取消选择</button>`;
-    info.querySelector('.nc-clear')!.addEventListener('click', () => showPart(null, null));
-    info.querySelector('.nc-focus')!.addEventListener('click', () => (focus ? endFocus(true) : startFocus()));
+      ${touring ? '' : '<button type="button" class="nc-clear">取消选择</button>'}`;
+    info.querySelector('.nc-clear')?.addEventListener('click', () => showPart(null, null));
+    info.querySelector('.nc-focus')?.addEventListener('click', () => (focus ? endFocus(true) : startFocus()));
     for (const b of info.querySelectorAll<HTMLButtonElement>('[data-real]')) b.addEventListener('click', () => openPhoto(MODEL.unitId, b.dataset.real!));
   }
 
@@ -563,9 +583,7 @@ export function startViewer(cfg: ViewerConfig) {
     credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a>`;
     $('#photo-note').textContent = PHOTO_POSES[id].note;
     // 拆开的、藏起来的层先复原，才好对照
-    explode.value = '0';
-    explode.dispatchEvent(new Event('input'));
-    setExplode(0);
+    setExplodeTarget(0, true);
     placeForPhoto();
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) {
@@ -579,9 +597,7 @@ export function startViewer(cfg: ViewerConfig) {
   controls.addEventListener('start', () => photoOn && setPhoto(null));
   new ResizeObserver(placeForPhoto).observe(wrap);
 
-  // ---------- 外面的页面发来的指令（古建入门用） ----------
-  // { cmd: 'explode', k } 拆开到几成；{ cmd: 'layer', layer } 高亮一层；{ cmd: 'part', part } 高亮一类构件；
-  // { cmd: 'view', view, now? } 换视角；{ cmd: 'hide', layers } 藏起几层；{ cmd: 'cut', axis, k } 剖切
+  // ---------- 导览和嵌入页共用的高亮、取景 ----------
   function lightLayer(layer: Layer | null) {
     for (const mesh of model.meshes) {
       const on = layer !== null && MODEL.parts[mesh.userData.part]?.layer === layer;
@@ -593,22 +609,107 @@ export function startViewer(cfg: ViewerConfig) {
     }
   }
   let fitTimer = 0;
-  function fitAll() {
+  function fitPose(p: THREE.Vector3, t: THREE.Vector3, fov: number): Pose {
     const sphere = new THREE.Box3().setFromObject(model.group).getBoundingSphere(new THREE.Sphere());
-    const vf = (camera.fov * Math.PI) / 360;
+    const vf = (fov * Math.PI) / 360;
     const half = Math.min(vf, Math.atan(Math.tan(vf) * camera.aspect));
     const need = (sphere.radius / Math.sin(half)) * 0.92;
-    const dir = camera.position.clone().sub(controls.target);
-    if (dir.length() >= need) return;
-    const t1 = controls.target.clone().lerp(sphere.center, 0.6);
-    flyTo(t1.clone().add(dir.setLength(need)), t1, camera.fov);
+    const dir = p.clone().sub(t);
+    if (dir.length() >= need) return { p, t, fov };
+    const center = t.clone().lerp(sphere.center, 0.6);
+    return { p: center.clone().add(dir.setLength(need)), t: center, fov };
   }
+  function fitAll() {
+    const { p, t } = fitPose(camera.position, controls.target, camera.fov);
+    if (p !== camera.position) flyTo(p, t, camera.fov);
+  }
+  function goToTourView(view: View, split: number) {
+    if (split === 0 && (camera.aspect >= 1 || view === 'inside' || view === 'eave')) {
+      goTo(view);
+      return;
+    }
+    const shot = pose(view);
+    const fov = shot.fov ?? 32;
+    // 按拆开到位后的大小取景，取完复原，画面里的拆开仍逐层进行。
+    model.explode(split);
+    const { p, t } = fitPose(shot.p, shot.t, fov);
+    model.explode(exNow);
+    flyTo(p, t, fov);
+  }
+
+  // ---------- 带我看一遍 ----------
+  let beforeTourExplode = 0;
+  let miniIdle = 0;
+  const views = $('.nc-views');
+  const tour = createTour({
+    views,
+    stage: wrapEl,
+    table: MODEL,
+    stops: cfg.tour,
+    showButton: !MINI && !BARE,
+    onStart() {
+      beforeTourExplode = exTo;
+      clearTimeout(fitTimer);
+      if (cut?.axis) setCut(null, cutK);
+      if (photoOn) setPhoto(null);
+      for (const l of LAYERS) model.layers[l].visible = true;
+      if (MINI) kickMini(0);
+    },
+    onStep(stop, part) {
+      lightLayer(stop.layer ?? null);
+      if (!MINI && !BARE) renderPart(part, null, true);
+      setExplodeTarget(stop.explode ?? 0);
+      goToTourView(stop.view, exTo);
+    },
+    onStop(finished) {
+      flight = null;
+      if (highlightedLayer) lightLayer(highlightedLayer);
+      else model.highlight(partHighlighted ? current : null, currentCol);
+      if (finished) {
+        endFocus(false);
+        for (const l of LAYERS) setLayerVisible(l, true);
+        setExplodeTarget(0);
+        goToTourView('front', 0);
+      } else {
+        restoreLayers();
+        if (focus) for (const l of LAYERS) model.layers[l].visible = l === focus.layer;
+        setExplodeTarget(beforeTourExplode, true);
+        model.group.updateMatrixWorld(true);
+      }
+      if (!MINI && !BARE) renderPart(current, currentCol);
+      if (MINI) kickMini(1600);
+    },
+    settled: () => !flight && exNow === exTo,
+  });
+  stage.beforeRender.push(tour.tick);
+  canvas.addEventListener('pointerdown', () => tour.stop(), { capture: true });
+  canvas.addEventListener('wheel', () => tour.stop(), { capture: true, passive: true });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && tour.active) {
+      e.preventDefault();
+      tour.stop();
+    }
+  });
+  views.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('[data-view]')) tour.stop();
+  }, true);
+  $('.nc-panel').addEventListener('click', (e) => {
+    if ((e.target as HTMLElement).closest('button')) tour.stop();
+  }, true);
+
+  // ---------- 外面的页面发来的指令（古建入门用） ----------
+  // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean };
+    if (d.cmd === 'tour') {
+      if (d.on === true) tour.start();
+      else if (d.on === false) tour.stop();
+      return;
+    }
+    if (['explode', 'layer', 'part', 'hide', 'cut', 'view'].includes(d.cmd)) tour.stop();
     if (d.cmd === 'explode') {
-      explode.value = String(Math.min(1, Math.max(0, d.k ?? 0)));
-      explode.dispatchEvent(new Event('input'));
+      setExplodeTarget(Math.min(1, Math.max(0, d.k ?? 0)));
       // 小窗里拆开后各层会顶出画面：停手后往后退，把整个模型框进来
       clearTimeout(fitTimer);
       if (Number(explode.value) > 0.02) {
@@ -616,8 +717,9 @@ export function startViewer(cfg: ViewerConfig) {
         else fitTimer = window.setTimeout(fitAll, 700);
       }
     } else if (d.cmd === 'layer') {
-      model.highlight(null);
-      lightLayer(d.layer && (LAYERS as readonly string[]).includes(d.layer) ? d.layer : null);
+      partHighlighted = false;
+      highlightedLayer = d.layer && LAYERS.includes(d.layer) ? d.layer : null;
+      lightLayer(highlightedLayer);
     } else if (d.cmd === 'part') {
       lightLayer(null);
       const part = d.part && MODEL.parts[d.part] ? d.part : null;
@@ -642,6 +744,11 @@ export function startViewer(cfg: ViewerConfig) {
   // ---------- 地图名片里的精简模式 ----------
   // 和完整页面同一套光照、阴影、地面；只是不拆、不点、不对照照片。
   // 地图本身已经占着一个三维画面，这里尽量省：阴影贴图减半，不动的时候停下渲染。
+  function kickMini(ms: number) {
+    stage.setRunning(true);
+    clearTimeout(miniIdle);
+    if (ms && !tour.active) miniIdle = window.setTimeout(() => stage.setRunning(false), ms);
+  }
   if (MINI) {
     scene.traverse((o) => {
       if (o instanceof THREE.DirectionalLight && o.castShadow) o.shadow.mapSize.set(2048, 2048);
@@ -658,29 +765,23 @@ export function startViewer(cfg: ViewerConfig) {
         offset.copy(camera.position).sub(controls.target);
         const d = THREE.MathUtils.clamp(offset.length() * Math.exp(e.deltaY * 0.01), controls.minDistance, controls.maxDistance);
         camera.position.copy(controls.target).add(offset.setLength(d));
-        kick(800);
+        kickMini(800);
         tell('model-interacted');
       },
       { passive: false },
     );
     // 不动的时候停下渲染：拖动、飞到预设视角、贴图读完时跑一阵
-    let idle = 0;
-    function kick(ms: number) {
-      stage.setRunning(true);
-      clearTimeout(idle);
-      idle = window.setTimeout(() => stage.setRunning(false), ms);
-    }
     controls.addEventListener('start', () => {
-      kick(600000);
+      kickMini(600000);
       tell('model-interacted');
     });
-    controls.addEventListener('end', () => kick(1500));
-    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => kick(1600));
+    controls.addEventListener('end', () => kickMini(1500));
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => kickMini(1600));
     THREE.DefaultLoadingManager.onLoad = () => {
-      kick(1200);
+      kickMini(1200);
       tell('model-ready');
     };
-    kick(8000);
+    kickMini(8000);
     // 贴图没有经过 LoadingManager 的情况：最晚 8 秒也算读好
     setTimeout(() => tell('model-ready'), 8000);
   }

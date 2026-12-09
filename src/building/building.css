@@ -431,57 +431,210 @@ body.bp-page {
   color: var(--muted);
 }
 
-/* 时间轴：左边日期，竖线串起来 */
+/* 时间轴长卷：色带和刻度共用一条等比例的横轴 */
+.bp-tl-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.bp-tl-axis {
+  box-sizing: border-box;
+  min-width: 40rem;
+  padding: 8px 16px;
+}
+
+.bp-tl-end {
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  text-align: right;
+}
+
+.bp-tl-ribbon {
+  display: flex;
+  min-height: 28px;
+  overflow: hidden;
+  border-radius: var(--r-xs);
+}
+
+.bp-tl-band {
+  display: grid;
+  place-items: center;
+  flex: 0 0 var(--tl-band-width);
+  min-width: 0;
+  container-type: inline-size;
+  background: color-mix(in srgb, var(--tl-band-color) 24%, var(--paper));
+  color: var(--ink-2);
+  font-size: var(--fs-xs);
+}
+
+.bp-tl-band span {
+  display: none;
+  white-space: nowrap;
+}
+
+@container (min-width: 5em) {
+  .bp-tl-band span {
+    display: block;
+  }
+}
+
+.bp-tl-ticks {
+  position: relative;
+  height: calc(var(--tl-lanes) * 24px);
+}
+
+button.bp-tl-tick {
+  position: absolute;
+  left: var(--tl-x);
+  top: calc(var(--tl-lane) * 24px);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  translate: -50% 0;
+  border: 0;
+  border-radius: var(--r-xs);
+  background: none;
+  color: var(--ink-2);
+  cursor: pointer;
+  transition-duration: var(--dur);
+}
+
+.bp-tl-tick::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.bp-tl-tick[data-uncertain]::before {
+  background: var(--panel);
+}
+
+.bp-tl-tick:hover,
+.bp-tl-tick[aria-current] {
+  z-index: 1;
+  color: var(--accent);
+}
+
+.bp-tl-tick[aria-current]::before {
+  outline: 1px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.bp-tl-caption {
+  margin: 8px 0 22px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* 条目日期照原文显示。右边的大字留在列表范围内，随读到的条目更新。 */
+.bp-tl-body {
+  --tl-reading-line: clamp(76px, 28vh, 220px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bp-tl-body:has(.bp-tl-reading) {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 28%);
+  gap: 24px;
+}
+
+.bp-tl-reading {
+  position: sticky;
+  top: var(--tl-reading-line);
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  padding: 12px 0 14px 16px;
+  border-left: 1px solid var(--line-strong);
+  color: var(--accent);
+  font-size: var(--fs-4xl);
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.bp-tl-reading-era {
+  display: block;
+  margin-top: 8px;
+  font-size: var(--fs-body);
+  color: var(--muted);
+  letter-spacing: 0.12em;
+}
+
+.bp-tl-reading-era:empty {
+  display: none;
+}
+
 .bp-tl {
+  grid-column: 1;
+  grid-row: 1;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.bp-tl li {
+.bp-tl > li {
+  --tl-date-col: 8.5em;
+  --tl-gap: 30px;
   position: relative;
   display: grid;
-  grid-template-columns: 8.5em minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: var(--tl-date-col) minmax(0, 1fr);
+  gap: var(--tl-gap);
   padding-bottom: 18px;
+  scroll-margin-top: var(--tl-reading-line);
 }
 
-.bp-tl li::before {
+.bp-tl > li::before,
+.bp-tl > li::after {
   content: '';
   position: absolute;
-  left: calc(8.5em + 13px);
+  left: calc(var(--tl-date-col) + var(--tl-gap) / 2);
   top: 12px;
-  bottom: -4px;
-  width: 1px;
-  background: var(--line);
 }
 
-.bp-tl li:last-child::before {
+.bp-tl > li::before {
+  bottom: -12px;
+  width: 1px;
+  background: var(--line);
+  translate: -50% 0;
+}
+
+.bp-tl > li:last-child::before {
   display: none;
 }
 
-.bp-tl li::after {
-  content: '';
-  position: absolute;
-  left: calc(8.5em + 9px);
-  top: 8px;
-  width: 9px;
-  height: 9px;
+.bp-tl > li::after {
+  width: 7px;
+  height: 7px;
   background: var(--panel);
   border: 2px solid var(--accent);
   border-radius: 50%;
+  translate: -50% -50%;
 }
 
-.bp-tl li[data-kind='学界推断']::after {
-  border-color: #6b8d9b;
-  border-style: dashed;
+.bp-tl > li[data-kind='学界推断']::after {
+  /* 7 像素的小圈画虚线会碎成几段，像没画好；学界推断改用石青实线区分 */
+  border-color: var(--qing);
 }
 
 .bp-tl time {
-  padding-top: 1px;
-  font-size: var(--fs-md);
+  font-size: var(--fs-lg);
   font-weight: 600;
   text-align: right;
+  overflow-wrap: anywhere;
+}
+
+.bp-tl > li.on time {
+  color: var(--accent);
 }
 
 .bp-tl p {
@@ -1639,22 +1792,22 @@ html.bp-modal-on {
     scroll-margin-top: 44px; /* 点目录跳过来时，标题不被顶上那条目录挡住 */
   }
 
-  /* 时间轴：年份那一栏收窄 */
-  .bp-tl li {
-    grid-template-columns: 5.5em minmax(0, 1fr);
-    gap: 22px;
+  /* 手机保留横向长卷和条目，省去重复的贴边大字。 */
+  .bp-tl-body:has(.bp-tl-reading) {
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .bp-tl li::before {
-    left: calc(5.5em + 10px);
+  .bp-tl-reading {
+    display: none;
   }
 
-  .bp-tl li::after {
-    left: calc(5.5em + 6px);
+  .bp-tl > li {
+    --tl-date-col: 5.5em;
+    --tl-gap: 22px;
   }
 
   .bp-tl time {
-    font-size: var(--fs-body);
+    font-size: var(--fs-read);
   }
 
   /* 读等级的对比表：每行改成小网格，栏名、两座建筑并排 */

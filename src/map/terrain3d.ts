@@ -566,7 +566,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const DRIFT_AMP = 0.07;
   const DRIFT_MS = 40000;
 
-  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean } | null = null;
+  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean; lift?: number } | null = null;
   function flyTo(target: THREE.Vector3, dist: number, dir?: THREE.Vector3, dur = 900) {
     const d = dir ?? camera.position.clone().sub(controls.target).normalize();
     fly = { t0: performance.now(), dur, fromT: controls.target.clone(), toT: target.clone(), fromP: camera.position.clone(), toP: target.clone().addScaledVector(d, dist) };
@@ -644,6 +644,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const e = fly.out ? 1 - Math.pow(1 - k, 2.4) : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       controls.target.lerpVectors(fly.fromT, fly.toT, e);
       camera.position.lerpVectors(fly.fromP, fly.toP, e);
+      // 飞到这座：路上先抬高一点再落下去，像越过山头（lift 是中途最多抬多高）
+      if (fly.lift) camera.position.y += fly.lift * Math.sin(Math.PI * e);
       if (k >= 1) {
         if (fly.out) controls.maxDistance = fullDist * 1.6; // 开场时放宽过的最远距离收回来
         fly = null;
@@ -873,7 +875,22 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     setSelected(id) {
       selected = id ? (idx.get(id) ?? -1) : -1;
       dirty = true;
-      if (selected >= 0) {
+      if (selected >= 0 && !STILL && (rank[selected] === 'S' || rank[selected] === 'S?' || rank[selected] === 'A')) {
+        // 飞到这座（2026-12-09）：S、A 级的点，镜头划一道弧飞过去，压低视角斜着贴近，看得出四周的山势
+        const to = base[selected].clone().setY(0);
+        const d = fullDist * (rank[selected] === 'A' ? 0.22 : 0.17);
+        const off = camera.position.clone().sub(controls.target);
+        const sph = new THREE.Spherical().setFromVector3(off);
+        sph.phi = Math.min(controls.maxPolarAngle - 0.05, 0.95);
+        const dir = new THREE.Vector3().setFromSpherical(sph).normalize();
+        const travel = controls.target.distanceTo(to);
+        // 斜着看时画面下半是镜头这一侧：把看的中心往点的后面挪一点，点落在画面中线偏下，
+        // 多露出它背后的山势（省界边上的点，如永乐宫，也不会下半幅全是省外）
+        const look = to.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -d * 0.22);
+        topDown = false;
+        flyTo(look, d, dir, Math.min(2200, 1300 + travel * 4));
+        fly!.lift = Math.min(fullDist * 0.25, travel * 0.35);
+      } else if (selected >= 0) {
         // 从远处选中时推近一些，飞得慢一点；本来就近的只平移过去
         const cur = camera.position.distanceTo(controls.target);
         const d = Math.min(cur, fullDist * 0.32);

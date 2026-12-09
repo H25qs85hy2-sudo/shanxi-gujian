@@ -15,6 +15,7 @@ import { wireShare } from '../share/ui';
 import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
+import { timelineBlock, wireTimeline } from './timeline';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item extends Citation {
@@ -152,13 +153,7 @@ function render(p: Page) {
   </header>`;
 
   // ---------- 时间轴 ----------
-  const timeline = add(
-    'timeline',
-    '时间轴',
-    `<ol class="bp-tl">${p.timeline
-      .map((t) => `<li data-kind="${esc(t.kind)}"><time>${esc(t.date)}</time><div><p>${esc(t.text)}${cite.ref(t)}</p></div></li>`)
-      .join('')}</ol>`,
-  );
+  const timeline = add('timeline', '时间轴', timelineBlock(p.timeline, esc, cite.ref));
 
   // ---------- 故事 ----------
   // 讲到构件的故事带一个“在模型里看”：弹出模型，摆成 scene 写的画面
@@ -489,10 +484,11 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
     });
 
   wireScrolly();
+  wireTimeline(root);
   for (const b of root.querySelectorAll<HTMLButtonElement>('.bp-story-3d'))
     b.addEventListener('click', () => openModelScene(JSON.parse(b.dataset.scene!) as Scene & { model: string }, b.dataset.title!, b));
   // 各节、时间轴各条滚到眼前再渐显
-  reveal(root, '.bp-sec > *:not(.bp-tl), .bp-tl > li');
+  reveal(root, '.bp-sec > *:not(.bp-tl-body), .bp-tl > li');
 
   // 看点照片
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.addEventListener('click', () => openPhoto(unit.id, b.dataset.photo!));

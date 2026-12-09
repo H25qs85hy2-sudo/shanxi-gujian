@@ -89,6 +89,116 @@
   white-space: nowrap;
 }
 
+.nc-views .nc-tour-start,
+.nc-views .nc-tour-start:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--on-dark);
+  background: var(--accent);
+}
+
+.nc-views .nc-tour-start:hover,
+.nc-views .nc-tour-start[aria-expanded='true'] {
+  background: var(--accent-deep);
+}
+
+.nc-tour-start .icon .a {
+  stroke: currentColor;
+}
+
+/* 桌面字幕贴在画面下方。窄屏把它放进画布下方的一行，保留完整画面。 */
+.nc-touring {
+  position: relative;
+}
+
+.nc-tour {
+  position: absolute;
+  grid-area: 1 / 1 / 2 / 2;
+  inset-inline: 12px;
+  bottom: 12px;
+  z-index: 3;
+  box-sizing: border-box;
+  width: min(100% - 24px, 45rem);
+  margin-inline: auto;
+  padding: 8px 12px;
+  text-align: center;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.nc-tour[hidden],
+.nc-touring .hint,
+.nc-touring .nc-focus-pill,
+.nc-touring .nc-callout {
+  display: none;
+}
+
+.nc-tour-caption p {
+  margin: 0;
+  font-size: var(--fs-ui);
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+
+.nc-tour-caption strong {
+  margin-inline-end: 0.6em;
+}
+
+.nc-tour-caption small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.nc-tour-progress,
+.nc-tour-controls {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.nc-tour-progress {
+  margin: 7px 0 6px;
+}
+
+.nc-tour-progress span {
+  width: 7px;
+  height: 7px;
+  background: var(--line-strong);
+  border-radius: 50%;
+}
+
+.nc-tour-progress .is-current {
+  background: var(--accent);
+}
+
+.nc-tour-controls button {
+  min-height: 34px;
+  padding: 3px 8px;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--ink);
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.nc-tour-controls button:hover {
+  color: var(--accent-deep);
+  background: var(--accent-tint);
+}
+
+.nc-tour-controls button[aria-disabled='true'] {
+  color: var(--muted);
+  background: var(--surface);
+  cursor: default;
+}
+
 .nc-views button:hover,
 .nc-layers button:hover,
 .nc-seg button:hover,
@@ -401,6 +511,23 @@ html.mini main {
 }
 
 @media (max-width: 760px) {
+  main.nc-touring {
+    grid-template-rows: 62vh auto auto;
+  }
+
+  html:is(.bare, .mini) main.nc-touring {
+    grid-template-rows: minmax(0, 1fr) auto;
+  }
+
+  .nc-tour {
+    position: static;
+    grid-area: auto;
+    width: 100%;
+    padding-inline: 8px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
   .nc-panel {
     padding-inline: 18px;
     border-color: var(--line-soft);

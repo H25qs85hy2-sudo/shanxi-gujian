@@ -1043,6 +1043,29 @@
   border-radius: var(--r);
 }
 
+/* 复原模型的小窗（?mini）底下有自己的视角按钮，名片这边的“拖动旋转”提示让开 */
+.model-box .spin-hint {
+  display: none;
+}
+
+/* 名片从右边滑进来（每换一座重放，见 main.ts 的 select） */
+.card.card-in {
+  animation: card-in 0.55s var(--ease) both;
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    translate: 28px 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.card-in {
+    animation: none;
+  }
+}
+
 .card h2 {
   margin: 2px 0 2px;
   font-size: var(--fs-xl);
@@ -1703,7 +1726,7 @@
   }
 
   .map-wrap {
-    height: max(60vh, 420px);
+    height: max(70svh, 460px); /* 2026-12-09 从 60vh 加高：全省是竖长条，矮了显得很小 */
   }
 
   .map-hint {
