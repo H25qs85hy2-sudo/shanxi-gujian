@@ -8,6 +8,8 @@
     <script>
       // 屋顶变形器原来在首页，2026-12-06 搬到 roof.html。旧链接带着它的参数来的，转过去
       if (/[?&](embed|form|era|dbl)(=|&|$)/.test(location.search)) location.replace('./roof.html' + location.search + location.hash);
+      // 直接打开首页要先上封面（src/map/cover.ts）：脚本跑起来之前就先把右栏收起，免得它闪一下
+      else if (!location.search && !location.hash) document.documentElement.classList.add('cover-boot');
     </script>
   </head>
   <body>

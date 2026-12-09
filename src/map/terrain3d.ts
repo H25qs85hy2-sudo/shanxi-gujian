@@ -1,6 +1,6 @@
 // 立体地形图：用 AWS Terrain Tiles 做出的高程图（public/terrain/dem.png）起伏出山西和四周的山和盆地，
 // 地面贴离线烘焙好的晕渲底图（relief.jpg：分层设色 × 多方向山体阴影），再在上面画省外淡化、片区淡色、
-// 市界省界、主要河流和地名。四周按椭圆渐隐到背景里，山西以外的起伏也压低一半，好让山西突出。
+// 市界省界、主要河流和地名。地形沿省界向外渐隐到背景里，山西以外的起伏也压低一半，好让山西突出。
 // 点位是一根根竖起的小针，时间轴拖到它的年代时从地面升起来。高度放大了 EXAGGERATION 倍，示意。
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -43,10 +43,9 @@ const smooth = (lo: number, hi: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - lo) / (hi - lo)));
   return t * t * (3 - 2 * t);
 };
-/** 四周渐隐：以山西为中心的椭圆，RIM_IN 以内不透明，到 RIM_OUT 完全隐去（u、v 是 0–1 的贴图坐标） */
-const RIM_IN = 0.86;
-const RIM_OUT = 0.98;
-const rim = (u: number, v: number) => 1 - smooth(RIM_IN, RIM_OUT, Math.hypot((u - 0.5) * 2, (v - 0.5) * 2));
+/** 从省界向外，25 公里开始渐隐，45 公里处完全隐去 */
+const FADE_START_KM = 25;
+const FADE_END_KM = 45;
 
 async function loadImage(file: string, raw: boolean) {
   const res = await fetch(`${import.meta.env.BASE_URL}${file}`);
@@ -92,10 +91,10 @@ function provinceMask(w: number, h: number, blur: number) {
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.fillStyle = '#000';
   ctx.fillRect(0, 0, w, h);
-  ctx.filter = `blur(${blur}px)`;
+  if (blur > 0) ctx.filter = `blur(${blur}px)`;
   ctx.fillStyle = '#fff';
-  const sx = (lng: number) => ((lng - meta.lng0) / (meta.lng1 - meta.lng0)) * (w - 1);
-  const sy = (lat: number) => ((meta.lat1 - lat) / (meta.lat1 - meta.lat0)) * (h - 1);
+  const sx = (lng: number) => ((lng - meta.lng0) / (meta.lng1 - meta.lng0)) * (w - 1) + 0.5;
+  const sy = (lat: number) => ((meta.lat1 - lat) / (meta.lat1 - meta.lat0)) * (h - 1) + 0.5;
   ctx.fill(ringsPath(boundaries.province.rings, sx, sy));
   const d = ctx.getImageData(0, 0, w, h).data;
   const m = new Float32Array(w * h);
@@ -103,12 +102,70 @@ function provinceMask(w: number, h: number, blur: number) {
   return m;
 }
 
+/** 省内为 0，省外是到最近省内像素的距离（公里）。经向格距随纬度缩放。 */
+function provinceDistances(w: number, h: number) {
+  const mask = provinceMask(w, h, 0);
+  const dx = ((meta.lng1 - meta.lng0) * 111) / (w - 1);
+  const dy = ((meta.lat1 - meta.lat0) * 111) / (h - 1);
+  const dy2 = dy * dy;
+  const distances = new Float32Array(w * h);
+
+  // 每行左右各扫一遍，找最近的省内像素，存下横向距离的平方。
+  for (let y = 0; y < h; y++) {
+    const lat = meta.lat1 - (y / (h - 1)) * (meta.lat1 - meta.lat0);
+    const kmPerCol = dx * Math.cos((lat * Math.PI) / 180);
+    const start = y * w;
+    const end = start + w - 1;
+    let steps = w; // 没扫到省内像素前，距离比整个渐隐带都宽。
+    for (let k = start; k <= end; k++) {
+      steps = mask[k] >= 0.5 ? 0 : steps + 1;
+      distances[k] = steps;
+    }
+    steps = w;
+    for (let k = end; k >= start; k--) {
+      steps = mask[k] >= 0.5 ? 0 : steps + 1;
+      const km = Math.min(distances[k], steps) * kmPerCol;
+      distances[k] = km * km;
+    }
+  }
+
+  // 每列把横向距离平方加上纵向距离平方。只保留可能最短的抛物线和它们的交点，线性时间扫完。
+  const column = new Float32Array(h);
+  const rows = new Int32Array(h);
+  const crossings = new Float64Array(h);
+  crossings[0] = -Infinity;
+  for (let x = 0; x < w; x++) {
+    for (let y = 0; y < h; y++) column[y] = distances[y * w + x];
+    let last = 0;
+    for (let y = 1; y < h; y++) {
+      let crossing: number;
+      while (true) {
+        const prev = rows[last];
+        crossing = (y + prev) / 2 + (column[y] - column[prev]) / (2 * dy2 * (y - prev));
+        if (crossing > crossings[last]) break;
+        last--;
+      }
+      last++;
+      rows[last] = y;
+      crossings[last] = crossing;
+    }
+    let nearest = 0;
+    for (let y = 0; y < h; y++) {
+      while (nearest < last && y > crossings[nearest + 1]) nearest++;
+      const row = rows[nearest];
+      const km = (y - row) * dy;
+      distances[y * w + x] = Math.sqrt(column[row] + km * km);
+    }
+  }
+  return distances;
+}
+
 /** 四邻省区的名字，只作方位提示，位置是大致的 */
 const NEIGHBORS: [string, number, number][] = [
-  ['陕 西', 109.35, 36.6],
-  ['内 蒙 古', 111.0, 41.15],
-  ['河 北', 115.35, 38.9],
-  ['河 南', 113.7, 34.75],
+  ['陕 西', 110.22, 36.6],
+  ['内 蒙 古', 113.4, 40.6],
+  ['河 北', 114.0, 38.25],
+  ['河 南', 112.74, 34.98],
 ];
 
 function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>, routes: [number, number][][] = []) {
@@ -257,22 +314,24 @@ function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<R
   }
 }
 
-/** 四周渐隐用的透明度贴图 */
-function rimTexture() {
+/** 把渐隐系数写进透明度贴图，像素中心与地形顶点对齐 */
+function fadeTexture(w: number, h: number, fade: (k: number) => number) {
   const c = document.createElement('canvas');
-  c.width = c.height = 512;
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext('2d')!;
-  const g = ctx.createRadialGradient(256, 256, 0, 256, 256, 256);
-  for (let i = 0; i <= 20; i++) {
-    const r = i / 20;
-    const a = Math.round((1 - smooth(RIM_IN, RIM_OUT, r)) * 255);
-    g.addColorStop(r, `rgb(${a}, ${a}, ${a})`);
+  const image = ctx.createImageData(w, h);
+  const { data } = image;
+  for (let k = 0; k < w * h; k++) {
+    const a = Math.round(fade(k) * 255);
+    data[k * 4] = data[k * 4 + 1] = data[k * 4 + 2] = a;
+    data[k * 4 + 3] = 255;
   }
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, 512, 512);
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 512, 512);
-  return new THREE.CanvasTexture(c);
+  ctx.putImageData(image, 0, 0);
+  const tex = new THREE.CanvasTexture(c);
+  tex.repeat.set((w - 1) / w, (h - 1) / h);
+  tex.offset.set(0.5 / w, 0.5 / h);
+  return tex;
 }
 
 // ---------- 视图 ----------
@@ -282,6 +341,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const DH = meta.demHeight;
   const mask = provinceMask(DW, DH, 5);
   const heightAt = (k: number) => elev[k] * (0.45 + 0.55 * mask[k]);
+  const distances = provinceDistances(DW, DH);
+  const fade = distances.map((km) => 1 - smooth(FADE_START_KM, FADE_END_KM, km));
 
   const canvas = document.createElement('canvas');
   canvas.className = 'terrain';
@@ -301,7 +362,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   for (let j = 0; j < DH; j++) {
     for (let i = 0; i < DW; i++) {
       const k = j * DW + i;
-      yAt[k] = (heightAt(k) / M_PER_UNIT) * EXAGGERATION * rim(i / (DW - 1), j / (DH - 1));
+      yAt[k] = (heightAt(k) / M_PER_UNIT) * EXAGGERATION * fade[k];
       pos.setY(k, yAt[k]);
     }
   }
@@ -327,8 +388,20 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const tex = new THREE.CanvasTexture(texCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: tex, alphaMap: rimTexture(), transparent: true }));
+  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+    map: tex, alphaMap: fadeTexture(DW, DH, (k) => fade[k]), transparent: true, alphaTest: 1 / 255,
+  }));
   scene.add(ground);
+
+  // 宣纸上的投影沿用同一份距离场，边缘更软，向东南略偏。
+  const terrainShadow = new THREE.Mesh(new THREE.PlaneGeometry(W, H), new THREE.MeshBasicMaterial({
+    color: INK, opacity: 0.14, transparent: true, depthWrite: false,
+    alphaMap: fadeTexture(DW, DH, (k) => 1 - smooth(FADE_START_KM, 65, distances[k])),
+  }));
+  terrainShadow.rotation.x = -Math.PI / 2;
+  terrainShadow.position.set(4, -1, 6);
+  terrainShadow.renderOrder = -1;
+  scene.add(terrainShadow);
 
   // 底图已经烘焙了山体阴影，实时光只补一点立体感：光从西北来，平地亮度约等于底图本色。
   // three.js 的漫反射要除以 π，所以光强乘回 π
@@ -461,16 +534,37 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   // 画面上下被按钮、提示盖住的高度（像素），见 setInsets
   let insetT = 0;
   let insetB = 0;
+  // 电脑上右栏浮在地图右边盖住的宽度（像素）：insetR 是要让到的，offR 是眼下让了多少（进地图时跟着右栏慢慢让）
+  let insetR = 0;
+  let offR = 0;
+  let slide: { t0: number; dur: number; from: number } | null = null;
   const fullDistance = () => {
-    // 让全省（约 350 × 620 单位）装进画面；上下有东西盖着时，装进中间露出来的那一段
+    // 让全省（约 350 × 620 单位）装进画面；上下右有东西盖着时，装进露出来的那一块
     const vfov = (camera.fov * Math.PI) / 180;
     const hfov = 2 * Math.atan(Math.tan(vfov / 2) * camera.aspect);
     const h = wrap.clientHeight || 1;
+    const w = wrap.clientWidth || 1;
     const free = Math.max(h * 0.5, h - insetT - insetB);
+    const freeW = Math.max(w * 0.4, w - Math.abs(insetR)); // 负数是左边让出（封面）
     const byH = ((640 * Math.cos(TILT) * 1.02) / (2 * Math.tan(vfov / 2))) * (h / free);
-    const byW = (400 * 1.05) / (2 * Math.tan(hfov / 2));
+    const byW = ((400 * 1.05) / (2 * Math.tan(hfov / 2))) * (w / freeW);
     return Math.max(byH, byW) * 1.08;
   };
+  /** 把画面中心挪到露出来那一块的中间：上下盖住的不一样多时上下挪，右边盖住时往左挪 */
+  function applyOffset() {
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!w || !h) return;
+    if (insetT || insetB || offR) camera.setViewOffset(w, h, offR / 2, (insetB - insetT) / 2, w, h);
+    else camera.clearViewOffset();
+    camera.updateProjectionMatrix();
+  }
+  // 封面上镜头极慢地左右漂（drift）：绕竖轴左右摆一个小角度，一个来回约 40 秒
+  let drifting = false;
+  let driftT0 = 0;
+  let driftTheta = 0;
+  const DRIFT_AMP = 0.07;
+  const DRIFT_MS = 40000;
 
   let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean } | null = null;
   function flyTo(target: THREE.Vector3, dist: number, dir?: THREE.Vector3, dur = 900) {
@@ -496,10 +590,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     if (!w || !h) return;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    // 上下盖住的不一样多时，把画面中心挪到露出来那一段的中间
-    if (insetT || insetB) camera.setViewOffset(w, h, 0, (insetB - insetT) / 2, w, h);
-    else camera.clearViewOffset();
-    camera.updateProjectionMatrix();
+    applyOffset();
     fullDist = fullDistance();
     controls.maxDistance = fullDist * 1.6;
     dirty = true;
@@ -510,6 +601,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   controls.target.copy(FULL_TARGET);
   controls.update();
   controls.addEventListener('change', () => (dirty = true));
+  // 读者自己动了地图，就不再漂
+  controls.addEventListener('start', () => (drifting = false));
 
   // 平移不要跑出山西太远
   const LIMIT_X = W * 0.32;
@@ -529,6 +622,22 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (!visible) return;
+    if (slide) {
+      const k = Math.min(1, (now - slide.t0) / slide.dur);
+      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      offR = slide.from + (insetR - slide.from) * e;
+      if (k >= 1) slide = null;
+      applyOffset();
+      dirty = true;
+    }
+    if (drifting && !fly) {
+      // 从眼下的角度起摆（sin 从 0 起），不会一开始就跳
+      const off = camera.position.clone().sub(controls.target);
+      const sph = new THREE.Spherical().setFromVector3(off);
+      sph.theta = driftTheta + DRIFT_AMP * Math.sin(((now - driftT0) / DRIFT_MS) * Math.PI * 2);
+      camera.position.copy(controls.target).add(off.setFromSpherical(sph));
+      dirty = true;
+    }
     if (fly) {
       const k = Math.min(1, (now - fly.t0) / fly.dur);
       // 开场是一路减速落下来（out），平常的飞行两头慢中间快
@@ -792,9 +901,21 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const dist = Math.max((size.z * Math.cos(TILT) + 40) / (2 * Math.tan(vfov / 2)), (size.x + 40) / (2 * Math.tan(hfov / 2))) * 1.15;
       flyTo(center.add(new THREE.Vector3(0, 0, size.z * 0.04)), Math.min(fullDist, Math.max(120, dist)), FULL_DIR);
     },
-    reset() {
+    reset(now) {
       topDown = false;
-      flyTo(FULL_TARGET, fullDist, FULL_DIR);
+      if (!now) return flyTo(FULL_TARGET, fullDist, FULL_DIR);
+      fly = null;
+      controls.target.copy(FULL_TARGET);
+      camera.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
+      controls.update();
+      dirty = true;
+    },
+    drift(on) {
+      if (on && !STILL) {
+        driftT0 = performance.now();
+        driftTheta = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)).theta;
+      }
+      drifting = on && !STILL;
     },
     intro(dur) {
       // 首页开场：镜头先在全省正上方很高处，略转一个角度，一路减速压下来，落到平常斜看全省的位置
@@ -808,15 +929,24 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       fly!.out = true;
       dirty = true;
     },
-    setInsets(top, bottom) {
-      if (top === insetT && bottom === insetB) return;
+    setInsets(top, bottom, right = 0, animate = 0) {
+      if (top === insetT && bottom === insetB && right === insetR) return;
       const old = fullDist;
       const atFull = Math.abs(camera.position.distanceTo(controls.target) - old) < old * 0.02;
       insetT = top;
       insetB = bottom;
+      insetR = right;
+      // 右边让开的过程跟着右栏滑进滑出（animate 毫秒）；拖分隔线、改窗口大小时立刻让
+      if (animate > 0 && !STILL) slide = { t0: performance.now(), dur: animate, from: offR };
+      else {
+        slide = null;
+        offR = right;
+      }
       resize();
       // 正看着全省时跟着退远或拉近；已经放大看某处就不动
-      if (atFull) {
+      if (atFull && animate > 0 && !STILL) {
+        flyTo(controls.target, fullDist, undefined, animate);
+      } else if (atFull) {
         fly = null;
         const dir = camera.position.clone().sub(controls.target).normalize();
         camera.position.copy(controls.target).addScaledVector(dir, fullDist);

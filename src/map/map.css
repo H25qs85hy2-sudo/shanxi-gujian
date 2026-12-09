@@ -1859,151 +1859,321 @@
   color: var(--ink-2);
 }
 
-/* ---------- 首页开场（src/map/intro.ts）----------
- * 右栏先让开、地图铺满；左边竖排大字“观晋”和印章，左下是走动的年份，右上“跳过”。
- * 收场时右栏从右边滑回来，开场的字淡出。只在宽屏、没要求减少动效时放（脚本判断）。 */
-.map-main.intro-on {
-  grid-template-columns: minmax(0, 1fr);
+/* ---------- 右栏浮在地图上（2026-12-09）----------
+ * 电脑上地图铺满整行，分隔线和右栏盖在它右边。这样封面收起右栏、进地图滑出右栏、拖分隔线时，地图画布大小都不变，
+ * 镜头不会因为画布变宽变窄“咯噔”一下；地图要让出的宽度是 --map-right，立体地图的取景中心由脚本往左挪（setInsets）。 */
+@property --map-right {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
 }
 
-.map-main.intro-on > .splitter,
-.map-main.intro-on > .panel {
-  display: none;
+@media (min-width: 761px) {
+  /* 封面上右栏挪到窗口右边外面，别让它撑出横向滚动条 */
+  .map-main {
+    overflow-x: clip;
+  }
+
+  .map-main > .map-wrap {
+    grid-column: 1 / -1;
+    grid-row: 1;
+    --map-right: calc(var(--panel-w, 380px) + 10px);
+    transition: --map-right 0.9s var(--ease);
+  }
+
+  .map-main > .splitter {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .map-main > .panel {
+    position: relative;
+    z-index: 5;
+    grid-column: 3;
+    grid-row: 1;
+    box-shadow: var(--shadow-2);
+  }
+
+  .map-main > .splitter,
+  .map-main > .panel {
+    transition:
+      translate 0.9s var(--ease),
+      opacity 0.6s var(--ease);
+  }
+
+  /* 平面图按自己的框取景，框只占露出来的那一段 */
+  #map {
+    width: calc(100% - var(--map-right));
+  }
+
+  .map-credit {
+    right: calc(var(--map-right) + 14px);
+  }
+
+  .legend {
+    right: calc(var(--map-right) + 12px);
+  }
+
+  .map-hint {
+    left: calc((100% - var(--map-right)) / 2);
+  }
+
+  /* 封面上：右栏收到右边外面，地图整幅露出来 */
+  .map-main.cover-on > .map-wrap,
+  .cover-boot .map-main > .map-wrap {
+    --map-right: 0px;
+  }
+
+  .map-main.cover-on > .splitter,
+  .map-main.cover-on > .panel,
+  .cover-boot .map-main > .splitter,
+  .cover-boot .map-main > .panel {
+    translate: calc(var(--panel-w, 380px) + 10px) 0;
+    opacity: 0;
+    pointer-events: none;
+  }
 }
 
-.map-main.intro-on .map-tools,
-.map-main.intro-on .legend,
-.map-main.intro-on .map-hint {
+/* 手机上：封面时地图占满一屏，右栏（在下面）先不出来 */
+@media (max-width: 760px) {
+  .map-main.cover-on > .map-wrap,
+  .cover-boot .map-main > .map-wrap {
+    height: calc(100svh - var(--header-h, 100px));
+  }
+
+  .map-main.cover-on > .panel,
+  .cover-boot .map-main > .panel {
+    display: none;
+  }
+}
+
+/* 封面上地形还在读：地图先不露面，读好后淡入 */
+.map-main.cover-wait #map,
+.map-main.cover-wait .terrain,
+.map-main.cover-wait .labels {
+  opacity: 0;
+}
+
+.map-main #map,
+.map-main .terrain {
+  transition: opacity 0.8s var(--ease);
+}
+
+/* 封面上地图的工具条、图例、提示都先不出来；进地图时淡入 */
+.map-main.cover-on .map-tools,
+.map-main.cover-on .legend,
+.map-main.cover-on .map-hint,
+.map-main.cover-on .labels,
+.cover-boot .map-tools,
+.cover-boot .legend,
+.cover-boot .map-hint {
   opacity: 0;
   pointer-events: none;
 }
 
-.map-main.intro-back > .panel {
-  animation: intro-panel 0.7s var(--ease) both;
+.map-tools,
+.legend,
+.map-hint,
+.labels {
+  transition: opacity 0.6s var(--ease);
 }
 
-.map-main.intro-back .map-tools,
-.map-main.intro-back .legend,
-.map-main.intro-back .map-hint {
-  animation: intro-fade 0.6s var(--ease) 0.3s both;
+.map-main.cover-leaving .map-tools,
+.map-main.cover-leaving .legend,
+.map-main.cover-leaving .map-hint {
+  transition-delay: 0.35s;
 }
 
-@keyframes intro-panel {
-  from {
-    opacity: 0;
-    translate: 40px 0;
-  }
-}
-
-@keyframes intro-fade {
-  from {
-    opacity: 0;
-  }
-}
-
-.intro {
+/* ---------- 首页封面（src/map/cover.ts）----------
+ * 左边竖排“观晋”加印章、副题，左下一句话和“进入地图”，右下走动的年份。整块盖在地图上，挡住地图的拖动；
+ * 往下滚等于进地图。左边铺一层宣纸色渐隐，字压在地形上也看得清。 */
+.cover {
   position: absolute;
   inset: 0;
   z-index: 6;
-  pointer-events: none;
-  /* 左边铺一层宣纸色渐隐，竖排的字压在地形上也看得清 */
-  background: linear-gradient(90deg, rgb(244 239 230 / 0.82), rgb(244 239 230 / 0) 34%);
+  background: linear-gradient(90deg, rgb(244 239 230 / 0.88), rgb(244 239 230 / 0.55) 22%, rgb(244 239 230 / 0) 42%);
   opacity: 0;
-  transition: opacity 1.2s var(--ease);
+  transition: opacity 1s var(--ease);
 }
 
-.intro.in {
+.cover.in {
   opacity: 1;
 }
 
-.intro.out {
+.cover.out {
   opacity: 0;
-  transition-duration: 0.6s;
+  pointer-events: none;
+  transition-duration: 0.5s;
 }
 
-/* 竖排：右边一列是“观晋”两个大字，字下面盖印；左边一列小字副题，比大字低一截起头 */
-.intro-title {
+/* 竖排标题：“观”“晋”两个大字和印章排成一列，按中线对齐；副题在左边一列，低一截起头 */
+.cover-title {
   position: absolute;
-  top: 9%;
+  top: 8%;
   left: 7%;
-  writing-mode: vertical-rl;
+  display: flex;
+  flex-direction: row-reverse;
+  align-items: flex-start;
+  gap: 0.9em;
 }
 
-.intro-title h2 {
+.cover-title h2 {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.12em;
   margin: 0;
   font-size: var(--fs-hero);
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: 0.3em;
+  line-height: 1.1;
   color: var(--ink);
 }
 
-.intro-title p {
-  margin: 0 0.9em 0 0;
-  padding-top: 2.4em;
-  font-size: var(--fs-md);
-  letter-spacing: 0.5em;
-  color: var(--ink-2);
+.cover-seal {
+  margin-top: 0.28em;
 }
 
-.intro-seal {
-  display: inline-block;
-  margin-top: 0.2em;
-  writing-mode: horizontal-tb;
-  vertical-align: middle;
-}
-
-.intro-seal svg {
+.cover-seal svg {
   display: block;
   width: 0.62em;
   height: 0.62em;
-  border-radius: var(--r-sm);
 }
 
-.intro.in .intro-title {
-  animation: intro-rise 1.6s var(--ease) both;
+.cover-sub {
+  margin: 3.2em 0 0;
+  font-size: var(--fs-md);
+  letter-spacing: 0.5em;
+  color: var(--ink-2);
+  writing-mode: vertical-rl;
 }
 
-@keyframes intro-rise {
+.cover.in .cover-title {
+  animation: cover-rise 1.6s var(--ease) both;
+}
+
+.cover-foot {
+  position: absolute;
+  left: 7%;
+  bottom: 10%;
+  max-width: 30em;
+}
+
+.cover.in .cover-foot {
+  animation: cover-rise 1.6s var(--ease) 0.4s both;
+}
+
+@keyframes cover-rise {
   from {
     opacity: 0;
-    translate: 0 -18px;
+    translate: 0 -16px;
   }
 }
 
-.intro-year {
+.cover-lead {
+  margin: 0 0 18px;
+  font-size: var(--fs-body);
+  line-height: 1.8;
+  color: var(--ink-2);
+}
+
+.cover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+}
+
+.cover-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 26px;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--on-dark);
+  background: var(--accent);
+  border: 0;
+  border-radius: 999px;
+  box-shadow: var(--shadow-2);
+  cursor: pointer;
+  transition:
+    background var(--dur) var(--ease),
+    scale var(--dur) var(--ease);
+}
+
+.cover-enter span {
+  transition: translate var(--dur) var(--ease);
+}
+
+.cover-enter:hover {
+  background: var(--accent-deep);
+}
+
+.cover-enter:hover span {
+  translate: 4px 0;
+}
+
+.cover-enter:active {
+  scale: 0.97;
+}
+
+.cover-actions a {
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+  text-decoration: none;
+  border-bottom: 1px solid var(--line-strong);
+}
+
+.cover-actions a:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+/* 年份：动画时在右下走动，放完淡成“今天” */
+.cover-year {
   position: absolute;
-  left: 7%;
-  bottom: 12%;
+  right: 5%;
+  bottom: 10%;
   display: flex;
   align-items: baseline;
   gap: 12px;
   color: var(--ink);
+  transition: opacity 1.2s var(--ease) 0.6s;
 }
 
-.intro-year b {
+.cover-year b {
   font-size: var(--fs-4xl);
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.04em;
 }
 
-.intro-year span {
+.cover-year span {
   font-size: var(--fs-lg);
   color: var(--accent);
   letter-spacing: 0.2em;
 }
 
-.intro-count {
+.cover:not(.playing):not(.done) .cover-year {
+  opacity: 0;
+}
+
+.cover.done .cover-year {
+  opacity: 0.55;
+}
+
+.cover-loading {
   position: absolute;
-  left: 7%;
-  bottom: calc(12% - 30px);
+  right: 5%;
+  bottom: 10%;
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--muted);
   letter-spacing: 0.1em;
 }
 
-.intro-skip {
+.cover-skip {
   position: absolute;
   top: 16px;
   right: 18px;
@@ -2016,11 +2186,57 @@
   border-radius: 999px;
   box-shadow: var(--shadow-1);
   cursor: pointer;
-  pointer-events: auto;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
 
-.intro-skip:hover {
+.cover-skip:hover {
   color: var(--accent);
+}
+
+@media (max-width: 760px) {
+  .cover {
+    background: linear-gradient(180deg, rgb(244 239 230 / 0.85), rgb(244 239 230 / 0) 40%, rgb(244 239 230 / 0) 60%, rgb(244 239 230 / 0.9));
+  }
+
+  .cover-title {
+    top: 5%;
+    left: 6%;
+  }
+
+  .cover-title h2 {
+    font-size: var(--fs-4xl);
+  }
+
+  /* 署名在最底下（要保留），按钮摆在它上面 */
+  .cover-foot {
+    left: 6%;
+    right: 6%;
+    bottom: calc(var(--credit-h, 44px) + 18px);
+  }
+
+  .cover-year {
+    right: 6%;
+    top: 6%;
+    bottom: auto;
+  }
+
+  .cover-year b {
+    font-size: var(--fs-2xl);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-main > .map-wrap,
+  .map-main > .splitter,
+  .map-main > .panel,
+  .cover,
+  .cover-year {
+    transition: none;
+  }
+
+  .cover.in .cover-title,
+  .cover.in .cover-foot {
+    animation: none;
+  }
 }

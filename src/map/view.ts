@@ -20,14 +20,20 @@ export interface MapView {
   /** 画建议路线：每条是按到访先后排的 [经度, 纬度]；空数组就不画 */
   setRoutes(lines: [number, number][][]): void;
   fitTo(list: Unit[]): void;
-  reset(): void;
+  /** 回到看全省；now 为真时不飞，直接到 */
+  reset(now?: boolean): void;
   /** 首页开场：从全省正上方高处一路落到斜看全省，用时 dur 毫秒；平面图没有 */
   intro?(dur: number): void;
   zoom(factor: number): void;
   /** 绕竖轴转视角（度）；平面图没有 */
   rotate?(deg: number): void;
-  /** 画面上下被按钮、提示盖住的高度（像素）：看全省时把全省摆在中间露出来的那一段里。手机上用；平面图没有 */
-  setInsets?(top: number, bottom: number): void;
+  /**
+   * 画面被盖住的地方（像素）：看全省时把全省摆在露出来的那一块中间。手机上是上下的按钮、提示；电脑上是右边浮着的右栏（right 为负数时是左边让出，封面上给竖排标题）。
+   * animate：让开的过程用多少毫秒（进地图时和镜头一起走），0 是立刻。平面图没有（它的框直接让出右栏，见 map.css）
+   */
+  setInsets?(top: number, bottom: number, right?: number, animate?: number): void;
+  /** 封面上镜头极慢地左右漂；平面图没有 */
+  drift?(on: boolean): void;
   /** 在斜看和俯视之间切换，返回切换后是否俯视；平面图没有 */
   toggleTilt?(): boolean;
   /** 点在地图容器里的位置（像素）；看不见时返回 null */

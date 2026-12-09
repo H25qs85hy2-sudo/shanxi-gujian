@@ -85,7 +85,7 @@ export function siteHeader(page, list = catalog()) {
       <h1><a href="./" title="回首页（地图）">${sealSvg({ attrs: ' class="seal" aria-hidden="true" focusable="false"' })}<span>观晋</span></a></h1>
       <p>看懂山西古建筑</p>
       <nav class="site-nav" aria-label="页面">
-        <a href="./"${cur(page === 'index')}>地图</a>
+        <a href="./?map"${cur(page === 'index')}>地图</a>
         <div class="nav-menu">
           <a href="./buildings.html"${cur(isBuilding)} aria-haspopup="true" aria-expanded="false">建筑<span class="nav-caret" aria-hidden="true"></span></a>
           <div class="nav-drop">

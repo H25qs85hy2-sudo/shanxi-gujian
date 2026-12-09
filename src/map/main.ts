@@ -9,7 +9,7 @@ import routesJson from '../../data/routes.json';
 import { wireShare } from '../share/ui';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
 import { icon, type IconName } from '../icons';
-import { playIntro, wantIntro } from './intro';
+import { createCover, wantCover } from './cover';
 import { setupSplitter } from './splitter';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
@@ -336,6 +336,13 @@ playBtn.addEventListener('click', () => {
   };
   playing = requestAnimationFrame(step);
 });
+
+// ---------- 首页封面（src/map/cover.ts） ----------
+// 直接打开首页时先上封面；地形读好后由 createTerrainView 的回调调 cover.ready 放开场
+const cover = wantCover()
+  ? createCover({ main: $<HTMLElement>('#map-main'), wrap, setYear, maxYear: MAX, eraOfYear, onLayout: (ms) => fitInsets(ms) })
+  : null;
+document.documentElement.classList.remove('cover-boot');
 
 // ---------- 更新 ----------
 function pointStates() {
@@ -829,15 +836,13 @@ createTerrainView(wrap)
     v.show(false);
     svgView.show(true);
     setMode('3d');
-    if (wantIntro()) {
-      stopPlay();
-      playIntro({ main: $<HTMLElement>('#map-main'), wrap, view: v, setYear, maxYear: MAX, eraOfYear });
-    }
+    cover?.ready(v);
   })
   .catch((e) => {
     console.warn('立体地形没有加载成功，用平面示意图', e);
     for (const b of modeButtons) b.disabled = b.dataset.mode === '3d';
     $<HTMLElement>('#map-hint').textContent = '立体地形没有加载成功，现在是平面示意图';
+    cover?.ready(svgView);
   });
 
 // ---------- 悬浮卡的封面照片 ----------
@@ -884,7 +889,7 @@ function hover(id: string | null, x: number, y: number) {
   // 放在点的右边，靠边时换到左边或下边
   const w = hoverEl.offsetWidth;
   const h = hoverEl.offsetHeight;
-  const W = wrap.clientWidth;
+  const W = wrap.clientWidth - rightCover(true);
   const H = wrap.clientHeight;
   let left = x + 16;
   if (left + w > W - 8) left = x - 16 - w;
@@ -910,7 +915,7 @@ function layoutLabels() {
   ordered.sort((a, b) => priority(a) - priority(b));
   const placed: [number, number, number, number][] = [];
   const used = new Set<string>();
-  const W = wrap.clientWidth;
+  const W = wrap.clientWidth - rightCover(true);
   const H = wrap.clientHeight;
   // S、A 级的点本身也尽量不压：名字先找不盖住别的大点、也不碰别的名字的位置，找不到再退一步只避开名字（2026-12-09 加）
   const dots: [number, number, number, number][] = [];
@@ -978,19 +983,36 @@ $<HTMLElement>('#lg-note').innerHTML = `<span class="credit-3d">地形高度放�
 if (matchMedia('(hover: none)').matches) $<HTMLElement>('#map-hint').textContent = '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角';
 // 手机上提示和图例摆在署名上面：署名折几行由屏幕宽度定，量出来交给 CSS
 const credit = $<HTMLElement>('#map-credit');
-const insetObserver = new ResizeObserver(fitInsets);
+const panelEl = $<HTMLElement>('#panel');
+/**
+ * 右栏（连分隔线）盖住地图右边多宽。封面上右栏收起，左边是竖排标题和按钮：返回负数，意思是左边让出这么宽，全省往右挪
+ * （只给立体地图用；悬浮卡、标签量可见宽度时用 rightCover(true)，封面上是 0）
+ */
+function rightCover(visibleOnly = false) {
+  if (matchMedia('(max-width: 760px)').matches) return 0;
+  if ($<HTMLElement>('#map-main').classList.contains('cover-on')) return visibleOnly ? 0 : -Math.round(Math.min(380, wrap.clientWidth * 0.26));
+  return Math.round(wrap.getBoundingClientRect().right - $<HTMLElement>('#splitter').getBoundingClientRect().left);
+}
+const insetObserver = new ResizeObserver(() => fitInsets());
 insetObserver.observe(credit);
 insetObserver.observe(wrap);
-/** 手机上按钮横排在地图顶上、提示和署名在底下：量出盖住多高，告诉立体地图看全省时让开 */
-function fitInsets() {
+insetObserver.observe(panelEl);
+/**
+ * 地图被盖住的地方，告诉立体地图看全省时让开：
+ * 电脑上右栏盖在地图右边（2026-12-09 起地图铺满整行、右栏浮在上面，换封面、拖分隔线时画布大小都不变），让出右栏的宽度；
+ * 手机上按钮横排在地图顶上、提示和署名在底下，让出上下。animate 是让的过程用多少毫秒（进地图时和镜头一起走）
+ */
+function fitInsets(animate = 0) {
   wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
   if (!view.setInsets) return;
-  if (!matchMedia('(max-width: 760px)').matches) return view.setInsets(0, 0);
+  if (!matchMedia('(max-width: 760px)').matches) return view.setInsets(0, 0, rightCover(), animate);
   const box = wrap.getBoundingClientRect();
   const top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;
   // 图例展开时会往上长一大截，那是读者自己点开的，不跟着它让
   const legend = $<HTMLDetailsElement>('#legend');
-  const tops = [$<HTMLElement>('#map-hint'), $<HTMLElement>('#map-credit'), ...(legend.open ? [] : [legend])]
+  // 封面上底下压着一句话和按钮，全省摆在它们上面
+  const coverFoot = $<HTMLElement>('#map-main').classList.contains('cover-on') ? document.querySelector<HTMLElement>('.cover-foot') : null;
+  const tops = [$<HTMLElement>('#map-hint'), $<HTMLElement>('#map-credit'), ...(legend.open ? [] : [legend]), ...(coverFoot ? [coverFoot] : [])]
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.height > 0)
     .map((r) => r.top);
