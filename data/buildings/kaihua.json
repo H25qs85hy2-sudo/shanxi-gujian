@@ -216,7 +216,8 @@
         "text": "寺在舍利山腰，上山门要走近 200 级台阶。走到中部时留意听：当地人说会听到滴水声。",
         "kind": "民间传说",
         "src": ["wenyibao-2017-kaihua"],
-        "where": "第 3–4 段"
+        "where": "第 3–4 段",
+        "links": [{"label": "搜狐“爱塔传奇”第44节", "url": "https://www.sohu.com/a/588733781_121124392"}]
       },
       {
         "n": 2,
@@ -224,7 +225,8 @@
         "text": "大殿前檐是石柱，柱上刻着北宋熙宁六年（1073）的施柱题记，这是大殿建造年代的依据。",
         "kind": "史料记载",
         "src": ["jiang-2021", "sxwwj-kaihuasi"],
-        "where": "第 59 页，0 引言；介绍正文"
+        "where": "第 59 页，0 引言；介绍正文",
+        "links": [{"label": "澎湃新闻·贾珺《山西高平开化寺营建历史考略》", "url": "https://www.thepaper.cn/newsDetail_forward_12826636"}]
       },
       {
         "n": 3,
@@ -232,7 +234,8 @@
         "text": "柱头斗拱是五铺作，第一跳是华拱，第二跳是斜伸出去的下昂，昂的后尾压在殿内的梁栿下面。",
         "kind": "史料记载",
         "src": ["jiang-2021"],
-        "where": "第 59 页，0 引言"
+        "where": "第 59 页，0 引言",
+        "links": [{"label": "美篇《2024年山西访古之十九——高平开化寺》", "url": "https://www.meipian.cn/57zw1t57"}, {"label": "搜狐“爱塔传奇”第44节", "url": "https://www.sohu.com/a/588733781_121124392"}]
       },
       {
         "n": 4,
@@ -240,7 +243,8 @@
         "text": "两根檐柱之间不放补间斗拱，只在两道柱头枋的里外两面隐刻出横拱和异形拱，中间垫小斗。",
         "kind": "史料记载",
         "src": ["jiang-2021"],
-        "where": "第 59 页，0 引言"
+        "where": "第 59 页，0 引言",
+        "links": [{"label": "美篇《2024年山西访古之十九——高平开化寺》", "url": "https://www.meipian.cn/57zw1t57"}]
       },
       {
         "n": 5,
@@ -248,7 +252,8 @@
         "text": "进殿抬头：梁架、斗拱上画着古钱纹、海石榴、龙牙蕙草，拱眼壁上的海石榴华青、绿、红三色叠晕，颜色还很鲜艳。殿外刷的红色是后来的。",
         "kind": "史料记载",
         "src": ["people-2021-kaihua", "jiang-2021"],
-        "where": "第 4 段；第 59 页，1 彩画的基本特征"
+        "where": "第 4 段；第 59 页，1 彩画的基本特征",
+        "links": [{"label": "澎湃新闻·贾珺《山西高平开化寺营建历史考略》", "url": "https://www.thepaper.cn/newsDetail_forward_12826636"}, {"label": "美篇《2024年山西访古之十九——高平开化寺》", "url": "https://www.meipian.cn/57zw1t57"}, {"label": "搜狐“爱塔传奇”第44节", "url": "https://www.sohu.com/a/588733781_121124392"}]
       },
       {
         "n": 6,
@@ -256,7 +261,8 @@
         "text": "西壁大体分三组：中间一组是说法图，南、北两组是佛经故事。人物和楼台界画并重，大红大绿，配沥粉贴金。",
         "kind": "史料记载",
         "src": ["people-2021-kaihua"],
-        "where": "第 5 段"
+        "where": "第 5 段",
+        "links": [{"label": "高平市政府网《高平国保系列——开化寺》", "url": "https://www.sxgp.gov.cn/zjgp/fjms_425/202511/t20251128_2291193.shtml"}, {"label": "高平市政府网转载的《国家地理》西壁壁画", "url": "https://www.sxgp.gov.cn/xwzx_358/wjsd_1324/202501/t20250106_2083488.shtml"}]
       },
       {
         "n": 7,
@@ -264,7 +270,8 @@
         "text": "北壁画“鹿母夫人本生”等故事，生子、娶亲、逃亡、乞火、割肉救母、回国团圆，一幕幕都是宋代社会的样子。",
         "kind": "史料记载",
         "src": ["wenyibao-2017-kaihua"],
-        "where": "第 8 段"
+        "where": "第 8 段",
+        "links": [{"label": "澎湃新闻·贾珺《山西高平开化寺营建历史考略》", "url": "https://www.thepaper.cn/newsDetail_forward_12826636"}, {"label": "澎湃号《开化寺北宋壁画兜率天宫建筑图像解读》", "url": "https://m.thepaper.cn/baijiahao_19683118"}]
       },
       {
         "n": 8,
@@ -273,6 +280,7 @@
         "kind": "史料记载",
         "src": ["wenyibao-2017-kaihua"],
         "where": "第 9 段",
+        "links": [{"label": "澎湃新闻·贾珺《山西高平开化寺营建历史考略》", "url": "https://www.thepaper.cn/newsDetail_forward_12826636"}],
         "check": "题记的具体位置以现场为准，报道只说了在北壁土墙和壁内石柱上"
       },
       {
@@ -281,7 +289,8 @@
         "text": "东壁画佛传故事，像连环画一样一格格排开，残损严重，有一部分是后人补画的。",
         "kind": "史料记载",
         "src": ["people-2021-kaihua"],
-        "where": "第 5 段"
+        "where": "第 5 段",
+        "links": [{"label": "澎湃号《开化寺北宋壁画兜率天宫建筑图像解读》", "url": "https://m.thepaper.cn/baijiahao_19683118"}, {"label": "搜狐“爱塔传奇”第44节", "url": "https://www.sohu.com/a/588733781_121124392"}]
       }
     ]
   },

@@ -251,6 +251,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (o.hall !== undefined && !b.plans?.[o.hall]) err(wo, `hall ${o.hall} 没有对应的平面`);
     if ((PLAN_MODELS.has(b.model) || b.plan || b.plans || o.at) && !o.far && (!Array.isArray(o.at) || o.at.length !== 2)) err(wo, '方位 at 要写 [x, z]（米，x 向东、z 向南）');
     if (o.photo && !photoFiles.has(o.photo)) err(wo, `照片 ${o.photo} 不在 data/photos.json 里`);
+    // 外站照片：版权不在本项目，只链到原网页，不放图
+    for (const l of o.links ?? [])
+      if (!l.label || !/^https:\/\//.test(l.url ?? '')) err(wo, '外站照片链接 links 每条要有 label 和 https 网址');
   }
   if (b.practical?.address) item(`${w} 地址`, b.practical.address);
 }

@@ -52,7 +52,7 @@ interface Page {
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 AGENTS.md 5.7） */
     structure?: { text: string; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
   };
-  onsite?: { note: string; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string })[] };
+  onsite?: { note: string; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; links?: { label: string; url: string }[] })[] };
   practical: { address?: Item; pending?: string };
 }
 
@@ -332,7 +332,13 @@ function render(p: Page) {
                   <button type="button" data-photo="${esc(photo.file)}" aria-label="看照片" title="看照片"></button>
                 </div>`
               : '';
-            return `<li data-n="${o.n}" id="spot-${o.n}"><b class="n">${o.n}</b>${thumb}<div><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${meta(o)}${credit}</div></li>`;
+            // 照片版权不在本项目、不能放进来的，只链到原网页去看
+            const links = o.links?.length
+              ? `<p class="bp-spot-links">照片在外站：${o.links
+                  .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`)
+                  .join('<span aria-hidden="true"> · </span>')}</p>`
+              : '';
+            return `<li data-n="${o.n}" id="spot-${o.n}"><b class="n">${o.n}</b>${thumb}<div><h3>${esc(o.title)}</h3><p>${esc(o.text)}</p>${meta(o)}${links}${credit}</div></li>`;
           })
           .join('')}</ol></div>`,
       )

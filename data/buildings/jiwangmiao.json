@@ -281,7 +281,8 @@
         "src": [
           "xu-2014"
         ],
-        "where": "引言"
+        "where": "引言",
+        "links": [{"label": "搜狐转载的徐怡涛文章", "url": "https://www.sohu.com/a/760127467_501362"}, {"label": "新浪看点", "url": "https://k.sina.cn/article_1096997531_p4162da9b027033q4p.html"}]
       },
       {
         "n": 2,
@@ -291,7 +292,8 @@
         "src": [
           "xu-2014"
         ],
-        "where": "第一节"
+        "where": "第一节",
+        "links": [{"label": "搜狐《千年前留下的古迹（1023年）》", "url": "https://www.sohu.com/a/623731158_121124392"}, {"label": "青の日记", "url": "https://www.qings.com/memory/onroad/412987/"}, {"label": "新浪看点", "url": "https://k.sina.cn/article_1096997531_p4162da9b027033q4p.html"}]
       },
       {
         "n": 3,
@@ -301,7 +303,8 @@
         "src": [
           "xu-2014"
         ],
-        "where": "第一节"
+        "where": "第一节",
+        "links": [{"label": "青の日记", "url": "https://www.qings.com/memory/onroad/412987/"}]
       },
       {
         "n": 4,
@@ -311,7 +314,8 @@
         "src": [
           "pku-2011"
         ],
-        "where": "第一段"
+        "where": "第一段",
+        "links": [{"label": "搜狐转载的徐怡涛文章", "url": "https://www.sohu.com/a/760127467_501362"}, {"label": "搜狐《国内“孤品”》", "url": "https://www.sohu.com/a/1091897194_121948410"}]
       },
       {
         "n": 5,
@@ -322,7 +326,8 @@
           "pku-2011",
           "xinhua-fengshou-2026"
         ],
-        "where": "“庙宇现存”一段；戏台对联一段"
+        "where": "“庙宇现存”一段；戏台对联一段",
+        "links": [{"label": "搜狐《国内“孤品”》", "url": "https://www.sohu.com/a/1091897194_121948410"}, {"label": "新浪看点", "url": "https://k.sina.cn/article_1096997531_p4162da9b027033q4p.html"}, {"label": "青の日记", "url": "https://www.qings.com/memory/onroad/412987/"}]
       }
     ]
   },

@@ -1,7 +1,7 @@
-// 外链巡检：把 data/sources.json 里出处的网址逐个访问一遍，列出打不开的。只出报告，不让构建失败。
+// 外链巡检：把 data/sources.json 里出处的网址、建筑页看点的外站照片链接逐个访问一遍，列出打不开的。只出报告，不让构建失败。
 // 网页会改版、下架，出处链接隔一段时间就该查一次；查到失效的，去找存档或新地址，在 sources.json 的 note 里写明。
 // 用法：npm run check:links（加 -- --photos 连 photos.json 的维基共享资源原图页一起查，那边限速，慢）
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -13,6 +13,10 @@ const UA = 'guanjin-link-check/1.0 (personal non-commercial project)';
 /** [网址, 哪里用到] */
 const links = new Map();
 for (const [id, s] of Object.entries(read('sources.json'))) if (s.url) links.set(s.url, `出处 ${id}`);
+// 建筑页看点下的“照片在外站”链接
+for (const f of readdirSync(join(ROOT, 'data', 'buildings')).filter((f) => f.endsWith('.json')))
+  for (const o of read(`buildings/${f}`).onsite?.items ?? [])
+    for (const l of o.links ?? []) if (!links.has(l.url)) links.set(l.url, `${f} 看点 ${o.n} 的外站照片`);
 if (withPhotos)
   for (const list of Object.values(read('photos.json').units)) for (const p of list) links.set(p.source, `照片 ${p.file}`);
 
