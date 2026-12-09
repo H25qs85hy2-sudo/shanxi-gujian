@@ -1,55 +1,193 @@
+.nc-panel {
+  background: var(--panel);
+  border-color: var(--line-soft);
+  overflow-wrap: anywhere;
+}
+
+.nc-panel > section {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-color: var(--line-soft);
+}
+
+.nc-panel .nc-tool-title {
+  gap: 8px;
+  margin: 0 0 10px;
+  color: var(--ink-2);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.nc-panel .row {
+  align-items: center;
+  gap: 8px;
+}
+
+.nc-panel .row .nc-tool-title {
+  margin: 0;
+}
+
+.nc-tool-title label {
+  font: inherit;
+  color: inherit;
+}
+
+.nc-panel .row output {
+  font-size: var(--fs-sm);
+}
+
 .nc-views {
   position: absolute;
   top: 14px;
   left: 16px;
+  z-index: 1;
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  align-items: center;
+  max-width: calc(100% - 32px);
+  gap: 2px;
+  padding: 4px;
+  color: var(--ink-2);
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.nc-views > .icon {
+  margin-inline: 5px 3px;
 }
 
 .nc-views button,
+.nc-layers button,
 .nc-seg button,
 .nc-clear {
-  padding: 5px 12px;
+  min-height: 34px;
+  padding: 4px 8px;
   font: inherit;
-  font-size: var(--fs-ui);
-  color: var(--ink);
-  background: rgba(251, 248, 242, 0.92);
-  border: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
   border-radius: var(--r-md);
   cursor: pointer;
 }
 
+.nc-views button,
+.nc-seg button {
+  background: none;
+  border: 0;
+}
+
+.nc-views button {
+  border-radius: var(--r);
+  white-space: nowrap;
+}
+
 .nc-views button:hover,
+.nc-layers button:hover,
 .nc-seg button:hover,
 .nc-clear:hover {
-  border-color: var(--accent);
   color: var(--accent);
+  background: var(--accent-tint);
 }
 
 .nc-layers {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 12px;
-  font-size: var(--fs-ui);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
 }
 
-.nc-layers label {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
+.nc-layers button {
+  padding-inline: 4px;
+  border-color: var(--line);
+  border-radius: 999px;
 }
 
 .nc-seg {
   display: flex;
-  gap: 4px;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 3px;
+  background: var(--paper-2);
+  border-radius: var(--r);
 }
 
-.nc-seg button[aria-checked='true'] {
+.nc-seg button {
+  flex: 1 0 auto;
+}
+
+.nc-seg button[aria-checked='true'],
+.nc-photos button[aria-pressed='true'] {
   color: var(--on-dark);
   background: var(--accent);
   border-color: var(--accent);
+}
+
+/* 层按钮默认全开，九个都是实心朱砂太闹：显示着的是浅朱砂底，藏起来的是虚线框、淡字（2026-12-09 调） */
+.nc-layers button[aria-pressed='true'] {
+  color: var(--accent-deep);
+  background: var(--accent-tint);
+  border-color: var(--accent-tint);
+}
+
+.nc-layers button[aria-pressed='false'] {
+  color: var(--faint);
+  background: none;
+  border-style: dashed;
+}
+
+/* 两个滑块共用同一根细轨道，填色跟到圆钮中心。 */
+.nc-panel .nc-range {
+  --thumb: 16px;
+  --range-fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--range-progress));
+  margin-top: 8px;
+}
+
+.nc-panel .nc-range::-webkit-slider-runnable-track {
+  background: linear-gradient(to right, var(--accent) var(--range-fill), var(--line) 0);
+}
+
+.nc-panel .nc-range::-moz-range-track {
+  background: linear-gradient(to right, var(--accent) var(--range-fill), var(--line) 0);
+}
+
+.nc-panel .nc-range::-webkit-slider-thumb {
+  margin-top: -6px;
+  border-color: var(--accent);
+  background: var(--surface);
+  transition: scale var(--dur) var(--ease);
+}
+
+.nc-panel .nc-range::-moz-range-thumb {
+  box-sizing: border-box;
+  border-color: var(--accent);
+  background: var(--surface);
+  transition: scale var(--dur) var(--ease);
+}
+
+.nc-panel .nc-range:disabled {
+  cursor: default;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .nc-panel .nc-range:enabled:hover::-webkit-slider-thumb {
+    scale: 1.12;
+  }
+
+  .nc-panel .nc-range:enabled:hover::-moz-range-thumb {
+    scale: 1.12;
+  }
+}
+
+.nc-tool-title + .nc-small,
+.nc-seg + .nc-small {
+  margin-top: 8px;
 }
 
 .nc-legend {
@@ -186,12 +324,6 @@ body:not(.by-basis) .nc-legend {
   margin-top: 10px;
 }
 
-.nc-photos button[aria-pressed='true'] {
-  color: var(--on-dark);
-  background: var(--accent);
-  border-color: var(--accent);
-}
-
 .nc-photo-ctl {
   margin-top: 12px;
 }
@@ -246,6 +378,7 @@ html.mini main {
 }
 
 .mini .nc-views button {
+  min-height: 28px;
   padding: 2px 8px;
   font-size: var(--fs-xs);
 }
@@ -262,7 +395,22 @@ html.mini main {
   left: auto;
   right: 8px;
   bottom: 8px;
+  max-width: calc(100% - 16px);
   gap: 2px;
+  padding: 3px;
+}
+
+@media (max-width: 760px) {
+  .nc-panel {
+    padding-inline: 18px;
+    border-color: var(--line-soft);
+  }
+
+  .nc-views {
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 20px);
+  }
 }
 
 /* 点构件时的引线标注：点、斜线、构件名 */
@@ -443,6 +591,12 @@ html.mini main {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .nc-panel button:not(:disabled),
+  .nc-views button:not(:disabled),
+  .nc-real img {
+    transition: none;
+  }
+
   .nc-real button:hover img {
     scale: none;
   }

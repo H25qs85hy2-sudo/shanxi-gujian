@@ -4,6 +4,7 @@ import '../style.css';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
 import sourcesJson from '../../data/sources.json';
+import { icon, type IconName } from '../icons';
 import { openPhoto, photosOf, sourceName } from '../map/photos';
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
@@ -44,6 +45,7 @@ export function startViewer(cfg: ViewerConfig) {
   const sources = sourcesJson as Record<string, { title: string; author?: string; publisher?: string; date?: string }>;
   const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
   const $ = <T extends HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
+  const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // 嵌在建筑页里（?embed）时去掉站点页头和返回链接；
   // 嵌在地图名片里（?mini）时只留模型和视角按钮，只能转、缩放，拆开、点构件、照片对照都在完整页面
@@ -112,6 +114,10 @@ export function startViewer(cfg: ViewerConfig) {
   });
   controls.addEventListener('start', () => (flight = null));
   function flyTo(p: THREE.Vector3, t: THREE.Vector3, fov: number, around = false) {
+    if (STILL) {
+      placeCamera(p, t, fov);
+      return;
+    }
     flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p, t1: t, f0: camera.fov, f1: fov, start: performance.now() };
     if (around) {
       // 飞到剖面时绕过模型，避免从反面飞来时穿过构件。
@@ -135,14 +141,33 @@ export function startViewer(cfg: ViewerConfig) {
     if (animate) flyTo(p, t, fov);
     else placeCamera(p, t, fov);
   }
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => goTo(b.dataset.view as View));
+  if (!MINI) $('.nc-views').insertAdjacentHTML('afterbegin', icon('view'));
+  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
+    b.addEventListener('click', () => {
+      if (photoOn) setPhoto(null);
+      goTo(b.dataset.view as View);
+    });
+  }
   goTo('corner', false);
+
+  function markToolTitle(heading: HTMLElement, name: IconName) {
+    heading.classList.add('nc-tool-title');
+    heading.insertAdjacentHTML('afterbegin', icon(name));
+  }
+  const updateRange = (input: HTMLInputElement) => input.style.setProperty('--range-progress', input.value);
 
   // ---------- 拆开、分层 ----------
   const explode = $<HTMLInputElement>('#explode');
   const explodeOut = $<HTMLOutputElement>('#explode-out');
+  const explodeSection = explode.closest('section')!;
+  const explodeLabel = $<HTMLLabelElement>('label[for="explode"]');
+  const explodeTitle = document.createElement('h3');
+  explodeLabel.before(explodeTitle);
+  explodeTitle.append(explodeLabel);
+  markToolTitle(explodeTitle, 'explode');
+  explode.classList.add('nc-range');
+  updateRange(explode);
   // 拖滑块、外面页面发指令时，模型不是一下跳到位，而是追着目标值走（约半秒），配合各层错开先后，看得出一层层飞出去
-  const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cut: ReturnType<typeof createCut> | undefined;
   let exNow = 0;
   let exTo = 0;
@@ -154,6 +179,7 @@ export function startViewer(cfg: ViewerConfig) {
   };
   explode.addEventListener('input', () => {
     exTo = Number(explode.value);
+    updateRange(explode);
     if (STILL) setExplode(exTo);
     explodeOut.textContent = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
   });
@@ -166,17 +192,33 @@ export function startViewer(cfg: ViewerConfig) {
     setExplode(Math.abs(exTo - next) < 0.002 ? exTo : next);
   });
   const layerBox = $('#layers');
-  layerBox.innerHTML = LAYERS.map(
-    (l) => `<label><input type="checkbox" data-layer="${l}" checked />${l}</label>`,
-  ).join('');
-  for (const input of layerBox.querySelectorAll<HTMLInputElement>('input')) {
-    input.addEventListener('change', () => {
+  const layerSection = document.createElement('section');
+  layerSection.innerHTML = '<h3>分层</h3>';
+  markToolTitle(layerSection.querySelector('h3')!, 'layers');
+  layerSection.append(layerBox);
+  explodeSection.after(layerSection);
+
+  // 按钮记住所选的层。单独看一层时只暂时改模型，退出后按按钮还原。
+  const layerButtons = new Map<Layer, HTMLButtonElement>();
+  function setLayerVisible(layer: Layer, visible: boolean) {
+    layerButtons.get(layer)!.setAttribute('aria-pressed', String(visible));
+    model.layers[layer].visible = visible;
+  }
+  for (const layer of LAYERS) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.dataset.layer = layer;
+    button.textContent = layer;
+    layerButtons.set(layer, button);
+    setLayerVisible(layer, true);
+    button.addEventListener('click', () => {
       if (focus) endFocus(false);
-      model.layers[input.dataset.layer as Layer].visible = input.checked;
+      setLayerVisible(layer, button.getAttribute('aria-pressed') !== 'true');
     });
+    layerBox.append(button);
   }
   const restoreLayers = () => {
-    for (const input of layerBox.querySelectorAll<HTMLInputElement>('input')) model.layers[input.dataset.layer as Layer].visible = input.checked;
+    for (const [layer, button] of layerButtons) model.layers[layer].visible = button.getAttribute('aria-pressed') === 'true';
   };
 
   // ---------- 剖切 ----------
@@ -193,6 +235,7 @@ export function startViewer(cfg: ViewerConfig) {
     if (cutInput) {
       cutInput.disabled = axis === null;
       cutInput.value = String(k);
+      updateRange(cutInput);
     }
     for (const b of cutButtons) {
       const selected = b.dataset.cut === (axis ?? 'none');
@@ -201,24 +244,25 @@ export function startViewer(cfg: ViewerConfig) {
     }
     if (cut && axis && changed) {
       const { p, t, fov } = cut.pose(axis);
-      if (STILL) placeCamera(p, t, fov);
-      else flyTo(p, t, fov, true);
+      flyTo(p, t, fov, true);
     }
   }
 
   if (!MINI && !BARE) {
     const sec = document.createElement('section');
     sec.innerHTML = `<h3 id="cut-heading">剖切</h3>
-      <div class="nc-seg" role="radiogroup" aria-labelledby="cut-heading" style="flex-wrap:wrap">
+      <div class="nc-seg" role="radiogroup" aria-labelledby="cut-heading">
         <button type="button" role="radio" aria-checked="true" data-cut="none">不剖</button>
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="x">横剖</button>
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="z">纵剖</button>
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="y">平剖</button>
       </div>
-      <input type="range" id="cut-position" aria-label="剖切位置" min="0" max="1" step="0.01" value="0.5" disabled />`;
-    explode.closest('section')?.after(sec);
+      <input type="range" class="nc-range" id="cut-position" aria-label="剖切位置" min="0" max="1" step="0.01" value="0.5" disabled />`;
+    markToolTitle(sec.querySelector('h3')!, 'cut');
+    layerSection.after(sec);
     const slider = sec.querySelector<HTMLInputElement>('input')!;
     cutInput = slider;
+    updateRange(slider);
     cutButtons = [...sec.querySelectorAll('button')];
     cutButtons.forEach((button, i) => {
       button.addEventListener('click', () => setCut(readCutAxis(button.dataset.cut) ? button.dataset.cut : null, cutK));
@@ -245,6 +289,7 @@ export function startViewer(cfg: ViewerConfig) {
     window.addEventListener('pointercancel', release);
     slider.addEventListener('input', () => {
       cutK = slider.valueAsNumber;
+      updateRange(slider);
       cut?.set(cut.axis, cutK);
       cut?.showGuide();
       if (dragging === null) cut?.releaseGuide();
@@ -252,6 +297,8 @@ export function startViewer(cfg: ViewerConfig) {
   }
 
   // ---------- 颜色：材质或依据 ----------
+  const colorSec = $('#legend').closest('section')!;
+  markToolTitle(colorSec.querySelector('h3')!, 'palette');
   const BASIS_DESC = cfg.basisDesc;
   const counts = Object.fromEntries(BASES.map((b) => [b, Object.values(MODEL.params).filter((p) => p.basis === b).length]));
   $('#legend').innerHTML = BASES.filter((b) => counts[b] > 0 || Object.values(MODEL.parts).some((p) => p.basis === b)).map(
@@ -266,9 +313,7 @@ export function startViewer(cfg: ViewerConfig) {
   }
 
   // ---------- 光线 ----------
-  // 面板里“颜色”一节后面加一节：上午、清晨、黄昏。只是示意的光，不对应实际朝向
-  const colorSec = document.querySelector('[data-color]')?.closest('section');
-  if (colorSec) {
+  if (!MINI && !BARE) {
     const sec = document.createElement('section');
     sec.innerHTML = `<h3>光线</h3>
       <div class="nc-seg" role="radiogroup" aria-label="光线">
@@ -277,7 +322,8 @@ export function startViewer(cfg: ViewerConfig) {
         <button type="button" role="radio" aria-checked="false" data-light="dusk">黄昏</button>
       </div>
       <p class="desc nc-small">示意的光线，太阳方向不对应这座殿的实际朝向。</p>`;
-    colorSec.after(sec);
+    markToolTitle(sec.querySelector('h3')!, 'light');
+    colorSec.before(sec);
     for (const b of sec.querySelectorAll<HTMLButtonElement>('[data-light]'))
       b.addEventListener('click', () => {
         for (const o of sec.querySelectorAll('[data-light]')) o.setAttribute('aria-checked', String(o === b));
@@ -472,6 +518,7 @@ export function startViewer(cfg: ViewerConfig) {
   const credit = $('#overlay-credit');
   const photoCtl = $('.nc-photo-ctl');
   const photoOp = $<HTMLInputElement>('#photo-op');
+  markToolTitle(photoCtl.closest('section')!.querySelector('h3')!, 'photo');
   const wrap = $('.stage-wrap');
   const BASE_FOV = camera.fov;
   let photoOn: string | null = null;
@@ -530,7 +577,6 @@ export function startViewer(cfg: ViewerConfig) {
   });
   // 一转动模型，视角就和照片对不上了，照片收起
   controls.addEventListener('start', () => photoOn && setPhoto(null));
-  for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => photoOn && setPhoto(null));
   new ResizeObserver(placeForPhoto).observe(wrap);
 
   // ---------- 外面的页面发来的指令（古建入门用） ----------
@@ -555,7 +601,7 @@ export function startViewer(cfg: ViewerConfig) {
     const dir = camera.position.clone().sub(controls.target);
     if (dir.length() >= need) return;
     const t1 = controls.target.clone().lerp(sphere.center, 0.6);
-    flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: t1.clone().add(dir.setLength(need)), t1, f0: camera.fov, f1: camera.fov, start: performance.now() };
+    flyTo(t1.clone().add(dir.setLength(need)), t1, camera.fov);
   }
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
@@ -565,7 +611,10 @@ export function startViewer(cfg: ViewerConfig) {
       explode.dispatchEvent(new Event('input'));
       // 小窗里拆开后各层会顶出画面：停手后往后退，把整个模型框进来
       clearTimeout(fitTimer);
-      if (Number(explode.value) > 0.02) fitTimer = window.setTimeout(fitAll, 700);
+      if (Number(explode.value) > 0.02) {
+        if (STILL) fitAll();
+        else fitTimer = window.setTimeout(fitAll, 700);
+      }
     } else if (d.cmd === 'layer') {
       model.highlight(null);
       lightLayer(d.layer && (LAYERS as readonly string[]).includes(d.layer) ? d.layer : null);
@@ -578,11 +627,8 @@ export function startViewer(cfg: ViewerConfig) {
     } else if (d.cmd === 'hide') {
       // { cmd: 'hide', layers: [...] } 藏起这几层，其余都显示（建筑页滚动讲解：揭掉屋顶看梁架、柱网）
       const off = new Set(d.layers ?? []);
-      for (const l of LAYERS) {
-        model.layers[l].visible = !off.has(l);
-        const box = layerBox.querySelector<HTMLInputElement>(`[data-layer="${l}"]`);
-        if (box) box.checked = !off.has(l);
-      }
+      if (focus) endFocus(false);
+      for (const layer of LAYERS) setLayerVisible(layer, !off.has(layer));
     } else if (d.cmd === 'cut' && !MINI && (d.axis === null || readCutAxis(d.axis))) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
       setCut(d.axis, k);

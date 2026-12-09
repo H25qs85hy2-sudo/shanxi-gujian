@@ -100,7 +100,10 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     const width = axis === 'x' ? size.z : size.x;
     const height = axis === 'y' ? size.z : size.y;
     const p = t.clone();
-    p[axis] = bounds.max[axis] + 0.56 * Math.max(width / camera.aspect, height) / halfHeight;
+    // 画布已经为右侧面板留出一列。按剖切面本身的距离取景，高度约占七成；画布窄时先保证宽度放得下。
+    const distance = Math.max(height / 0.7, width / (camera.aspect * 0.9)) / (2 * halfHeight);
+    // 镜头留在模型外，往近处拖剖切面时也不会越过镜头。
+    p[axis] = Math.max(t[axis] + distance, bounds.max[axis] + camera.near);
     return { p, t, fov };
   }
 
