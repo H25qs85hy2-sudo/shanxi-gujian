@@ -8,6 +8,8 @@ import { kmBetween, nearby } from './geo';
 import routesJson from '../../data/routes.json';
 import { wireShare } from '../share/ui';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
+import { icon, type IconName } from '../icons';
+import { playIntro, wantIntro } from './intro';
 import { setupSplitter } from './splitter';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
@@ -85,14 +87,24 @@ function syncRegions(reset = false) {
   }
 }
 
+// 地图工具条：按钮里的字换成线描图标（HTML 里留字，脚本没跑起来时仍能用）；图例小签是图标加字
+for (const el of document.querySelectorAll<HTMLElement>('.map-wrap [data-icon]')) {
+  const svg = icon(el.dataset.icon as IconName);
+  el.innerHTML = el.tagName === 'SUMMARY' ? `${svg}<span>${el.textContent}</span>` : svg;
+}
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-rotate]')) {
   b.addEventListener('click', () => view.rotate?.(Number(b.dataset.rotate)));
 }
 const tiltBtn = $<HTMLButtonElement>('#tilt');
+// 俯视按钮：按下后是俯视，再按回到斜看；图标不变，提示字跟着换
+function setTilt(top: boolean) {
+  tiltBtn.setAttribute('aria-pressed', String(top));
+  tiltBtn.setAttribute('aria-label', top ? '切换到斜看' : '切换到俯视');
+  tiltBtn.dataset.tip = top ? '斜看' : '俯视';
+}
 tiltBtn.addEventListener('click', () => {
   const top = view.toggleTilt?.() ?? false;
-  tiltBtn.setAttribute('aria-pressed', String(top));
-  tiltBtn.textContent = top ? '斜看' : '俯视';
+  setTilt(top);
 });
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) {
   b.addEventListener('click', () => {
@@ -100,8 +112,7 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-zoom]')) {
     else if (b.dataset.zoom === 'out') view.zoom(1 / 0.7);
     else {
       view.reset();
-      tiltBtn.setAttribute('aria-pressed', 'false');
-      tiltBtn.textContent = '俯视';
+      setTilt(false);
     }
   });
 }
@@ -818,6 +829,10 @@ createTerrainView(wrap)
     v.show(false);
     svgView.show(true);
     setMode('3d');
+    if (wantIntro()) {
+      stopPlay();
+      playIntro({ main: $<HTMLElement>('#map-main'), wrap, view: v, setYear, maxYear: MAX, eraOfYear });
+    }
   })
   .catch((e) => {
     console.warn('立体地形没有加载成功，用平面示意图', e);
@@ -897,6 +912,14 @@ function layoutLabels() {
   const used = new Set<string>();
   const W = wrap.clientWidth;
   const H = wrap.clientHeight;
+  // S、A 级的点本身也尽量不压：名字先找不盖住别的大点、也不碰别的名字的位置，找不到再退一步只避开名字（2026-12-09 加）
+  const dots: [number, number, number, number][] = [];
+  for (const u of ordered) {
+    if (priority(u) > 3) break;
+    const st = states.get(u.id);
+    const p = st?.shown && st.lit ? view.screenPos(u.id) : null;
+    if (p) dots.push([p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r]);
+  }
   for (const u of ordered) {
     const pr = priority(u);
     if (pr === 4 && detail < 0.35) continue;
@@ -925,12 +948,13 @@ function layoutLabels() {
       [p.x - w / 2, p.y - gap - h],
       [p.x - w / 2, p.y + gap],
     ];
-    const hits = (b: number[]) => placed.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    const over = (list: number[][], b: number[]) => list.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+    const box = ([sx, sy]: [number, number]) => [sx - 2, sy - 1, sx + w + 2, sy + h + 1];
     let spot: [number, number] | undefined = spots[0];
-    if (pr > 1) spot = spots.find(([sx, sy]) => !hits([sx - 2, sy, sx + w + 2, sy + h]));
+    if (pr > 1) spot = spots.find((sp) => !over(placed, box(sp)) && !over(dots, box(sp))) ?? spots.find((sp) => !over(placed, box(sp)));
     if (!spot) continue;
     const [x, y] = spot;
-    placed.push([x - 2, y, x + w + 2, y + h]);
+    placed.push([x - 2, y - 1, x + w + 2, y + h + 1]);
     used.add(u.id);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     el.classList.toggle('strong', pr <= 3);
@@ -949,8 +973,7 @@ function measure(el: HTMLElement) {
 // ---------- 图例 ----------
 $<HTMLElement>('#lg-regions').innerHTML = REGIONS.map((r) => `<li><i class="pt mid" style="background:${REGION_COLOR[r]}"></i>${esc(r)}</li>`).join('');
 $<HTMLElement>('#lg-note').innerHTML = `<span class="credit-3d">地形高度放大 ${EXAGGERATION} 倍；</span>S 级、A 级的名字一直显示，放大后显示全部`;
-// 地图区域矮的时候图例先收起来，免得挡住晋南
-if (wrap.clientHeight < 700) $<HTMLDetailsElement>('#legend').open = false;
+// 图例默认收起，只露一个“图例”小签，点开才展开（2026-12-09 改：原来展开着压住晋南）
 // 手机、平板没有鼠标和 Shift：操作提示只讲手势
 if (matchMedia('(hover: none)').matches) $<HTMLElement>('#map-hint').textContent = '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角';
 // 手机上提示和图例摆在署名上面：署名折几行由屏幕宽度定，量出来交给 CSS

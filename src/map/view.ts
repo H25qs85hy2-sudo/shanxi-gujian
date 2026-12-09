@@ -21,6 +21,8 @@ export interface MapView {
   setRoutes(lines: [number, number][][]): void;
   fitTo(list: Unit[]): void;
   reset(): void;
+  /** 首页开场：从全省正上方高处一路落到斜看全省，用时 dur 毫秒；平面图没有 */
+  intro?(dur: number): void;
   zoom(factor: number): void;
   /** 绕竖轴转视角（度）；平面图没有 */
   rotate?(deg: number): void;

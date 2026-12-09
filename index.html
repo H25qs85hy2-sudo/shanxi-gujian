@@ -17,25 +17,25 @@
         <svg id="map" role="img" aria-label="山西全国重点文物保护单位分布示意图"></svg>
         <div class="labels" id="labels" aria-hidden="true"></div>
         <div class="hover-card" id="hover" hidden></div>
-        <div class="map-tools">
+        <div class="map-tools" role="toolbar" aria-label="地图工具">
           <div class="seg" role="group" aria-label="地图画法">
-            <button type="button" data-mode="3d" aria-pressed="true">立体</button>
-            <button type="button" data-mode="2d" aria-pressed="false">平面</button>
+            <button type="button" data-mode="3d" data-icon="terrain" aria-pressed="true" aria-label="立体地图" data-tip="立体地图">立体</button>
+            <button type="button" data-mode="2d" data-icon="plan" aria-pressed="false" aria-label="平面图" data-tip="平面图">平面</button>
           </div>
           <div class="map-zoom" role="group" aria-label="缩放">
-            <button type="button" data-zoom="in" aria-label="放大">＋</button>
-            <button type="button" data-zoom="out" aria-label="缩小">－</button>
-            <button type="button" data-zoom="reset" aria-label="回到全省">全省</button>
+            <button type="button" data-zoom="in" data-icon="zoomIn" aria-label="放大" data-tip="放大">＋</button>
+            <button type="button" data-zoom="out" data-icon="zoomOut" aria-label="缩小" data-tip="缩小">－</button>
+            <button type="button" data-zoom="reset" data-icon="home" aria-label="回到全省" data-tip="回到全省">全省</button>
           </div>
           <div class="map-zoom only-3d" role="group" aria-label="视角">
-            <button type="button" data-rotate="-30" aria-label="向左转 30 度" title="向左转">⟲</button>
-            <button type="button" data-rotate="30" aria-label="向右转 30 度" title="向右转">⟳</button>
-            <button type="button" id="tilt" aria-pressed="false" title="在斜看和俯视之间切换">俯视</button>
+            <button type="button" data-rotate="-30" data-icon="rotateLeft" aria-label="向左转 30 度" data-tip="向左转">⟲</button>
+            <button type="button" data-rotate="30" data-icon="rotateRight" aria-label="向右转 30 度" data-tip="向右转">⟳</button>
+            <button type="button" id="tilt" data-icon="tilt" aria-pressed="false" aria-label="切换到俯视" data-tip="俯视">俯视</button>
           </div>
         </div>
         <p class="map-hint" id="map-hint">拖动平移 · 滚轮或捏合缩放 · Shift＋拖动或双指左右滑动转视角</p>
-        <details class="legend" id="legend" open>
-          <summary>图例</summary>
+        <details class="legend" id="legend">
+          <summary data-icon="legend">图例</summary>
           <p class="lg-title">颜色：片区（S 级统一朱红）</p>
           <ul class="lg-regions" id="lg-regions"></ul>
           <p class="lg-title">大小：层级（据候选清单）</p>

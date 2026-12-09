@@ -472,7 +472,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     return Math.max(byH, byW) * 1.08;
   };
 
-  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3 } | null = null;
+  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean } | null = null;
   function flyTo(target: THREE.Vector3, dist: number, dir?: THREE.Vector3, dur = 900) {
     const d = dir ?? camera.position.clone().sub(controls.target).normalize();
     fly = { t0: performance.now(), dur, fromT: controls.target.clone(), toT: target.clone(), fromP: camera.position.clone(), toP: target.clone().addScaledVector(d, dist) };
@@ -531,10 +531,14 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     if (!visible) return;
     if (fly) {
       const k = Math.min(1, (now - fly.t0) / fly.dur);
-      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      // 开场是一路减速落下来（out），平常的飞行两头慢中间快
+      const e = fly.out ? 1 - Math.pow(1 - k, 2.4) : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
       controls.target.lerpVectors(fly.fromT, fly.toT, e);
       camera.position.lerpVectors(fly.fromP, fly.toP, e);
-      if (k >= 1) fly = null;
+      if (k >= 1) {
+        if (fly.out) controls.maxDistance = fullDist * 1.6; // 开场时放宽过的最远距离收回来
+        fly = null;
+      }
       dirty = true;
     }
     controls.target.x = Math.min(LIMIT_X, Math.max(-LIMIT_X, controls.target.x));
@@ -791,6 +795,18 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     reset() {
       topDown = false;
       flyTo(FULL_TARGET, fullDist, FULL_DIR);
+    },
+    intro(dur) {
+      // 首页开场：镜头先在全省正上方很高处，略转一个角度，一路减速压下来，落到平常斜看全省的位置
+      topDown = false;
+      const sph = new THREE.Spherical(fullDist * 3.2, 0.08, -0.6);
+      controls.maxDistance = fullDist * 3.3; // 轨道控制会把镜头拉回最远距离以内，开场时先放宽
+      camera.position.copy(FULL_TARGET).add(new THREE.Vector3().setFromSpherical(sph));
+      controls.target.copy(FULL_TARGET);
+      controls.update();
+      flyTo(FULL_TARGET, fullDist, FULL_DIR, dur);
+      fly!.out = true;
+      dirty = true;
     },
     setInsets(top, bottom) {
       if (top === insetT && bottom === insetB) return;
