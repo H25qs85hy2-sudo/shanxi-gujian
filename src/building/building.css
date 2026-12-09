@@ -132,11 +132,23 @@ body.bp-page {
 
 /* ---------- 名片 ---------- */
 .bp-hero {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   gap: 40px;
-  padding: 36px 0 32px;
-  border-bottom: 1px solid var(--line);
+  padding: 40px 0 40px;
+}
+
+/* 页头下面和各节之间一样，只画左边一小段分隔线（建筑页名片、古建入门页头共用；同比例对比页在 compare.css 里另写） */
+.bp-hero::after,
+.in-hero::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 72px;
+  height: 1px;
+  background: var(--line-strong);
 }
 
 /* ---------- 头图（2026-12-09 改成竖排版式）----------

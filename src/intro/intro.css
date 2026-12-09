@@ -1,13 +1,13 @@
 /* 古建入门：沿用建筑页的长页面版式（building.css），这里只加入门页自己的部分 */
 .in-hero {
-  padding: 36px 0 30px;
-  border-bottom: 1px solid var(--line);
+  position: relative;
+  padding: 56px 0 44px;
 }
 
 .in-hero h1 {
-  margin: 0 0 10px;
-  font-size: var(--fs-3xl);
-  letter-spacing: 0.15em;
+  margin: 0 0 16px;
+  font-size: var(--fs-4xl);
+  letter-spacing: 0.16em;
 }
 
 .in-keys {
