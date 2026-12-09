@@ -75,12 +75,23 @@
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --dur: 0.2s;
 
+  /* 照片统一调性（2026-12-09）：照片来自不同作者，色温、饱和度差得多，放在一起显得杂。
+   * 显示时统一压一点饱和、偏一点暖，原图不改，全屏看图（灯箱）和分享图仍是原色 */
+  --photo-filter: saturate(0.84) sepia(0.1) contrast(1.03) brightness(1.01);
+  /* 宣纸纹理（2026-12-09）：浏览器现场生成的细颗粒和横向纤维，不用外部图片，很淡 */
+  --paper-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.36 0 0 0 0 0.28 0 0 0 0 0.18 0 0 0 0.1 0'/%3E%3C/filter%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.012 0.32' numOctaves='2' seed='7' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.22 0 0 0 0.07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23g)'/%3E%3Crect width='100%25' height='100%25' filter='url(%23f)'/%3E%3C/svg%3E");
+
   font-family: var(--font-serif);
   color: var(--ink);
-  background: var(--paper);
+  background: var(--paper-grain), var(--paper);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
+}
+
+/* 照片统一调性：建筑页的故事、认形制、看点照片，名片和建筑页的轮播，地图悬浮卡，模型页的构件实拍，总目录卡片 */
+:is(.bp-story-img, .bp-real-img, .bp-spot-photo, .hover-photo, .g-open, .g-strip, .nc-real, .bl-img) img {
+  filter: var(--photo-filter);
 }
 
 ::selection {
@@ -160,59 +171,6 @@ button:not(:disabled):active {
   scale: 0.96;
 }
 
-/* 按钮墨晕（src/ink.ts，2026-12-09）：主要按钮按下时从按下的地方晕开一团墨，松手后散开、淡掉。
- * 按钮自成一层（isolation），墨的 z-index 为 -1：垫在按钮底色上面、字下面 */
-.ink-host {
-  isolation: isolate;
-}
-
-.ink {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-  border-radius: inherit;
-  pointer-events: none;
-}
-
-.ink > span {
-  position: absolute;
-  border-radius: 50%;
-  /* 墨心浓、往外渐淡，边上留一圈稍深的晕痕，像墨滴在宣纸上化开 */
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--ink) 42%, transparent) 0 30%,
-    color-mix(in srgb, var(--ink) 26%, transparent) 55%,
-    color-mix(in srgb, var(--ink) 34%, transparent) 66%,
-    transparent 71%
-  );
-  translate: -50% -50%;
-  scale: 0.08;
-  animation: ink-spread 0.35s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
-}
-
-/* 朱红、墨色底的按钮：墨浓一些才看得出 */
-.ink.deep > span {
-  background: radial-gradient(
-    circle,
-    color-mix(in srgb, var(--ink) 70%, transparent) 0 30%,
-    color-mix(in srgb, var(--ink) 48%, transparent) 55%,
-    color-mix(in srgb, var(--ink) 60%, transparent) 66%,
-    transparent 71%
-  );
-}
-
-.ink.out > span {
-  opacity: 0;
-  transition: opacity 0.55s var(--ease);
-}
-
-@keyframes ink-spread {
-  to {
-    scale: 1;
-  }
-}
-
 /* 滚到眼前再渐显（src/reveal.ts 加 .reveal，进到画面里加 .in） */
 .reveal {
   opacity: 0;
@@ -281,7 +239,7 @@ body {
   align-items: center;
   gap: 12px;
   padding: 14px 24px;
-  background: var(--paper);
+  background: var(--paper-grain), var(--paper);
   border-bottom: 1px solid var(--line);
 }
 

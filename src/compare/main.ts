@@ -3,7 +3,6 @@
 // 所以和模型页永远一致；模型改了参数，这里跟着变。每座的精度（依据图纸复原 / 示意）照参数表标出来。
 import * as THREE from 'three';
 import '../style.css';
-import '../ink';
 import './compare.css';
 import catalog from 'virtual:catalog';
 import { units } from '../map/data';

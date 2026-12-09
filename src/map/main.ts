@@ -1,6 +1,5 @@
 import catalog from 'virtual:catalog';
 import '../style.css';
-import '../ink';
 import './map.css';
 import { ERA_GROUPS, parseEra, type EraGroup } from './era';
 import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';

@@ -2,7 +2,6 @@
 // 交互都复用现成的：屋顶变形器嵌 roof.html?embed，两座模型嵌 nanchan.html / foguang.html 的 ?bare 模式，
 // 用 postMessage 控制拆开和高亮（指令见 src/model/viewer.ts）。
 import '../style.css';
-import '../ink';
 import '../map/map.css';
 import '../building/building.css';
 import './intro.css';

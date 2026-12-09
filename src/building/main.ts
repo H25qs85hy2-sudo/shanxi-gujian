@@ -2,7 +2,6 @@
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
 import '../style.css';
-import '../ink';
 import '../map/map.css';
 import './building.css';
 import { sources, units, type Unit } from '../map/data';
@@ -111,13 +110,22 @@ function render(p: Page) {
   const era = building.year
     ? building.year.label + (building.year.check ? `（${building.year.check}）` : '')
     : `名录作“${unit.record.era}”`;
+  // 竖排的名字：括号里的别名（“千佛庵（小西天）”）小一号接在后面，竖排时括号不占大字的位置
+  const nameMain = p.name.replace(/（.*）$/, '');
+  const nameAlt = p.name.slice(nameMain.length);
+  const nameHtml = esc(nameMain) + (nameAlt ? `<small>${esc(nameAlt)}</small>` : '');
+  const nameLen = [...nameMain].length + [...nameAlt].length * 0.5;
+  // 头图上竖排名字旁边的朱砂年代签：只写年代本身（括注里的说明留在下面一行）；单体没定年份的照录名录年代
+  const eraSeal = building.year ? building.year.label.split('（')[0] : unit.record.era;
   // 头图：整幅封面照片，标题压在照片上；没有照片的单位用墨色底
   const cover = coverOf(unit.id);
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
     ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" /></div>` : ''}
     <div class="bp-banner-in">
+      <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
+      <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>
+      <div class="bp-banner-meta">
       <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</span></p>
-      <h1>${esc(p.name)}</h1>
       <p class="bp-sub">${[
         esc(era),
         building.form ? esc(building.form.value.join('、')) : '',
@@ -127,6 +135,7 @@ function render(p: Page) {
       <div class="bp-banner-actions">
         <button type="button" class="share-trigger share-trigger-banner" aria-haspopup="dialog">生成分享图</button>
         ${marksBlock(unit.id)}
+      </div>
       </div>
     </div>
     ${

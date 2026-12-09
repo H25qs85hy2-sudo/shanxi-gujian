@@ -1,7 +1,6 @@
 // 建筑总目录：按片区和建议路线排，路线之外的卡片沿用目录的层级和年代顺序。
 // 目录由 scripts/catalog.mjs 从 data/buildings/*.json 收出来（虚拟模块 virtual:catalog），加了建筑页这里自动多一张卡片。
 import '../style.css';
-import '../ink';
 import './buildings.css';
 import list from 'virtual:catalog';
 import routesJson from '../../data/routes.json';
@@ -9,25 +8,32 @@ import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, type Mark } from '../
 import { reveal } from '../reveal';
 
 const REGIONS = ['晋北', '晋中', '晋东南', '晋南'];
+const SECTION_NUMBERS = ['壹', '贰', '叁', '肆'];
+const STOP_NUMBERS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const tierNames: Record<string, string> = { S: '旗舰', A: '标准' };
 const BASE = import.meta.env.BASE_URL + 'photos/';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.getElementById('page')!;
 
 const count = (t: string) => list.filter((b) => b.tier === t).length;
 const markOptions = ['want', 'been'] as const;
-/** 筛选用的字：名称、所在地、年代、片区 */
+/** 筛选用的字：名称、所在地、年代、片区、层级 */
 const norm = (t: string) => t.toLowerCase().replace(/[\s·・,，、。（）()“”"]/g, '');
-const keyOf = (b: (typeof list)[number]) => norm(b.name + b.place + b.era + b.region + b.tier + '级');
+const keyOf = (b: (typeof list)[number]) => norm(b.name + b.place + b.era + b.region + b.tier + '级' + (tierNames[b.tier] ?? ''));
 const card = (b: (typeof list)[number], stop?: number) => `<li data-key="${esc(keyOf(b))}" data-unit="${esc(b.unitId)}"><a class="bl-card" href="./building.html?id=${esc(b.id)}">
-    <span class="bl-img${b.cover ? '' : ' none'}">${
-      b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover)}" alt="${esc(b.coverAlt)}" />` : '<span>还没有实拍照片</span>'
-    }<span class="bl-tier t-${esc(b.tier)}">${esc(b.tier)} 级</span>
-    <span class="bl-mark" hidden></span>
-    ${stop === undefined ? '' : `<span class="bl-stop">第 ${stop} 站</span>`}</span>
-    <span class="bl-text">
+    <span class="bl-img${b.cover ? '' : ' bl-img--plain'}">
+      ${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover)}" alt="${esc(b.coverAlt)}" />` : ''}
       <span class="bl-name">${esc(b.name)}</span>
-      <span class="bl-meta">${esc(b.place)} · ${esc(b.era)}</span>
-      ${b.model ? '<span class="bl-tag">有 3D 模型，可拆开看</span>' : ''}
+      ${stop === undefined ? '' : `<span class="bl-stop">第${STOP_NUMBERS[stop - 1] ?? stop}站</span>`}
+      <span class="bl-mark" hidden></span>
+    </span>
+    <span class="bl-text">
+      <span class="bl-place">${esc(b.place)}</span>
+      <span class="bl-era">${esc(b.era)}</span>
+      <span class="bl-card-foot">
+        ${b.model ? '<span class="bl-tag">可拆 3D 模型</span>' : ''}
+        <span class="bl-tier" title="${esc(b.tier)} 级">${esc(tierNames[b.tier] ?? `${b.tier} 级`)}</span>
+      </span>
     </span>
   </a></li>`;
 
@@ -42,7 +48,7 @@ root.innerHTML = `
     </div>
     <p class="bl-none" id="bl-none" hidden>没有对上的建筑页。其余国保在<a href="./">地图</a>上能搜到。</p>
   </header>
-  ${REGIONS.map((r) => {
+  ${REGIONS.map((r, i) => {
     const items = list.filter((b) => b.region === r);
     if (!items.length) return '';
     const route = routesJson.routes.find((route) => route.region === r);
@@ -50,7 +56,13 @@ root.innerHTML = `
     const afterRoute = stops.size + 1;
     items.sort((a, b) => (stops.get(a.unitId) ?? afterRoute) - (stops.get(b.unitId) ?? afterRoute));
     const link = route ? `<a href="./?region=${encodeURIComponent(r)}">在地图上看这条路线 →</a>` : '';
-    return `<section class="bl-region" id="${r}"><h2>${r}<span>${items.length} 处</span>${link}</h2><ul class="bl-grid">${items.map((b) => card(b, stops.get(b.unitId))).join('')}</ul></section>`;
+    return `<section class="bl-region" id="${r}">
+      <header class="bl-region-head">
+        <h2><span class="sec-no" aria-hidden="true">${SECTION_NUMBERS[i]}</span>${r}</h2>
+        <span>${items.length} 处</span>${link}
+      </header>
+      <ul class="bl-grid">${items.map((b) => card(b, stops.get(b.unitId))).join('')}</ul>
+    </section>`;
   }).join('')}`;
 
 reveal(root, '.bl-grid > li');
