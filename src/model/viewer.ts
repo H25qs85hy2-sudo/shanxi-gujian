@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import sourcesJson from '../../data/sources.json';
 import { openPhoto, photosOf, sourceName } from '../map/photos';
 import { createStage } from '../stage';
+import { createCut, type CutAxis } from './cut';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
 
 export type View = 'front' | 'corner' | 'eave' | 'inside' | 'top';
@@ -94,33 +95,45 @@ export function startViewer(cfg: ViewerConfig) {
 
   // ---------- 视角 ----------
   const pose = cfg.pose;
-  let flight: { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number } | null = null;
+  let flight: { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; orbit?: [THREE.Spherical, THREE.Spherical] } | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
     const k = Math.min(1, (performance.now() - flight.start) / 1000);
     const e = k * k * (3 - 2 * k);
-    camera.position.lerpVectors(flight.p0, flight.p1, e);
     controls.target.lerpVectors(flight.t0, flight.t1, e);
+    if (flight.orbit) {
+      const [a, b] = flight.orbit;
+      const lerp = THREE.MathUtils.lerp;
+      camera.position.setFromSphericalCoords(lerp(a.radius, b.radius, e), lerp(a.phi, b.phi, e), lerp(a.theta, b.theta, e)).add(controls.target);
+    } else camera.position.lerpVectors(flight.p0, flight.p1, e);
     camera.fov = flight.f0 + (flight.f1 - flight.f0) * e;
     camera.updateProjectionMatrix();
     if (k >= 1) flight = null;
   });
   controls.addEventListener('start', () => (flight = null));
-  function flyTo(p: THREE.Vector3, t: THREE.Vector3, fov: number) {
+  function flyTo(p: THREE.Vector3, t: THREE.Vector3, fov: number, around = false) {
     flight = { p0: camera.position.clone(), t0: controls.target.clone(), p1: p, t1: t, f0: camera.fov, f1: fov, start: performance.now() };
+    if (around) {
+      // 飞到剖面时绕过模型，避免从反面飞来时穿过构件。
+      const a = new THREE.Spherical().setFromVector3(flight.p0.clone().sub(flight.t0));
+      const b = new THREE.Spherical().setFromVector3(p.clone().sub(t));
+      b.theta = a.theta + Math.atan2(Math.sin(b.theta - a.theta), Math.cos(b.theta - a.theta));
+      flight.orbit = [a, b];
+    }
+  }
+  function placeCamera(p: THREE.Vector3, t: THREE.Vector3, fov: number) {
+    flight = null;
+    camera.position.copy(p);
+    controls.target.copy(t);
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
   }
   function goTo(v: View, animate = true) {
     const { p, t, fov = 32 } = pose(v);
     // 名片里的小窗比完整页面窄，室外几个视角往后退，台基、月台才框得全
     if (MINI && v !== 'inside' && v !== 'eave') p.sub(t).multiplyScalar(cfg.miniBack ?? 1.45).add(t);
-    if (!animate) {
-      camera.position.copy(p);
-      controls.target.copy(t);
-      camera.fov = fov;
-      camera.updateProjectionMatrix();
-      return;
-    }
-    flyTo(p, t, fov);
+    if (animate) flyTo(p, t, fov);
+    else placeCamera(p, t, fov);
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => goTo(b.dataset.view as View));
   goTo('corner', false);
@@ -130,12 +143,14 @@ export function startViewer(cfg: ViewerConfig) {
   const explodeOut = $<HTMLOutputElement>('#explode-out');
   // 拖滑块、外面页面发指令时，模型不是一下跳到位，而是追着目标值走（约半秒），配合各层错开先后，看得出一层层飞出去
   const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cut: ReturnType<typeof createCut> | undefined;
   let exNow = 0;
   let exTo = 0;
   let exLast = performance.now();
   const setExplode = (k: number) => {
     exNow = k;
     model.explode(k);
+    cut?.updateBounds();
   };
   explode.addEventListener('input', () => {
     exTo = Number(explode.value);
@@ -163,6 +178,78 @@ export function startViewer(cfg: ViewerConfig) {
   const restoreLayers = () => {
     for (const input of layerBox.querySelectorAll<HTMLInputElement>('input')) model.layers[input.dataset.layer as Layer].visible = input.checked;
   };
+
+  // ---------- 剖切 ----------
+  let cutK = 0.5;
+  let cutInput: HTMLInputElement | undefined;
+  let cutButtons: HTMLButtonElement[] = [];
+  const readCutAxis = (value: unknown): value is CutAxis => value === 'x' || value === 'z' || value === 'y';
+  function setCut(axis: CutAxis | null, k: number) {
+    if (axis && photoOn) setPhoto(null);
+    const changed = axis !== (cut?.axis ?? null);
+    if (axis) cut ??= createCut(stage, model, STILL);
+    cutK = k;
+    cut?.set(axis, k);
+    if (cutInput) {
+      cutInput.disabled = axis === null;
+      cutInput.value = String(k);
+    }
+    for (const b of cutButtons) {
+      const selected = b.dataset.cut === (axis ?? 'none');
+      b.setAttribute('aria-checked', String(selected));
+      b.tabIndex = selected ? 0 : -1;
+    }
+    if (cut && axis && changed) {
+      const { p, t, fov } = cut.pose(axis);
+      if (STILL) placeCamera(p, t, fov);
+      else flyTo(p, t, fov, true);
+    }
+  }
+
+  if (!MINI && !BARE) {
+    const sec = document.createElement('section');
+    sec.innerHTML = `<h3 id="cut-heading">剖切</h3>
+      <div class="nc-seg" role="radiogroup" aria-labelledby="cut-heading" style="flex-wrap:wrap">
+        <button type="button" role="radio" aria-checked="true" data-cut="none">不剖</button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="x">横剖</button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="z">纵剖</button>
+        <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="y">平剖</button>
+      </div>
+      <input type="range" id="cut-position" aria-label="剖切位置" min="0" max="1" step="0.01" value="0.5" disabled />`;
+    explode.closest('section')?.after(sec);
+    const slider = sec.querySelector<HTMLInputElement>('input')!;
+    cutInput = slider;
+    cutButtons = [...sec.querySelectorAll('button')];
+    cutButtons.forEach((button, i) => {
+      button.addEventListener('click', () => setCut(readCutAxis(button.dataset.cut) ? button.dataset.cut : null, cutK));
+      button.addEventListener('keydown', (e) => {
+        const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const next = cutButtons[(i + step + cutButtons.length) % cutButtons.length];
+        next.click();
+        next.focus();
+      });
+    });
+    let dragging: number | null = null;
+    slider.addEventListener('pointerdown', (e) => {
+      dragging = e.pointerId;
+      cut?.showGuide();
+    });
+    const release = (e: PointerEvent) => {
+      if (dragging !== e.pointerId) return;
+      dragging = null;
+      cut?.releaseGuide();
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    slider.addEventListener('input', () => {
+      cutK = slider.valueAsNumber;
+      cut?.set(cut.axis, cutK);
+      cut?.showGuide();
+      if (dragging === null) cut?.releaseGuide();
+    });
+  }
 
   // ---------- 颜色：材质或依据 ----------
   const BASIS_DESC = cfg.basisDesc;
@@ -327,7 +414,8 @@ export function startViewer(cfg: ViewerConfig) {
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
     const visible = model.meshes.filter((m) => m.parent?.visible);
-    const hit = ray.intersectObjects(visible, false)[0];
+    const hits = ray.intersectObjects(visible, false);
+    const hit = cut?.axis ? hits.find(({ point }) => cut?.contains(point)) : hits[0];
     const part: string | null = hit ? hit.object.userData.part : null;
     showPart(part, hit?.object.userData.col ?? null);
     pin = hit && part ? { obj: hit.object, local: hit.object.worldToLocal(hit.point.clone()), name: MODEL.parts[part].name } : null;
@@ -354,8 +442,8 @@ export function startViewer(cfg: ViewerConfig) {
     if (!show || !pin) return;
     pin.obj.updateWorldMatrix(true, false);
     pv.copy(pin.local);
-    pin.obj.localToWorld(pv).project(camera);
-    if (pv.z > 1) {
+    pin.obj.localToWorld(pv);
+    if ((cut?.axis && !cut.contains(pv)) || pv.project(camera).z > 1) {
       callout.hidden = true;
       return;
     }
@@ -421,6 +509,7 @@ export function startViewer(cfg: ViewerConfig) {
       return;
     }
     flight = null;
+    if (cut?.axis) setCut(null, cutK);
     const p = photoOf(id);
     overlay.src = `${import.meta.env.BASE_URL}photos/${p.file}`;
     overlay.style.opacity = photoOp.value;
@@ -446,7 +535,7 @@ export function startViewer(cfg: ViewerConfig) {
 
   // ---------- 外面的页面发来的指令（古建入门用） ----------
   // { cmd: 'explode', k } 拆开到几成；{ cmd: 'layer', layer } 高亮一层；{ cmd: 'part', part } 高亮一类构件；
-  // { cmd: 'view', view, now? } 换视角（now 为真时不飞过去，直接到）；{ cmd: 'hide', layers } 藏起几层
+  // { cmd: 'view', view, now? } 换视角；{ cmd: 'hide', layers } 藏起几层；{ cmd: 'cut', axis, k } 剖切
   function lightLayer(layer: Layer | null) {
     for (const mesh of model.meshes) {
       const on = layer !== null && MODEL.parts[mesh.userData.part]?.layer === layer;
@@ -470,7 +559,7 @@ export function startViewer(cfg: ViewerConfig) {
   }
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[] };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown };
     if (d.cmd === 'explode') {
       explode.value = String(Math.min(1, Math.max(0, d.k ?? 0)));
       explode.dispatchEvent(new Event('input'));
@@ -494,6 +583,9 @@ export function startViewer(cfg: ViewerConfig) {
         const box = layerBox.querySelector<HTMLInputElement>(`[data-layer="${l}"]`);
         if (box) box.checked = !off.has(l);
       }
+    } else if (d.cmd === 'cut' && !MINI && (d.axis === null || readCutAxis(d.axis))) {
+      const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
+      setCut(d.axis, k);
     } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
   });
   if (!MINI) tell('model-ready', { precision: MODEL.precision, building: MODEL.building });
@@ -546,4 +638,6 @@ export function startViewer(cfg: ViewerConfig) {
     // 贴图没有经过 LoadingManager 的情况：最晚 8 秒也算读好
     setTimeout(() => tell('model-ready'), 8000);
   }
+
+  return { refreshCutBounds: () => cut?.updateBounds() };
 }

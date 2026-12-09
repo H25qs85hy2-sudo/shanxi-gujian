@@ -104,6 +104,7 @@ iframe.contentWindow.postMessage({ cmd: 'layer', layer: '铺作' }, location.ori
 iframe.contentWindow.postMessage({ cmd: 'part', part: '构件 key' }, location.origin);        // 高亮一类构件，null 取消
 iframe.contentWindow.postMessage({ cmd: 'view', view: 'front' }, location.origin);           // front / corner / eave / inside / top；加 now: true 不飞，直接到
 iframe.contentWindow.postMessage({ cmd: 'hide', layers: ['屋面', '椽'] }, location.origin);   // 藏起这几层，其余都显示
+iframe.contentWindow.postMessage({ cmd: 'cut', axis: 'x', k: 0.5 }, location.origin);       // 剖切：x 横剖、z 纵剖、y 平剖，k 是位置 0–1；axis: null 取消
 ```
 
 模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 模式不发）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
@@ -408,6 +409,7 @@ refs/                             本机的版权参考资料，不进仓库
 - 拆开时上面的层先动、一层层往下错开（`src/model/kit.ts` 的 `stagger`，南禅寺、木塔也用它），模型追着滑块或指令的目标值平滑走过去，不再一下跳到位；对照照片时直接合拢
 - 点构件后面板里：名字、一句说明、“单独看某层，凑近看”（别的层都藏起来，镜头飞到点中的地方；画面下方有“回到整座”）、`partPhotos` 里的实拍照片（点了全屏看，带署名）；尺寸和出处收在“尺寸和依据”里，默认折叠
 - 点构件时从点到的地方拉一条引线写构件名（`viewer.ts` 的“引线标注”），点记在构件自己的坐标里，拆开、转动时跟着走
+- 剖切（`src/model/cut.ts`，2026-12-09）：面板“剖切”选横剖、纵剖、平剖，滑块移动剖切面，镜头飞到正对剖面处。用 three.js 的裁切面（`clippingPlanes`，阴影也裁），只挂在建筑材质上，地面、天空不剖；断面靠双面材质、背面在着色器里填暖墨色，看着像实心，斜看时和真实截面略有出入。不剖时不开裁切。拆开、木塔切换倾斜后重算包围盒；点构件时忽略剖掉那一侧；打开照片对照时自动取消剖切。`?mini` 没有剖切
 - 地图名片里的示意殿堂用素色白模画法，免得被当成实物
 
 ---

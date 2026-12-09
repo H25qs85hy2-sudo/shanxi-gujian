@@ -1,0 +1,148 @@
+import * as THREE from 'three';
+import type { createStage } from '../stage';
+import type { BuiltModel } from './kit';
+
+export type CutAxis = 'x' | 'z' | 'y';
+
+// 断面取 --ink-2 的暖墨色，背面略带受光，选中构件仍保留一点高亮。
+const ink = new THREE.Color(0x3d342b);
+const inkRGB = ink.toArray().map((c) => c.toFixed(6)).join(', ');
+const shadeBack: THREE.Material['onBeforeCompile'] = (shader) => {
+  shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
+    if (!gl_FrontFacing) {
+      float light = max(0.0, dot(normal, normalize(vec3(0.4, 0.8, 0.3))));
+      gl_FragColor.rgb = vec3(${inkRGB}) * (0.9 + 0.22 * light) + totalEmissiveRadiance * 0.2;
+    }
+    #include <colorspace_fragment>
+  `);
+};
+
+export function createCut({ camera, renderer, scene }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean) {
+  const plane = new THREE.Plane();
+  const planes = [plane];
+  const bounds = new THREE.Box3();
+  let axis: CutAxis | null = null;
+  let k = 0.5;
+  let restoreMaterials: (() => void) | undefined;
+
+  let guide: THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial> | undefined;
+  let fadeTimer = 0;
+  let fadeFrame = 0;
+  const opacity = 0.28;
+
+  function updatePlane() {
+    if (!axis) return;
+    // 从正轴看进去，裁掉靠镜头的半边。
+    plane.normal.set(0, 0, 0)[axis] = -1;
+    plane.constant = THREE.MathUtils.lerp(bounds.min[axis], bounds.max[axis], k);
+    if (!guide?.visible) return;
+
+    const { min, max } = bounds;
+    const a = axis === 'x' ? 'z' : 'x';
+    const b = axis === 'y' ? 'z' : 'y';
+    const corner = new THREE.Vector3();
+    corner[axis] = plane.constant;
+    const points = guide.geometry.getAttribute('position');
+    for (let i = 0; i < 4; i++) {
+      corner[a] = i === 1 || i === 2 ? max[a] : min[a];
+      corner[b] = i >= 2 ? max[b] : min[b];
+      points.setXYZ(i, corner.x, corner.y, corner.z);
+    }
+    points.needsUpdate = true;
+  }
+
+  function updateBounds() {
+    if (!axis) return;
+    bounds.setFromObject(model.group);
+    updatePlane();
+  }
+
+  function stopFade() {
+    clearTimeout(fadeTimer);
+    cancelAnimationFrame(fadeFrame);
+  }
+
+  function set(next: CutAxis | null, position: number) {
+    k = position;
+    if (axis === next) {
+      updatePlane();
+      return;
+    }
+    axis = next;
+    stopFade();
+    if (guide) guide.visible = false;
+    if (!axis) {
+      restoreMaterials?.();
+      restoreMaterials = undefined;
+      renderer.localClippingEnabled = false;
+      return;
+    }
+    if (!restoreMaterials) {
+      // 两套材质都挂同一张剖切面，切换依据颜色和高亮时自然沿用。
+      const materials = new Set<THREE.Material>(model.meshes.flatMap((m) => [m.userData.material, m.userData.basisMaterial]));
+      const restore = Array.from(materials, (mat) => {
+        const { side, clippingPlanes, clipShadows, onBeforeCompile } = mat;
+        Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: planes, clipShadows: true, onBeforeCompile: shadeBack, needsUpdate: true });
+        return () => Object.assign(mat, { side, clippingPlanes, clipShadows, onBeforeCompile, needsUpdate: true });
+      });
+      restoreMaterials = () => restore.forEach((undo) => undo());
+      renderer.localClippingEnabled = true;
+    }
+    updateBounds();
+  }
+
+  function pose(axis: CutAxis) {
+    const t = bounds.getCenter(new THREE.Vector3());
+    t[axis] = plane.constant;
+    const size = bounds.getSize(new THREE.Vector3());
+    const fov = 40;
+    const halfHeight = Math.tan(THREE.MathUtils.degToRad(fov / 2));
+    const width = axis === 'x' ? size.z : size.x;
+    const height = axis === 'y' ? size.z : size.y;
+    const p = t.clone();
+    p[axis] = bounds.max[axis] + 0.56 * Math.max(width / camera.aspect, height) / halfHeight;
+    return { p, t, fov };
+  }
+
+  function showGuide() {
+    if (!axis) return;
+    stopFade();
+    if (!guide) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(12), 3));
+      const color = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim();
+      guide = new THREE.LineLoop(geometry, new THREE.LineBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, fog: false }));
+      guide.frustumCulled = false;
+      scene.add(guide);
+    }
+    guide.visible = true;
+    guide.material.opacity = opacity;
+    updatePlane();
+  }
+
+  function releaseGuide() {
+    if (!guide?.visible) return;
+    stopFade();
+    fadeTimer = window.setTimeout(() => {
+      const line = guide!;
+      if (reducedMotion) {
+        line.visible = false;
+        return;
+      }
+      const start = performance.now();
+      const fade = (now: number) => {
+        const amount = Math.min(1, (now - start) / 250);
+        line.material.opacity = opacity * (1 - amount);
+        if (amount < 1) fadeFrame = requestAnimationFrame(fade);
+        else line.visible = false;
+      };
+      fadeFrame = requestAnimationFrame(fade);
+    }, 1000);
+  }
+
+  return {
+    get axis() { return axis; },
+    set, pose, updateBounds, showGuide, releaseGuide,
+    contains: (p: THREE.Vector3) => !axis || plane.distanceToPoint(p) >= 0,
+  };
+}

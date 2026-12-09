@@ -8,7 +8,7 @@ const H = SIZES.plat[2];
 const mid = H + TOTAL / 2;
 let model: MutaModel;
 
-startViewer({
+const { refreshCutBounds } = startViewer({
   name: 'muta',
   build: () => (model = buildMuta()),
   table: MODEL,
@@ -49,4 +49,10 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-lean]'))
   b.addEventListener('click', () => {
     for (const o of document.querySelectorAll('[data-lean]')) o.setAttribute('aria-checked', String(o === b));
     model.setLean(Number(b.dataset.lean));
+    // 倾斜改了顶点和实例位置，剖切要用新的包围盒。
+    for (const mesh of model.meshes) {
+      if (mesh instanceof THREE.InstancedMesh) mesh.boundingBox = null;
+      else mesh.geometry.boundingBox = null;
+    }
+    refreshCutBounds();
   });
