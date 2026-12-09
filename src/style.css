@@ -178,18 +178,33 @@ button:not(:disabled):active {
 .ink > span {
   position: absolute;
   border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 34%, transparent) 0 35%, color-mix(in srgb, var(--ink) 16%, transparent) 62%, transparent 72%);
+  /* 墨心浓、往外渐淡，边上留一圈稍深的晕痕，像墨滴在宣纸上化开 */
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ink) 42%, transparent) 0 30%,
+    color-mix(in srgb, var(--ink) 26%, transparent) 55%,
+    color-mix(in srgb, var(--ink) 34%, transparent) 66%,
+    transparent 71%
+  );
   translate: -50% -50%;
-  scale: 0.05;
-  animation: ink-spread 0.55s var(--ease) forwards;
+  scale: 0.08;
+  animation: ink-spread 0.35s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+/* 朱红、墨色底的按钮：墨浓一些才看得出 */
+.ink.deep > span {
+  background: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--ink) 70%, transparent) 0 30%,
+    color-mix(in srgb, var(--ink) 48%, transparent) 55%,
+    color-mix(in srgb, var(--ink) 60%, transparent) 66%,
+    transparent 71%
+  );
 }
 
 .ink.out > span {
   opacity: 0;
-  scale: 1.15;
-  transition:
-    opacity 0.45s var(--ease) 0.1s,
-    scale 0.55s var(--ease);
+  transition: opacity 0.55s var(--ease);
 }
 
 @keyframes ink-spread {
