@@ -2,6 +2,7 @@
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
 import '../style.css';
+import '../ink';
 import '../map/map.css';
 import './building.css';
 import { sources, units, type Unit } from '../map/data';

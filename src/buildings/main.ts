@@ -1,6 +1,7 @@
 // 建筑总目录：按片区和建议路线排，路线之外的卡片沿用目录的层级和年代顺序。
 // 目录由 scripts/catalog.mjs 从 data/buildings/*.json 收出来（虚拟模块 virtual:catalog），加了建筑页这里自动多一张卡片。
 import '../style.css';
+import '../ink';
 import './buildings.css';
 import list from 'virtual:catalog';
 import routesJson from '../../data/routes.json';

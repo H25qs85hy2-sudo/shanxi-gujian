@@ -160,52 +160,41 @@ button:not(:disabled):active {
   scale: 0.96;
 }
 
-/* 主要按钮按下时一团墨从中间晕开（2026-12-09）：用背景里的一个圆，按下时放大；松手立刻收掉，不往回缩。
- * 选择器写成 a.btn / button.btn，比各页的 .btn 高一级，transition 才不被覆盖 */
-a.btn,
-button.btn,
-button.cover-enter {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 16%, transparent) 0 49%, transparent 50%);
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: 0 0;
+/* 按钮墨晕（src/ink.ts，2026-12-09）：主要按钮按下时从按下的地方晕开一团墨，松手后散开、淡掉。
+ * 按钮自成一层（isolation），墨的 z-index 为 -1：垫在按钮底色上面、字下面 */
+.ink-host {
+  isolation: isolate;
+}
+
+.ink {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ink > span {
+  position: absolute;
+  border-radius: 50%;
+  background: radial-gradient(circle, color-mix(in srgb, var(--ink) 34%, transparent) 0 35%, color-mix(in srgb, var(--ink) 16%, transparent) 62%, transparent 72%);
+  translate: -50% -50%;
+  scale: 0.05;
+  animation: ink-spread 0.55s var(--ease) forwards;
+}
+
+.ink.out > span {
+  opacity: 0;
+  scale: 1.15;
   transition:
-    background-color var(--dur) var(--ease),
-    color var(--dur) var(--ease),
-    border-color var(--dur) var(--ease),
-    scale 0.12s var(--ease),
-    background-size 0s;
+    opacity 0.45s var(--ease) 0.1s,
+    scale 0.55s var(--ease);
 }
 
-a.btn:active,
-button.btn:active,
-button.cover-enter:active {
-  background-size: 260% 260%;
-  transition:
-    background-color var(--dur) var(--ease),
-    scale 0.12s var(--ease),
-    background-size 0.45s var(--ease);
-}
-
-a.btn.primary,
-button.cover-enter {
-  background-image: radial-gradient(circle, color-mix(in srgb, var(--ink) 30%, transparent) 0 49%, transparent 50%);
-}
-
-.bp-go {
-  display: inline-block;
-  transition: translate 0.2s var(--ease), color 0.2s var(--ease);
-}
-
-.bp-go:hover {
-  translate: 3px 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  a.btn:active,
-  button.btn:active,
-  button.cover-enter:active {
-    transition: none;
+@keyframes ink-spread {
+  to {
+    scale: 1;
   }
 }
 

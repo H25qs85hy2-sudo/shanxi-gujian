@@ -1,6 +1,7 @@
 // 按实测尺寸生成的模型页共用的查看器（南禅寺大殿、佛光寺东大殿）：
 // 可以分层拆开，点构件看尺寸和出处，按依据着色，叠实拍照片校验。
 import '../style.css';
+import '../ink';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
 import sourcesJson from '../../data/sources.json';
