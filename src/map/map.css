@@ -2170,6 +2170,53 @@
   border-color: var(--accent);
 }
 
+/* 封面上弹出的建筑抠图的署名：右下角一个小签，点开往上展开 */
+.cover-credits {
+  position: absolute;
+  right: 16px;
+  bottom: 40px;
+  z-index: 3;
+  max-width: min(420px, 80vw);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  pointer-events: auto;
+}
+
+.cover-credits summary {
+  cursor: pointer;
+  text-align: right;
+  list-style: none;
+}
+
+.cover-credits summary::-webkit-details-marker {
+  display: none;
+}
+
+.cover-credits[open] summary {
+  color: var(--ink-2);
+}
+
+.cover-credits ol {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  width: max-content;
+  max-width: min(420px, 80vw);
+  max-height: 50vh;
+  margin: 0 0 6px;
+  padding: 10px 14px;
+  overflow-y: auto;
+  list-style: none;
+  line-height: 1.7;
+  background: var(--panel);
+  border-radius: var(--r-sm);
+  box-shadow: var(--shadow-2);
+}
+
+.cover-credits a {
+  color: inherit;
+}
+
 /* 年份：动画时在右下走动，放完淡成“今天” */
 .cover-year {
   position: absolute;
@@ -2347,6 +2394,12 @@
   border-radius: 999px;
   box-shadow: var(--shadow-1);
   white-space: nowrap;
+}
+
+/* 示意渲染（不是照片）：名字后一个小字“示意” */
+.cover-pin figcaption small {
+  font-size: var(--fs-2xs);
+  color: var(--accent);
 }
 
 /* S 级：名字前一个朱砂小印 */

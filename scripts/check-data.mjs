@@ -1,6 +1,6 @@
 // 构建前检查 data/：每条事实必须带出处（src，指向 data/sources.json）和类型（kind）。
 // 有一条不合格就退出码 1，npm run build 随之失败。
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { REGIONS } from './regions.mjs';
 
 const read = (p) => JSON.parse(readFileSync(new URL(`../data/${p}`, import.meta.url), 'utf8'));
@@ -11,6 +11,7 @@ const boundaries = read('boundaries.json');
 const rivers = read('rivers.json');
 const terrain = read('terrain.json');
 const photos = read('photos.json').units;
+const cutouts = read('cutouts.json').units;
 
 const KINDS = ['史料记载', '民间传说'];
 const FORMS = ['庑殿', '歇山', '悬山', '硬山', '攒尖', '重檐', '塔'];
@@ -100,6 +101,27 @@ for (const [id, list] of Object.entries(photos)) {
     if (!PHOTO_KINDS.includes(p.kind)) err(wp, `类别 ${p.kind} 不在 ${PHOTO_KINDS.join('、')} 里`);
     for (const f of [p.file, p.file?.replace(/\.jpg$/, '-s.jpg'), p.file?.replace(/\.jpg$/, '-m.jpg')])
       if (!f || !existsSync(new URL(`../public/photos/${f}`, import.meta.url))) err(wp, `文件 public/photos/${f} 不在`);
+  }
+}
+
+// 首页封面的建筑抠图只能用本单位的照片，成品文件沿用照片目录名。
+for (const [id, entry] of Object.entries(cutouts)) {
+  const w = `cutouts ${id}`;
+  if (!ids.has(id)) err(w, '在 units.json 里找不到这个单位');
+  if (!['S', 'A'].includes(curated[id]?.tier)) err(w, '单位的层级 tier 必须是 S 或 A');
+  // 没有授权合用照片的，可以用本项目自己的示意渲染（render 写明来源），二者只写一个
+  if (entry?.render !== undefined && entry?.photo !== undefined) err(w, 'photo 和 render 只写一个');
+  if (entry?.render !== undefined && (typeof entry.render !== 'string' || !entry.render)) err(w, 'render 要写明是哪里渲染的');
+  const photo = (photos[id] ?? []).find((p) => p.file === entry?.photo);
+  if (entry?.render === undefined && !photo) err(w, `照片 ${entry?.photo} 不在 photos.json 这个单位下`);
+  const file = entry?.file;
+  const dir = photo?.file.split('/')[0];
+  if (typeof file !== 'string' || !/^cutouts\/[a-z0-9_-]+\.(webp|png)$/.test(file)) {
+    err(w, 'file 必须指向 cutouts/ 下的 PNG 或 WebP 文件');
+  } else {
+    if (dir && file.slice(8, file.lastIndexOf('.')) !== dir) err(w, `文件名应沿用照片目录名 ${dir}`);
+    if (!statSync(new URL(`../public/${file}`, import.meta.url), { throwIfNoEntry: false })?.isFile())
+      err(w, `文件 public/${file} 不在`);
   }
 }
 

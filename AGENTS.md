@@ -243,11 +243,13 @@ scripts/
   import-boundaries.mjs           由 OSM 边界生成 boundaries.json
   import-rivers.mjs rivers.overpass  由 OSM 生成 rivers.json
   build-terrain.swift             由 Mapzen Terrain Tiles 做 dem.png 和 relief.jpg（要用 macOS 的 swift 运行）
+  cutouts.swift cutouts-webp.mjs  首页封面的建筑抠图：本机 Vision 前景分割加白描边，再借 Chrome 转 WebP（见 5.9 的 cutouts.json）
   compress-textures.sh            用 macOS 的 sips 从独立原图目录重压模型贴图
   regions.mjs                     四个片区的划分
 public/
   sw.js                           离线缓存，构建时写入版本号
   photos/<单位>/NN.jpg、NN-m.jpg、NN-s.jpg   实拍照片的大图、中图和小图
+  cutouts/<单位>.webp             首页封面的建筑抠图
   terrain/dem.png relief.jpg relief-s.jpg  高程图和晕渲底图的大图、小图
   textures/                       Poly Haven 照片贴图（CC0）
 models/README.md                  导出 .glb 的约定（目前没有 .glb）
@@ -375,6 +377,7 @@ refs/                             本机的版权参考资料，不进仓库
 
 ### 5.9 其他
 
+- `cutouts.json`：首页封面的建筑抠图（`public/cutouts/<照片目录名>.webp`）。每条写 `photo`（这个单位 `photos.json` 里的照片）或 `render`（本项目示意渲染的来源，没有授权合用照片时用），二者只写一个；还有 `file`、`w`、`h`、`note`（抠的是哪座、有什么毛病）。检查单位是 S、A 级，照片属于这个单位，文件存在。重做：`swiftc -O scripts/cutouts.swift -o 临时目录/cutouts` 编一次，`临时目录/cutouts 照片 输出前缀 [--crop x0,y0,x1,y1] [--instances 1,2]` 出透明 PNG，再 `node scripts/cutouts-webp.mjs PNG目录 public/cutouts` 转 WebP
 - `routes.json`：建议路线，每个片区一条，`region`、`title`、`stops`（单位 id，按到访先后）、`reason`。本项目建议，不要出处；检查每站都在 `units.json`、有坐标、有名片、在这个片区里、不重复
 
 - `boundaries.json`（OSM 边界简化的示意底图）、`rivers.json`、`terrain.json` 都要有 `src` 和 `precision`
@@ -642,7 +645,7 @@ refs/                             本机的版权参考资料，不进仓库
   - 线：朱砂实线加宣纸白描边，宽度按屏幕像素固定（three.js 的 `Line2`），线头一点暖光拖一小段亮尾（`terrain3d.ts` 的 `setRouteDraw`）。地图上的建议路线是朱红虚线，两者不混
   - 线路：23 处 S、A 级按四条建议路线（`data/routes.json`）首尾相接，晋南 → 晋中 → 晋东南 → 晋北，每条倒着走（都从南往北）；这个顺序是试遍各种顺序、正反走法后挑的，连接线不交叉、总长最短。片区之间的三段连接是封面另加的，不是建议路线。每段时长 = 0.43 秒 + 每 300 公里 1 秒，近站慢、长跳快，到站前减速、出站后加速，全程约 15 秒
   - 镜头：看的中心、距离、朝向、俯仰各按“临界阻尼弹簧”追目标（速度连续），近站压低、长跳抬高，朝向偏向前进方向；走完同一套弹簧接着拉高看全省，不再“减速到停再猛地拉起”（第一版最后几秒的“跳”就是这个）。地形大图在航线走完、镜头停稳 1.2 秒后才换上（换图要重画一大张底图）
-  - 弹出的建筑：S、A 级同一个样式，建筑抠图（白描边和淡阴影画在图里，见 `data/cutouts.json`）底边落在点上，下面一条名字签，S 级名字前多一个朱砂小印；图解码好才弹出，停约 2 秒，挨得近的后来的顶替先来的（`cover.ts` 的 `addPin`）。抠图由 Codex 用 macOS Vision 前景分割在本机做（作者同意），还没抠好的先用中图照片（白边圆角）顶着，没照片的（稷王庙、开化寺）只出名字签
+  - 弹出的建筑：S、A 级同一个样式，建筑抠图（白描边和淡阴影画在图里）底边落在点上，下面一条名字签，S 级名字前多一个朱砂小印；图解码好才弹出，停约 2 秒，挨得近的后来的顶替先来的（`cover.ts` 的 `addPin`）。抠图用 macOS 自带 Vision 的前景分割在本机做（作者 2026-12-10 同意），23 处都有：21 处取实拍照片，稷王庙、开化寺没照片，用本项目的示意渲染（复原模型、屋顶变形器），名字后标“示意”。做法、每张取哪张照片、毛病记在 `docs/sources.md`“首页封面的建筑抠图”。原照都是 CC BY-SA，抠图同样按 CC BY-SA，封面右下角“建筑照片署名”点开列出署名（授权条件，不能删）。Codex 的沙盒里 Vision 用不了，这类活别再派给它
   - 放完封面上只有 S、A 级和这条线；进地图时 B 级淡出来、线收起。不加参数还是原来的封面，作者确认后改成默认、去掉开关
 
 - S 级还可以再加。晋东南目前没有 S 级。天台庵和南禅寺相似（都是三开间小歇山殿），晋东南可考虑看点不同的开化寺

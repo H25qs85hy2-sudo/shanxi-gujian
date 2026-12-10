@@ -5,11 +5,12 @@
 // 所以没有“咯噔”一下（右栏盖在地图上，地图的取景中心往左让出右栏的宽度，见 terrain3d.ts 的 setInsets）。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
-import { coverOf } from './photos';
+import { coverOf, photosOf, sourceName } from './photos';
 
-/** 首页封面用的建筑抠图（data/cutouts.json，还没做好时为空） */
-const CUTOUTS: Record<string, { file: string }> =
-  (Object.values(import.meta.glob('../../data/cutouts.json', { eager: true, import: 'default' }))[0] as { units?: Record<string, { file: string }> } | undefined)?.units ?? {};
+/** 首页封面用的建筑抠图（data/cutouts.json）：对原照片的改编，署名沿用原照片 */
+interface Cutout { file: string; photo?: string; render?: string }
+const CUTOUTS: Record<string, Cutout> =
+  (Object.values(import.meta.glob('../../data/cutouts.json', { eager: true, import: 'default' }))[0] as { units?: Record<string, Cutout> } | undefined)?.units ?? {};
 const BASE = import.meta.env.BASE_URL;
 import { SAMPLE, type MapView } from './view';
 
@@ -58,10 +59,24 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         <a href="./buildings.html">全部建筑</a>
       </div>
     </div>
+    ${SAMPLE ? '<details class="cover-credits"><summary>建筑照片署名</summary><ol></ol></details>' : ''}
     <div class="cover-year" aria-hidden="true"><b></b><span></span></div>
     <p class="cover-loading" role="status">正在读取地形……</p>
     <button type="button" class="cover-skip" hidden>跳过动画</button>`;
   if (seal) el.querySelector('.cover-seal')!.append(seal);
+  // 抠图的署名（CC BY / BY-SA 的授权条件）：点开才看得到
+  const credits = el.querySelector<HTMLElement>('.cover-credits ol');
+  if (credits) {
+    const rows: string[] = [];
+    for (const id of featured ?? []) {
+      const cut = CUTOUTS[id];
+      const p = cut?.photo && photosOf(id).find((x) => x.file === cut.photo);
+      if (!p) continue;
+      const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+      rows.push(`<li><b>${esc(info?.(id)?.name ?? '')}</b> ${esc(p.author)} · ${esc(p.license)}（抠图修改） · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a></li>`);
+    }
+    credits.innerHTML = rows.join('');
+  }
   const yearB = el.querySelector<HTMLElement>('.cover-year b')!;
   const yearS = el.querySelector<HTMLElement>('.cover-year span')!;
   const skipBtn = el.querySelector<HTMLButtonElement>('.cover-skip')!;
@@ -78,7 +93,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
 
   // ---------- 样片：航线走到哪，那里冒出这座建筑 ----------
   // S、A 级同一个样式：建筑抠图（白描边、淡阴影都画在图里，见 data/cutouts.json），底边落在点上，下面一条名字签；
-  // S 级只在名字前多一个朱砂小印。还没有抠图的先用中图照片（白边圆角）顶着；没有照片的只出名字签。
+  // S 级只在名字前多一个朱砂小印。没有照片的两处（稷王庙、开化寺）用本项目的示意渲染，名字后标“示意”。
+  // 清单里没有的先用中图照片（白边圆角）顶着，再没有就只出名字签。
   // 图解码好才弹出（不在动画里解码）；停约 2 秒收起，只留地图上的点；挨得近的，后来的顶替先来的。
   const pins: { id: string; el: HTMLElement; t0: number; life: number; ready: boolean }[] = [];
   let pinRaf = 0;
@@ -88,9 +104,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   el.append(pinLayer);
   const art = (id: string) => {
     const cut = CUTOUTS[id];
-    if (cut) return { src: BASE + cut.file, cut: true };
+    if (cut) return { src: BASE + cut.file, cut: true, sketch: !!cut.render };
     const ph = coverOf(id);
-    return ph ? { src: ph.mid, cut: false } : null;
+    return ph ? { src: ph.mid, cut: false, sketch: false } : null;
   };
   function addPin(id: string) {
     const meta = info?.(id);
@@ -98,7 +114,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const a = art(id);
     const pin = document.createElement('figure');
     pin.className = `cover-pin${a ? (a.cut ? ' is-cut' : ' is-photo') : ' no-art'}`;
-    pin.innerHTML = `${a ? '<img alt="" />' : ''}<figcaption>${meta.rank === 'S' ? '<i class="pin-seal"></i>' : ''}<b></b></figcaption>`;
+    pin.innerHTML = `${a ? '<img alt="" />' : ''}<figcaption>${meta.rank === 'S' ? '<i class="pin-seal"></i>' : ''}<b></b>${a?.sketch ? '<small>示意</small>' : ''}</figcaption>`;
     pin.querySelector('b')!.textContent = meta.name;
     pinLayer.append(pin);
     const now = performance.now();

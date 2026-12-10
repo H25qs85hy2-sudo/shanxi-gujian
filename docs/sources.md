@@ -1060,6 +1060,39 @@ A 级。
 - 2026-12-05 看过 21 个建筑页的默认封面，三处换了：广胜寺默认是门匾特写，改用上寺外墙后的飞虹塔（`guangsheng/03.jpg`）；双林寺默认是堡门，改用释迦殿的佛传壁塑（`shuanglin/07.jpg`）；玉皇庙默认是头道山门，改用玉皇殿里的玉帝和星君（`yuhuang/06.jpg`）。这两页讲的都是彩塑。都是本项目选的，作者可以改
 - 头图右下角写照片说明、作者和授权，点了看大图（CC BY / BY-SA 的署名）。没有照片的单位（稷王庙、开化寺）用墨色底
 
+## 首页封面的建筑抠图（2026-12-10）
+
+- 用途：首页封面样片（`./?cover=a`）里航线走到一处 S、A 级时弹出的建筑图，清单在 `data/cutouts.json`，文件在 `public/cutouts/`（透明 WebP，每张 13–22 KB，23 张合计约 400 KB）
+- 做法：`scripts/cutouts.swift` 用 macOS 自带 Vision 的前景分割（`VNGenerateForegroundInstanceMaskRequest`）在本机取遮罩，照片不上传（作者 2026-12-10 同意用这种 AI 抠图；它只抠背景，不是“由照片生成 3D”）；按遮罩裁切，缩到高不超过 240 像素，外扩 5 像素画宣纸白描边、加一层很淡的暖灰阴影，都画进图里；macOS 的系统图像库写不了 WebP，再用 `scripts/cutouts-webp.mjs` 借本机 Chrome 的 canvas 转成透明 WebP（质量 0.82）
+- 挑图：每处所有立面、全景、环境、屋顶、历史类照片都抠了一遍（137 张里 117 张 Vision 认得出前景），排成总览逐张看，按“名片里讲的那座、整体完整、少遮挡”挑。几处没用页面主讲的那座：龙门寺西配殿、善化寺大雄宝殿、玉皇殿那几张被树木或灌木挡住，或者只是门内近景，各在下表和清单的 `note` 里写明
+- 经过：先交给 Codex 做，它运行的沙盒里 Vision 加载不了模型，退回去逐张手描多边形轮廓，边缘粗、进度慢，作废；改在本机直接跑 Vision。脚本里保留了 Codex 加的 `--outline`（手描轮廓）和索引色 PNG 压缩，Vision 用不了时可用
+- 授权：抠图是对原照片的改编（**抠图修改**）。21 张原照都是 CC BY-SA，改编图同样按原版本的 CC BY-SA。封面右下角“建筑照片署名”点开列出每张的作者、授权（注“抠图修改”）和原图页
+- 稷王庙、开化寺没有授权合用的照片，改用本项目自己的示意渲染，封面上名字后标“示意”：稷王庙取 `jiwang.html` 的复原模型（本身就是示意）斜看一张，屋顶后面露出的两棵树的树冠先涂成天空色再分割；开化寺取屋顶变形器（歇山，时代按大雄宝殿 1073 年换算为 0.35），是通用的示意殿堂，不是开化寺的复原
+
+| 单位 | 原图 | 作者 | 授权 | 抠的是什么、有什么毛病 | 原图页 |
+| --- | --- | --- | --- | --- | --- |
+| 佛光寺 | `foguang/03.jpg` | Patrick20242023 | CC BY-SA 4.0 | 东大殿西南斜面，整座殿身、出檐和翼角完整；右下殿角和树枝相叠处略毛 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:%E4%BD%9B%E5%85%89%E5%AF%BA%E4%B8%9C%E5%A4%A7%E6%AE%BF%E5%B7%A6%E4%BE%A7%E9%9D%A2.jpg) |
+| 南禅寺大殿 | `nanchan/02.jpg` | Patrick20242023 | CC BY-SA 4.0 | 大殿正面，单檐歇山和檐下斗拱完整 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:%E5%8D%97%E7%A6%85%E5%AF%BA%E5%A4%A7%E6%AE%BF%E6%AD%A3%E9%9D%A2.jpg) |
+| 应县木塔 | `yingxian/01.jpg` | Yumeto | CC BY-SA 4.0 | 木塔全貌，塔刹到台基完整 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:20250604_Ying_Xian_Muta_(080826).jpg) |
+| 晋祠 | `jinci/03.jpg` | Patrick20242023 | CC BY-SA 4.0 | 圣母殿侧前方，重檐完整；台基前有游人和栏杆，没去掉 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:%E6%99%8B%E7%A5%A0%E5%9C%A3%E6%AF%8D%E6%AE%BF%E4%BE%A7%E9%9D%A2%E8%A7%86%E8%A7%92.jpg) |
+| 华严寺 | `huayan/01.jpg` | Zhangzhugang | CC BY-SA 3.0 | 从高处看大雄宝殿，庑殿顶和两端鸱吻完整（正面那张 02 两端檐口被原照截断，不用） | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:Datong_Huayan_Si_2013.08.29_09-31-06.jpg) |
+| 永乐宫 | `yongle/01.jpg` | Patrick20242023 | CC BY-SA 4.0 | 三清殿正面 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:%E6%97%A0%E6%9E%81%E4%B9%8B%E6%AE%BF%E6%AD%A3%E7%85%A7.jpg) |
+| 善化寺 | `shanhua/02.jpg` | G41rn8 | CC BY-SA 4.0 | 三圣殿，不是大雄宝殿：大雄宝殿那张（01）下半被黄色灌木挡住，抠不干净；三圣殿两侧殿脚有灌木 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:Datong_307.jpg) |
+| 天台庵 | `tiantai/01.jpg` | Windmemories | CC BY-SA 4.0 | 正殿正面 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:20260405_Tiantai_Temple_01.jpg) |
+| 大云院 | `dayun/02.jpg` | Windmemories | CC BY-SA 4.0 | 弥陀殿侧前方；右边带进一角邻房 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:20260405_Dayun_Temple_02.jpg) |
+| 镇国寺 | `zhenguo/01.jpg` | Zeus1234 | CC BY-SA 3.0 | 万佛殿正面；照片偏暗，两端被原照截平 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:Zhenguo_Temple1.jpg) |
+| 龙门寺 | `longmen/03.jpg` | Windmemories | CC BY-SA 4.0 | 大雄宝殿，不是页面主讲的西配殿：西配殿那张（08）被古柏和邻房挡住 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_06.jpg) |
+| 广仁王庙 | `guangren/02.jpg` | Patrick20242023 | CC BY-SA 4.0 | 大殿侧面，歇山山花和翼角完整 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:广仁王庙右侧.jpg) |
+| 崇福寺 | `chongfu/01.jpg` | Patrick20242023 | CC BY-SA 4.0 | 弥陀殿正面；高台基大半没分割进来，只剩殿身和屋顶 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:%E5%B4%87%E7%A6%8F%E5%AF%BA%E5%BC%A5%E9%99%80%E6%AE%BF%E8%BF%9C%E6%99%AF.jpg) |
+| 玉皇庙 | `yuhuang/01.jpg` | Windmemories | CC BY-SA 4.0 | 庙南面的大门和两侧红墙（门名沿用 photos.json 的判断），不是玉皇殿：玉皇殿那张（05）是门内近景 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_01.jpg) |
+| 广胜寺 | `guangsheng/01.jpg` | Artsxiang | CC BY-SA 3.0 | 上寺飞虹塔，塔底回廊带进一点 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:%E5%B9%BF%E8%83%9C%E5%AF%BA_01.jpg) |
+| 千佛庵 | `qianfoan/02.jpg` | 三猎 | CC BY-SA 4.0 | 上院和下院的屋顶群，不是大雄宝殿单座；背景杂，有一棵树 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:%E9%9A%B0%E5%8E%BF%E5%B0%8F%E8%A5%BF%E5%A4%A9_%E4%B8%8A%E9%99%A2%E4%B8%8B%E9%99%A2.JPG) |
+| 悬空寺 | `xuankong/03.jpg` | Zhangzhugang | CC BY-SA 3.0 | 一座三层楼的近景，不是全寺 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-09-49.jpg) |
+| 双林寺 | `shuanglin/03.jpg` | Zhangzhugang | CC BY-SA 3.0 | 天王殿正面 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:Pingyao_Shuanglin_Si_2013.08.26_08-55-25.jpg) |
+| 五台山建筑群（显通寺、碧山寺、塔院寺、菩萨顶） | `wutaishan/01.jpg` | Doron | CC BY-SA 3.0 | 塔院寺白塔（原照是台怀镇全景，Vision 只认出白塔） | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:WutaiShanTaihuai.jpg) |
+| 解州关帝庙 | `guandimiao/09.jpg` | Windmemories | CC BY-SA 4.0 | 春秋楼正面；门前有几位游客 | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:20260504_Haizhou_Emperor_Guan_Temple_09.jpg) |
+| 平遥城墙 | `pingyao/04.jpg` | G41rn8 | CC BY-SA 4.0 | 迎薰门城楼（上传者说 2009 年重建过） | [维基共享资源原图](https://commons.wikimedia.org/wiki/File:Pingyao_2009_558.jpg) |
+
 ## 建筑页“拆结构”的滚动讲解（2026-12-05）
 
 - 有模型的 7 页（佛光寺、华严寺、稷王庙、木塔、善化寺、圣母殿、永乐宫）给“拆结构”的每条文字配了一个模型画面（`scene`：视角、高亮的层或构件、拆开几成、藏起哪几层）。画面是本项目按文字挑的，只是演示，不是新的事实；文字本身的出处不变

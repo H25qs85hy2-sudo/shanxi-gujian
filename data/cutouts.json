@@ -1,0 +1,166 @@
+{
+  "_说明": "首页封面的建筑抠图（2026-12-10）。做法：scripts/cutouts.swift 用 macOS 自带 Vision 的前景分割（VNGenerateForegroundInstanceMaskRequest）在本机取遮罩，照片不上传；按遮罩裁切、缩到高不超过 240 像素，外扩 5 像素画宣纸白描边，再加一层很淡的暖灰阴影，都画进图里；再用 scripts/cutouts-webp.mjs 借本机 Chrome 转成透明 WebP（macOS 的系统图像库写不了 WebP）。抠图是对原照片的改编（抠图修改），作者和授权沿用 photos.json 里那张照片；21 张原照都是 CC BY-SA，改编图同样按 CC BY-SA。封面右下角“建筑照片署名”列出每张的作者、授权和原图页。稷王庙、开化寺没有授权合用的照片，改用本项目自己的示意渲染（render 字段写明来源），封面上名字后标“示意”。每张抠的是哪座、有什么毛病写在 note 里。",
+  "units": {
+    "1-0080-3-033": {
+      "photo": "foguang/03.jpg",
+      "file": "cutouts/foguang.webp",
+      "w": 332,
+      "h": 240,
+      "note": "东大殿西南斜面，整座殿身、出檐和翼角完整；右下殿角和树枝相叠处略毛"
+    },
+    "1-0079-3-032": {
+      "photo": "nanchan/02.jpg",
+      "file": "cutouts/nanchan.webp",
+      "w": 360,
+      "h": 154,
+      "note": "大殿正面，单檐歇山和檐下斗拱完整"
+    },
+    "1-0071-3-024": {
+      "photo": "yingxian/01.jpg",
+      "file": "cutouts/yingxian.webp",
+      "w": 201,
+      "h": 240,
+      "note": "木塔全貌，塔刹到台基完整"
+    },
+    "1-0085-3-038": {
+      "photo": "jinci/03.jpg",
+      "file": "cutouts/jinci.webp",
+      "w": 360,
+      "h": 181,
+      "note": "圣母殿侧前方，重檐完整；台基前有游人和栏杆，没去掉"
+    },
+    "1-0091-3-044": {
+      "photo": "huayan/01.jpg",
+      "file": "cutouts/huayan.webp",
+      "w": 328,
+      "h": 240,
+      "note": "从高处看大雄宝殿，庑殿顶和两端鸱吻完整（正面那张 02 两端檐口被原照截断，不用）"
+    },
+    "1-0093-3-046": {
+      "photo": "yongle/01.jpg",
+      "file": "cutouts/yongle.webp",
+      "w": 360,
+      "h": 141,
+      "note": "三清殿正面"
+    },
+    "1-0088-3-041": {
+      "photo": "shanhua/02.jpg",
+      "file": "cutouts/shanhua.webp",
+      "w": 360,
+      "h": 199,
+      "note": "三圣殿，不是大雄宝殿：大雄宝殿那张（01）下半被黄色灌木挡住，抠不干净；三圣殿两侧殿脚有灌木"
+    },
+    "3-0107-3-055": {
+      "photo": "tiantai/01.jpg",
+      "file": "cutouts/tiantai.webp",
+      "w": 360,
+      "h": 219,
+      "note": "正殿正面"
+    },
+    "3-0112-3-060": {
+      "photo": "dayun/02.jpg",
+      "file": "cutouts/dayun.webp",
+      "w": 360,
+      "h": 189,
+      "note": "弥陀殿侧前方；右边带进一角邻房"
+    },
+    "3-0111-3-059": {
+      "photo": "zhenguo/01.jpg",
+      "file": "cutouts/zhenguo.webp",
+      "w": 360,
+      "h": 174,
+      "note": "万佛殿正面；照片偏暗，两端被原照截平"
+    },
+    "4-0092-3-014": {
+      "photo": "longmen/03.jpg",
+      "file": "cutouts/longmen.webp",
+      "w": 360,
+      "h": 216,
+      "note": "大雄宝殿，不是页面主讲的西配殿：西配殿那张（08）被古柏和邻房挡住"
+    },
+    "5-0248-3-054": {
+      "photo": "guangren/02.jpg",
+      "file": "cutouts/guangren.webp",
+      "w": 320,
+      "h": 240,
+      "note": "大殿侧面，歇山山花和翼角完整"
+    },
+    "3-0117-3-065": {
+      "photo": "chongfu/01.jpg",
+      "file": "cutouts/chongfu.webp",
+      "w": 360,
+      "h": 114,
+      "note": "弥陀殿正面；高台基大半没分割进来，只剩殿身和屋顶"
+    },
+    "3-0113-3-061": {
+      "photo": "yuhuang/01.jpg",
+      "file": "cutouts/yuhuang.webp",
+      "w": 360,
+      "h": 120,
+      "note": "庙南面的大门和两侧红墙（门名沿用 photos.json 的判断），不是玉皇殿：玉皇殿那张（05）是门内近景"
+    },
+    "1-0096-3-049": {
+      "photo": "guangsheng/01.jpg",
+      "file": "cutouts/guangsheng.webp",
+      "w": 210,
+      "h": 240,
+      "note": "上寺飞虹塔，塔底回廊带进一点"
+    },
+    "4-0134-3-056": {
+      "photo": "qianfoan/02.jpg",
+      "file": "cutouts/qianfoan.webp",
+      "w": 360,
+      "h": 216,
+      "note": "上院和下院的屋顶群，不是大雄宝殿单座；背景杂，有一棵树"
+    },
+    "2-0030-3-015": {
+      "photo": "xuankong/03.jpg",
+      "file": "cutouts/xuankong.webp",
+      "w": 280,
+      "h": 240,
+      "note": "一座三层楼的近景，不是全寺"
+    },
+    "3-0120-3-068": {
+      "photo": "shuanglin/03.jpg",
+      "file": "cutouts/shuanglin.webp",
+      "w": 360,
+      "h": 129,
+      "note": "天王殿正面"
+    },
+    "6-0000-3-037": {
+      "photo": "wutaishan/01.jpg",
+      "file": "cutouts/wutaishan.webp",
+      "w": 135,
+      "h": 240,
+      "note": "塔院寺白塔（原照是台怀镇全景，Vision 只认出白塔）"
+    },
+    "3-0130-3-078": {
+      "photo": "guandimiao/09.jpg",
+      "file": "cutouts/guandimiao.webp",
+      "w": 292,
+      "h": 200,
+      "note": "春秋楼正面；门前有几位游客"
+    },
+    "3-0060-3-008": {
+      "photo": "pingyao/04.jpg",
+      "file": "cutouts/pingyao.webp",
+      "w": 321,
+      "h": 240,
+      "note": "迎薰门城楼（上传者说 2009 年重建过）"
+    },
+    "5-0224-3-030": {
+      "render": "jiwang.html 复原模型（示意），斜看；屋顶后面露出的树冠先涂成天空色再分割",
+      "file": "cutouts/jiwang.webp",
+      "w": 360,
+      "h": 202,
+      "note": "本项目的示意模型，不是照片；柱高、举高是推测（见 data/models/jiwang.json）"
+    },
+    "5-0269-3-075": {
+      "render": "roof.html 屋顶变形器：歇山，时代 0.35（按大雄宝殿 1073 年换算）",
+      "file": "cutouts/kaihua.webp",
+      "w": 360,
+      "h": 200,
+      "note": "通用的示意殿堂，只表示单檐歇山、宋代的大致样子，开间、尺寸都不是开化寺大雄宝殿的"
+    }
+  }
+}
