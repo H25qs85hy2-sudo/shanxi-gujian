@@ -684,6 +684,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     transparent: true, depthTest: false, depthWrite: false,
   }));
   let flashT = -1e9; // 上一次到站闪光的时刻
+  const ahead: { x: number; y: number }[] = []; // 线头和前面一段线在屏幕上的位置（routeAhead）
+  const AHEAD = 260000 / M_PER_UNIT;
   const flashes: { i: number; t0: number }[] = []; // 到站时地上漾开的光环
   const FLASH_MS = 1100;
   halo.renderOrder = 4;
@@ -770,7 +772,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const DRIFT_MS = 40000;
 
   // 航线上镜头的状态：看的中心、距离、水平朝向、俯仰，各带一个速度，按“临界阻尼弹簧”平滑追目标（速度连续，不会一停一冲）
-  let tour: { t0: number; onReach: (id: string) => void; onDone: () => void; reached: Set<number>; ending: boolean } | null = null;
+  let tour: { t0: number; onReach: (id: string) => void; onDone: () => void; onEnd?: () => void; reached: Set<number>; ending: boolean } | null = null;
   const cam = { t: new THREE.Vector3(), tv: new THREE.Vector3(), d: 0, dv: 0, yaw: 0, yawv: 0, pol: 0, polv: 0 };
   const damp = (cur: number, to: number, vel: number, time: number, dt: number): [number, number] => {
     const omega = 2 / time;
@@ -890,6 +892,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       if (front >= 1 && t > legT[last] + 500 && !tour.ending) {
         tour.ending = true;
         cometFade = { t0: now };
+        tour.onEnd?.();
       }
       if (tour.ending) {
         toT = FULL_TARGET;
@@ -1040,7 +1043,17 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       halo.scale.setScalar(170 * wpp * (1 + 0.6 * fl));
       streak.scale.set(220 * wpp * (1 + 0.5 * fl), 12 * wpp, 1);
       (halo.material as THREE.SpriteMaterial).opacity = 0.75 + 0.25 * fl;
-    }
+      // 线头和前面约 260 公里的线在屏幕上的位置：封面摆建筑图时避开它们
+      ahead.length = 0;
+      v.copy(spark.position).project(camera);
+      ahead.push({ x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h });
+      const k0 = Math.min(ROUTE_N, Math.floor(front * ROUTE_N));
+      for (let k = k0 + 1; k <= ROUTE_N && routeLen[k] - routeLen[k0] < AHEAD; k++) {
+        if (k % 6) continue;
+        v.copy(routePts[k]).project(camera);
+        if (v.z < 1 && v.z > -1) ahead.push({ x: (v.x * 0.5 + 0.5) * w, y: (-v.y * 0.5 + 0.5) * h });
+      }
+    } else ahead.length = 0;
     for (const m of [heads, rims, lines, stems, shadows]) m.instanceMatrix.needsUpdate = true;
     heads.instanceColor!.needsUpdate = true;
     rims.instanceColor!.needsUpdate = true;
@@ -1305,7 +1318,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       }
       dirty = true;
     },
-    tour(onReach, onDone) {
+    tour(onReach, onDone, onEnd) {
       if (!routeGeo) return onDone();
       topDown = false;
       fly = null;
@@ -1318,7 +1331,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       cam.yaw = off.theta;
       cam.pol = off.phi;
       cam.dv = cam.yawv = cam.polv = 0;
-      tour = { t0: performance.now(), onReach, onDone, reached: new Set(), ending: false };
+      tour = { t0: performance.now(), onReach, onDone, onEnd, reached: new Set(), ending: false };
       setRouteDraw();
       dirty = true;
     },
@@ -1370,6 +1383,19 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       topDown = !topDown;
       orbit(0, topDown ? 0.05 : TILT, 600);
       return topDown;
+    },
+    routeAhead: () => ahead,
+    finalPos(id) {
+      // 镜头停在全省（封面最后的位置）时，这个点的地面那一点在屏幕上的位置；航线拉高时封面提前按它排图
+      const i = idx.get(id);
+      if (i === undefined) return null;
+      const fc = camera.clone();
+      fc.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
+      fc.up.copy(camera.up);
+      fc.lookAt(FULL_TARGET);
+      fc.updateMatrixWorld();
+      const p = base[i].clone().project(fc);
+      return { gx: (p.x * 0.5 + 0.5) * wrap.clientWidth, gy: (-p.y * 0.5 + 0.5) * wrap.clientHeight };
     },
     screenPos(id) {
       const i = idx.get(id);

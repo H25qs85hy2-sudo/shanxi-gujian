@@ -37,7 +37,11 @@ export interface MapView {
    */
   spotlight?(on: boolean, ms: number): void;
   /** 封面航线：镜头沿航线飞（最后拉高看全省），走到一处 S/A 级调一次 onReach，走完（或被打断）调 onDone。平面图没有 */
-  tour?(onReach: (id: string) => void, onDone: () => void): void;
+  tour?(onReach: (id: string) => void, onDone: () => void, onEnd?: () => void): void;
+  /** 封面航线的线头（第一个）和它前面一段线在屏幕上的位置，航线没在走时是空的；平面图没有 */
+  routeAhead?(): readonly { x: number; y: number }[];
+  /** 镜头停在封面最后的位置（全省）时，点的地面那一点在屏幕上的位置；平面图没有 */
+  finalPos?(id: string): { gx: number; gy: number } | null;
   /** 封面上镜头极慢地左右漂；平面图没有 */
   drift?(on: boolean): void;
   /** 在斜看和俯视之间切换，返回切换后是否俯视；平面图没有 */

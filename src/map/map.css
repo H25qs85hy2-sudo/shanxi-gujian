@@ -2330,7 +2330,7 @@
 /* ---------- 首页封面样片（?cover=a，2026-12-10）：航线走到哪，那里冒出这座建筑 ----------
  * cover.ts 每帧排布：.cover-pin 挪到“落点”（建筑图底边中点），图在落点上面、名字签挂在落点下面；
  * .cover-dot 是地面那一点上的贴地小印；两者之间一根细引线（.cover-leaders 里的 line）。
- * 图的大小用 --k 缩放（主角 1，留下的小图 S 级 0.6、A 级 0.433），只动 scale，不触发排版 */
+ * 图的大小用 --k 缩放（主角 1，留下的小图 S 级 0.6、A 级 0.433），只动 scale，不触发排版；排布规则见 cover.ts */
 .cover.look-route .cover-year {
   display: none;
 }
@@ -2372,6 +2372,7 @@
     0 0 12px 2px rgb(255 205 130 / 0.55);
   opacity: 0;
   transition: opacity 0.3s var(--ease);
+  will-change: translate;
 }
 
 .cover-dot.is-a {
@@ -2423,10 +2424,16 @@
   margin: 0;
   opacity: 0;
   transition: opacity 0.45s var(--ease);
+  will-change: translate; /* 每帧跟着地图挪，单独一层，不重绘 */
 }
 
 .cover-pin.on {
   opacity: 1;
+}
+
+/* 走过的小图被主角或线头挡住时变淡，让开视线 */
+.cover-pin.on.dim {
+  opacity: 0.28;
 }
 
 .pin-art {
@@ -2435,22 +2442,15 @@
   left: 0;
   translate: -50% 0;
   transform-origin: 50% 100%;
-  scale: calc(var(--k, 1) * 0.7);
+  scale: var(--k, 1); /* 大小由 cover.ts 每帧平滑地给，不用过渡 */
   pointer-events: auto;
   cursor: default;
-  transition: scale 0.55s var(--ease);
-}
-
-.cover-pin.on .pin-art {
-  scale: var(--k, 1);
 }
 
 .pin-art img {
   display: block;
-  height: 120px;
+  height: calc(120px * var(--fit, 1)); /* 很宽的图整张缩小（--fit 由 cover.ts 按宽高比给），不留白边 */
   width: auto;
-  max-width: 200px;
-  object-fit: contain;
 }
 
 .pin-name {
@@ -2507,7 +2507,7 @@
 
 @media (max-width: 760px) {
   .pin-art img {
-    height: 84px;
+    height: calc(84px * var(--fit, 1));
   }
 }
 
