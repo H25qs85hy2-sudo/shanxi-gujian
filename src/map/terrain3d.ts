@@ -336,7 +336,8 @@ function fadeTexture(w: number, h: number, fade: (k: number) => number) {
 
 // ---------- 视图 ----------
 export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
-  const [elev, relief] = await Promise.all([loadDem(), loadImage(meta.relief, false)]);
+  const [elev, smallRelief] = await Promise.all([loadDem(), loadImage(meta.reliefSmall, false).catch(() => null)]);
+  let relief = smallRelief ?? await loadImage(meta.relief, false);
   const DW = meta.demWidth;
   const DH = meta.demHeight;
   const mask = provinceMask(DW, DH, 5);
@@ -850,6 +851,21 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     return { box, center: box.getCenter(new THREE.Vector3()).setY(0) };
   };
 
+  function repaintBase() {
+    paintBase(texCanvas, relief, pickedNow, routesNow);
+    tex.needsUpdate = true;
+    dirty = true;
+  }
+
+  // 小图先让地形和封面出场；大图读好后只换底图，照当时选中的片区和路线重画。
+  if (smallRelief) {
+    void loadImage(meta.relief, false).then((fullRelief) => {
+      relief = fullRelief;
+      smallRelief.close();
+      repaintBase();
+    }).catch((e) => console.warn('地形大图未能换上，继续显示小图', e));
+  }
+
   let topDown = false;
   return {
     el: canvas,
@@ -899,15 +915,11 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     },
     setRegions(picked) {
       pickedNow = picked;
-      paintBase(texCanvas, relief, pickedNow, routesNow);
-      tex.needsUpdate = true;
-      dirty = true;
+      repaintBase();
     },
     setRoutes(lines) {
       routesNow = lines;
-      paintBase(texCanvas, relief, pickedNow, routesNow);
-      tex.needsUpdate = true;
-      dirty = true;
+      repaintBase();
     },
     fitTo(list) {
       const { box, center } = centerOf(list);

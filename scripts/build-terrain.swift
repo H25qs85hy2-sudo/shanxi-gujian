@@ -6,6 +6,10 @@
 // 输出两张，都按经纬度等间距重采样：
 // - dem.png：801×901，0.01°（约 1 公里）一格，给三维网格起伏用。高程（米，加 1000 后）写进 RGB：R = 高 8 位，G = 低 8 位。
 // - relief.jpg：2600×3600（约 250 米一像素），按高程分层设色，乘上多方向山体阴影（光主要从西北来），做地面的底图。
+// 生成后在输出目录里先用原底图做小图，再重压大图：
+//   sips -s format jpeg -s formatOptions 70 -z 900 650 relief.jpg --out relief-s.jpg
+//   sips -s format jpeg -s formatOptions 75 relief.jpg --out relief-q75.jpg
+//   mv relief-q75.jpg relief.jpg
 // 数据：Mapzen Terrain Tiles（AWS 开放数据），见 data/sources.json 的 terrain-tiles。
 import Foundation
 import CoreGraphics

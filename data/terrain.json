@@ -3,9 +3,10 @@
     "terrain-tiles"
   ],
   "precision": "示意",
-  "note": "dem.png：R*256+G-1000 为高程（米），给网格起伏；relief.jpg：分层设色加山体阴影的底图。两张都按经纬度等间距，范围相同",
+  "note": "dem.png：R*256+G-1000 为高程（米），给网格起伏；relief.jpg：分层设色加山体阴影的底图；relief-s.jpg：首次显示用的底图小图。三张都按经纬度等间距，范围相同",
   "dem": "terrain/dem.png",
   "relief": "terrain/relief.jpg",
+  "reliefSmall": "terrain/relief-s.jpg",
   "demWidth": 801,
   "demHeight": 901,
   "lng0": 108.4,
