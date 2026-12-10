@@ -1581,6 +1581,22 @@
   object-fit: cover;
 }
 
+/* 换图时先出的小图糊一点，清楚的换上时淡开（src/map/photos.ts 的 progressive） */
+.g-open img {
+  transition: filter 0.3s var(--ease), scale 0.3s var(--ease);
+}
+
+.g-open img.is-low {
+  filter: var(--photo-filter) blur(6px);
+  scale: 1.04;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .g-open img {
+    transition: none;
+  }
+}
+
 .g-prev,
 .g-next {
   position: absolute;

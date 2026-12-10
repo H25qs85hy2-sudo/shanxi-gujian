@@ -631,7 +631,9 @@ button.bp-tl-tick {
   font-size: var(--fs-4xl);
   font-weight: 700;
   line-height: 1.2;
+  word-break: keep-all;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .bp-tl-reading-era {
@@ -702,7 +704,10 @@ button.bp-tl-tick {
   font-size: var(--fs-lg);
   font-weight: 600;
   text-align: right;
+  /* 年份只在标点、空格处换行（“东汉永平年间 /（1 世纪）”），两行尽量一样长；太长放不下才随处断 */
+  word-break: keep-all;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .bp-tl > li.on time {
@@ -1565,30 +1570,164 @@ button.bp-tl-tick {
   color: var(--muted);
 }
 
-/* 出处、勘误 */
+/* 出处、勘误（2026-12-10 改成按资料归组、默认折起） */
+.bp-sources-fold {
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.bp-sources-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.bp-sources-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.fold-sum {
+  font-size: var(--fs-body);
+  color: var(--ink-2);
+}
+
+.fold-sum small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.fold-hint {
+  flex-shrink: 0;
+  font-size: var(--fs-sm);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.fold-hint::before {
+  content: '展开 ▾';
+}
+
+.bp-sources-fold[open] .fold-hint::before {
+  content: '收起 ▴';
+}
+
+.bp-sources-fold > summary:hover .fold-sum {
+  color: var(--ink);
+}
+
+/* 展开收起时高度平滑过渡（新版 Chrome 支持，其他浏览器直接展开） */
+.bp-sources-fold::details-content {
+  height: 0;
+  overflow: clip;
+  transition: height 0.35s var(--ease), content-visibility 0.35s allow-discrete;
+}
+
+.bp-sources-fold[open]::details-content {
+  height: auto;
+}
+
+@supports (interpolate-size: allow-keywords) {
+  .bp-sources-fold {
+    interpolate-size: allow-keywords;
+  }
+}
+
+.bp-sources-fold.no-anim::details-content {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-sources-fold::details-content {
+    transition: none;
+  }
+}
+
 .bp-biblio {
   margin: 0;
-  padding-left: 1.4em;
+  padding: 4px 0 8px 1.6em;
   font-size: var(--fs-ui);
   line-height: 1.7;
   overflow-wrap: anywhere; /* 出处里的长网址在手机上要能断开，不然撑出横向滚动 */
 }
 
 .bp-biblio > li {
-  padding-bottom: 12px;
-  margin-bottom: 12px;
-  border-bottom: 1px solid var(--line-soft);
+  padding: 12px 0;
+  border-top: 1px solid var(--line-soft);
+  scroll-margin-top: 24px;
+}
+
+.bp-biblio > li:first-child {
+  border-top: 0;
 }
 
 .bp-biblio > li::marker {
-  color: var(--accent);
-  font-weight: 700;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+}
+
+.bp-biblio p {
+  margin: 0;
+}
+
+.bib-title {
+  color: var(--ink);
+}
+
+.bib-refs {
+  margin-top: 4px !important;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.bib-label {
+  margin-right: 4px;
+}
+
+.bib-ref + .bib-label {
+  margin-left: 4px;
+}
+
+.bib-where {
+  margin-left: 1px;
+}
+
+.bib-where::before {
+  content: '（';
+}
+
+.bib-where::after {
+  content: '）';
+}
+
+.bp-biblio .bp-note {
+  margin-top: 4px;
+  font-size: var(--fs-xs);
 }
 
 .cite-back {
-  display: inline-block;
-  padding: 0 0.3em;
+  font-weight: 700;
+  color: var(--accent);
   text-decoration: none;
+}
+
+.cite-back:hover {
+  text-decoration: underline;
+}
+
+/* 从正文角标跳过来时，这一组底色闪一下，看得出是哪一条 */
+.bib-flash {
+  animation: bib-flash 1.6s var(--ease);
+}
+
+@keyframes bib-flash {
+  0%, 30% { background: var(--accent-tint); }
+  100% { background: transparent; }
 }
 
 .bp-errata {
@@ -1891,13 +2030,18 @@ html.bp-modal-on {
     display: none;
   }
 
+  /* 手机上年份放到这一条的顶上一行，正文占满宽度：左边一栏太窄，年份和正文都被挤得一两个字一行 */
   .bp-tl > li {
-    --tl-date-col: 5.5em;
+    --tl-date-col: 0px;
     --tl-gap: 22px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+    padding-left: var(--tl-gap);
   }
 
   .bp-tl time {
     font-size: var(--fs-read);
+    text-align: left;
   }
 
   /* 读等级的对比表：每行改成小网格，栏名、两座建筑并排 */

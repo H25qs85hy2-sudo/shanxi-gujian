@@ -485,7 +485,7 @@ function bareCard(u: Unit): string {
         .map(({ u: x, km }) => {
           const page = BUILDING_PAGES[x.id];
           return `<li><button type="button" data-goto="${esc(x.id)}">${esc(shortName(x.name))}</button><span class="badge${x.curated?.tier ? '' : ' soft'}">${esc(rankLabel(x))}</span><span class="km">${km.toFixed(0)} 公里</span>${
-            page ? `<a href="${page}">建筑页 →</a>` : ''
+            page ? `<a href="${page}">建筑页&nbsp;→</a>` : ''
           }</li>`;
         })
         .join('')}</ul><p class="bare-note">直线距离，按 Wikidata 坐标算，不是路程。</p></div>`
@@ -523,7 +523,7 @@ function select(id: string | null) {
         ${
           model
             ? `<div class="spin-box model-box loading"><span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在读入模型…</span>
-                <a class="spin-open" href="./${model}.html">拆开完整模型 →</a></div>`
+                <a class="spin-open" href="./${model}.html">拆开完整模型&nbsp;→</a></div>`
             : `<div class="spin-box"><canvas tabindex="0" aria-label="三维示意，拖动或按方向键转动，加减号缩放"></canvas>
                 <span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在生成…</span>
                 <div class="spin-views" role="group" aria-label="视角">${Object.entries(SPIN_VIEWS)
@@ -556,10 +556,10 @@ function select(id: string | null) {
     : bareCard(u);
 
   // ---- 入口：建筑页是主按钮；分享图放在动作区末尾 ----
-  const morph = t3 && !model ? `<a class="btn" href="${morphHref(t3.state)}">到屋顶变形器认形制 →</a>` : '';
+  const morph = t3 && !model ? `<a class="btn" href="${morphHref(t3.state)}">到屋顶变形器认形制&nbsp;→</a>` : '';
   const actions = `${!page && c?.tier === 'S' ? '<p class="card-soon">S 级，建筑页编写中。</p>' : ''}
     <div class="card-actions">${page
-      ? `<a class="btn primary" href="${page}">打开建筑页 →<small>时间轴、故事、三把钥匙、到现场必看</small></a>${
+      ? `<a class="btn primary" href="${page}">打开建筑页&nbsp;→<small>时间轴、故事、三把钥匙、到现场必看</small></a>${
           model ? `<a class="btn" href="./${model}.html">拆开 3D 模型</a>` : ''
         }`
       : morph}

@@ -32,8 +32,45 @@ const small = (f: string) => f.replace(/\.jpg$/, '-s.jpg');
 /** 中图：长边 800 像素，悬浮卡和轮播在普通屏幕上用它，比大图小七八倍 */
 const mid = (f: string) => f.replace(/\.jpg$/, '-m.jpg');
 const MID = 800;
-/** 轮播大图的 srcset：浏览器按显示宽度和屏幕像素密度在中图、大图里挑 */
-const srcset = (p: Photo) => `${BASE + mid(p.file)} ${Math.round((p.w * MID) / Math.max(p.w, p.h))}w, ${BASE + p.file} ${p.w}w`;
+
+/**
+ * 换图不等大图：按 urls 的顺序（小图 → 中图 → 大图）一张张读，每张读好、解码完才换上，
+ * 所以点了马上先出模糊的小图（小图条里已经读过，几乎不花时间），随后变清楚；读的过程中旧图一直在，不会空白。
+ * 换到别的照片后（isCurrent 返回 false），还没读完的这几张就不再换上。
+ */
+async function progressive(img: HTMLImageElement, urls: string[], isCurrent: () => boolean) {
+  for (let k = 0; k < urls.length; k++) {
+    const pre = new Image();
+    pre.src = urls[k];
+    try {
+      await pre.decode();
+    } catch {
+      continue; // 这一级读不到就跳过，接着读下一级
+    }
+    if (!isCurrent()) return;
+    img.src = urls[k];
+    // 第一级是小图，先糊一点，等清楚的换上再淡掉
+    img.classList.toggle('is-low', k === 0 && urls.length > 1);
+  }
+}
+
+/** 这张照片在 img 当前显示宽度下要读到哪一级：中图够清楚就不读大图 */
+function stages(img: HTMLImageElement, p: Photo) {
+  const midW = Math.round((p.w * MID) / Math.max(p.w, p.h));
+  const need = (img.clientWidth || img.parentElement?.clientWidth || 600) * (window.devicePixelRatio || 1);
+  const urls = [BASE + small(p.file), BASE + mid(p.file)];
+  if (need > midW * 1.1) urls.push(BASE + p.file);
+  return urls;
+}
+
+/** 空闲时预读前后两张的中图，点“下一张”时就是现成的 */
+function preloadAround(list: Photo[], i: number) {
+  const run = () => {
+    for (const d of [1, -1]) new Image().src = BASE + mid(list[(i + d + list.length) % list.length].file);
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 1500 });
+  else setTimeout(run, 300);
+}
 
 /** 封面（建筑页头图、地图悬浮卡）：作者标了 cover 的那张；没标就取第一张横幅照片（照片表里每个单位的第一张一般是全景或正立面），没有横幅的取第一张 */
 export function coverOf(unitId: string) {
@@ -71,16 +108,18 @@ export function wireGallery(root: HTMLElement) {
   const img = fig.querySelector<HTMLImageElement>('.g-open img')!;
   const strip = [...fig.querySelectorAll<HTMLButtonElement>('.g-strip button')];
   let i = 0;
+  let token = 0;
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
-    // 换图时先显示占位的浅光，读好再去掉
+    const mine = ++token;
+    // 第一次显示时框里还没有图，先放占位的浅光
     const main = img.closest<HTMLElement>('.g-main')!;
-    main.classList.add('skeleton');
-    img.onload = img.onerror = () => main.classList.remove('skeleton');
-    img.sizes = `${Math.round(img.parentElement!.clientWidth || 600)}px`;
-    img.srcset = srcset(p);
-    img.src = BASE + p.file;
+    if (!img.getAttribute('src')) main.classList.add('skeleton');
+    progressive(img, stages(img, p), () => mine === token).then(() => {
+      main.classList.remove('skeleton');
+      if (mine === token) preloadAround(list, i);
+    });
     img.alt = p.caption;
     fig.querySelector('.g-cap')!.textContent = p.caption + (p.date ? `（${p.date}）` : '');
     fig.querySelector('.g-count')!.textContent = `${i + 1} / ${list.length}`;
@@ -119,10 +158,13 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
   document.body.append(el);
   const img = el.querySelector('img')!;
   let i = start;
+  let token = 0;
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
-    img.src = BASE + p.file;
+    const mine = ++token;
+    // 全屏看图：先放已经读过的中图，大图读好再换
+    progressive(img, [BASE + mid(p.file), BASE + p.file], () => mine === token);
     img.alt = p.caption;
     el.querySelector('.lb-title')!.textContent = `${i + 1} / ${list.length}　${p.caption}${p.date ? `（${p.date}）` : ''}`;
     el.querySelector('.lb-credit')!.innerHTML = `${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a>`;

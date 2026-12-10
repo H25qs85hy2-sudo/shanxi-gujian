@@ -1,5 +1,26 @@
+// @ts-expect-error Vite 配置在 Node 里运行，项目未引入 Node 类型。
+import { readFile } from 'node:fs/promises';
 import { defineConfig, type Plugin } from 'vite';
 import { catalog, siteHeader } from './scripts/catalog.mjs';
+
+const REGISTER_SW = `
+window.addEventListener('load', () => {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('离线缓存注册失败', error));
+  }
+}, { once: true });`;
+
+// 路径模式沿用当前页面的源。相对路径会跟着部署目录走，查询串也能匹配。
+const SPECULATION_RULES = {
+  prefetch: [{
+    where: { or: ['/', '/*/', '/*.html'].map((pathname) => ({ href_matches: { pathname } })) },
+    eagerness: 'moderate',
+  }],
+  prerender: [{
+    where: { or: ['building', 'buildings', 'intro'].map((page) => ({ href_matches: { pathname: `./${page}.html` } })) },
+    eagerness: 'moderate',
+  }],
+};
 
 // 页头导航和建筑页目录：只在 scripts/catalog.mjs 一处维护。
 // 每个页面 HTML 里的 <header class="site-header">…</header> 在构建（和开发服务器）时换成生成的页头；
@@ -16,9 +37,26 @@ function site(): Plugin {
     transformIndexHtml(html, ctx) {
       const page = ctx.filename.split(/[\\/]/).pop()!.replace(/\.html$/, '');
       const withHeader = html.replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page));
-      return withHeader.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, (head) => {
+      const withIcon = withHeader.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, (head) => {
         const hasIcon = /<link\b[^>]*\srel\s*=\s*(?:"(?:[^"]*\s)?icon(?:\s[^"]*)?"|'(?:[^']*\s)?icon(?:\s[^']*)?'|icon(?=[\s/>]))/i.test(head);
         return hasIcon ? head : head.replace(/<\/head>$/i, '  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />\n  </head>');
+      });
+      if (ctx.server) return withIcon;
+      return {
+        html: withIcon,
+        tags: [
+          { tag: 'script', attrs: { type: 'speculationrules' }, children: JSON.stringify(SPECULATION_RULES), injectTo: 'head' },
+          { tag: 'script', children: REGISTER_SW, injectTo: 'head' },
+        ],
+      };
+    },
+    async generateBundle() {
+      // public 里的原件会先复制到输出目录，再由带版本号的文件覆盖。
+      const source: string = await readFile(new URL('./public/sw.js', import.meta.url), 'utf8');
+      this.emitFile({
+        type: 'asset',
+        fileName: 'sw.js',
+        source: source.replaceAll('__BUILD_VERSION__', Date.now().toString(36)),
       });
     },
   };

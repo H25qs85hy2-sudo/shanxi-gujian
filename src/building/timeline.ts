@@ -43,10 +43,14 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
   const eraFor = ({ year, era }: (typeof events)[number]) =>
     year === null ? '' : era.name || latestBands.find((band) => band.year <= year)?.name || '';
 
+  // 年份里数字和“年”“世纪”之间用不断行的空格，免得“471–499”和“年”分到两行
+  // 年份范围“471–499”的连接号后面也不断开
+  const dateText = (d: string) =>
+    esc(d).replace(/(\d)\s+(?=[年世月日])/g, '$1\u00a0').replace(/前\s+(?=\d)/g, '前\u00a0').replace(/(\d)([–—-])(?=\d)/g, '$1$2\u2060');
   const list = `<ol class="bp-tl" role="list">${events.map((event) => {
     const { item, id } = event;
     return `<li id="${id}" tabindex="-1" data-kind="${esc(item.kind ?? '')}" data-era="${esc(eraFor(event))}">
-      <time>${esc(item.date)}</time><div><p>${esc(item.text)}${ref(item)}</p></div>
+      <time>${dateText(item.date)}</time><div><p>${esc(item.text)}${ref(item)}</p></div>
     </li>`;
   }).join('')}</ol>`;
   if (!hasScroll) return `<div class="bp-tl-body">${list}</div>`;

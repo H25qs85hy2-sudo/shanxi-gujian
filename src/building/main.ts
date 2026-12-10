@@ -87,6 +87,9 @@ if (load)
   load().then(async (p) => {
     if (!p.plan && !p.plans && p.model && MODEL_PLAN_IDS.includes(p.model)) await loadModelPlans();
     render(p);
+  }).catch(() => {
+    // 多半是没网：离线缓存里只有读过的页（public/sw.js），这一页的内容还没读过
+    root.innerHTML = `<section class="bp-missing"><h1>这一页没读出来</h1><p>${navigator.onLine ? '网络不太好，' : '现在没有网络，'}这一页的内容还没读过，离线时打不开。连上网后<a href="${esc(location.href)}">再试一次</a>；到现场前先把要看的建筑页打开一遍，没信号时也能看。</p></section>`;
   });
 // 网址里的 id 不对：指到建筑总目录
 else root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的建筑页都在<a href="./buildings.html">建筑总目录</a>里。</p></section>`;
@@ -218,7 +221,7 @@ function render(p: Page) {
   const thumbFig = thumb ? `<figure class="bp-thumb"><img data-thumb alt="${esc(thumb.caption)}" /><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : '';
   const formText = k.form
     ? `<div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${cite.text(x)}</p>`).join('')}
-        ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去 →</a></p>` : ''}</div>`
+        ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去&nbsp;→</a></p>` : ''}</div>`
     : '';
   // 示意和实拍都有：两张并排在上，左边通用殿堂、右边这座殿，文字在下；只有一样：图在左、文字在右
   const formKey = k.form
@@ -236,7 +239,7 @@ function render(p: Page) {
     ? ['nanchan', '南禅寺大殿']
     : ['foguang', '佛光寺东大殿'];
   const compareLink = compareIds.length
-    ? `<p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=${[...new Set([...compareIds, referenceId])].join(',')}">和${referenceName}按同一比例摆在一起看 →</a></p>`
+    ? `<p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=${[...new Set([...compareIds, referenceId])].join(',')}">和${referenceName}按同一比例摆在一起看&nbsp;→</a></p>`
     : '';
   const gradeKey = g
     ? `<div class="bp-key" id="key-grade"><h3><span>二</span>读等级</h3>
@@ -267,7 +270,7 @@ function render(p: Page) {
           ${models.map((md) => `<div class="bp-stage-frame" data-model="${esc(md.id)}" data-title="${esc(md.title || p.name)}"${md === models[0] ? '' : ' hidden'}><button type="button" class="bp-model-open">读入 3D 模型<small>要读入不少贴图，比较占内存</small></button></div>`).join('')}
           <div class="bp-stage-top"><span class="bp-stage-title"></span><span class="bp-stage-prec" hidden></span></div>
           <p class="bp-stage-cap" aria-live="polite"></p>
-          <a class="bp-stage-full" href="./${esc(models[0].id)}.html">全屏打开，点构件看尺寸 →</a>
+          <a class="bp-stage-full" href="./${esc(models[0].id)}.html">全屏打开，点构件看尺寸&nbsp;→</a>
         </div>
       </div></div>`
     : k.structure
@@ -279,13 +282,13 @@ function render(p: Page) {
           ? `${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}${models
               .map(
                 (md) => `${md.title ? `<h4>${esc(md.title)}</h4>` : ''}<div class="bp-model" data-model="${esc(md.id)}" data-title="${esc(md.title || p.name)}"><button type="button" class="bp-model-open">在这里打开 3D 模型<small>要读入不少贴图，比较占内存，用完可以刷新页面</small></button></div>
-             <p class="bp-go-row"><a class="bp-go" href="./${esc(md.id)}.html">在新页面全屏打开 →</a></p>`,
+             <p class="bp-go-row"><a class="bp-go" href="./${esc(md.id)}.html">在新页面全屏打开&nbsp;→</a></p>`,
               )
               .join('')}`
           : `<p class="todo">${esc(k.structure.pending ?? '3D 模型还在做，做好后放在这里。')}</p>`
       }</div>`
     : '';
-  const keys = add('keys', '三把钥匙', `<p class="bp-go-row"><a class="bp-go" href="./intro.html">第一次看？先读古建入门：三把钥匙各是什么、怎么用 →</a></p>` + formKey + gradeKey + structKey);
+  const keys = add('keys', '三把钥匙', `<p class="bp-go-row"><a class="bp-go" href="./intro.html">第一次看？先读古建入门：三把钥匙各是什么、怎么用&nbsp;→</a></p>` + formKey + gradeKey + structKey);
 
   // ---------- 到现场必看 ----------
   const os = p.onsite;
@@ -558,7 +561,7 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
   el.setAttribute('aria-modal', 'true');
   el.setAttribute('aria-label', `${title}三维模型`);
   el.innerHTML = `<div class="bp-modal-box">
-      <div class="bp-modal-head"><p>${esc(title)}<small></small></p><a href="./${esc(sc.model)}.html">打开完整模型 →</a><button type="button" class="bp-modal-close" aria-label="关闭（Esc）">×</button></div>
+      <div class="bp-modal-head"><p>${esc(title)}<small></small></p><a href="./${esc(sc.model)}.html">打开完整模型&nbsp;→</a><button type="button" class="bp-modal-close" aria-label="关闭（Esc）">×</button></div>
       <div class="bp-modal-stage loading skeleton"><iframe src="./${esc(sc.model)}.html?bare&nohint" title="${esc(title)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p></div>
       <p class="bp-modal-cap">${sc.layer ? `亮起来的是：${esc(sc.layer)}层` : ''}</p>
     </div>`;

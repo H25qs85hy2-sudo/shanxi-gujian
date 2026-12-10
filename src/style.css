@@ -94,6 +94,19 @@
   filter: var(--photo-filter);
 }
 
+/* 断行（2026-12-10）：正文段落避免最后一行只剩一两个字，标题各行尽量一样长（新版 Chrome、Safari 支持，旧浏览器照常） */
+p, li, dd, figcaption, blockquote, td {
+  text-wrap: pretty;
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+.cite-glue {
+  white-space: nowrap;
+}
+
 ::selection {
   color: var(--ink);
   background: var(--accent-tint);

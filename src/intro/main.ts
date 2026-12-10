@@ -119,7 +119,7 @@ const gradeSec = add(
     .map((r) => `<tr><th scope="row">${citationKind(r)}${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}${cite.ref(r)}</td></tr>`)
     .join('')}</tbody></table>
   <p class="in-note">${esc(G.note)}</p>
-  <p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=nanchan,foguang&mode=overlay">把这两座按同一比例摆在一起看 →</a></p>
+  <p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=nanchan,foguang&mode=overlay">把这两座按同一比例摆在一起看&nbsp;→</a></p>
   ${onsite(G.onsite)}`,
 );
 
@@ -161,7 +161,7 @@ const T = intro.tryit;
 const trySec = add(
   'try',
   '试一试',
-  `${fact(T)}<p><a class="bp-go" href="./building.html?id=nanchan">到南禅寺大殿的建筑页看三把钥匙怎么用 →</a>　<a class="bp-go" href="./building.html?id=foguang">佛光寺东大殿 →</a></p>`,
+  `${fact(T)}<p><a class="bp-go" href="./building.html?id=nanchan">到南禅寺大殿的建筑页看三把钥匙怎么用&nbsp;→</a>　<a class="bp-go" href="./building.html?id=foguang">佛光寺东大殿&nbsp;→</a></p>`,
 );
 
 // ---------- 出处、勘误 ----------

@@ -55,7 +55,7 @@ root.innerHTML = `
     const stops = new Map(route?.stops.map((id, i) => [id, i + 1]));
     const afterRoute = stops.size + 1;
     items.sort((a, b) => (stops.get(a.unitId) ?? afterRoute) - (stops.get(b.unitId) ?? afterRoute));
-    const link = route ? `<a href="./?region=${encodeURIComponent(r)}">在地图上看这条路线 →</a>` : '';
+    const link = route ? `<a href="./?region=${encodeURIComponent(r)}">在地图上看这条路线&nbsp;→</a>` : '';
     return `<section class="bl-region" id="${r}">
       <header class="bl-region-head">
         <h2><span class="sec-no" aria-hidden="true">${SECTION_NUMBERS[i]}</span>${r}</h2>
