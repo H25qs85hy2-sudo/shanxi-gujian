@@ -8,7 +8,7 @@
 import { coverOf, photosOf, sourceName } from './photos';
 
 /** 首页封面用的建筑抠图（data/cutouts.json）：对原照片的改编，署名沿用原照片 */
-interface Cutout { file: string; photo?: string; render?: string }
+interface Cutout { file: string; photo?: string; render?: string; w?: number; h?: number }
 const CUTOUTS: Record<string, Cutout> =
   (Object.values(import.meta.glob('../../data/cutouts.json', { eager: true, import: 'default' }))[0] as { units?: Record<string, Cutout> } | undefined)?.units ?? {};
 const BASE = import.meta.env.BASE_URL;
@@ -92,39 +92,84 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   requestAnimationFrame(() => el.classList.add('in'));
 
   // ---------- 样片：航线走到哪，那里冒出这座建筑 ----------
-  // S、A 级同一个样式：建筑抠图（白描边、淡阴影都画在图里，见 data/cutouts.json），底边落在点上，下面一条名字签；
-  // S 级只在名字前多一个朱砂小印。没有照片的两处（稷王庙、开化寺）用本项目的示意渲染，名字后标“示意”。
-  // 清单里没有的先用中图照片（白边圆角）顶着，再没有就只出名字签。
-  // 图解码好才弹出（不在动画里解码）；停约 2 秒收起，只留地图上的点；挨得近的，后来的顶替先来的。
-  const pins: { id: string; el: HTMLElement; t0: number; life: number; ready: boolean }[] = [];
+  // 每处 S、A 级到站时：脚下一枚贴地小印（S 级朱砂方印，A 级赭石圆点），上面弹出建筑抠图（白描边画在图里，见
+  // data/cutouts.json）和名字签，S 级名字前多一个朱砂小印，示意渲染的名字后标“示意”。
+  // 图有两档大小：刚到站的“主角”高 120 像素；约 2.3 秒后（或后面又来了两座）缩成留下的小图，S 级 72、A 级 52，
+  // 一直留在图上，放完定格时 23 张都在（手机上只留 S 级）。小图上 A 级不写名字，鼠标停上去放回大图并显示名字。
+  // 排布：图不直接压在点上，每帧按“主角、S 级、A 级”的先后，在点四周的一组候选位置里挑一个不和别的图、小印、
+  // 左边标题和按钮相撞的（挑不到就挑撞得最少的），图和小印之间连一根细引线；上一帧的位置还能用就不挪，挪也是慢慢滑过去。
+  // 图解码好才弹出（不在动画里解码）。
+  interface Pin {
+    id: string;
+    s: boolean;
+    el: HTMLElement;
+    dot: HTMLElement;
+    line: SVGLineElement;
+    aspect: number;
+    lw: number;
+    t0: number;
+    ready: boolean;
+    rest: boolean;
+    hover: boolean;
+    ox: number;
+    oy: number;
+    cand: number;
+    placed: boolean;
+  }
+  const ART_H = () => (narrow.matches ? 84 : 120);
+  const REST_S = 0.6;
+  const REST_A = 0.433;
+  const ACTIVE_MS = 2300;
+  const narrow = matchMedia('(max-width: 760px)');
+  const pins: Pin[] = [];
   let pinRaf = 0;
+  let pinLast = 0;
   const pinLayer = document.createElement('div');
   pinLayer.className = 'cover-pins';
   pinLayer.setAttribute('aria-hidden', 'true');
+  const leaders = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  leaders.classList.add('cover-leaders');
+  pinLayer.append(leaders);
   el.append(pinLayer);
   const art = (id: string) => {
     const cut = CUTOUTS[id];
-    if (cut) return { src: BASE + cut.file, cut: true, sketch: !!cut.render };
+    if (cut) return { src: BASE + cut.file, sketch: !!cut.render, aspect: cut.w && cut.h ? cut.w / cut.h : 1.4 };
     const ph = coverOf(id);
-    return ph ? { src: ph.mid, cut: false, sketch: false } : null;
+    return ph ? { src: ph.mid, sketch: false, aspect: 1.4 } : null;
   };
-  function addPin(id: string) {
-    const meta = info?.(id);
-    if (!meta || !view || !playing) return;
-    const a = art(id);
-    const pin = document.createElement('figure');
-    pin.className = `cover-pin${a ? (a.cut ? ' is-cut' : ' is-photo') : ' no-art'}`;
-    pin.innerHTML = `${a ? '<img alt="" />' : ''}<figcaption>${meta.rank === 'S' ? '<i class="pin-seal"></i>' : ''}<b></b>${a?.sketch ? '<small>示意</small>' : ''}</figcaption>`;
-    pin.querySelector('b')!.textContent = meta.name;
-    pinLayer.append(pin);
-    const now = performance.now();
-    const at = view.screenPos(id);
-    for (const p of pins) {
-      const q = view.screenPos(p.id);
-      if (at && q && Math.hypot(at.x - q.x, at.y - q.y) < 150) p.life = Math.min(p.life, now - p.t0 + 200);
+  /** 候选位置：图的“落点”（建筑图底边中点）相对小印的偏移，先近后远、先上后侧 */
+  const CANDS: [number, number][] = [];
+  for (const r of [0, 46, 92, 140]) {
+    for (const deg of r ? [0, -40, 40, -80, 80, -125, 125, 180] : [0]) {
+      const a = (deg * Math.PI) / 180;
+      CANDS.push([r * Math.sin(a), -r * Math.cos(a)]);
     }
-    const entry = { id, el: pin, t0: now, life: 2100, ready: !a };
+  }
+  function addPin(id: string, rest = false) {
+    const meta = info?.(id);
+    if (!meta || pins.some((p) => p.id === id)) return;
+    const a = art(id);
+    const s = meta.rank === 'S';
+    const pin = document.createElement('figure');
+    pin.className = `cover-pin ${s ? 'is-s' : 'is-a'}${a ? '' : ' no-art'}`;
+    pin.innerHTML = `${a ? '<div class="pin-art"><img alt="" /></div>' : ''}<figcaption class="pin-name">${s ? '<i class="pin-seal"></i>' : ''}<b></b>${a?.sketch ? '<small>示意</small>' : ''}</figcaption>`;
+    pin.querySelector('b')!.textContent = meta.name;
+    const dot = document.createElement('i');
+    dot.className = `cover-dot ${s ? 'is-s' : 'is-a'}`;
+    const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    leaders.append(line);
+    pinLayer.append(dot, pin);
+    const now = performance.now();
+    const entry: Pin = {
+      id, s, el: pin, dot, line, aspect: a?.aspect ?? 1, lw: (pin.querySelector('.pin-name') as HTMLElement).offsetWidth,
+      t0: now, ready: !a, rest, hover: false, ox: 0, oy: 0, cand: -1, placed: false,
+    };
     pins.push(entry);
+    // 新主角一出来，已经有两座在当主角时，最早的那座先缩成小图
+    if (!rest) {
+      const actives = pins.filter((p) => p !== entry && !p.rest);
+      if (actives.length >= 2) actives.sort((x, y) => x.t0 - y.t0)[0].rest = true;
+    }
     if (a) {
       const img = pin.querySelector('img')!;
       img.src = a.src;
@@ -133,27 +178,121 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         entry.t0 = performance.now();
       });
     }
+    const artEl = pin.querySelector<HTMLElement>('.pin-art');
+    artEl?.addEventListener('pointerenter', () => (entry.hover = true));
+    artEl?.addEventListener('pointerleave', () => (entry.hover = false));
     if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
   }
+  /** 放完（或跳过、减少动效）：23 座都在，都是小图 */
+  function restAll() {
+    for (const id of featured ?? []) addPin(id, true);
+    for (const p of pins) p.rest = true;
+    if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
+  }
+  type Box = [number, number, number, number];
+  let blocks: Box[] = [];
+  /** 封面上的字和按钮占的地方，图不往那里摆 */
+  function measureBlocks() {
+    const base = pinLayer.getBoundingClientRect();
+    blocks = [...el.querySelectorAll<HTMLElement>('.cover-title, .cover-foot, .cover-skip:not([hidden]), .cover-credits summary')].map((b) => {
+      const r = b.getBoundingClientRect();
+      return [r.left - base.left - 8, r.top - base.top - 8, r.right - base.left + 8, r.bottom - base.top + 8] as Box;
+    });
+  }
+  addEventListener('resize', measureBlocks);
+  const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   function placePins(now: number) {
     pinRaf = 0;
-    for (let k = pins.length - 1; k >= 0; k--) {
-      const p = pins[k];
+    if (!shown) return;
+    const dt = Math.min(0.05, (now - (pinLast || now)) / 1000);
+    pinLast = now;
+    if (!blocks.length) measureBlocks();
+    const W = pinLayer.clientWidth;
+    const H = pinLayer.clientHeight;
+    const artH = ART_H();
+    const placed: Box[] = [];
+    const dots: { p: Pin; b: Box }[] = [];
+    const live: { p: Pin; gx: number; gy: number }[] = [];
+    for (const p of pins) {
+      if (p.ready && !p.rest && now - p.t0 > ACTIVE_MS) p.rest = true;
       const pos = view?.screenPos(p.id);
-      const age = now - p.t0;
-      if (p.ready && age > p.life + 500) {
-        p.el.remove();
-        pins.splice(k, 1);
+      const gx = pos?.gx ?? pos?.x;
+      const gy = pos?.gy ?? pos?.y;
+      const vis = gx !== undefined && gy !== undefined && gx > -40 && gx < W + 40 && gy > -40 && gy < H + 40 && !(narrow.matches && p.rest && !p.s);
+      p.el.classList.toggle('on', vis && p.ready);
+      p.dot.classList.toggle('on', vis);
+      p.line.style.opacity = vis && p.ready ? '' : '0';
+      if (!vis) {
+        p.placed = false;
         continue;
       }
-      if (pos) p.el.style.translate = `${pos.x}px ${pos.y - pos.r - 4}px`;
-      p.el.classList.toggle('on', p.ready && !!pos && age < p.life);
+      p.dot.style.translate = `${gx}px ${gy}px`;
+      dots.push({ p, b: [gx! - 7, gy! - 7, gx! + 7, gy! + 7] });
+      live.push({ p, gx: gx!, gy: gy! });
+    }
+    // 主角先摆，再 S 级、A 级；同一档里先到的先摆（位置更稳）
+    live.sort((x, y) => Number(x.p.rest) - Number(y.p.rest) || Number(y.p.s) - Number(x.p.s) || x.p.t0 - y.p.t0);
+    for (const { p, gx, gy } of live) {
+      const k = p.rest ? (p.s ? REST_S : REST_A) : 1;
+      const ah = artH * k;
+      const aw = ah * p.aspect * 0.86; // 图边留白约 7%
+      const showName = !p.rest || p.s;
+      const lh = showName ? (p.rest ? 17 : 22) : 0;
+      const lw = showName ? p.lw * (p.rest ? 0.85 : 1) : 0;
+      const lift = lh + 6; // 落点抬到名字签上面，名字签不压住小印
+      const box = (cx: number, cy: number): Box => [Math.min(cx - aw / 2, cx - lw / 2), cy - ah * 0.93, Math.max(cx + aw / 2, cx + lw / 2), cy + lh - 4];
+      const cost = (ci: number) => {
+        const [dx, dy] = CANDS[ci];
+        const b = box(gx + dx, gy + dy - lift);
+        let c = 0;
+        for (const o of placed) c += overlap(b, o);
+        for (const d of dots) if (d.p !== p) c += 3 * overlap(b, d.b);
+        for (const o of blocks) c += 2 * overlap(b, o);
+        c += (Math.max(0, -b[0]) + Math.max(0, b[2] - W)) * (b[3] - b[1]) + (Math.max(0, -b[1]) + Math.max(0, b[3] - H)) * (b[2] - b[0]);
+        return c;
+      };
+      let best = p.cand >= 0 && p.placed && cost(p.cand) === 0 ? p.cand : -1;
+      if (best < 0) {
+        let bestC = Infinity;
+        for (let ci = 0; ci < CANDS.length; ci++) {
+          const c = cost(ci) + ci * 2; // 同样不撞时取近的、靠上的
+          if (c < bestC) {
+            bestC = c;
+            best = ci;
+            if (c === ci * 2) break;
+          }
+        }
+      }
+      p.cand = best;
+      const [tx, ty] = CANDS[best];
+      if (!p.placed) {
+        p.ox = tx;
+        p.oy = ty;
+        p.placed = true;
+      } else {
+        const f = Math.min(1, dt * 7);
+        p.ox += (tx - p.ox) * f;
+        p.oy += (ty - p.oy) * f;
+      }
+      const cx = gx + p.ox;
+      const cy = gy + p.oy - lift;
+      placed.push(box(cx, cy));
+      p.el.style.translate = `${cx}px ${cy}px`;
+      p.el.style.setProperty('--k', String(p.hover ? 1 : k));
+      p.el.classList.toggle('rest', p.rest && !p.hover);
+      p.el.classList.toggle('hover', p.hover);
+      p.el.style.zIndex = p.hover ? '30' : p.rest ? (p.s ? '2' : '1') : '10';
+      // 引线：小印到名字签底边（或图的底边）
+      const ex = cx;
+      const ey = cy + (lh ? lh - 4 : 0);
+      const len = Math.hypot(ex - gx, ey - gy);
+      p.line.setAttribute('x1', String(gx));
+      p.line.setAttribute('y1', String(gy));
+      p.line.setAttribute('x2', String(ex));
+      p.line.setAttribute('y2', String(ey));
+      if (len < 5) p.line.style.opacity = '0';
     }
     if (pins.length) pinRaf = requestAnimationFrame(placePins);
-  }
-  function clearPins() {
-    for (const p of pins) p.el.remove();
-    pins.length = 0;
   }
   function preloadPhotos() {
     for (const id of featured ?? []) {
@@ -182,7 +321,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     skipBtn.hidden = true;
     el.classList.remove('playing');
     el.classList.add('done');
-    if (SAMPLE) clearPins();
+    if (SAMPLE) restAll();
     if (now) view?.reset(STILL); // 跳过时镜头一口气飞到最后的位置；减少动效时直接到
     view?.drift?.(shown && !STILL);
   }

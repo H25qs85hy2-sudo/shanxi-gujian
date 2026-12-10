@@ -43,7 +43,8 @@ export interface MapView {
   /** 在斜看和俯视之间切换，返回切换后是否俯视；平面图没有 */
   toggleTilt?(): boolean;
   /** 点在地图容器里的位置（像素）；看不见时返回 null */
-  screenPos(id: string): { x: number; y: number; r: number } | null;
+  /** 点在屏幕上的位置：x、y 是针头（r 是针头半径），gx、gy 是地面那一点（立体地图才有） */
+  screenPos(id: string): { x: number; y: number; r: number; gx?: number; gy?: number } | null;
   /** 0 = 看全省，1 = 放得很大。用来决定显示多少标签 */
   detail(): number;
   /** 视图变化（拖动、缩放、动画）后加一，标签据此重排 */
