@@ -45,8 +45,9 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
 
   // 年份里数字和“年”“世纪”之间用不断行的空格，免得“471–499”和“年”分到两行
   // 年份范围“471–499”的连接号后面也不断开
+  // 每段年份不折行（white-space: nowrap）；特别长的（带括注、几种说法）只在“（”前分段，左栏放不下时才在段与段之间换行
   const dateText = (d: string) =>
-    esc(d).replace(/(\d)\s+(?=[年世月日])/g, '$1\u00a0').replace(/前\s+(?=\d)/g, '前\u00a0').replace(/(\d)([–—-])(?=\d)/g, '$1$2\u2060');
+    esc(d).split(/(?=（)(.*)/s).filter(Boolean).map((part) => `<span class="tl-seg">${part}</span>`).join('');
   const list = `<ol class="bp-tl" role="list">${events.map((event) => {
     const { item, id } = event;
     return `<li id="${id}" tabindex="-1" data-kind="${esc(item.kind ?? '')}" data-era="${esc(eraFor(event))}">
@@ -90,7 +91,38 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
   </div>`;
 }
 
+// 左栏宽度按这一页最长的年份定（不超过列表宽的四成），年份一行写完，不再被固定栏宽挤成两行
+function fitDateColumn(root: HTMLElement) {
+  const list = root.querySelector<HTMLOListElement>('.bp-tl');
+  if (!list) return;
+  const fit = () => {
+    const cap = list.clientWidth * 0.4;
+    // 一行放得下（不超过列表宽的四成）的按整行算；放不下的只按最长的一段算，括注挪到下一行
+    let need = 0;
+    for (const time of list.querySelectorAll('time')) {
+      const segs = [...time.querySelectorAll<HTMLElement>('.tl-seg')].map((seg) => seg.getBoundingClientRect().width);
+      const whole = segs.reduce((a, b) => a + b, 0);
+      need = Math.max(need, whole <= cap ? whole : Math.max(...segs));
+    }
+    if (!need) return;
+    const col = Math.ceil(need) + 2;
+    list.style.setProperty('--tl-date-w', `${col}px`);
+    // 少数特别长的（几种说法并列）放不下一行：括注整段挪到下一行、小一号，像个注，不是被挤断的
+    for (const time of list.querySelectorAll('time')) {
+      const segs = [...time.querySelectorAll<HTMLElement>('.tl-seg')];
+      time.classList.toggle('tl-two', segs.length > 1 && segs.reduce((a, s) => a + s.getBoundingClientRect().width, 0) > col);
+    }
+  };
+  fit();
+  void document.fonts?.ready.then(fit);
+  let width = list.clientWidth;
+  new ResizeObserver(() => {
+    if (list.clientWidth !== width) { width = list.clientWidth; fit(); }
+  }).observe(list);
+}
+
 export function wireTimeline(root: HTMLElement) {
+  fitDateColumn(root);
   const reading = root.querySelector<HTMLElement>('.bp-tl-reading');
   if (!reading) return;
   const date = reading.querySelector<HTMLElement>('.bp-tl-reading-date')!;
@@ -109,7 +141,7 @@ export function wireTimeline(root: HTMLElement) {
     active = row;
     row.classList.add('on');
     ticks.get(row.id)?.setAttribute('aria-current', 'true');
-    date.textContent = row.querySelector('time')!.textContent;
+    date.innerHTML = row.querySelector('time')!.innerHTML;
     era.textContent = row.dataset.era ?? '';
   }
 

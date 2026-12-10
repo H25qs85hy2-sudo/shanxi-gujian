@@ -657,7 +657,7 @@ button.bp-tl-tick {
 }
 
 .bp-tl > li {
-  --tl-date-col: 8.5em;
+  --tl-date-col: var(--tl-date-w, 8.5em); /* --tl-date-w 由 timeline.ts 按最长的年份量出来 */
   --tl-gap: 30px;
   position: relative;
   display: grid;
@@ -704,10 +704,23 @@ button.bp-tl-tick {
   font-size: var(--fs-lg);
   font-weight: 600;
   text-align: right;
-  /* 年份只在标点、空格处换行（“东汉永平年间 /（1 世纪）”），两行尽量一样长；太长放不下才随处断 */
+  /* 年份不折行：每段（.tl-seg）一行写完，特别长的才在“（”前换到下一行 */
+}
+
+.tl-seg {
+  white-space: nowrap;
+}
+
+.bp-tl time.tl-two .tl-seg + .tl-seg {
+  display: block;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.bp-tl-reading .tl-seg {
+  white-space: normal;
   word-break: keep-all;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
 }
 
 .bp-tl > li.on time {
