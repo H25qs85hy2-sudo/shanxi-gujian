@@ -341,7 +341,16 @@ playBtn.addEventListener('click', () => {
 // ---------- 首页封面（src/map/cover.ts） ----------
 // 直接打开首页时先上封面；地形读好后由 createTerrainView 的回调调 cover.ready 放开场
 const cover = wantCover()
-  ? createCover({ main: $<HTMLElement>('#map-main'), wrap, setYear, maxYear: MAX, eraOfYear, onLayout: (ms) => fitInsets(ms) })
+  ? createCover({
+      main: $<HTMLElement>('#map-main'), wrap, setYear, maxYear: MAX, eraOfYear, onLayout: (ms) => fitInsets(ms),
+      featured: located.filter((u) => rankOf(u) !== 'B').map((u) => u.id),
+      info: (id) => {
+        const u = byId.get(id);
+        const r = u && rankOf(u);
+        if (!u || !r || r === 'B') return null;
+        return { name: pageName.get(u.id) ?? shortName(u.name), era: eraText(u), rank: r === 'A' ? 'A' : 'S' };
+      },
+    })
   : null;
 document.documentElement.classList.remove('cover-boot');
 

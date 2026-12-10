@@ -334,65 +334,6 @@ function fadeTexture(w: number, h: number, fade: (k: number) => number) {
   return tex;
 }
 
-// ---------- 样片 B：朱砂小印 ----------
-// 方印，带一点印泥毛边，里面一道细框、一个白色的屋顶小图（两柱一檐），S、A 级共用，大小不同。
-function sealTexture() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  let seed = 7;
-  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
-  g.fillStyle = '#a83a2b';
-  g.fillRect(10, 10, 108, 108);
-  // 毛边：沿四边啃掉一些小缺口
-  g.globalCompositeOperation = 'destination-out';
-  for (let k = 0; k < 140; k++) {
-    const t = rnd() * 108 + 10;
-    const side = k % 4;
-    const d = rnd() * 3.2;
-    const x = side === 0 ? t : side === 1 ? 118 - d : side === 2 ? t : 10 + d;
-    const y = side === 0 ? 10 + d : side === 1 ? t : side === 2 ? 118 - d : t;
-    g.beginPath();
-    g.arc(x, y, 0.8 + rnd() * 2.2, 0, Math.PI * 2);
-    g.fill();
-  }
-  // 印面里斑驳的几点（印泥没着上）
-  for (let k = 0; k < 26; k++) {
-    g.globalAlpha = 0.25 + rnd() * 0.4;
-    g.beginPath();
-    g.arc(14 + rnd() * 100, 14 + rnd() * 100, 0.6 + rnd() * 1.6, 0, Math.PI * 2);
-    g.fill();
-  }
-  g.globalAlpha = 1;
-  g.globalCompositeOperation = 'source-over';
-  g.strokeStyle = '#f6efe2';
-  g.fillStyle = '#f6efe2';
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  g.lineWidth = 5;
-  g.strokeRect(22, 22, 84, 84);
-  // 屋顶：檐口两头微微翘起
-  g.beginPath();
-  g.moveTo(32, 66);
-  g.quadraticCurveTo(44, 60, 50, 48);
-  g.lineTo(78, 48);
-  g.quadraticCurveTo(84, 60, 96, 66);
-  g.quadraticCurveTo(64, 60, 32, 66);
-  g.fill();
-  g.lineWidth = 6;
-  g.beginPath();
-  g.moveTo(47, 68);
-  g.lineTo(47, 90);
-  g.moveTo(81, 68);
-  g.lineTo(81, 90);
-  g.moveTo(38, 93);
-  g.lineTo(90, 93);
-  g.stroke();
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
-}
-
 // ---------- 视图 ----------
 export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const [elev, smallRelief] = await Promise.all([loadDem(), loadImage(meta.reliefSmall, false).catch(() => null)]);
@@ -468,14 +409,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const sun = new THREE.DirectionalLight(0xfff6e8, 0.42 * Math.PI);
   sun.position.set(-1, 1.1, -0.8);
   scene.add(sun);
-  const ambient = new THREE.AmbientLight(0xffffff, 0.73 * Math.PI);
-  scene.add(ambient);
-
-  // 样片 A：黄昏。墨色的天，太阳从西边很低地照过来，山的西坡亮、东坡暗；环境光偏冷、压得很低
-  const DAY = { bg: new THREE.Color(BG), sunC: new THREE.Color(0xfff6e8), sunI: 0.42 * Math.PI, sunP: sun.position.clone(), ambC: new THREE.Color(0xffffff), ambI: 0.73 * Math.PI };
-  const DUSK = { bg: new THREE.Color('#2b2620'), sunC: new THREE.Color(0xffc48e), sunI: 1.15 * Math.PI, sunP: new THREE.Vector3(-1, 0.3, 0.2), ambC: new THREE.Color(0x8e9cc0), ambI: 0.4 * Math.PI };
-  let moodK = 0;
-  let moodAnim: { t0: number; dur: number; from: number; to: number } | null = null;
+  scene.add(new THREE.AmbientLight(0xffffff, 0.73 * Math.PI));
 
   // ---------- 点位 ----------
   const located = units.filter((u) => u.location);
@@ -513,50 +447,6 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   }
   ground.renderOrder = 0;
   shadows.renderOrder = 1;
-
-  // 样片 B：B 级不立针，只是一小点，底下一圈淡淡洇开的颜色（像墨点落在宣纸上）；S、A 级换成朱砂小印
-  const SEALS = SAMPLE === 'b';
-  const isB = rank.map((r) => r === 'B');
-  const PAPER = new THREE.Color(BG);
-  const bloomGeo = new THREE.PlaneGeometry(2, 2);
-  bloomGeo.rotateX(-Math.PI / 2);
-  const blooms = new THREE.InstancedMesh(bloomGeo, new THREE.ShaderMaterial({
-    transparent: true,
-    depthTest: false,
-    depthWrite: false,
-    vertexShader: `
-      varying vec2 vUv;
-      varying vec3 vColor;
-      void main() {
-        vUv = uv * 2.0 - 1.0;
-        vColor = instanceColor;
-        gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0);
-      }`,
-    fragmentShader: `
-      varying vec2 vUv;
-      varying vec3 vColor;
-      void main() {
-        float d = length(vUv);
-        float a = 0.3 * exp(-d * d * 5.0);
-        if (a < 0.01) discard;
-        gl_FragColor = vec4(vColor, a);
-      }`,
-  }), n);
-  blooms.frustumCulled = false;
-  blooms.renderOrder = 1;
-  blooms.visible = SEALS;
-  for (let i = 0; i < n; i++) blooms.setColorAt(i, regionColor[i]);
-  scene.add(blooms);
-  const sealTex = SEALS ? sealTexture() : null;
-  /** 小印的边长（屏幕像素） */
-  const sealPx = rank.map((r) => (r === 'B' ? 0 : r === 'A' ? 17 : 25));
-  const seals = located.map((_, i) => {
-    if (!sealTex || isB[i]) return null;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: sealTex, transparent: true, depthTest: false }));
-    sp.renderOrder = 3;
-    scene.add(sp);
-    return sp;
-  });
 
   // ---------- 地上的光圈 ----------
   // 三种：S 级点脚下一圈圈往外漾（呼吸）；选中的点脚下朱红光圈；时间轴上刚亮起的点漾一下（涟漪）。
@@ -620,6 +510,73 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     lines.setColorAt(i, INK);
   }
 
+  // ---------- 封面航线（样片 ?cover=a） ----------
+  // 8 处 S 级按纬度从南往北排，连成一条平滑的曲线，贴着地面画；线头一点金光。S/A 级按离航线最近的位置排先后，
+  // 线走过去才冒出来。spot 是“只看重点”的程度（1 = 封面：B 级藏起，航线画出），front 是线走到哪（0–1）。
+  const isB = rank.map((r) => r === 'B');
+  const gate = new Float32Array(n).fill(1);
+  const eff = new Float32Array(n).fill(1);
+  let spot = 0;
+  let spotAnim: { t0: number; dur: number; from: number; to: number } | null = null;
+  let front = 1;
+  const sIdx = located.map((_, i) => i).filter((i) => rank[i] === 'S').sort((a, b) => located[a].location!.lat - located[b].location!.lat);
+  const routeAt = new Float32Array(n).fill(0);
+  let routeCurve: THREE.CatmullRomCurve3 | null = null;
+  const ROUTE_SEG = 700;
+  const ROUTE_RAD = 8;
+  const routeMat = new THREE.MeshBasicMaterial({ color: S_RING, transparent: true, depthTest: false, depthWrite: false });
+  const haloMat = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.18, depthTest: false, depthWrite: false });
+  let routeCore: THREE.Mesh | null = null;
+  let routeHalo: THREE.Mesh | null = null;
+  const spark = new THREE.Sprite(new THREE.SpriteMaterial({
+    map: (() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      const g = c.getContext('2d')!;
+      const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      grd.addColorStop(0, 'rgba(255, 250, 235, 1)');
+      grd.addColorStop(0.25, 'rgba(240, 200, 110, 0.9)');
+      grd.addColorStop(1, 'rgba(226, 184, 90, 0)');
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 64, 64);
+      return new THREE.CanvasTexture(c);
+    })(),
+    transparent: true, depthTest: false, depthWrite: false,
+  }));
+  spark.renderOrder = 4;
+  spark.visible = false;
+  scene.add(spark);
+  if (SAMPLE && sIdx.length > 1) {
+    const toLngLat = (x: number, z: number) => [x / (K * S) + LNG_C, LAT_C - z / S] as const;
+    const flat = new THREE.CatmullRomCurve3(sIdx.map((i) => new THREE.Vector3(base[i].x, 0, base[i].z)), false, 'centripetal');
+    const pts = flat.getSpacedPoints(ROUTE_SEG).map((p) => {
+      const [lng, lat] = toLngLat(p.x, p.z);
+      return new THREE.Vector3(p.x, groundY(lng, lat) + 1.5, p.z);
+    });
+    routeCurve = new THREE.CatmullRomCurve3(pts);
+    routeCore = new THREE.Mesh(new THREE.TubeGeometry(routeCurve, ROUTE_SEG, 0.8, ROUTE_RAD, false), routeMat);
+    routeHalo = new THREE.Mesh(new THREE.TubeGeometry(routeCurve, ROUTE_SEG, 2.4, ROUTE_RAD, false), haloMat);
+    routeHalo.renderOrder = 1;
+    routeCore.renderOrder = 1;
+    scene.add(routeHalo, routeCore);
+    // 每处 S/A 级在航线上的先后：线头往北走过它的纬度就冒出来（镜头朝北看，这样冒出来的点和线头在画面上差不多一样高）
+    for (let i = 0; i < n; i++) {
+      if (isB[i]) continue;
+      const k = pts.findIndex((p) => p.z <= base[i].z + 0.5);
+      routeAt[i] = k < 0 ? 1 : k / ROUTE_SEG;
+    }
+  }
+  function setRouteDraw() {
+    const count = Math.floor(front * ROUTE_SEG) * ROUTE_RAD * 6;
+    for (const m of [routeCore, routeHalo]) if (m) {
+      m.geometry.setDrawRange(0, count);
+      m.visible = spot > 0.01 && count > 0;
+    }
+    routeMat.opacity = spot;
+    haloMat.opacity = 0.18 * spot;
+  }
+  setRouteDraw();
+
   // ---------- 相机 ----------
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 6000);
   const controls = new OrbitControls(camera, canvas);
@@ -677,28 +634,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const DRIFT_AMP = 0.07;
   const DRIFT_MS = 40000;
 
-  // 样片 A 的汾河航线：河道从南到北，隔几个点取一个再连成平滑的曲线（河道本身弯得太碎）
-  const fen = rivers.rivers.find((r) => r.name === '汾河')!.lines[0].slice().reverse();
-  const fenPts = fen.filter((_, i) => i % 14 === 0 || i === fen.length - 1).map(([lng, lat]) => new THREE.Vector3(toX(lng), 0, toZ(lat)));
-  const fenCurve = new THREE.CatmullRomCurve3(fenPts, false, 'centripetal');
-  let tour: { t0: number; dur: number } | null = null;
-  let tourEnd = 2800;
-  const headsLit = heads.material;
-  const headsGlow = new THREE.MeshBasicMaterial();
-  function setMood(k: number) {
-    moodK = k;
-    (scene.background as THREE.Color).lerpColors(DAY.bg, DUSK.bg, k);
-    sun.color.lerpColors(DAY.sunC, DUSK.sunC, k);
-    sun.intensity = DAY.sunI + (DUSK.sunI - DAY.sunI) * k;
-    sun.position.lerpVectors(DAY.sunP, DUSK.sunP, k);
-    ambient.color.lerpColors(DAY.ambC, DUSK.ambC, k);
-    ambient.intensity = DAY.ambI + (DUSK.ambI - DAY.ambI) * k;
-    (terrainShadow.material as THREE.MeshBasicMaterial).opacity = 0.14 * (1 - k);
-    // 黄昏里点不受光，自己亮着，像远处的灯
-    (heads as THREE.InstancedMesh<THREE.BufferGeometry, THREE.Material>).material = k > 0.5 ? headsGlow : headsLit;
-    dirty = true;
-  }
-
+  let tour: { t0: number; dur: number; end: number; onReach: (id: string) => void; reached: Set<number> } | null = null;
   let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean; lift?: number } | null = null;
   function flyTo(target: THREE.Vector3, dist: number, dir?: THREE.Vector3, dur = 900) {
     const d = dir ?? camera.position.clone().sub(controls.target).normalize();
@@ -763,23 +699,37 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       applyOffset();
       dirty = true;
     }
-    if (moodAnim) {
-      const k = Math.min(1, (now - moodAnim.t0) / moodAnim.dur);
-      setMood(moodAnim.from + (moodAnim.to - moodAnim.from) * (k * k * (3 - 2 * k)));
-      if (k >= 1) moodAnim = null;
+    if (spotAnim) {
+      const k = Math.min(1, (now - spotAnim.t0) / spotAnim.dur);
+      spot = spotAnim.from + (spotAnim.to - spotAnim.from) * (k * k * (3 - 2 * k));
+      if (k >= 1) spotAnim = null;
+      setRouteDraw();
+      dirty = true;
     }
-    if (tour) {
-      // 样片 A：镜头沿汾河从南往北飞，一直朝北看；飞完一口气拉高到看全省
+    if (tour && routeCurve) {
+      // 线头沿航线往北走，镜头在线头南边斜着往北看，跟着走；两头慢中间匀速
       const k = Math.min(1, (now - tour.t0) / tour.dur);
-      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      const p = fenCurve.getPointAt(e);
+      const e = k < 0.12 ? (k * k) / 0.24 : k > 0.88 ? 1 - ((1 - k) * (1 - k)) / 0.24 : k - 0.06;
+      front = Math.min(1, e / 0.88);
+      const p = routeCurve.getPointAt(front);
       controls.target.set(p.x, 0, p.z);
-      const dist = 300 - 90 * Math.sin(Math.PI * e);
-      const tilt = 0.95 + 0.25 * e;
+      const dist = 380;
+      const tilt = 0.86;
       camera.position.set(p.x, dist * Math.cos(tilt), p.z + dist * Math.sin(tilt));
+      spark.position.copy(p);
+      for (let i = 0; i < n; i++) {
+        if (!isB[i] && routeAt[i] <= front + 1e-6 && !tour.reached.has(i)) {
+          tour.reached.add(i);
+          tour.onReach(located[i].id);
+        }
+      }
+      setRouteDraw();
       if (k >= 1) {
+        const end = tour.end;
         tour = null;
-        flyTo(FULL_TARGET, fullDist, FULL_DIR, tourEnd);
+        front = 1;
+        spark.visible = false;
+        flyTo(FULL_TARGET, fullDist, FULL_DIR, end);
         fly!.out = true;
       }
       dirty = true;
@@ -823,6 +773,13 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         rise[i] = riseTo[i];
         vis[i] = visTo[i];
       }
+      // 封面只看重点：B 级跟着 spot 淡掉；S/A 级等航线走到才冒出来（gate 从 0 弹到 1）
+      const gTo = spot > 0.5 && routeAt[i] > front ? 0 : 1;
+      if (Math.abs(gTo - gate[i]) > SETTLE) {
+        gate[i] += (gTo - gate[i]) * Math.min(1, dt * 7);
+        moving = true;
+      } else gate[i] = gTo;
+      eff[i] = vis[i] * (isB[i] ? 1 - spot : gate[i]);
     }
     const h = renderer.domElement.clientHeight;
     const w = renderer.domElement.clientWidth;
@@ -840,57 +797,47 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const wpp = (2 * tanHalf * dist) / h;
       const r = rise[i];
       const big = i === selected ? 1.4 : i === hovered ? 1.2 : 1;
-      const rk = rank[i];
-      const seal = seals[i];
-      const dot = SEALS && isB[i];
-      const rad = radius[i] * wpp * (0.55 + 0.45 * r) * vis[i] * big * (dot ? 0.62 : 1);
-      const stem = dot ? 0 : stemPx[i] * wpp * r * vis[i] * (seal ? 0.8 : 1);
-      const sealW = seal ? sealPx[i] * wpp * (0.6 + 0.4 * r) * vis[i] * big : 0;
-      headPos[i].copy(base[i]).setY(base[i].y + stem + (seal ? sealW * 0.5 : rad * 0.9));
+      const ev = eff[i];
+      // 刚冒出来时略放大一下再回落
+      const pop = isB[i] ? 1 : 1 + 0.5 * Math.sin(Math.PI * Math.min(1, gate[i]));
+      const rad = radius[i] * wpp * (0.55 + 0.45 * r) * ev * big * pop;
+      const stem = stemPx[i] * wpp * r * ev;
+      headPos[i].copy(base[i]).setY(base[i].y + stem + rad * 0.9);
 
-      if (seal) {
-        seal.position.copy(headPos[i]);
-        seal.scale.set(sealW, sealW, 1);
-        seal.material.color.copy(tmpC.copy(UNLIT).lerp(WHITE, r));
-        seal.material.opacity = Math.min(1, vis[i] * 1.2);
-        seal.visible = vis[i] > 0.02;
-      }
-      if (SEALS) {
-        const bl = dot ? 6.5 * wpp * vis[i] * (0.3 + 0.7 * r) : 0;
-        mat.compose(v.copy(base[i]).setY(base[i].y + 0.1), q, scl.setScalar(bl));
-        blooms.setMatrixAt(i, mat);
-      }
-      mat.compose(headPos[i], q, scl.setScalar(seal ? 0 : rad));
+      mat.compose(headPos[i], q, scl.setScalar(rad));
       heads.setMatrixAt(i, mat);
+      const rk = rank[i];
       const top = rk === 'S' || rk === 'S?';
-      const rimScale = seal || dot ? 0 : top ? 1.3 : rk === 'A' ? 1.28 : 1.2;
+      const rimScale = top ? 1.3 : rk === 'A' ? 1.28 : 1.2;
       mat.compose(headPos[i], q, scl.setScalar(rad * rimScale));
       rims.setMatrixAt(i, mat);
       // 选中的点外面加一道朱红粗线
-      const lineScale = seal ? 0 : i === selected ? (dot ? 1.5 : rimScale + 0.32) : rk === 'B' ? 0 : rimScale + 0.12;
+      const lineScale = i === selected ? rimScale + 0.32 : rk === 'B' ? 0 : rimScale + 0.12;
       mat.compose(headPos[i], q, scl.setScalar(rad * lineScale));
       lines.setMatrixAt(i, mat);
-      mat.compose(base[i], q, scl.set(0.9 * wpp * vis[i], stem, 0.9 * wpp * vis[i]));
+      mat.compose(base[i], q, scl.set(0.9 * wpp * ev, stem, 0.9 * wpp * ev));
       stems.setMatrixAt(i, mat);
-      const sh = dot ? 0 : (rk === 'B' ? 2.4 : 3.6) * wpp * vis[i] * r;
+      const sh = (rk === 'B' ? 2.4 : 3.6) * wpp * ev * r;
       mat.compose(v.copy(base[i]).setY(base[i].y + 0.05), q, scl.set(sh, 1, sh));
       shadows.setMatrixAt(i, mat);
 
       heads.setColorAt(i, tmpC.copy(UNLIT).lerp(top ? S_HEAD : regionColor[i], r));
-      if (dot) heads.setColorAt(i, tmpC.copy(PAPER).lerp(regionColor[i], 0.35 + 0.5 * r));
       rims.setColorAt(i, top ? tmpC.copy(WHITE).lerp(S_RING, r) : WHITE);
       lines.setColorAt(i, i === selected ? ACCENT : top ? S_LINE : A_LINE);
 
       v.copy(headPos[i]).project(camera);
       const s = screen[i];
-      s.ok = vis[i] > 0.5 && v.z < 1 && v.z > -1;
+      s.ok = ev > 0.5 && v.z < 1 && v.z > -1;
       s.x = (v.x * 0.5 + 0.5) * w;
       s.y = (-v.y * 0.5 + 0.5) * h;
       // 算上外面两圈边，标签从边外开始写
-      s.r = seal ? sealPx[i] * 0.5 * big : radius[i] * big * (0.55 + 0.45 * r) * (rank[i] === 'B' ? 1.2 : 1.4);
+      s.r = radius[i] * big * (0.55 + 0.45 * r) * (rank[i] === 'B' ? 1.2 : 1.4);
+    }
+    if (spark.visible) {
+      const wpp = (2 * tanHalf * camera.position.distanceTo(spark.position)) / h;
+      spark.scale.setScalar(26 * wpp * (1 + 0.15 * Math.sin(now / 160)));
     }
     for (const m of [heads, rims, lines, stems, shadows]) m.instanceMatrix.needsUpdate = true;
-    if (SEALS) blooms.instanceMatrix.needsUpdate = true;
     heads.instanceColor!.needsUpdate = true;
     rims.instanceColor!.needsUpdate = true;
     lines.instanceColor!.needsUpdate = true;
@@ -920,7 +867,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     }
     // S 级：两圈错开半拍，一直往外漾；没亮、被筛掉的不画
     for (let i = 0; i < n; i++) {
-      if (rank[i] !== 'S' || rise[i] < 0.9 || vis[i] < 0.5) continue;
+      if (rank[i] !== 'S' || rise[i] < 0.9 || eff[i] < 0.5) continue;
       for (const off of [0, 0.5]) {
         const k = ((now / PULSE_MS + i * 0.137 + off) % 1 + 1) % 1;
         put(i, radius[i] * (1.3 + 2.6 * k), 0.1 + 0.9 * k, S_PULSE);
@@ -937,6 +884,17 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       rings.instanceColor!.needsUpdate = true;
       ringAge.needsUpdate = true;
     }
+  }
+
+  /** 航线没走完就被打断（跳过、拖动）：线一口气画完，S/A 都亮出来 */
+  function stopTour() {
+    if (!tour) return;
+    for (let i = 0; i < n; i++) if (!isB[i] && !tour.reached.has(i)) tour.onReach(located[i].id);
+    tour = null;
+    front = 1;
+    spark.visible = false;
+    setRouteDraw();
+    dirty = true;
   }
 
   // ---------- 鼠标和触控板 ----------
@@ -966,7 +924,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     down = { x: e.clientX, y: e.clientY };
     dragging = false;
     fly = null;
-    tour = null;
+    stopTour();
   });
   canvas.addEventListener('pointermove', (e) => {
     if (down && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) dragging = true;
@@ -1103,7 +1061,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     },
     reset(now) {
       topDown = false;
-      tour = null;
+      stopTour();
       if (!now) return flyTo(FULL_TARGET, fullDist, FULL_DIR);
       fly = null;
       controls.target.copy(FULL_TARGET);
@@ -1118,23 +1076,28 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       }
       drifting = on && !STILL;
     },
-    mood(k, ms) {
-      if (SAMPLE !== 'a') return;
-      if (ms > 0 && !STILL) moodAnim = { t0: performance.now(), dur: ms, from: moodK, to: k };
+    spotlight(on, ms) {
+      if (!routeCurve) return;
+      if (ms > 0 && !STILL) spotAnim = { t0: performance.now(), dur: ms, from: spot, to: on ? 1 : 0 };
       else {
-        moodAnim = null;
-        setMood(k);
+        spotAnim = null;
+        spot = on ? 1 : 0;
+        setRouteDraw();
       }
+      dirty = true;
+    },
+    tour(dur, onReach) {
+      if (!routeCurve) return;
+      topDown = false;
+      fly = null;
+      front = 0;
+      const end = Math.min(2800, dur * 0.25);
+      tour = { t0: performance.now(), dur: dur - end, end, onReach, reached: new Set() };
+      spark.visible = true;
+      setRouteDraw();
+      dirty = true;
     },
     intro(dur) {
-      if (SAMPLE === 'a') {
-        // 样片 A：先沿汾河飞，最后 2.8 秒拉高到看全省
-        topDown = false;
-        tourEnd = Math.min(2800, dur * 0.3);
-        tour = { t0: performance.now(), dur: dur - tourEnd };
-        dirty = true;
-        return;
-      }
       // 首页开场：镜头先在全省正上方很高处，略转一个角度，一路减速压下来，落到平常斜看全省的位置
       topDown = false;
       const sph = new THREE.Spherical(fullDist * 3.2, 0.08, -0.6);

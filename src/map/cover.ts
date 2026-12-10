@@ -5,12 +5,13 @@
 // 所以没有“咯噔”一下（右栏盖在地图上，地图的取景中心往左让出右栏的宽度，见 terrain3d.ts 的 setInsets）。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
+import { coverOf } from './photos';
 import { SAMPLE, type MapView } from './view';
 
 /** 这次打开要不要先上封面：只有不带参数、不带 #单位 的首页地址才要 */
 export function wantCover() {
   if (new URLSearchParams(location.search).has('intro')) return true; // 旧的“再看一遍开场”地址
-  return !location.hash && (!location.search || /^\?cover=[ab]$/.test(location.search)); // ?cover=a、b 是样片
+  return !location.hash && (!location.search || location.search === '?cover=a'); // ?cover=a 是样片
 }
 
 interface CoverOptions {
@@ -21,21 +22,23 @@ interface CoverOptions {
   eraOfYear: (y: number) => string;
   /** 进地图、回封面时重新量右栏让出的宽度交给地图；animate 是过渡毫秒数 */
   onLayout: (animate: number) => void;
+  /** 样片：照片卡上写的名字、年代和层级 */
+  info?: (id: string) => { name: string; era: string; rank: 'S' | 'A' } | null;
+  /** 样片：S、A 级的单位 id，照片先预读 */
+  featured?: string[];
 }
 
-export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout }: CoverOptions) {
+export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured }: CoverOptions) {
   const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FROM = 618; // 唐开国
-  // 样片 A 的镜头沿汾河飞一趟再拉高看全省（terrain3d.ts 的 intro），比平常长
-  const FALL = SAMPLE === 'a' ? 11600 : 5600; // 镜头落下来
-  const SWEEP_AT = SAMPLE === 'a' ? 700 : 1100; // 年份开始走
-  const SWEEP = SAMPLE === 'a' ? 9600 : 4800;
+  const FALL = 5600; // 镜头落下来
+  const SWEEP_AT = 1100; // 年份开始走
+  const SWEEP = 4800;
   const LEAVE = 900; // 进地图的过渡
 
   const seal = document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
   const el = document.createElement('section');
-  el.className = SAMPLE ? `cover look-${SAMPLE}` : 'cover';
-  if (SAMPLE) main.classList.add(`look-${SAMPLE}`);
+  el.className = SAMPLE ? 'cover look-route' : 'cover';
   el.setAttribute('aria-label', '封面');
   el.innerHTML = `
     <div class="cover-title">
@@ -68,6 +71,68 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
   main.classList.add('cover-on', 'cover-wait');
   requestAnimationFrame(() => el.classList.add('in'));
 
+  // ---------- 样片：航线走到哪，那里冒出一张照片卡 ----------
+  // S 级是中图照片卡（名字、年代），A 级是圆形小图加名字；卡片跟着点在屏幕上的位置走，停一会儿就收起，只留地图上的点。
+  // 没有照片的（稷王庙、开化寺）只写名字。照片在地形读好后按航线先后预读，卡片弹出时多半已经在缓存里。
+  const TOUR = 15000;
+  const pins: { id: string; el: HTMLElement; t0: number; life: number }[] = [];
+  let pinRaf = 0;
+  const pinLayer = document.createElement('div');
+  pinLayer.className = 'cover-pins';
+  pinLayer.setAttribute('aria-hidden', 'true');
+  el.append(pinLayer);
+  function addPin(id: string) {
+    const meta = info?.(id);
+    if (!meta || !view || !playing) return;
+    const ph = coverOf(id);
+    const big = meta.rank === 'S';
+    const pin = document.createElement('figure');
+    pin.className = `cover-pin ${big ? 'is-s' : 'is-a'}${ph ? '' : ' no-photo'}`;
+    pin.innerHTML = `${ph ? `<img alt="" src="${big ? ph.mid : ph.small}" />` : ''}<figcaption><b></b>${big ? '<span></span>' : ''}</figcaption>`;
+    pin.querySelector('b')!.textContent = meta.name;
+    if (big) pin.querySelector('figcaption span')!.textContent = meta.era;
+    pinLayer.append(pin);
+    // 新的 S 级卡片一出来，前面还开着的 S 级卡片就收起（同一处扎堆的几座不叠成一摞）
+    const now = performance.now();
+    // A 级小卡挨得很近时（平遥三处、长治三处）也是后来的顶替先来的
+    const at = view.screenPos(id);
+    for (const p of pins) {
+      const near = () => {
+        const q = view?.screenPos(p.id);
+        return !!(at && q && Math.hypot(at.x - q.x, at.y - q.y) < 90);
+      };
+      if (big ? p.el.classList.contains('is-s') : p.el.classList.contains('is-a') && near()) p.life = Math.min(p.life, now - p.t0 + 250);
+    }
+    pins.push({ id, el: pin, t0: performance.now(), life: big ? 2600 : 1700 });
+    if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
+  }
+  function placePins(now: number) {
+    pinRaf = 0;
+    for (let k = pins.length - 1; k >= 0; k--) {
+      const p = pins[k];
+      const pos = view?.screenPos(p.id);
+      const age = now - p.t0;
+      if (age > p.life + 500) {
+        p.el.remove();
+        pins.splice(k, 1);
+        continue;
+      }
+      if (pos) p.el.style.translate = `${pos.x}px ${pos.y - pos.r - 6}px`;
+      p.el.classList.toggle('on', !!pos && age < p.life);
+    }
+    if (pins.length) pinRaf = requestAnimationFrame(placePins);
+  }
+  function clearPins() {
+    for (const p of pins) p.el.remove();
+    pins.length = 0;
+  }
+  function preloadPhotos() {
+    for (const id of featured ?? []) {
+      const ph = coverOf(id);
+      if (ph) new Image().src = info?.(id)?.rank === 'S' ? ph.mid : ph.small;
+    }
+  }
+
   let view: MapView | null = null;
   let raf = 0;
   let playing = false;
@@ -88,6 +153,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
     skipBtn.hidden = true;
     el.classList.remove('playing');
     el.classList.add('done');
+    if (SAMPLE) clearPins();
     if (now) view?.reset(STILL); // 跳过时镜头一口气飞到最后的位置；减少动效时直接到
     view?.drift?.(shown && !STILL);
   }
@@ -95,14 +161,27 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
   /** 地图读好了：放开场（减少动效、或读者已经进了地图时不放） */
   function ready(v: MapView) {
     view = v;
-    if (shown) v.mood?.(1, 0); // 样片 A：封面上是黄昏
     el.querySelector('.cover-loading')?.remove();
     main.classList.remove('cover-wait');
     if (!shown) return;
+    if (SAMPLE) v.spotlight?.(true, 0);
     if (STILL || !v.intro) return settle(true);
     playing = true;
     skipBtn.hidden = false;
     el.classList.add('playing');
+    if (SAMPLE && v.tour && v.spotlight) {
+      // 样片：所有点按年代都亮着，只是 B 级先藏起来；镜头沿航线飞，年份那一块不用
+      setYear(maxYear);
+      preloadPhotos();
+      v.spotlight(true, 0);
+      v.tour(TOUR, addPin);
+      const t0 = performance.now();
+      raf = requestAnimationFrame(function wait(t) {
+        if (t - t0 < TOUR) raf = requestAnimationFrame(wait);
+        else settle(false);
+      });
+      return;
+    }
     setYear(FROM - 20);
     showYear(FROM);
     v.intro(FALL);
@@ -127,13 +206,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
     shown = false;
     if (playing) settle(false);
     view?.drift?.(false);
-    view?.mood?.(0, STILL ? 0 : LEAVE * 1.6); // 样片 A：进地图时天慢慢亮回来
+    view?.spotlight?.(false, STILL ? 0 : LEAVE * 1.4); // 样片：进地图时 B 级淡出来，航线收起
     el.classList.add('out');
     main.classList.remove('cover-on');
     main.classList.add('cover-leaving');
     onLayout(STILL ? 0 : LEAVE);
     view?.reset(STILL);
-    if (push) history.pushState(null, '', SAMPLE ? `./?map&cover=${SAMPLE}` : './?map');
+    if (push) history.pushState(null, '', SAMPLE ? './?map&cover=a' : './?map');
     window.setTimeout(() => main.classList.remove('cover-leaving'), LEAVE);
   }
 
@@ -143,7 +222,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
     shown = true;
     el.classList.remove('out');
     main.classList.add('cover-on');
-    view?.mood?.(1, STILL ? 0 : LEAVE);
+    view?.spotlight?.(true, STILL ? 0 : LEAVE);
     onLayout(STILL ? 0 : LEAVE);
     if (view) settle(false);
     view?.reset(STILL);

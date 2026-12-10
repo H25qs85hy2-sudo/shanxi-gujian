@@ -32,8 +32,12 @@ export interface MapView {
    * animate：让开的过程用多少毫秒（进地图时和镜头一起走），0 是立刻。平面图没有（它的框直接让出右栏，见 map.css）
    */
   setInsets?(top: number, bottom: number, right?: number, animate?: number): void;
-  /** 样片 A：0 是平常的白天，1 是黄昏；ms 是渐变的毫秒数。平面图没有 */
-  mood?(dusk: number, ms: number): void;
+  /**
+   * 封面只看重点：on 时 B 级藏起来、S/A 级按航线走到哪亮到哪、航线画出来；off 是平常的地图。ms 是渐变毫秒数。平面图没有
+   */
+  spotlight?(on: boolean, ms: number): void;
+  /** 封面航线：镜头沿航线飞 dur 毫秒（最后一段拉高看全省），走到一处 S/A 级调一次 onReach。平面图没有 */
+  tour?(dur: number, onReach: (id: string) => void): void;
   /** 封面上镜头极慢地左右漂；平面图没有 */
   drift?(on: boolean): void;
   /** 在斜看和俯视之间切换，返回切换后是否俯视；平面图没有 */
@@ -49,10 +53,10 @@ export interface MapView {
 }
 
 /**
- * 首页样片（2026-12-10，给作者挑，还没定）：网址加 ?cover=a 是“镜头叙事”——黄昏的低光，镜头沿汾河从南往北飞；
- * ?cover=b 是“点位重做”——五百多处 B 级只是淡淡洇开的小点，S、A 级换成朱砂小印。不加参数是现在的样子。
+ * 首页封面样片（2026-12-10 作者选了方向，还在看效果）：网址加 ?cover=a。封面上只有 S、A 级，一条发光的线从南往北
+ * 串起 8 处 S 级，镜头跟着线走，线走到哪里，那里的 S、A 级冒出来、弹一张实拍照片；B 级进地图时才淡出来。不加参数是现在的样子。
  */
-export const SAMPLE: '' | 'a' | 'b' = ((s) => (s === 'a' || s === 'b' ? s : ''))(new URLSearchParams(location.search).get('cover'));
+export const SAMPLE: '' | 'a' = new URLSearchParams(location.search).get('cover') === 'a' ? 'a' : '';
 
 /** 名录名字太长的（如五台山建筑群），标签只取括号前面 */
 export const shortName = (name: string) => name.replace(/（.*$/, '');
