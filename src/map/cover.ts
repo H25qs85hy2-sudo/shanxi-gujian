@@ -5,12 +5,12 @@
 // 所以没有“咯噔”一下（右栏盖在地图上，地图的取景中心往左让出右栏的宽度，见 terrain3d.ts 的 setInsets）。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
-import type { MapView } from './view';
+import { SAMPLE, type MapView } from './view';
 
 /** 这次打开要不要先上封面：只有不带参数、不带 #单位 的首页地址才要 */
 export function wantCover() {
   if (new URLSearchParams(location.search).has('intro')) return true; // 旧的“再看一遍开场”地址
-  return !location.search && !location.hash;
+  return !location.hash && (!location.search || /^\?cover=[ab]$/.test(location.search)); // ?cover=a、b 是样片
 }
 
 interface CoverOptions {
@@ -26,14 +26,16 @@ interface CoverOptions {
 export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout }: CoverOptions) {
   const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FROM = 618; // 唐开国
-  const FALL = 5600; // 镜头落下来
-  const SWEEP_AT = 1100; // 年份开始走
-  const SWEEP = 4800;
+  // 样片 A 的镜头沿汾河飞一趟再拉高看全省（terrain3d.ts 的 intro），比平常长
+  const FALL = SAMPLE === 'a' ? 11600 : 5600; // 镜头落下来
+  const SWEEP_AT = SAMPLE === 'a' ? 700 : 1100; // 年份开始走
+  const SWEEP = SAMPLE === 'a' ? 9600 : 4800;
   const LEAVE = 900; // 进地图的过渡
 
   const seal = document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
   const el = document.createElement('section');
-  el.className = 'cover';
+  el.className = SAMPLE ? `cover look-${SAMPLE}` : 'cover';
+  if (SAMPLE) main.classList.add(`look-${SAMPLE}`);
   el.setAttribute('aria-label', '封面');
   el.innerHTML = `
     <div class="cover-title">
@@ -93,6 +95,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
   /** 地图读好了：放开场（减少动效、或读者已经进了地图时不放） */
   function ready(v: MapView) {
     view = v;
+    if (shown) v.mood?.(1, 0); // 样片 A：封面上是黄昏
     el.querySelector('.cover-loading')?.remove();
     main.classList.remove('cover-wait');
     if (!shown) return;
@@ -124,12 +127,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
     shown = false;
     if (playing) settle(false);
     view?.drift?.(false);
+    view?.mood?.(0, STILL ? 0 : LEAVE * 1.6); // 样片 A：进地图时天慢慢亮回来
     el.classList.add('out');
     main.classList.remove('cover-on');
     main.classList.add('cover-leaving');
     onLayout(STILL ? 0 : LEAVE);
     view?.reset(STILL);
-    if (push) history.pushState(null, '', './?map');
+    if (push) history.pushState(null, '', SAMPLE ? `./?map&cover=${SAMPLE}` : './?map');
     window.setTimeout(() => main.classList.remove('cover-leaving'), LEAVE);
   }
 
@@ -139,6 +143,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout 
     shown = true;
     el.classList.remove('out');
     main.classList.add('cover-on');
+    view?.mood?.(1, STILL ? 0 : LEAVE);
     onLayout(STILL ? 0 : LEAVE);
     if (view) settle(false);
     view?.reset(STILL);

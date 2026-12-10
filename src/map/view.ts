@@ -32,6 +32,8 @@ export interface MapView {
    * animate：让开的过程用多少毫秒（进地图时和镜头一起走），0 是立刻。平面图没有（它的框直接让出右栏，见 map.css）
    */
   setInsets?(top: number, bottom: number, right?: number, animate?: number): void;
+  /** 样片 A：0 是平常的白天，1 是黄昏；ms 是渐变的毫秒数。平面图没有 */
+  mood?(dusk: number, ms: number): void;
   /** 封面上镜头极慢地左右漂；平面图没有 */
   drift?(on: boolean): void;
   /** 在斜看和俯视之间切换，返回切换后是否俯视；平面图没有 */
@@ -45,6 +47,12 @@ export interface MapView {
   onHover(cb: (id: string | null, x: number, y: number) => void): void;
   onPick(cb: (id: string | null) => void): void;
 }
+
+/**
+ * 首页样片（2026-12-10，给作者挑，还没定）：网址加 ?cover=a 是“镜头叙事”——黄昏的低光，镜头沿汾河从南往北飞；
+ * ?cover=b 是“点位重做”——五百多处 B 级只是淡淡洇开的小点，S、A 级换成朱砂小印。不加参数是现在的样子。
+ */
+export const SAMPLE: '' | 'a' | 'b' = ((s) => (s === 'a' || s === 'b' ? s : ''))(new URLSearchParams(location.search).get('cover'));
 
 /** 名录名字太长的（如五台山建筑群），标签只取括号前面 */
 export const shortName = (name: string) => name.replace(/（.*$/, '');

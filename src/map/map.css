@@ -2279,3 +2279,43 @@
     animation: none;
   }
 }
+
+/* ---------- 首页样片 A（?cover=a，2026-12-10 给作者挑）：黄昏 ----------
+ * 封面上地图是墨色的天、低低的暖光，字改成宣纸色；进地图时天慢慢亮回平常的样子（terrain3d.ts 的 mood） */
+.map-main.look-a.cover-on > .map-wrap,
+.map-main.look-a.cover-wait > .map-wrap {
+  background: var(--ink);
+}
+
+.cover.look-a {
+  background: linear-gradient(90deg, rgb(from var(--ink) r g b / 0.82), rgb(from var(--ink) r g b / 0.45) 24%, rgb(from var(--ink) r g b / 0) 44%);
+}
+
+.cover.look-a .cover-title h2,
+.cover.look-a .cover-year {
+  color: var(--on-dark);
+}
+
+.cover.look-a .cover-sub,
+.cover.look-a .cover-lead,
+.cover.look-a .cover-loading,
+.cover.look-a .cover-actions a {
+  color: rgb(from var(--on-dark) r g b / 0.78);
+}
+
+.cover.look-a .cover-actions a {
+  border-color: rgb(from var(--on-dark) r g b / 0.35);
+}
+
+.map-main.look-a.cover-on .map-credit {
+  color: rgb(from var(--on-dark) r g b / 0.5);
+  background: none;
+}
+
+.map-main.look-a.cover-on .map-credit a {
+  color: inherit;
+}
+
+.cover.look-a .cover-year span {
+  color: rgb(from var(--on-dark) r g b / 0.7);
+}
