@@ -2312,92 +2312,57 @@
   scale: 1;
 }
 
-.cover-pin.is-s {
-  width: 172px;
-  padding: 5px 5px 7px;
-  background: var(--panel);
-  border-radius: var(--r-sm);
-  box-shadow: var(--shadow-3);
-}
-
-/* 卡片底下一根细线指到点上 */
-.cover-pin::after {
-  content: '';
-  position: absolute;
-  left: 50%;
-  bottom: -12px;
-  width: 1px;
-  height: 12px;
-  background: var(--ink-2);
-  opacity: 0.5;
-}
-
-.cover-pin.is-s img {
+.cover-pin img {
   display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
+  height: 84px;
+  width: auto;
+  max-width: 150px;
+  margin: 0 auto;
+  object-fit: contain;
+}
+
+/* 还没有抠图：中图照片，白边圆角，和抠图一样高 */
+.cover-pin.is-photo img {
+  width: 112px;
   object-fit: cover;
-  border-radius: var(--r-xs);
-  filter: var(--photo-filter);
-}
-
-.cover-pin.is-s figcaption {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 6px 3px 0;
-  line-height: 1.3;
-}
-
-.cover-pin.is-s b {
-  font-size: var(--fs-sm);
-  color: var(--ink);
-}
-
-.cover-pin.is-s span {
-  font-size: var(--fs-2xs);
-  color: var(--accent);
-  white-space: nowrap;
-}
-
-.cover-pin.is-a {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-}
-
-.cover-pin.is-a img {
-  width: 46px;
-  height: 46px;
-  object-fit: cover;
-  border: 2px solid var(--panel);
-  border-radius: 50%;
+  border: 3px solid var(--panel);
+  border-radius: var(--r-sm);
   box-shadow: var(--shadow-2);
   filter: var(--photo-filter);
 }
 
-.cover-pin.is-a figcaption {
-  padding: 1px 7px;
-  font-size: var(--fs-2xs);
+.cover-pin figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  width: max-content;
+  position: relative;
+  margin: -8px auto 0; /* 名字签压在建筑脚下，像块牌子 */
+  padding: 2px 9px;
+  font-size: var(--fs-xs);
+  line-height: 1.5;
   color: var(--ink);
-  background: rgb(from var(--panel) r g b / 0.88);
+  background: rgb(from var(--panel) r g b / 0.92);
   border-radius: 999px;
+  box-shadow: var(--shadow-1);
   white-space: nowrap;
 }
 
-.cover-pin.no-photo.is-s {
-  width: auto;
-  padding: 6px 10px;
-}
-
-.cover-pin.no-photo.is-s figcaption {
-  padding: 0;
+/* S 级：名字前一个朱砂小印 */
+.pin-seal {
+  width: 8px;
+  height: 8px;
+  background: var(--accent);
+  border-radius: 1px;
 }
 
 @media (max-width: 760px) {
-  .cover-pin.is-s {
-    width: 128px;
+  .cover-pin img {
+    height: 64px;
+  }
+
+  .cover-pin.is-photo img {
+    width: 86px;
   }
 }

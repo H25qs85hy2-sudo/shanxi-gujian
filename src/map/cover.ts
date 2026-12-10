@@ -6,6 +6,11 @@
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
 import { coverOf } from './photos';
+
+/** 首页封面用的建筑抠图（data/cutouts.json，还没做好时为空） */
+const CUTOUTS: Record<string, { file: string }> =
+  (Object.values(import.meta.glob('../../data/cutouts.json', { eager: true, import: 'default' }))[0] as { units?: Record<string, { file: string }> } | undefined)?.units ?? {};
+const BASE = import.meta.env.BASE_URL;
 import { SAMPLE, type MapView } from './view';
 
 /** 这次打开要不要先上封面：只有不带参数、不带 #单位 的首页地址才要 */
@@ -71,39 +76,47 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   main.classList.add('cover-on', 'cover-wait');
   requestAnimationFrame(() => el.classList.add('in'));
 
-  // ---------- 样片：航线走到哪，那里冒出一张照片卡 ----------
-  // S 级是中图照片卡（名字、年代），A 级是圆形小图加名字；卡片跟着点在屏幕上的位置走，停一会儿就收起，只留地图上的点。
-  // 没有照片的（稷王庙、开化寺）只写名字。照片在地形读好后按航线先后预读，卡片弹出时多半已经在缓存里。
-  const TOUR = 15000;
-  const pins: { id: string; el: HTMLElement; t0: number; life: number }[] = [];
+  // ---------- 样片：航线走到哪，那里冒出这座建筑 ----------
+  // S、A 级同一个样式：建筑抠图（白描边、淡阴影都画在图里，见 data/cutouts.json），底边落在点上，下面一条名字签；
+  // S 级只在名字前多一个朱砂小印。还没有抠图的先用中图照片（白边圆角）顶着；没有照片的只出名字签。
+  // 图解码好才弹出（不在动画里解码）；停约 2 秒收起，只留地图上的点；挨得近的，后来的顶替先来的。
+  const pins: { id: string; el: HTMLElement; t0: number; life: number; ready: boolean }[] = [];
   let pinRaf = 0;
   const pinLayer = document.createElement('div');
   pinLayer.className = 'cover-pins';
   pinLayer.setAttribute('aria-hidden', 'true');
   el.append(pinLayer);
+  const art = (id: string) => {
+    const cut = CUTOUTS[id];
+    if (cut) return { src: BASE + cut.file, cut: true };
+    const ph = coverOf(id);
+    return ph ? { src: ph.mid, cut: false } : null;
+  };
   function addPin(id: string) {
     const meta = info?.(id);
     if (!meta || !view || !playing) return;
-    const ph = coverOf(id);
-    const big = meta.rank === 'S';
+    const a = art(id);
     const pin = document.createElement('figure');
-    pin.className = `cover-pin ${big ? 'is-s' : 'is-a'}${ph ? '' : ' no-photo'}`;
-    pin.innerHTML = `${ph ? `<img alt="" src="${big ? ph.mid : ph.small}" />` : ''}<figcaption><b></b>${big ? '<span></span>' : ''}</figcaption>`;
+    pin.className = `cover-pin${a ? (a.cut ? ' is-cut' : ' is-photo') : ' no-art'}`;
+    pin.innerHTML = `${a ? '<img alt="" />' : ''}<figcaption>${meta.rank === 'S' ? '<i class="pin-seal"></i>' : ''}<b></b></figcaption>`;
     pin.querySelector('b')!.textContent = meta.name;
-    if (big) pin.querySelector('figcaption span')!.textContent = meta.era;
     pinLayer.append(pin);
-    // 新的 S 级卡片一出来，前面还开着的 S 级卡片就收起（同一处扎堆的几座不叠成一摞）
     const now = performance.now();
-    // A 级小卡挨得很近时（平遥三处、长治三处）也是后来的顶替先来的
     const at = view.screenPos(id);
     for (const p of pins) {
-      const near = () => {
-        const q = view?.screenPos(p.id);
-        return !!(at && q && Math.hypot(at.x - q.x, at.y - q.y) < 90);
-      };
-      if (big ? p.el.classList.contains('is-s') : p.el.classList.contains('is-a') && near()) p.life = Math.min(p.life, now - p.t0 + 250);
+      const q = view.screenPos(p.id);
+      if (at && q && Math.hypot(at.x - q.x, at.y - q.y) < 150) p.life = Math.min(p.life, now - p.t0 + 200);
     }
-    pins.push({ id, el: pin, t0: performance.now(), life: big ? 2600 : 1700 });
+    const entry = { id, el: pin, t0: now, life: 2100, ready: !a };
+    pins.push(entry);
+    if (a) {
+      const img = pin.querySelector('img')!;
+      img.src = a.src;
+      void img.decode().catch(() => {}).then(() => {
+        entry.ready = true;
+        entry.t0 = performance.now();
+      });
+    }
     if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
   }
   function placePins(now: number) {
@@ -112,13 +125,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const p = pins[k];
       const pos = view?.screenPos(p.id);
       const age = now - p.t0;
-      if (age > p.life + 500) {
+      if (p.ready && age > p.life + 500) {
         p.el.remove();
         pins.splice(k, 1);
         continue;
       }
-      if (pos) p.el.style.translate = `${pos.x}px ${pos.y - pos.r - 6}px`;
-      p.el.classList.toggle('on', !!pos && age < p.life);
+      if (pos) p.el.style.translate = `${pos.x}px ${pos.y - pos.r - 4}px`;
+      p.el.classList.toggle('on', p.ready && !!pos && age < p.life);
     }
     if (pins.length) pinRaf = requestAnimationFrame(placePins);
   }
@@ -128,8 +141,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   }
   function preloadPhotos() {
     for (const id of featured ?? []) {
-      const ph = coverOf(id);
-      if (ph) new Image().src = info?.(id)?.rank === 'S' ? ph.mid : ph.small;
+      const a = art(id);
+      if (a) new Image().src = a.src;
     }
   }
 
@@ -174,12 +187,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       setYear(maxYear);
       preloadPhotos();
       v.spotlight(true, 0);
-      v.tour(TOUR, addPin);
-      const t0 = performance.now();
-      raf = requestAnimationFrame(function wait(t) {
-        if (t - t0 < TOUR) raf = requestAnimationFrame(wait);
-        else settle(false);
-      });
+      v.tour(addPin, () => playing && settle(false));
       return;
     }
     setYear(FROM - 20);

@@ -6,6 +6,10 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import terrainMeta from '../../data/terrain.json';
 import riversJson from '../../data/rivers.json';
+import routesJson from '../../data/routes.json';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { REGIONS, REGION_CITIES, units, type Region, type Unit } from './data';
 import { boundaries } from './boundaries';
 import { REGION_COLOR, SAMPLE, pointRadius, rankOf, type MapView, type PointState } from './view';
@@ -511,32 +515,81 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   }
 
   // ---------- 封面航线（样片 ?cover=a） ----------
-  // 8 处 S 级按纬度从南往北排，连成一条平滑的曲线，贴着地面画；线头一点金光。S/A 级按离航线最近的位置排先后，
-  // 线走过去才冒出来。spot 是“只看重点”的程度（1 = 封面：B 级藏起，航线画出），front 是线走到哪（0–1）。
+  // 23 处 S、A 级按四条建议路线（data/routes.json）首尾相接：晋南 → 晋中 → 晋东南 → 晋北，每条倒过来走（都从南往北）。
+  // 这个片区顺序是试遍各种顺序、正反走法后挑的：连接线互不交叉、总长最短（先去晋东南会和晋南那段交叉成 X）。
+  // 片区里的线和地图上的建议路线是同一份数据；只有片区之间的三段连接是封面另加的。
+  // 线贴地画成平滑曲线：朱砂实线加宣纸白描边，宽度按屏幕像素固定（远近一样粗）；线头一点暖光，拖一小段亮尾。
+  // 每段的时长 = 固定停顿 + 按距离算的一小段：片区里的近站走得慢，片区之间的长跳走得快。
+  // spot 是“只看重点”的程度（1 = 封面：B 级藏起，航线画出）；front 是线走到哪（0–1，按站均分：第 k 站在 k/(站数-1)）。
   const isB = rank.map((r) => r === 'B');
   const gate = new Float32Array(n).fill(1);
   const eff = new Float32Array(n).fill(1);
   let spot = 0;
   let spotAnim: { t0: number; dur: number; from: number; to: number } | null = null;
   let front = 1;
-  const sIdx = located.map((_, i) => i).filter((i) => rank[i] === 'S').sort((a, b) => located[a].location!.lat - located[b].location!.lat);
   const routeAt = new Float32Array(n).fill(0);
-  let routeCurve: THREE.CatmullRomCurve3 | null = null;
-  const ROUTE_SEG = 700;
-  const ROUTE_RAD = 8;
-  const routeMat = new THREE.MeshBasicMaterial({ color: S_RING, transparent: true, depthTest: false, depthWrite: false });
-  const haloMat = new THREE.MeshBasicMaterial({ color: ACCENT, transparent: true, opacity: 0.18, depthTest: false, depthWrite: false });
-  let routeCore: THREE.Mesh | null = null;
-  let routeHalo: THREE.Mesh | null = null;
+  const ROUTE_ORDER: Region[] = ['晋南', '晋中', '晋东南', '晋北'];
+  const routeList = (routesJson as unknown as { routes: { region: Region; stops: string[] }[] }).routes;
+  const stops = SAMPLE
+    ? ROUTE_ORDER.flatMap((r) => [...(routeList.find((x) => x.region === r)?.stops ?? [])].reverse())
+        .map((id) => idx.get(id))
+        .filter((i): i is number => i !== undefined)
+    : [];
+  const ROUTE_N = 1400;
+  const LEAD = 1100; // 镜头先从全省落下来，线再开始走
+  const legT: number[] = []; // 走到第 k 站的时刻（毫秒，从航线开始算）
+  const legKm: number[] = [];
+  let routePts: THREE.Vector3[] = [];
+  const lineMats: LineMaterial[] = [];
+  let routeGeo: LineGeometry | null = null;
+  let routeCore: Line2 | null = null;
+  let routeCase: Line2 | null = null;
+  let tailLine: Line2 | null = null;
+  const lineMat = (color: THREE.ColorRepresentation, width: number, vertexColors = false) => {
+    const m = new LineMaterial({ color, linewidth: width, vertexColors, transparent: true, depthTest: false, depthWrite: false });
+    lineMats.push(m);
+    return m;
+  };
+  if (stops.length > 1) {
+    const toLngLat = (x: number, z: number) => [x / (K * S) + LNG_C, LAT_C - z / S] as const;
+    const flat = new THREE.CatmullRomCurve3(stops.map((i) => new THREE.Vector3(base[i].x, 0, base[i].z)), false, 'centripetal');
+    routePts = Array.from({ length: ROUTE_N + 1 }, (_, k) => {
+      const p = flat.getPoint(k / ROUTE_N);
+      const [lng, lat] = toLngLat(p.x, p.z);
+      return new THREE.Vector3(p.x, groundY(lng, lat) + 1.2, p.z);
+    });
+    stops.forEach((i, k) => (routeAt[i] = k / (stops.length - 1)));
+    legT.push(0);
+    for (let k = 1; k < stops.length; k++) {
+      const km = (Math.hypot(base[stops[k]].x - base[stops[k - 1]].x, base[stops[k]].z - base[stops[k - 1]].z) * M_PER_UNIT) / 1000;
+      legKm.push(km);
+      legT.push(legT[k - 1] + 430 + (km / 300) * 1000);
+    }
+    routeGeo = new LineGeometry();
+    routeGeo.setPositions(routePts.flatMap((p) => [p.x, p.y, p.z]));
+    routeCase = new Line2(routeGeo, lineMat(0xfffdf9, 7.5));
+    routeCore = new Line2(routeGeo, lineMat(ACCENT, 3.2));
+    const tailGeo = new LineGeometry();
+    tailGeo.setPositions([0, 0, 0, 0, 0, 0]);
+    tailLine = new Line2(tailGeo, lineMat(0xffffff, 4.5, true));
+    routeCase.renderOrder = 1;
+    routeCore.renderOrder = 2;
+    tailLine.renderOrder = 3;
+    for (const l of [routeCase, routeCore, tailLine]) {
+      l.frustumCulled = false;
+      l.visible = false; // 只在封面上（spotlight）画
+      scene.add(l);
+    }
+  }
   const spark = new THREE.Sprite(new THREE.SpriteMaterial({
     map: (() => {
       const c = document.createElement('canvas');
       c.width = c.height = 64;
       const g = c.getContext('2d')!;
       const grd = g.createRadialGradient(32, 32, 0, 32, 32, 32);
-      grd.addColorStop(0, 'rgba(255, 250, 235, 1)');
-      grd.addColorStop(0.25, 'rgba(240, 200, 110, 0.9)');
-      grd.addColorStop(1, 'rgba(226, 184, 90, 0)');
+      grd.addColorStop(0, 'rgba(255, 252, 240, 1)');
+      grd.addColorStop(0.3, 'rgba(246, 200, 120, 0.85)');
+      grd.addColorStop(1, 'rgba(214, 120, 60, 0)');
       g.fillStyle = grd;
       g.fillRect(0, 0, 64, 64);
       return new THREE.CanvasTexture(c);
@@ -546,36 +599,37 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   spark.renderOrder = 4;
   spark.visible = false;
   scene.add(spark);
-  if (SAMPLE && sIdx.length > 1) {
-    const toLngLat = (x: number, z: number) => [x / (K * S) + LNG_C, LAT_C - z / S] as const;
-    const flat = new THREE.CatmullRomCurve3(sIdx.map((i) => new THREE.Vector3(base[i].x, 0, base[i].z)), false, 'centripetal');
-    const pts = flat.getSpacedPoints(ROUTE_SEG).map((p) => {
-      const [lng, lat] = toLngLat(p.x, p.z);
-      return new THREE.Vector3(p.x, groundY(lng, lat) + 1.5, p.z);
-    });
-    routeCurve = new THREE.CatmullRomCurve3(pts);
-    routeCore = new THREE.Mesh(new THREE.TubeGeometry(routeCurve, ROUTE_SEG, 0.8, ROUTE_RAD, false), routeMat);
-    routeHalo = new THREE.Mesh(new THREE.TubeGeometry(routeCurve, ROUTE_SEG, 2.4, ROUTE_RAD, false), haloMat);
-    routeHalo.renderOrder = 1;
-    routeCore.renderOrder = 1;
-    scene.add(routeHalo, routeCore);
-    // 每处 S/A 级在航线上的先后：线头往北走过它的纬度就冒出来（镜头朝北看，这样冒出来的点和线头在画面上差不多一样高）
-    for (let i = 0; i < n; i++) {
-      if (isB[i]) continue;
-      const k = pts.findIndex((p) => p.z <= base[i].z + 0.5);
-      routeAt[i] = k < 0 ? 1 : k / ROUTE_SEG;
-    }
-  }
+  const TAIL_A = new THREE.Color(ACCENT);
+  const TAIL_B = new THREE.Color(0xffe9bf);
+  /** 线画到 front；线头拖一小段由朱砂渐亮的尾巴 */
   function setRouteDraw() {
-    const count = Math.floor(front * ROUTE_SEG) * ROUTE_RAD * 6;
-    for (const m of [routeCore, routeHalo]) if (m) {
-      m.geometry.setDrawRange(0, count);
-      m.visible = spot > 0.01 && count > 0;
+    if (!routeGeo) return;
+    const kf = front * ROUTE_N;
+    const count = Math.floor(kf);
+    routeGeo.instanceCount = count;
+    for (const l of [routeCase, routeCore]) l!.visible = spot > 0.01 && count > 0;
+    lineMats[0].opacity = 0.95 * spot;
+    lineMats[1].opacity = spot;
+    lineMats[2].opacity = spot;
+    const head = routePts[Math.min(ROUTE_N, count)].clone().lerp(routePts[Math.min(ROUTE_N, count + 1)], kf - count);
+    spark.position.copy(head);
+    const showTail = !!tour && count > 1;
+    tailLine!.visible = showTail;
+    if (!showTail) return;
+    const from = Math.max(0, count - 36);
+    const pos: number[] = [];
+    const col: number[] = [];
+    const c = new THREE.Color();
+    for (let k = from; k <= count + 1; k++) {
+      const p = k > count ? head : routePts[k];
+      pos.push(p.x, p.y, p.z);
+      c.copy(TAIL_A).lerp(TAIL_B, (k - from) / (count + 1 - from));
+      col.push(c.r, c.g, c.b);
     }
-    routeMat.opacity = spot;
-    haloMat.opacity = 0.18 * spot;
+    const g = tailLine!.geometry as LineGeometry;
+    g.setPositions(pos);
+    g.setColors(col);
   }
-  setRouteDraw();
 
   // ---------- 相机 ----------
   const camera = new THREE.PerspectiveCamera(30, 1, 1, 6000);
@@ -634,7 +688,19 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const DRIFT_AMP = 0.07;
   const DRIFT_MS = 40000;
 
-  let tour: { t0: number; dur: number; end: number; onReach: (id: string) => void; reached: Set<number> } | null = null;
+  // 航线上镜头的状态：看的中心、距离、水平朝向、俯仰，各带一个速度，按“临界阻尼弹簧”平滑追目标（速度连续，不会一停一冲）
+  let tour: { t0: number; onReach: (id: string) => void; onDone: () => void; reached: Set<number>; ending: boolean } | null = null;
+  const cam = { t: new THREE.Vector3(), tv: new THREE.Vector3(), d: 0, dv: 0, yaw: 0, yawv: 0, pol: 0, polv: 0 };
+  const damp = (cur: number, to: number, vel: number, time: number, dt: number): [number, number] => {
+    const omega = 2 / time;
+    const x = omega * dt;
+    const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
+    const change = cur - to;
+    const temp = (vel + omega * change) * dt;
+    return [to + (change + temp) * e, (vel - omega * temp) * e];
+  };
+  let pendingRelief: ImageBitmap | null = null;
+  let tourEndedAt = 0;
   let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean; lift?: number } | null = null;
   function flyTo(target: THREE.Vector3, dist: number, dir?: THREE.Vector3, dur = 900) {
     const d = dir ?? camera.position.clone().sub(controls.target).normalize();
@@ -658,6 +724,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const h = wrap.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false);
+    for (const m of lineMats) m.resolution.set(w, h);
     camera.aspect = w / h;
     applyOffset();
     fullDist = fullDistance();
@@ -706,33 +773,75 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       setRouteDraw();
       dirty = true;
     }
-    if (tour && routeCurve) {
-      // 线头沿航线往北走，镜头在线头南边斜着往北看，跟着走；两头慢中间匀速
-      const k = Math.min(1, (now - tour.t0) / tour.dur);
-      const e = k < 0.12 ? (k * k) / 0.24 : k > 0.88 ? 1 - ((1 - k) * (1 - k)) / 0.24 : k - 0.06;
-      front = Math.min(1, e / 0.88);
-      const p = routeCurve.getPointAt(front);
-      controls.target.set(p.x, 0, p.z);
-      const dist = 380;
-      const tilt = 0.86;
-      camera.position.set(p.x, dist * Math.cos(tilt), p.z + dist * Math.sin(tilt));
-      spark.position.copy(p);
-      for (let i = 0; i < n; i++) {
-        if (!isB[i] && routeAt[i] <= front + 1e-6 && !tour.reached.has(i)) {
+    if (tour && routeGeo) {
+      const t = now - tour.t0 - LEAD;
+      const last = stops.length - 1;
+      let leg = 0;
+      while (leg < last - 1 && t >= legT[leg + 1]) leg++;
+      if (t <= 0) front = 0;
+      else if (t >= legT[last]) front = 1;
+      else {
+        // 每段到站前慢下来、出站后加快，但不停死：一半按缓动、一半匀速
+        const k = Math.min(1, (t - legT[leg]) / (legT[leg + 1] - legT[leg]));
+        const e = 0.55 * (k * k * (3 - 2 * k)) + 0.45 * k;
+        front = (leg + e) / last;
+      }
+      for (let k = 0; k <= last; k++) {
+        const i = stops[k];
+        if (routeAt[i] <= front + 1e-6 && !tour.reached.has(i)) {
           tour.reached.add(i);
           tour.onReach(located[i].id);
         }
       }
+      // 镜头要去的地方：线头前面一点；近站压低、长跳抬高；朝向偏向前进方向（不超过 ±0.55 弧度）
+      let toT: THREE.Vector3;
+      let toD: number;
+      let toYaw: number;
+      let toPol: number;
+      let time = 0.6;
+      if (front >= 1 && t > legT[last] + 500) tour.ending = true;
+      if (tour.ending) {
+        toT = FULL_TARGET;
+        toD = fullDist;
+        toYaw = 0;
+        toPol = TILT;
+        time = 0.75;
+      } else {
+        const kf = Math.min(ROUTE_N, Math.round(Math.min(1, front + 0.08 / last) * ROUTE_N));
+        toT = routePts[kf].clone().setY(0);
+        const km = legKm[leg] ?? 50;
+        toD = Math.min(600, 300 + km * 1.1);
+        const a = routePts[Math.max(0, kf - 20)];
+        const b = routePts[Math.min(ROUTE_N, kf + 20)];
+        toYaw = Math.max(-0.55, Math.min(0.55, Math.atan2(-(b.x - a.x), -(b.z - a.z))));
+        toPol = 0.92 - Math.min(0.12, km / 2000);
+      }
+      const dts = Math.min(0.05, dt);
+      for (const ax of ['x', 'y', 'z'] as const) [cam.t[ax], cam.tv[ax]] = damp(cam.t[ax], toT[ax], cam.tv[ax], time, dts);
+      [cam.d, cam.dv] = damp(cam.d, toD, cam.dv, time * 1.5, dts);
+      [cam.yaw, cam.yawv] = damp(cam.yaw, toYaw, cam.yawv, time * 1.8, dts);
+      [cam.pol, cam.polv] = damp(cam.pol, toPol, cam.polv, time * 1.5, dts);
+      controls.target.copy(cam.t);
+      camera.position.copy(cam.t).add(new THREE.Vector3().setFromSphericalCoords(cam.d, cam.pol, cam.yaw));
+      spark.visible = front > 0 && front < 1;
       setRouteDraw();
-      if (k >= 1) {
-        const end = tour.end;
+      if (tour.ending && cam.t.distanceTo(FULL_TARGET) < 0.4 && Math.abs(cam.d - fullDist) < 2 && Math.abs(cam.yaw) < 0.003 && Math.abs(cam.pol - TILT) < 0.003) {
+        camera.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
+        controls.target.copy(FULL_TARGET);
+        const done = tour.onDone;
         tour = null;
-        front = 1;
+        tourEndedAt = now;
         spark.visible = false;
-        flyTo(FULL_TARGET, fullDist, FULL_DIR, end);
-        fly!.out = true;
+        setRouteDraw();
+        done();
       }
       dirty = true;
+    }
+    // 大底图在航线走完、镜头停稳后再换上：换图要重画一大张底图，走到一半换会卡一下
+    if (pendingRelief && !tour && now - tourEndedAt > 1200) {
+      relief = pendingRelief;
+      pendingRelief = null;
+      repaintBase();
     }
     if (drifting && !fly && !tour) {
       // 从眼下的角度起摆（sin 从 0 起），不会一开始就跳
@@ -835,7 +944,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     }
     if (spark.visible) {
       const wpp = (2 * tanHalf * camera.position.distanceTo(spark.position)) / h;
-      spark.scale.setScalar(26 * wpp * (1 + 0.15 * Math.sin(now / 160)));
+      spark.scale.setScalar(24 * wpp * (1 + 0.15 * Math.sin(now / 160)));
     }
     for (const m of [heads, rims, lines, stems, shadows]) m.instanceMatrix.needsUpdate = true;
     heads.instanceColor!.needsUpdate = true;
@@ -889,12 +998,15 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   /** 航线没走完就被打断（跳过、拖动）：线一口气画完，S/A 都亮出来 */
   function stopTour() {
     if (!tour) return;
-    for (let i = 0; i < n; i++) if (!isB[i] && !tour.reached.has(i)) tour.onReach(located[i].id);
+    const t = tour;
     tour = null;
+    for (let i = 0; i < n; i++) if (!isB[i] && !t.reached.has(i)) t.onReach(located[i].id);
     front = 1;
+    tourEndedAt = performance.now();
     spark.visible = false;
     setRouteDraw();
     dirty = true;
+    t.onDone();
   }
 
   // ---------- 鼠标和触控板 ----------
@@ -989,9 +1101,13 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   // 小图先让地形和封面出场；大图读好后只换底图，照当时选中的片区和路线重画。
   if (smallRelief) {
     void loadImage(meta.relief, false).then((fullRelief) => {
-      relief = fullRelief;
       smallRelief.close();
-      repaintBase();
+      // 封面航线正在走时先存着，走完再换（见每帧里的 pendingRelief）
+      if (tour) pendingRelief = fullRelief;
+      else {
+        relief = fullRelief;
+        repaintBase();
+      }
     }).catch((e) => console.warn('地形大图未能换上，继续显示小图', e));
   }
 
@@ -1077,7 +1193,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       drifting = on && !STILL;
     },
     spotlight(on, ms) {
-      if (!routeCurve) return;
+      if (!routeGeo) return;
       if (ms > 0 && !STILL) spotAnim = { t0: performance.now(), dur: ms, from: spot, to: on ? 1 : 0 };
       else {
         spotAnim = null;
@@ -1086,14 +1202,20 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       }
       dirty = true;
     },
-    tour(dur, onReach) {
-      if (!routeCurve) return;
+    tour(onReach, onDone) {
+      if (!routeGeo) return onDone();
       topDown = false;
       fly = null;
       front = 0;
-      const end = Math.min(2800, dur * 0.25);
-      tour = { t0: performance.now(), dur: dur - end, end, onReach, reached: new Set() };
-      spark.visible = true;
+      // 从眼下的镜头起步：先把弹簧的起点对上现在的位置，速度为零
+      const off = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
+      cam.t.copy(controls.target);
+      cam.tv.set(0, 0, 0);
+      cam.d = off.radius;
+      cam.yaw = off.theta;
+      cam.pol = off.phi;
+      cam.dv = cam.yawv = cam.polv = 0;
+      tour = { t0: performance.now(), onReach, onDone, reached: new Set(), ending: false };
       setRouteDraw();
       dirty = true;
     },
