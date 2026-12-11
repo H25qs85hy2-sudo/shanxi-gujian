@@ -278,6 +278,17 @@
         "author": "《人民画报》",
         "license": "Public domain",
         "source": "https://commons.wikimedia.org/wiki/File:1963-05_1963%E5%B9%B4_%E5%B1%B1%E8%A5%BF%E5%BA%94%E5%8E%BF%E5%A1%94.jpg"
+      },
+      {
+        "file": "yingxian/14.jpg",
+        "w": 788,
+        "h": 1400,
+        "caption": "释迦塔正面远景，塔前是佛宫寺山门",
+        "kind": "全景",
+        "date": "2018",
+        "author": "Felix Filnkoessl",
+        "license": "CC BY-SA 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:DSC08393_(48293032567).jpg"
       }
     ],
     "1-0085-3-038": [
@@ -679,6 +690,17 @@
         "author": "BabelStone",
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:Datong_Huayansi_Daxiongbaodian_plaques_January_1985.jpg"
+      },
+      {
+        "file": "huayan/13.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "上寺大雄宝殿正面（摄影者只写了华严寺，本项目按殿的样子判断）",
+        "kind": "立面",
+        "date": "2025",
+        "author": "twiga_swala",
+        "license": "Public domain",
+        "source": "https://www.flickr.com/photos/twiga_swala/54768145248/"
       }
     ],
     "1-0093-3-046": [
@@ -956,6 +978,17 @@
         "author": "《亜細亜大観》（维基共享资源署 Black Dragon Society）",
         "license": "Public domain",
         "source": "https://commons.wikimedia.org/wiki/File:%E4%BA%9C%E7%B4%B0%E4%BA%9C%E5%A4%A7%E8%A6%B3_15_070_%22%E5%A4%A7%E5%90%8C%E5%96%84%E5%8C%96%E5%AF%BA%E6%A8%93%E9%96%A3_%EF%BC%88%E8%92%99%E7%96%86%EF%BC%89%22.jpg"
+      },
+      {
+        "file": "shanhua/14.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "山门正面（照上传者的说明）",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Datong_Shanhua_Si_2013.08.29_12-24-09.jpg"
       }
     ],
     "3-0107-3-055": [
@@ -1202,6 +1235,17 @@
         "author": "Zhangzhugang",
         "license": "CC BY-SA 3.0",
         "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_16-14-40.jpg"
+      },
+      {
+        "file": "zhenguo/13.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "万佛殿背面（照上传者的说明）",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Zhenguo_Si_2013.08.26_15-29-40.jpg"
       }
     ],
     "3-0112-3-060": [
@@ -1549,6 +1593,17 @@
         "author": "Windmemories",
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_02.jpg"
+      },
+      {
+        "file": "longmen/11.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "西配殿（观音殿）正面（上传者没写是哪座，本项目对照照片 08 判断）",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260815_Longmen_Temple_08.jpg"
       }
     ],
     "3-0117-3-065": [
@@ -1817,6 +1872,17 @@
         "author": "Patrick Wang",
         "license": "CC BY-SA 2.0",
         "source": "https://www.flickr.com/photos/200217583@N05/54210709748/"
+      },
+      {
+        "file": "guangsheng/11.jpg",
+        "w": 1400,
+        "h": 1050,
+        "caption": "上寺飞虹塔全貌，塔底一圈回廊",
+        "kind": "全景",
+        "date": "2024",
+        "author": "Patrick Wang",
+        "license": "CC BY-SA 2.0",
+        "source": "https://www.flickr.com/photos/200217583@N05/54199147949/"
       }
     ],
     "3-0120-3-068": [
@@ -2273,6 +2339,17 @@
         "author": "Zhangzhugang",
         "license": "CC BY-SA 3.0",
         "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Xuankong_Si_2013.08.30_09-42-44.jpg"
+      },
+      {
+        "file": "xuankong/20.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "从对面看全寺：左边一组殿，中间和右边两座三层楼，栈道相连，下面是撑楼的木柱",
+        "kind": "全景",
+        "date": "2007",
+        "author": "BRUNNER Emmanuel (Manu25)",
+        "license": "Public domain",
+        "source": "https://commons.wikimedia.org/wiki/File:Xuankongsi.jpg"
       }
     ],
     "3-0113-3-061": [
@@ -2485,6 +2562,17 @@
         "author": "Windmemories",
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_02.jpg"
+      },
+      {
+        "file": "yuhuang/20.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "庙内一座门殿正面：前檐敞开，后面一道墙开门（上传者没写是哪座，本项目判断是门殿，名字待核）",
+        "kind": "立面",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Yuhuang_Temple_04.jpg"
       }
     ],
     "4-0134-3-056": [
@@ -2873,6 +2961,17 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_463.jpg",
         "date": "2009"
+      },
+      {
+        "file": "wutaishan/20.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "塔院寺白塔（照上传者的分类）",
+        "kind": "全景",
+        "date": "2017",
+        "author": "marroyo12",
+        "license": "CC BY 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:DSF9216-9_(38832824034).jpg"
       }
     ],
     "3-0130-3-078": [
