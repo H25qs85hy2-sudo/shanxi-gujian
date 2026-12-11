@@ -9,9 +9,15 @@
 // 本机 Vision 无法运行时，可以用 --outline 'x0,y0 x1,y1 …' 明确传入人工描出的
 // 闭合轮廓。点也从左上起量，坐标相对于裁切后的照片。多条轮廓用分号隔开，
 // 内圈可以挖空。这个模式直接用人工遮罩。
-// 输出前缀不带扩展名。按遮罩外接框等比缩放，加描边和阴影后最多 360×240 像素。
-// 优先用 ImageIO 写透明 WebP，回读失败时用 PNG。PNG 超过 40 KiB 时先量化
-// 调色板，再试高 200 像素的版本。描边色和阴影的透明度单独保留。
+// --add 同样写法的多边形：并进 Vision 遮罩（台基、踏步、一点地面，下沿就是这条边，不再坑坑洼洼）。
+// --keep 同样写法的多边形：只留遮罩落在多边形里的部分（先并 --add，再按 --keep 收）。
+// --paint 另一张同尺寸的图：遮罩按原图取，贴纸里画这张（稷王庙、开化寺的白描线稿就是这样做的），配 --grade 0。
+// 输出前缀不带扩展名。按遮罩外接框等比缩放，加描边和阴影后最多 960×480 像素（2026-12-11 起，原来 360×240；
+// 封面上主角最高 150 像素，两倍屏要 300 像素才清楚）。描边、阴影、留边按高度等比放大。
+// 统一调色（2026-12-11）：按殿身像素的亮度 1%–99% 拉开一点对比（六成力度），饱和度压到 0.9，略偏暖，
+// 免得各张照片明暗冷暖差太多。--grade 0 不调。
+// 优先用 ImageIO 写透明 WebP，回读失败时用 PNG。PNG 超过 400 KiB 时先量化
+// 调色板，再试高 400 像素的版本。描边色和阴影的透明度单独保留。
 // macOS 的 ImageIO 写不了 WebP（2026-12 实测），所以实际出 PNG，再用 scripts/cutouts-webp.mjs 借 Chrome 转成 WebP。
 // 每次 swift 运行都要现编译十几秒；批量做时先 swiftc -O scripts/cutouts.swift -o 临时目录/cutouts 编一次。
 // --sheet 从仓库根目录运行，读取 data/cutouts.json 和 data/units.json，生成检查用总览。
@@ -299,9 +305,8 @@ func maskBounds(_ mask: CGContext) throws -> CGRect {
 }
 
 // 圆形结构元把遮罩往外扩五像素。后面用一组短权重平滑描边，消掉锯齿。
-func expanded(_ mask: [Float], width: Int, height: Int) -> [Float] {
+func expanded(_ mask: [Float], width: Int, height: Int, radius: Int = 5) -> [Float] {
   var result = [Float](repeating: 0, count: mask.count)
-  let radius = 5
   for dy in -radius...radius {
     let dxMax = Int(sqrt(Double(radius * radius - dy * dy)))
     for dx in -dxMax...dxMax {
@@ -340,9 +345,10 @@ func blurred(_ mask: [Float], width: Int, height: Int, weights: [Float]) -> [Flo
   return result
 }
 
-func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int) -> CGImage {
-  let padding = 18.0
-  let scale = min((360 - 2 * padding) / bounds.width, (Double(maxHeight) - 2 * padding) / bounds.height)
+func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int, grade: Bool = true) -> CGImage {
+  let unit = Double(maxHeight) / 240 // 原来按 240 高定的描边、阴影、留边，按这个倍数放大
+  let padding = 18.0 * unit
+  let scale = min((Double(maxHeight) * 2 - 2 * padding) / bounds.width, (Double(maxHeight) - 2 * padding) / bounds.height)
   let placement = CGRect(x: padding, y: padding, width: max(1, (bounds.width * scale).rounded()),
                          height: max(1, (bounds.height * scale).rounded()))
   let w = Int(placement.width + 2 * padding), h = Int(placement.height + 2 * padding)
@@ -359,9 +365,11 @@ func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int) 
   for y in 0..<h {
     for x in 0..<w { silhouette[y * w + x] = Float(grayPixels[y * alpha.bytesPerRow + x]) / 255 }
   }
-  let edge = blurred(expanded(silhouette, width: w, height: h), width: w, height: h,
+  if grade { gradePixels(pixels, rgb.bytesPerRow, silhouette, w, h) }
+  let edge = blurred(expanded(silhouette, width: w, height: h, radius: Int((5 * unit).rounded())), width: w, height: h,
                      weights: [0.1, 0.8, 0.1])
-  let gaussian = (-12...12).map { expf(-Float($0 * $0) / 32) }
+  let g = Int((12 * unit).rounded()), gs = Float(32 * unit * unit)
+  let gaussian = (-g...g).map { expf(-Float($0 * $0) / gs) }
   let sum = gaussian.reduce(0, +)
   let shade = blurred(edge, width: w, height: h, weights: gaussian.map { $0 / sum })
 
@@ -373,7 +381,8 @@ func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int) 
       let i = y * w + x, p = y * rgb.bytesPerRow + x * 4
       let a = silhouette[i]
       let b = (1 - a) * edge[i]
-      let s: Float = y >= 2 ? (1 - a - b) * shade[i - 2 * w] * 0.18 : 0
+      let lift = Int((2 * unit).rounded())
+      let s: Float = y >= lift ? (1 - a - b) * shade[i - lift * w] * 0.18 : 0
       for c in 0..<3 {
         let value = a * Float(pixels[p + c]) + b * white[c] + s * shadow[c]
         pixels[p + c] = UInt8(max(0, min(255, value.rounded())))
@@ -382,6 +391,42 @@ func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int) 
     }
   }
   return rgb.makeImage()!
+}
+
+/// 统一调色：只看殿身（遮罩不透明）的像素
+func gradePixels(_ pixels: UnsafeMutablePointer<UInt8>, _ stride: Int, _ alpha: [Float], _ w: Int, _ h: Int) {
+  var hist = [Int](repeating: 0, count: 256)
+  var total = 0
+  for y in 0..<h {
+    for x in 0..<w where alpha[y * w + x] > 0.5 {
+      let p = y * stride + x * 4
+      let l = (299 * Int(pixels[p]) + 587 * Int(pixels[p + 1]) + 114 * Int(pixels[p + 2])) / 1000
+      hist[l] += 1
+      total += 1
+    }
+  }
+  guard total > 100 else { return }
+  func pct(_ q: Double) -> Float {
+    var acc = 0
+    for (i, c) in hist.enumerated() {
+      acc += c
+      if Double(acc) >= q * Double(total) { return Float(i) }
+    }
+    return 255
+  }
+  let strength: Float = 0.6
+  let lo = pct(0.01) * strength, hi = 255 - (255 - pct(0.99)) * strength
+  let span = max(40, hi - lo)
+  let warm: [Float] = [1.03, 1.0, 0.95]
+  for y in 0..<h {
+    for x in 0..<w where alpha[y * w + x] > 0 {
+      let p = y * stride + x * 4
+      var c = (0..<3).map { (Float(pixels[p + $0]) - lo) / span * 255 }
+      let l = 0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]
+      c = c.map { l + ($0 - l) * 0.9 }
+      for k in 0..<3 { pixels[p + k] = UInt8(max(0, min(255, (c[k] * warm[k]).rounded()))) }
+    }
+  }
 }
 
 struct CutoutList: Decodable {
@@ -427,27 +472,60 @@ func run(_ args: [String]) throws {
     throw CutoutError("用法见 scripts/cutouts.swift 开头的注释")
   }
   var photo = try readImage(args[0])
-  var crop: String?, outline: String?, instances: IndexSet?
+  var crop: String?, outline: String?, instances: IndexSet?, grade = true, paint: String?, keep: String?, add: String?
   for i in stride(from: 2, to: args.count, by: 2) {
     let value = args[i + 1]
     switch args[i] {
     case "--crop": crop = value
     case "--instances": instances = try setOfInstances(value)
     case "--outline": outline = value
+    case "--grade": grade = value != "0"
+    case "--paint": paint = value
+    case "--keep": keep = value
+    case "--add": add = value
     default: throw CutoutError("未知参数 \(args[i])")
     }
   }
   if let crop { photo = try cropImage(photo, using: crop) }
+  // --paint：遮罩仍按原图取，贴纸里画的换成另一张同尺寸的图（示意渲染做成白描时用）
+  var painted = photo
+  if let paint {
+    painted = try readImage(paint)
+    if let crop { painted = try cropImage(painted, using: crop) }
+    guard painted.width == photo.width, painted.height == photo.height else { throw CutoutError("--paint 的图要和原图一样大") }
+  }
   let mask: CGContext
   if let outline {
     guard instances == nil else { throw CutoutError("人工轮廓不能和 Vision 实例编号一起用") }
     mask = try outlineMask(photo, outline: outline)
   } else {
     mask = try visionMask(photo, instances: instances)
+    // --add：把多边形里的部分并进遮罩（台基、踏步、地面这类 Vision 抠得坑坑洼洼的地方），再由 --keep 收边
+    if let add {
+      let region = try outlineMask(photo, outline: add)
+      let m = mask.data!.assumingMemoryBound(to: UInt8.self), r = region.data!.assumingMemoryBound(to: UInt8.self)
+      for y in 0..<mask.height {
+        for x in 0..<mask.width {
+          let i = y * mask.bytesPerRow + x
+          m[i] = max(m[i], r[y * region.bytesPerRow + x])
+        }
+      }
+    }
+    // --keep：Vision 的遮罩只留多边形里面那部分（去掉粘在殿旁的邻房），边缘仍是 Vision 的
+    if let keep {
+      let region = try outlineMask(photo, outline: keep)
+      let m = mask.data!.assumingMemoryBound(to: UInt8.self), r = region.data!.assumingMemoryBound(to: UInt8.self)
+      for y in 0..<mask.height {
+        for x in 0..<mask.width {
+          let i = y * mask.bytesPerRow + x
+          m[i] = UInt8(Int(m[i]) * Int(r[y * region.bytesPerRow + x]) / 255)
+        }
+      }
+    }
   }
   let bounds = try maskBounds(mask)
   let maskImage = mask.makeImage()!
-  var image = sticker(photo, maskImage, bounds: bounds, maxHeight: 240)
+  var image = sticker(painted, maskImage, bounds: bounds, maxHeight: 480, grade: grade)
   var data: Data
   let ext: String
   if let web = webpData(image) {
@@ -455,12 +533,12 @@ func run(_ args: [String]) throws {
     data = web
   } else {
     ext = "png"
-    let limit = 40_000
+    let limit = 400_000
     guard let full = encode(image, type: png) else { throw CutoutError("PNG 写入失败") }
     data = full
     if data.count > limit { data = try indexedPNG(image, colors: 216) }
     if data.count > limit {
-      image = sticker(photo, maskImage, bounds: bounds, maxHeight: 200)
+      image = sticker(painted, maskImage, bounds: bounds, maxHeight: 400, grade: grade)
       guard let small = encode(image, type: png) else { throw CutoutError("PNG 写入失败") }
       data = small.count <= limit ? small : try indexedPNG(image, colors: 216)
       if data.count > limit { data = try indexedPNG(image, colors: 128) }
