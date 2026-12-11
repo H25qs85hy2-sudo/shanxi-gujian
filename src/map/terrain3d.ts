@@ -214,7 +214,7 @@ const NEIGHBORS: [string, number, number][] = [
   ['河 南', 112.74, 34.98],
 ];
 
-function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>, routes: [number, number][][] = [], wash?: HTMLCanvasElement) {
+function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>, routes: [number, number][][], wash: HTMLCanvasElement | undefined, cityBorders: boolean) {
   const ctx = canvas.getContext('2d')!;
   const province = ringsPath(boundaries.province.rings);
   const outside = new Path2D();
@@ -291,14 +291,15 @@ function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<R
   ctx.globalAlpha = 1;
 
   // 市界：白色细虚线；省界：外面一圈白光，里面一道深线
-  ctx.save();
-  ctx.clip(province);
-  ctx.setLineDash([10, 7]);
-  ctx.strokeStyle = 'rgba(255, 252, 245, 0.9)';
-  ctx.lineWidth = 2.2;
-  for (const c of Object.values(boundaries.cities)) ctx.stroke(ringsPath(c.rings));
-  ctx.setLineDash([]);
-  ctx.restore();
+  if (cityBorders) {
+    ctx.save();
+    ctx.clip(province);
+    ctx.setLineDash([10, 7]);
+    ctx.strokeStyle = 'rgba(255, 252, 245, 0.9)';
+    ctx.lineWidth = 2.2;
+    for (const c of Object.values(boundaries.cities)) ctx.stroke(ringsPath(c.rings));
+    ctx.restore();
+  }
   ctx.strokeStyle = 'rgba(255, 252, 245, 0.85)';
   ctx.lineWidth = 11;
   ctx.stroke(province);
@@ -439,7 +440,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   texCanvas.height = TH;
   let pickedNow: Set<Region> = new Set();
   let routesNow: [number, number][][] = [];
-  paintBase(texCanvas, relief, pickedNow, [], wash);
+  let sampleCover = !!SAMPLE && !!wrap.closest('.cover-on');
+  paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
   const tex = new THREE.CanvasTexture(texCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -569,11 +571,11 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   // 这个片区顺序是试遍各种顺序、正反走法后挑的：连接线互不交叉、总长最短（先去晋东南会和晋南那段交叉成 X）。
   // 片区里的线和地图上的建议路线是同一份数据；只有片区之间的三段连接是封面另加的。
   // 线贴地画成平滑曲线，宽度按屏幕像素固定（远近一样粗）。像彗星：线头约 120 公里是朱砂实线加宣纸白描边（最前面一小段偏暖金），
-  // 往后退成细而淡的线（描边也淡掉），走完整条都是这条淡线。做法是借粗线材质的虚线模式拿到“沿线走了多远”，
+  // 往后退成细而淡的线（描边也淡掉），最后随镜头拉高整条淡出。借粗线材质的虚线模式拿到“沿线走了多远”，
   // 在着色器里按离线头的距离调线宽和透明度（见 cometMat）。
   // 线头一团暖光；每到一站闪一下、地上漾开一圈光环。
   // 每段的时长 = 固定停顿 + 按距离算的一小段：片区里的近站走得慢，片区之间的长跳走得快。
-  // spot 是“只看重点”的程度（1 = 封面：B 级藏起，航线画出，S/A 级的针也藏起，改由封面画贴地的小印）；
+  // spot 是“只看重点”的程度（1 = 封面：地图上的针藏起，改由封面画贴地的小印）；
   // front 是线走到哪（0–1，按站均分：第 k 站在 k/(站数-1)）。
   const isB = rank.map((r) => r === 'B');
   const eff = new Float32Array(n).fill(1);
@@ -600,7 +602,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   let routeGeo: LineGeometry | null = null;
   let routeCore: Line2 | null = null;
   let routeCase: Line2 | null = null;
-  let cometFade: { t0: number } | null = null; // 走完以后线头那段实线再用一秒淡成淡线
+  let cometFade: number | null = null; // 拉高镜头时用同一个系数淡去描边和朱砂线
+  let routePlaying = false;
   /** 彗星线的材质：faint 是线尾的不透明度倍数，thin 是线尾的线宽倍数 */
   const cometMat = (color: THREE.ColorRepresentation, width: number, faint: number, thin: number, glow = 0) => {
     const m = new LineMaterial({ color, linewidth: width, dashed: true, transparent: true, depthTest: false, depthWrite: false });
@@ -653,7 +656,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     for (const l of [routeCase, routeCore]) {
       l.computeLineDistances();
       l.frustumCulled = false;
-      l.visible = false; // 只在封面上（spotlight）画
+      l.visible = false; // 只有首播时才画，封面恢复时也不重现
       scene.add(l);
     }
     routeCase.renderOrder = 1;
@@ -696,19 +699,27 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     scene.add(sp);
   }
   /** 线画到 front；线头那段实线、往后的淡线都在着色器里按距离算 */
-  function setRouteDraw() {
+  function setRouteDraw(now = performance.now()) {
     if (!routeGeo) return;
+    if (cometFade !== null && now - cometFade >= 1000) {
+      cometFade = null;
+      routePlaying = false;
+    }
+    if (!routePlaying) {
+      routeCase!.visible = routeCore!.visible = false;
+      lineMats[0].opacity = lineMats[1].opacity = 0;
+      return;
+    }
     const kf = front * ROUTE_N;
     const k0 = Math.min(ROUTE_N, Math.floor(kf));
     const k1 = Math.min(ROUTE_N, k0 + 1);
     const d = routeLen[k0] + (routeLen[k1] - routeLen[k0]) * (kf - k0);
     comet.end.value = d;
-    // 走完：线头那段实线退到线外，整条都是淡线
-    const after = cometFade ? Math.min(1, (performance.now() - cometFade.t0) / 1000) : tour ? 0 : 1;
-    comet.head.value = d + after * COMET * 1.05;
-    for (const l of [routeCase, routeCore]) l!.visible = spot > 0.01 && d > 0;
-    lineMats[0].opacity = 0.95 * spot;
-    lineMats[1].opacity = spot;
+    comet.head.value = d;
+    const opacity = spot * (cometFade === null ? 1 : 1 - Math.max(0, (now - cometFade) / 1000));
+    routeCase!.visible = routeCore!.visible = opacity > 0 && d > 0;
+    lineMats[0].opacity = 0.95 * opacity;
+    lineMats[1].opacity = opacity;
     spark.position.copy(routePts[k0]).lerp(routePts[k1], kf - k0);
     halo.position.copy(spark.position);
     streak.position.copy(spark.position);
@@ -766,6 +777,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   }
   // 封面上镜头极慢地左右漂（drift）：绕竖轴左右摆一个小角度，一个来回约 40 秒
   let drifting = false;
+  let coverBusy = true;
   let driftT0 = 0;
   let driftTheta = 0;
   const DRIFT_AMP = 0.07;
@@ -838,6 +850,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const SETTLE = 1e-3;
 
   function frame(now: number) {
+    // 只给定格样片的漂移限帧，镜头过渡和图签正在动时仍逐帧投影。
+    if (sampleCover && drifting && !coverBusy && !fly && !slide && !spotAnim && !tour && cometFade === null && now - last < 32) return;
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
     if (!visible) return;
@@ -849,16 +863,14 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       applyOffset();
       dirty = true;
     }
-    if (cometFade) {
-      setRouteDraw();
-      if (now - cometFade.t0 > 1000) cometFade = null;
+    if (cometFade !== null && !tour) {
+      setRouteDraw(now);
       dirty = true;
     }
     if (spotAnim) {
       const k = Math.min(1, (now - spotAnim.t0) / spotAnim.dur);
       spot = spotAnim.from + (spotAnim.to - spotAnim.from) * (k * k * (3 - 2 * k));
       if (k >= 1) spotAnim = null;
-      setRouteDraw();
       dirty = true;
     }
     if (tour && routeGeo) {
@@ -891,7 +903,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       let time = 0.6;
       if (front >= 1 && t > legT[last] + 500 && !tour.ending) {
         tour.ending = true;
-        cometFade = { t0: now };
+        cometFade = now;
         tour.onEnd?.();
       }
       if (tour.ending) {
@@ -918,7 +930,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       controls.target.copy(cam.t);
       camera.position.copy(cam.t).add(new THREE.Vector3().setFromSphericalCoords(cam.d, cam.pol, cam.yaw));
       spark.visible = halo.visible = streak.visible = front > 0 && front < 1;
-      setRouteDraw();
+      setRouteDraw(now);
       if (tour.ending && cam.t.distanceTo(FULL_TARGET) < 0.4 && Math.abs(cam.d - fullDist) < 2 && Math.abs(cam.yaw) < 0.003 && Math.abs(cam.pol - TILT) < 0.003) {
         camera.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
         controls.target.copy(FULL_TARGET);
@@ -926,13 +938,13 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         tour = null;
         tourEndedAt = now;
         spark.visible = halo.visible = streak.visible = false;
-        setRouteDraw();
         done();
       }
       dirty = true;
     }
     // 大底图在航线走完、镜头停稳后再换上：换图要重画一大张底图，走到一半换会卡一下
     if (pendingRelief && !tour && now - tourEndedAt > 1200) {
+      relief.close();
       relief = pendingRelief;
       pendingRelief = null;
       repaintBase();
@@ -1098,7 +1110,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       }
     }
     // 选中的点：朱红，更快一些
-    if (selected >= 0 && vis[selected] > 0.5) {
+    if (selected >= 0 && vis[selected] > 0.5 && !sampleCover) {
       const k = (now / 1600) % 1;
       put(selected, radius[selected] * (1.6 + 3 * k), k, ACCENT);
     }
@@ -1110,19 +1122,18 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     }
   }
 
-  /** 航线没走完就被打断（跳过、拖动）：线一口气画完，S/A 都亮出来 */
+  /** 打断就收起整条线；剩下的图由封面按 featured 补齐，避免把未到站的点当作到站。 */
   function stopTour() {
-    if (!tour) return;
+    if (!routePlaying && !tour) return;
     const t = tour;
     tour = null;
-    for (let i = 0; i < n; i++) if (!isB[i] && !t.reached.has(i)) t.onReach(located[i].id);
-    front = 1;
-    tourEndedAt = performance.now();
+    if (t) tourEndedAt = performance.now();
     spark.visible = halo.visible = streak.visible = false;
     cometFade = null;
+    routePlaying = false;
     setRouteDraw();
     dirty = true;
-    t.onDone();
+    t?.onDone();
   }
 
   // ---------- 鼠标和触控板 ----------
@@ -1209,7 +1220,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   };
 
   function repaintBase() {
-    paintBase(texCanvas, relief, pickedNow, routesNow, wash);
+    paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
     tex.needsUpdate = true;
     dirty = true;
   }
@@ -1217,10 +1228,10 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   // 小图先让地形和封面出场；大图读好后只换底图，照当时选中的片区和路线重画。
   if (smallRelief) {
     void loadImage(meta.relief, false).then((fullRelief) => {
-      smallRelief.close();
-      // 封面航线正在走时先存着，走完再换（见每帧里的 pendingRelief）
+      // 航线仍在走就先存着；真正换图时才关闭小图，以免切换市界时重画失败。
       if (tour) pendingRelief = fullRelief;
       else {
+        relief.close();
         relief = fullRelief;
         repaintBase();
       }
@@ -1308,8 +1319,19 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       }
       drifting = on && !STILL;
     },
+    setCoverBusy(busy) {
+      coverBusy = busy;
+    },
+    coverMoving: () => !!(fly || slide || spotAnim || tour),
     spotlight(on, ms) {
-      if (!routeGeo) return;
+      if (!SAMPLE) return;
+      if (on !== sampleCover) {
+        // 市界只随封面开关重画一次，大底图晚到时也沿用这份状态。
+        sampleCover = on;
+        repaintBase();
+      }
+      // 回封面直接收线；点图进地图不调用 reset，也在这里结束航线，免得两个镜头打架。
+      stopTour();
       if (ms > 0 && !STILL) spotAnim = { t0: performance.now(), dur: ms, from: spot, to: on ? 1 : 0 };
       else {
         spotAnim = null;
@@ -1323,6 +1345,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       topDown = false;
       fly = null;
       front = 0;
+      routePlaying = true;
       // 从眼下的镜头起步：先把弹簧的起点对上现在的位置，速度为零
       const off = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
       cam.t.copy(controls.target);
@@ -1361,6 +1384,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         offR = right;
       }
       resize();
+      // 点图进地图时右栏和画布还在变，重算取景偏移，但不要抢走刚开始的选中飞行。
+      if (spotAnim?.to === 0 && fly?.lift !== undefined) return;
       // 正看着全省时跟着退远或拉近；已经放大看某处就不动
       if (atFull && animate > 0 && !STILL) {
         flyTo(controls.target, fullDist, undefined, animate);

@@ -343,6 +343,7 @@ playBtn.addEventListener('click', () => {
 const cover = wantCover()
   ? createCover({
       main: $<HTMLElement>('#map-main'), wrap, setYear, maxYear: MAX, eraOfYear, onLayout: (ms) => fitInsets(ms),
+      onPick: select,
       featured: located.filter((u) => rankOf(u) !== 'B').map((u) => u.id),
       info: (id) => {
         const u = byId.get(id);
@@ -1031,7 +1032,11 @@ insetObserver.observe(panelEl);
 function fitInsets(animate = 0) {
   wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
   if (!view.setInsets) return;
-  if (!matchMedia('(max-width: 760px)').matches) return view.setInsets(0, 0, rightCover(), animate);
+  if (!matchMedia('(max-width: 760px)').matches) {
+    // 点图时分隔线还在滑，用右栏最终占的宽度，避免飞到仍会被盖住的位置。
+    const right = cover?.picking ? panelEl.offsetWidth + $<HTMLElement>('#splitter').offsetWidth : rightCover();
+    return view.setInsets(0, 0, right, animate);
+  }
   const box = wrap.getBoundingClientRect();
   const top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;
   // 图例展开时会往上长一大截，那是读者自己点开的，不跟着它让

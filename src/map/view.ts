@@ -33,7 +33,7 @@ export interface MapView {
    */
   setInsets?(top: number, bottom: number, right?: number, animate?: number): void;
   /**
-   * 封面只看重点：on 时 B 级藏起来、S/A 级按航线走到哪亮到哪、航线画出来；off 是平常的地图。ms 是渐变毫秒数。平面图没有
+   * 封面只看重点：on 时收起市界和地图针，off 时恢复。ms 是针的渐变毫秒数；航线由 tour 单独播放。平面图没有
    */
   spotlight?(on: boolean, ms: number): void;
   /** 封面航线：镜头沿航线飞（最后拉高看全省），走到一处 S/A 级调一次 onReach，走完（或被打断）调 onDone。平面图没有 */
@@ -44,6 +44,10 @@ export interface MapView {
   finalPos?(id: string): { gx: number; gy: number } | null;
   /** 封面上镜头极慢地左右漂；平面图没有 */
   drift?(on: boolean): void;
+  /** 图签有交互或动画时，样片的地形漂移也逐帧渲染，让小印和地面同步 */
+  setCoverBusy?(busy: boolean): void;
+  /** 取景正过渡时，样片的图签也逐帧跟上 */
+  coverMoving?(): boolean;
   /** 在斜看和俯视之间切换，返回切换后是否俯视；平面图没有 */
   toggleTilt?(): boolean;
   /** 点在地图容器里的位置（像素）；看不见时返回 null */

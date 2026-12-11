@@ -32,9 +32,11 @@ interface CoverOptions {
   info?: (id: string) => { name: string; era: string; rank: 'S' | 'A' } | null;
   /** 样片：S、A 级的单位 id，照片先预读 */
   featured?: string[];
+  /** 点建筑图和点地图针共用选中入口，名片和镜头才会一致 */
+  onPick?: (id: string) => void;
 }
 
-export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured }: CoverOptions) {
+export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured, onPick }: CoverOptions) {
   const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FROM = 618; // 唐开国
   const FALL = 5600; // 镜头落下来
@@ -53,6 +55,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     </div>
     <div class="cover-foot">
       <p class="cover-lead">到山西看古建筑之前，先在这里看懂它们：<br />是什么，特点在哪，价值在哪。</p>
+      ${SAMPLE ? '<p class="cover-pick-hint">点建筑，看它在哪、讲什么</p>' : ''}
       <div class="cover-actions">
         <button type="button" class="cover-enter">进入地图<span aria-hidden="true">→</span></button>
         <a href="./intro.html">古建入门</a>
@@ -94,16 +97,16 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   // ---------- 样片：航线走到哪，那里冒出这座建筑 ----------
   // 每处 S、A 级到站时：脚下一枚贴地小印（S 级朱砂方印，A 级赭石圆点），建筑抠图（白描边画在图里，见
   // data/cutouts.json）连着名字签从小印上沿一根细引线“长”出来，S 级名字前多一个朱砂小印，示意渲染的名字后标“示意”。
-  // 图有两档大小：刚到站的“主角”高 120 像素；约 2.3 秒后（或后面又来了两座）在原地缩成小图，S 级 72、A 级 52，
-  // 一直留在图上，放完定格时 23 张都在（手机上只留 S 级）。小图上 A 级不写名字，鼠标停上去放回大图并显示名字。
+  // 主角按面积定大小，免得宽殿挤成窄带、塔显得过高；约 2.3 秒后（或后面又来了两座）在原地缩成小图。
+  // 放完定格时 23 张都在（手机上只留 S 级），A 级小图平时收起名字签。
   // 排布（2026-12-10 第四版，作者要求“顺、不乱动、不挡线头”）：
   // - 新图出来时挑一次位置：点四周一组候选里，避开别的图、小印、左边标题和按钮、屏幕边，也避开线头和它前面约
   //   260 公里的线（routeAhead），引线尽量不和别的引线交叉；之后跟着地图一起走，不再换位置。
   // - 走过的小图不挪（A 级收起名字签时图也不往下掉）；被主角或线头挡住时只变淡，让开视线。主角后来挡住了线头前面的路，
   //   就提前缩成小图，也不挪。
   // - 定格：航线走完、镜头开始拉高时，按镜头最后停的位置（finalPos）把所有图一起重排一遍（多轮，算上引线交叉、
-  //   挪动的距离），趁拉高的这一两秒慢慢滑过去；镜头停稳以后不再动（极慢的漂移里图跟着地图走）。
-  // - 鼠标停上去放大时，图整体挪进屏幕里，不被页头和底边的署名挡住。
+  //   挪动的距离），趁拉高时滑过去；停稳后的轻浮只挪显示位置，避免扰动排布和小印。
+  // - 悬停、键盘聚焦或点名时，图整体挪进屏幕里，不被页头和底边的署名挡住。
   // 图解码好才弹出（不在动画里解码）。
   type Box = [number, number, number, number];
   type Seg = [number, number, number, number];
@@ -112,51 +115,67 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     id: string;
     s: boolean;
     el: HTMLElement;
+    art: HTMLElement | null;
     dot: HTMLElement;
     line: SVGLineElement;
     aspect: number;
-    fit: number; // 很宽的图整张缩小，宽不超过高的两倍
+    height: number;
     lw: number;
+    eraWidth: number;
+    floatPeriod: number;
+    floatPhase: number;
     t0: number;
     ready: boolean;
     rest: boolean;
     hover: boolean;
+    focus: boolean;
     cand: number; // 选定的候选位置，-1 = 还没摆
     ox: number; // 眼下的偏移（动画中）
     oy: number;
     move: Move | null;
     k: number; // 眼下的大小（平滑过去）
     lh: number; // 眼下名字签的高
-    hx: number; // 悬停放大时挪进屏幕的那一点
+    hx: number; // 放大时挪进屏幕的那一点，不计入排布
     hy: number;
     gx: number;
     gy: number;
     vis: boolean;
   }
   const narrow = matchMedia('(max-width: 760px)');
-  const ART_H = () => (narrow.matches ? 84 : 120);
+  const ART_AREA = 120 * 168;
   const REST_S = 0.6;
   const REST_A = 0.433;
   const ACTIVE_MS = 2300;
   const GROW_MS = 700;
+  const CALL_INTERVAL = 3500;
+  const CALL_RAMP = 600;
+  const CALL_HOLD = 1800;
+  const CALL_END = CALL_RAMP * 2 + CALL_HOLD;
+  const PING_MS = 1100;
   const pins: Pin[] = [];
   let pinRaf = 0;
   let pinLast = 0;
-  /** 定格了没有（航线拉高时就算）；pending 是等图读好再一起排的起始时刻 */
+  let adjusting = false;
+  /** 航线开始拉高就准备定格，直到排布滑完、镜头停稳才开始轻浮和点名。 */
   let final = false;
   let pending = 0;
+  let floatSince = 0;
+  let callOrder: Pin[] = [];
+  let callIndex = 0;
+  let nextCallAt = 0;
+  let callout: { pin: Pin; t0: number } | null = null;
   const pinLayer = document.createElement('div');
   pinLayer.className = 'cover-pins';
-  pinLayer.setAttribute('aria-hidden', 'true');
   const leaders = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   leaders.classList.add('cover-leaders');
+  leaders.setAttribute('aria-hidden', 'true');
   pinLayer.append(leaders);
   el.append(pinLayer);
   const art = (id: string) => {
     const cut = CUTOUTS[id];
     if (cut) return { src: BASE + cut.file, sketch: !!cut.render, aspect: cut.w && cut.h ? cut.w / cut.h : 1.4 };
     const ph = coverOf(id);
-    return ph ? { src: ph.mid, sketch: false, aspect: 1.4 } : null;
+    return ph ? { src: ph.mid, sketch: false, aspect: ph.photo.w / ph.photo.h } : null;
   };
   /** 候选位置：图的“落点”相对小印的偏移，先近后远、先上后侧；第 0 个是正上方贴着 */
   const CANDS: { dx: number; dy: number; ring: number; turn: number }[] = [];
@@ -166,20 +185,20 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       CANDS.push({ dx: r * Math.sin(a), dy: -r * Math.cos(a), ring, turn: Math.abs(deg) });
     }
   });
-  const kOf = (p: Pin, hover = p.hover) => (hover || !p.rest ? 1 : p.s ? REST_S : REST_A);
-  const lhOf = (p: Pin, hover = p.hover) => (hover || !p.rest ? 22 : 17);
-  /** 名字签露不露：A 级小图不露（高度照留，图不往下掉） */
-  const named = (p: Pin) => p.hover || !p.rest || p.s;
+  const smallK = (p: Pin) => p.s ? REST_S : REST_A;
+  const kOf = (p: Pin) => p.rest ? smallK(p) : 1;
+  const lhOf = (p: Pin, detail = false) => p.rest && !detail ? 17 : (p.s ? 22 : 21) + (detail ? 16 : 0);
   /** 图在偏移 (dx, dy)、大小 k、名字签高 lh 时：落点、外框、引线 */
-  function geom(p: Pin, dx: number, dy: number, k: number, lh: number) {
-    const ah = ART_H() * k * p.fit;
-    const aw = ah * p.aspect * 0.86; // 图边留白约 7%
-    const show = named(p);
-    const lw = show ? p.lw * (lh < 20 ? 0.85 : 1) : 0;
+  function geom(p: Pin, dx: number, dy: number, k: number, lh: number, detail = false) {
+    const ah = p.height * (narrow.matches ? 0.7 : 1) * k;
+    const aw = ah * p.aspect;
+    // A 级小图收起名字时仍留高度，图才不会往下掉。
+    const show = detail || !p.rest || p.s;
+    const lw = detail ? Math.max(p.lw, p.eraWidth) : show ? p.lw * (p.rest ? 0.85 : 1) : 0;
     const cx = p.gx + dx;
     const cy = p.gy + dy - lh - 6; // 落点抬到名字签上面，名字签不压住小印
-    const bottom = show ? cy + Math.max(0, lh - 4) : cy;
-    const box: Box = [Math.min(cx - aw / 2, cx - lw / 2), cy - ah * 0.93, Math.max(cx + aw / 2, cx + lw / 2), bottom];
+    const bottom = show ? cy + Math.max(0, (detail ? lhOf(p, true) : lh) - 4) : cy;
+    const box: Box = [cx - Math.max(aw, lw) / 2, cy - ah, cx + Math.max(aw, lw) / 2, bottom];
     const seg: Seg = [p.gx, p.gy, cx, bottom];
     return { cx, cy, box, seg };
   }
@@ -208,21 +227,34 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const s = meta.rank === 'S';
     const pin = document.createElement('figure');
     pin.className = `cover-pin ${s ? 'is-s' : 'is-a'}${a ? '' : ' no-art'}`;
-    pin.innerHTML = `${a ? '<div class="pin-art"><img alt="" /></div>' : ''}<figcaption class="pin-name">${s ? '<i class="pin-seal"></i>' : ''}<b></b>${a?.sketch ? '<small>示意</small>' : ''}</figcaption>`;
+    pin.inert = true;
+    pin.innerHTML = `${a ? '<div class="pin-art" role="button" tabindex="0"><img alt="" /></div>' : ''}
+      <figcaption class="pin-name">
+        <span class="pin-name-row">${s ? '<i class="pin-seal" aria-hidden="true"></i>' : ''}<b></b>${a?.sketch ? '<small>示意</small>' : ''}</span>
+        <span class="pin-era"></span>
+      </figcaption>`;
     pin.querySelector('b')!.textContent = meta.name;
+    const era = pin.querySelector<HTMLElement>('.pin-era')!;
+    era.textContent = meta.era;
+    const artEl = pin.querySelector<HTMLElement>('.pin-art');
     const dot = document.createElement('i');
     dot.className = `cover-dot ${s ? 'is-s' : 'is-a'}`;
+    dot.setAttribute('aria-hidden', 'true');
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
     leaders.append(line);
     pinLayer.append(dot, pin);
+    const aspect = a?.aspect ?? 1;
+    // 宽高用同一比例，先限高再限宽，留住抠图原来的宽高比。
+    const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect))));
     const entry: Pin = {
-      id, s, el: pin, dot, line, aspect: a?.aspect ?? 1, fit: Math.min(1, 2 / (a?.aspect ?? 1)), lw: (pin.querySelector('.pin-name') as HTMLElement).offsetWidth,
-      t0: performance.now(), ready: !a, rest, hover: false, cand: -1, ox: 0, oy: 0, move: null,
+      id, s, el: pin, art: artEl, dot, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
+      eraWidth: era.offsetWidth + 20, floatPeriod: 5000 + Math.random() * 2000, floatPhase: Math.random() * Math.PI * 2,
+      t0: performance.now(), ready: !a, rest, hover: false, focus: false, cand: -1, ox: 0, oy: 0, move: null,
       k: 0, lh: 0, hx: 0, hy: 0, gx: 0, gy: 0, vis: false,
     };
     entry.k = kOf(entry) * 0.3;
     entry.lh = lhOf(entry);
-    pin.style.setProperty('--fit', entry.fit.toFixed(3));
+    pin.style.setProperty('--art-h', `${height}px`);
     pins.push(entry);
     // 新主角一出来，已经有两座在当主角时，最早的那座先缩成小图
     if (!rest) {
@@ -237,23 +269,52 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         entry.t0 = performance.now();
       });
     }
-    const artEl = pin.querySelector<HTMLElement>('.pin-art');
-    artEl?.addEventListener('pointerenter', () => (entry.hover = true));
-    artEl?.addEventListener('pointerleave', () => (entry.hover = false));
+    if (artEl) {
+      artEl.setAttribute('aria-label', meta.name);
+      artEl.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'touch') entry.hover = true;
+      });
+      artEl.addEventListener('pointerleave', () => (entry.hover = false));
+      artEl.addEventListener('focus', () => (entry.focus = true));
+      artEl.addEventListener('blur', () => (entry.focus = false));
+      artEl.addEventListener('click', () => enter(true, id));
+      artEl.addEventListener('keydown', (e) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        if (e.key === 'Enter' && !e.repeat) artEl.click();
+      });
+      artEl.addEventListener('keyup', (e) => {
+        if (e.key !== ' ') return;
+        e.preventDefault();
+        artEl.click();
+      });
+    }
     if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
   }
   /** 放完（航线开始拉高，或跳过、减少动效、回封面）：23 座都在，都是小图，按镜头最后的位置一起排 */
-  function restAll() {
+  function restAll(featuredOrder = false) {
     if (final) return;
     final = true;
     for (const id of featured ?? []) addPin(id, true);
     for (const p of pins) p.rest = true;
+    // 正常播放沿用到站顺序，跳过用 featured；排布自己的排序只用于避让。
+    const byId = new Map(featured?.map((id, i) => [id, i]));
+    callOrder = pins.filter((p) => p.art).sort((a, b) =>
+      Number(b.s) - Number(a.s) || (featuredOrder ? (byId.get(a.id) ?? pins.length) - (byId.get(b.id) ?? pins.length) : 0),
+    );
+    callIndex = 0;
+    nextCallAt = 0;
+    floatSince = 0;
     // 跳过时还没走到的那些图刚开始读，等读好（最多 1.5 秒）再一起排，免得后来的各自挤进空处
     pending = performance.now();
     if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
   }
   let blocks: Box[] = [];
   let bounds: Box = [0, 0, 0, 0];
+  const fitShift = (b: Box) => [
+    Math.max(0, bounds[0] - b[0]) - Math.max(0, b[2] - bounds[2]),
+    Math.max(0, bounds[1] - b[1]) - Math.max(0, b[3] - bounds[3]),
+  ] as const;
   /** 封面上的字和按钮占的地方、图能摆的范围（页头以下、底边署名以上） */
   function measure(ending = false) {
     const base = pinLayer.getBoundingClientRect();
@@ -283,9 +344,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   });
   interface Other { p: Pin; box: Box; seg: Seg }
   /** 把图 p 摆在候选 ci 的代价：撞别的图、小印、字、出屏、挡线头和前面的路、引线交叉、离得远、挪得远 */
-  function cost(p: Pin, ci: number, others: Other[], ahead: readonly { x: number; y: number }[], from: [number, number] | null, move = 3, k = kOf(p, false), lh = lhOf(p, false)) {
+  function cost(p: Pin, ci: number, others: Other[], ahead: readonly { x: number; y: number }[], from: [number, number] | null, move = 3) {
     const c = CANDS[ci];
-    const { box, seg } = geom(p, c.dx, c.dy, k, lh);
+    const { box, seg } = geom(p, c.dx, c.dy, kOf(p), lhOf(p));
     let v = c.ring * 120 + c.turn * 0.6;
     for (const o of others) {
       v += overlap(box, o.box);
@@ -318,13 +379,20 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
   function moveTo(p: Pin, ci: number, now: number, dur: number) {
     p.cand = ci;
+    if (STILL) {
+      // 减少动效时直接摆到目标，保留排布但跳过滑动和从小印长出的过程。
+      p.ox = CANDS[ci].dx;
+      p.oy = CANDS[ci].dy;
+      p.move = null;
+      return;
+    }
     p.move = { fx: p.ox, fy: p.oy, tx: CANDS[ci].dx, ty: CANDS[ci].dy, t0: now, dur };
   }
   /** 摆定的图（按目标位置）当作别人 */
   const othersOf = (list: Pin[], self: Pin): Other[] =>
     list.filter((o) => o !== self && o.cand >= 0).map((o) => {
       const c = CANDS[o.cand];
-      const g = geom(o, c.dx, c.dy, kOf(o, false), lhOf(o, false));
+      const g = geom(o, c.dx, c.dy, kOf(o), lhOf(o));
       return { p: o, box: g.box, seg: g.seg };
     });
   /** 定格：所有看得见的图一起重排，几轮下来引线不交叉、不相撞，挪得尽量少 */
@@ -356,14 +424,41 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       if (start.get(p)) moveTo(p, p.cand, now, 1400);
       else {
         p.ox = 0;
-        p.oy = lhOf(p, false) + 6; // 新冒出来的（跳过时还没走到的那些）从小印上长出来
+        p.oy = lhOf(p) + 6; // 新冒出来的（跳过时还没走到的那些）从小印上长出来
         moveTo(p, p.cand, now, GROW_MS);
       }
     }
   }
+  function updateCallout(now: number, ready: boolean, engaged: boolean) {
+    if (!ready || engaged || STILL) {
+      callout = null;
+      nextCallAt = 0;
+      return;
+    }
+    if (callout && now - callout.t0 >= CALL_END) callout = null;
+    if (!nextCallAt) nextCallAt = now + CALL_INTERVAL;
+    if (now < nextCallAt) return;
+    nextCallAt = now + CALL_INTERVAL;
+    for (let i = 0; i < callOrder.length; i++) {
+      const pin = callOrder[callIndex];
+      callIndex = (callIndex + 1) % callOrder.length;
+      if (!pin.vis || !pin.ready || pin.cand < 0) continue;
+      callout = { pin, t0: now };
+      break;
+    }
+  }
   function placePins(now: number) {
-    pinRaf = 0;
+    pinRaf = shown ? requestAnimationFrame(placePins) : 0;
     if (!shown) return;
+    const engaged = pins.some((p) => p.hover || p.focus);
+    const sliding = () => pins.some((p) => p.move && now - p.move.t0 < p.move.dur);
+    const cameraMoving = view?.coverMoving?.() ?? false;
+    const elapsed = callout ? now - callout.t0 : 0;
+    // 停留段的大小已经不变；小印还在漾或快到下一座时，要及时恢复逐帧刷新。
+    const calling = callout ? elapsed < PING_MS || elapsed >= CALL_RAMP + CALL_HOLD : nextCallAt > 0 && now >= nextCallAt;
+    const busy = playing || !final || !!pending || sliding() || engaged || calling || adjusting;
+    view?.setCoverBusy?.(busy);
+    if (!busy && !cameraMoving && now - pinLast < 32) return;
     const dt = Math.min(0.05, (now - (pinLast || now)) / 1000);
     pinLast = now;
     if (!blocks.length) measure();
@@ -394,7 +489,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         if (p.cand >= 0 || !p.ready) continue;
         p.cand = best(p, othersOf(live, p), [], null, false).ci;
         p.ox = 0;
-        p.oy = lhOf(p, false) + 6;
+        p.oy = lhOf(p) + 6;
         moveTo(p, p.cand, now, GROW_MS);
       }
     } else if (!final) {
@@ -403,23 +498,35 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         if (p.cand >= 0 || !p.ready) continue;
         const { ci } = best(p, othersOf(live, p), ahead, null, true);
         p.ox = 0;
-        p.oy = lhOf(p, false) + 6;
+        p.oy = lhOf(p) + 6;
         moveTo(p, ci, now, GROW_MS);
       }
       // 主角后来挡住了线头前面的路（镜头转过来了）：出来 1 秒以后提前缩成小图，不挪
       for (const p of live) {
         if (p.rest || p.cand < 0 || p.move || now - p.t0 < 1000) continue;
-        const b = geom(p, CANDS[p.cand].dx, CANDS[p.cand].dy, 1, 22).box;
+        const b = geom(p, CANDS[p.cand].dx, CANDS[p.cand].dy, 1, lhOf(p)).box;
         if (ahead.some((a, j) => inBox(b, a.x, a.y, j ? 0 : 16))) p.rest = true;
       }
     }
     // 主角的框：走过的小图被它挡住时变淡
-    const activeBoxes = live.filter((p) => !p.rest && p.cand >= 0).map((p) => geom(p, CANDS[p.cand].dx, CANDS[p.cand].dy, 1, 22).box);
-    const f = Math.min(1, dt * 9);
+    const activeBoxes = live.filter((p) => !p.rest && p.cand >= 0).map((p) => geom(p, CANDS[p.cand].dx, CANDS[p.cand].dy, 1, lhOf(p)).box);
+    const positioned = final && !pending && !playing && !sliding() && !cameraMoving;
+    if (positioned && !floatSince) {
+      floatSince = now;
+      el.classList.add('settled');
+    }
+    updateCallout(now, positioned, engaged);
+    const age = callout ? now - callout.t0 : 0;
+    const lift = easeIO(Math.min(1, age / CALL_RAMP, Math.max(0, (CALL_END - age) / CALL_RAMP)));
+    const f = STILL ? 1 : Math.min(1, dt * 9);
+    adjusting = false;
     for (const p of pins) {
       const placed = p.vis && p.ready && p.cand >= 0;
       p.el.classList.toggle('on', placed);
+      if (p.el.inert === placed) p.el.inert = !placed;
       p.dot.classList.toggle('on', p.vis);
+      const called = p === callout?.pin;
+      p.dot.classList.toggle('calling', called && age < PING_MS);
       if (!p.vis) {
         p.line.style.opacity = '0';
         continue;
@@ -439,34 +546,54 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         if (first) grow = 0.3 + 0.7 * e;
         if (t >= 1) p.move = null;
       }
-      p.k += (kOf(p) * grow - p.k) * (p.move && grow < 1 ? 1 : f);
-      p.lh += (lhOf(p) - p.lh) * f;
-      let g = geom(p, p.ox, p.oy, p.k, p.lh);
-      // 悬停放大：整张挪进屏幕里（页头以下、底边署名以上）
+      const held = p.hover || p.focus;
+      const detail = held || called;
+      const raisedK = held ? 1 : p.s ? 0.8 : 0.62;
+      const targetK = held ? raisedK : called ? smallK(p) + (raisedK - smallK(p)) * lift : kOf(p);
+      const targetLH = lhOf(p, detail);
+      // 点名的目标随时间缓动，仍由 p.k 显示，确保 0.6 秒到位；悬停和还原照原来的追赶方式。
+      p.k += (targetK * grow - p.k) * (called || (p.move && grow < 1) ? 1 : f);
+      p.lh += (targetLH - p.lh) * f;
+      // 点名、悬停共用这段显示偏移，按放大后的整张图和两行签让开页头、署名。
       let sx = 0;
       let sy = 0;
-      if (p.hover) {
-        const b = geom(p, p.ox, p.oy, 1, 22).box;
-        sx = Math.max(0, bounds[0] - b[0]) - Math.max(0, b[2] - bounds[2]);
-        sy = Math.max(0, bounds[1] - b[1]) - Math.max(0, b[3] - bounds[3]);
+      if (detail) {
+        const b = geom(p, p.ox, p.oy, raisedK, targetLH, true).box;
+        [sx, sy] = fitShift(b);
+        if (called) {
+          sx *= lift;
+          sy *= lift;
+        }
       }
       p.hx += (sx - p.hx) * f;
       p.hy += (sy - p.hy) * f;
-      if (p.hx || p.hy) g = geom(p, p.ox + p.hx, p.oy + p.hy, p.k, p.lh);
-      const dim = p.rest && !p.hover && (activeBoxes.some((b) => overlap(b, g.box) > 0.15 * area(g.box)) || ahead.some((a, j) => inBox(g.box, a.x, a.y, j ? 4 : 20)));
+      adjusting ||= Math.abs(p.k - targetK * grow) > 0.002 || Math.abs(p.lh - targetLH) > 0.1 || Math.abs(p.hx - sx) > 0.1 || Math.abs(p.hy - sy) > 0.1;
+      const g = geom(p, p.ox + p.hx, p.oy + p.hy, p.k, p.lh, detail);
+      const dim = p.rest && !detail && (activeBoxes.some((b) => overlap(b, g.box) > 0.15 * area(g.box)) || ahead.some((a, j) => inBox(g.box, a.x, a.y, j ? 4 : 20)));
+      // 浮动只加给图签和引线上端，碰撞和小印仍按原来的落点。
+      const floatY = !STILL && floatSince && !held && !p.move
+        ? 2.5 * Math.min(1, (now - floatSince) / 400) * Math.sin(now / p.floatPeriod * Math.PI * 2 + p.floatPhase)
+        : 0;
+      // 放大比平移快的那几帧也按实际外框兜底，避免图签擦过边界。
+      const [left, top, right, bottom] = g.box;
+      const [clipX, clipY] = detail ? fitShift([left, top + floatY, right, bottom + floatY]) : [0, 0];
+      const dx = g.cx + clipX;
+      const dy = floatY + clipY;
       p.el.classList.toggle('dim', dim);
-      p.el.style.translate = `${g.cx}px ${g.cy}px`;
+      p.el.style.translate = `${dx}px ${g.cy + dy}px`;
       p.el.style.setProperty('--k', p.k.toFixed(3));
-      p.el.classList.toggle('rest', p.rest && !p.hover);
-      p.el.style.zIndex = p.hover ? '30' : p.rest ? (p.s ? '2' : '1') : '10';
+      p.el.classList.toggle('rest', p.rest && !detail);
+      p.el.classList.toggle('has-detail', detail);
+      p.el.style.zIndex = held ? '30' : called ? '20' : p.rest ? (p.s ? '2' : '1') : '10';
       const [x1, y1, x2, y2] = g.seg;
+      const endX = x2 + clipX;
+      const endY = y2 + dy;
       p.line.setAttribute('x1', x1.toFixed(1));
       p.line.setAttribute('y1', y1.toFixed(1));
-      p.line.setAttribute('x2', x2.toFixed(1));
-      p.line.setAttribute('y2', y2.toFixed(1));
-      p.line.style.opacity = segLen(g.seg) < 6 ? '0' : dim ? '0.3' : '';
+      p.line.setAttribute('x2', endX.toFixed(1));
+      p.line.setAttribute('y2', endY.toFixed(1));
+      p.line.style.opacity = Math.hypot(endX - x1, endY - y1) < 6 ? '0' : dim ? '0.3' : '';
     }
-    if (pins.length) pinRaf = requestAnimationFrame(placePins);
   }
   function preloadPhotos() {
     for (const id of featured ?? []) {
@@ -479,6 +606,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   let raf = 0;
   let playing = false;
   let shown = true;
+  let enteredMap = false;
+  let picking = false;
+  let leaveTimer = 0;
 
   const showYear = (y: number) => {
     const [n, era] = eraOfYear(y).split(' · ');
@@ -497,7 +627,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     el.classList.add('done');
     if (SAMPLE) {
       if (now) final = false; // 跳过：镜头一口气飞到最后的位置，按它重排
-      restAll();
+      restAll(true);
     }
     if (now) view?.reset(STILL); // 跳过时镜头一口气飞到最后的位置；减少动效时直接到
     view?.drift?.(shown && !STILL);
@@ -510,7 +640,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     main.classList.remove('cover-wait');
     if (!shown) return;
     if (SAMPLE) v.spotlight?.(true, 0);
-    if (STILL || !v.intro) return settle(true);
+    if (STILL || !v.intro || (SAMPLE && enteredMap)) return settle(true);
     playing = true;
     skipBtn.hidden = false;
     el.classList.add('playing');
@@ -518,7 +648,6 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       // 样片：所有点按年代都亮着，只是 B 级先藏起来；镜头沿航线飞，年份那一块不用
       setYear(maxYear);
       preloadPhotos();
-      v.spotlight(true, 0);
       v.tour(addPin, () => playing && settle(false), restAll);
       return;
     }
@@ -541,25 +670,52 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   }
 
   /** 进地图：封面淡出，右栏滑进来，镜头落到平常的位置 */
-  function enter(push = true) {
+  function enter(push = true, id?: string) {
     if (!shown) return;
     shown = false;
+    picking = !!id && !!onPick;
     if (playing) settle(false);
+    if (SAMPLE) {
+      enteredMap = true;
+      el.inert = true;
+      cancelAnimationFrame(pinRaf);
+      pinRaf = pinLast = 0;
+      callout = null;
+      nextCallAt = 0;
+      floatSince = 0;
+      for (const p of pins) {
+        p.hover = p.focus = false;
+        p.dot.classList.remove('calling');
+      }
+    }
     view?.drift?.(false);
-    view?.spotlight?.(false, STILL ? 0 : LEAVE * 1.4); // 样片：进地图时 B 级淡出来，航线收起
+    view?.spotlight?.(false, STILL ? 0 : LEAVE * 1.4);
     el.classList.add('out');
     main.classList.remove('cover-on');
     main.classList.add('cover-leaving');
     onLayout(STILL ? 0 : LEAVE);
-    view?.reset(STILL);
+    if (!picking) view?.reset(STILL);
     if (push) history.pushState(null, '', SAMPLE ? './?map&cover=a' : './?map');
-    window.setTimeout(() => main.classList.remove('cover-leaving'), LEAVE);
+    // 先让开右栏再选中；点图只走选中飞行，回全省会把它盖掉。
+    if (id && onPick) onPick(id);
+    leaveTimer = window.setTimeout(() => {
+      picking = false;
+      main.classList.remove('cover-leaving');
+    }, LEAVE);
   }
 
   /** 回封面（浏览器“后退”回到首页地址）：不重放动画，直接是封面最后的样子 */
   function back() {
     if (shown) return;
     shown = true;
+    if (SAMPLE) {
+      clearTimeout(leaveTimer);
+      picking = false;
+      main.classList.remove('cover-leaving');
+      el.inert = false;
+      blocks = [];
+      if (pins.length && !pinRaf) pinRaf = requestAnimationFrame(placePins);
+    }
     el.classList.remove('out');
     main.classList.add('cover-on');
     view?.spotlight?.(true, STILL ? 0 : LEAVE);
@@ -583,6 +739,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     ready,
     get shown() {
       return shown;
+    },
+    get picking() {
+      return picking;
     },
   };
 }
