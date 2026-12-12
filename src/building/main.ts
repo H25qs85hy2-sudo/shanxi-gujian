@@ -212,13 +212,13 @@ function render(p: Page) {
           <button type="button" class="bp-real-img" data-open-photo="${esc(fph.file)}" title="看大图" style="--ar:${fph.w} / ${fph.h}">
             <img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + fph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(fph.caption)}" />
             ${fp.marks
-              .map((m) => `<span class="bp-mark${m.x > 0.62 ? ' left' : ''}" style="left:${(m.x * 100).toFixed(1)}%;top:${(m.y * 100).toFixed(1)}%"><i></i><b>${esc(m.label)}</b></span>`)
+              .map((m) => `<span class="bp-mark" style="left:${(m.x * 100).toFixed(1)}%;top:${(m.y * 100).toFixed(1)}%"><i></i><b>${esc(m.label)}</b></span>`)
               .join('')}
           </button>
           <figcaption><span class="tag real">实拍</span>${esc(fph.caption)}${fph.date ? `（${esc(fph.date)}）` : ''}。标注是本项目读图加的。<button type="button" class="bp-marks-toggle" aria-pressed="false">隐藏标注</button></figcaption>
         </figure>`
       : '';
-  const thumbFig = thumb ? `<figure class="bp-thumb"><img data-thumb alt="${esc(thumb.caption)}" /><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : '';
+  const thumbFig = thumb ? `<figure class="bp-thumb"><div class="bp-thumb-box skeleton"><img data-thumb alt="${esc(thumb.caption)}" /></div><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : '';
   const formText = k.form
     ? `<div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${cite.text(x)}</p>`).join('')}
         ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去&nbsp;→</a></p>` : ''}</div>`
@@ -461,6 +461,59 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
       t.textContent = off ? '显示标注' : '隐藏标注';
       t.closest('.bp-real')!.classList.toggle('no-marks', off);
     });
+  // 标签方向：右上、左上、右下、左下四选一（靠右的点优先左边）。先量出每个标签四个方向各占哪块，
+  // 再在所有组合里挑出照片外、压别的标签、压别的标点最少的一种；一样少时取更顺手的方向。照片宽度变了重排。
+  for (const pic of root.querySelectorAll<HTMLElement>('.bp-real-img')) {
+    const marks = [...pic.querySelectorAll<HTMLElement>('.bp-mark')];
+    if (!marks.length) continue;
+    const place = () => {
+      const frame = pic.getBoundingClientRect();
+      if (!frame.width || pic.closest('.no-marks')) return;
+      const overlap = (a: DOMRect, b: DOMRect) =>
+        Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top));
+      const dots = marks.map((m) => m.querySelector('i')!.getBoundingClientRect());
+      const dirs: [boolean, boolean][] = [[false, false], [true, false], [false, true], [true, true]];
+      const set = (m: HTMLElement, d: [boolean, boolean]) => {
+        m.classList.toggle('left', d[0]);
+        m.classList.toggle('down', d[1]);
+      };
+      // 每个标签每个方向：占的框、自身代价（出照片、压别的点）、偏好次序
+      const opts = marks.map((m, i) => {
+        const leftFirst = Number.parseFloat(m.style.left) > 62;
+        const order = leftFirst ? [1, 0, 3, 2] : [0, 1, 2, 3];
+        return order.map((k, rank) => {
+          set(m, dirs[k]);
+          const r = m.querySelector('b')!.getBoundingClientRect();
+          const out =
+            Math.max(0, frame.left + 2 - r.left) + Math.max(0, r.right - frame.right + 2) + Math.max(0, frame.top + 2 - r.top) + Math.max(0, r.bottom - frame.bottom + 2);
+          let cost = out * r.height * 4;
+          dots.forEach((d, j) => j !== i && (cost += overlap(r, d) * 2));
+          return { k, r, cost, rank };
+        });
+      });
+      let best: number[] = [];
+      let bestCost = Infinity;
+      const pick: number[] = [];
+      const walk = (i: number, cost: number) => {
+        if (cost >= bestCost) return;
+        if (i === opts.length) {
+          bestCost = cost;
+          best = [...pick];
+          return;
+        }
+        opts[i].forEach((o, n) => {
+          let c = cost + o.cost + o.rank * 0.01;
+          for (let j = 0; j < i; j++) c += overlap(o.r, opts[j][pick[j]].r);
+          pick[i] = n;
+          walk(i + 1, c);
+        });
+      };
+      walk(0, 0);
+      marks.forEach((m, i) => set(m, dirs[opts[i][best[i]].k]));
+    };
+    new ResizeObserver(place).observe(pic);
+    pic.closest('.bp-real')?.querySelector('.bp-marks-toggle')?.addEventListener('click', place);
+  }
 
   // 认形制的示意小图
   const img = root.querySelector<HTMLImageElement>('img[data-thumb]');
@@ -470,7 +523,17 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         near.disconnect();
-        import('../map/thumbs').then(({ renderThumb }) => renderThumb(thumbState)).then((url) => (img.src = url));
+        // 画好、解码完才露出来，之前只有占位，不让浏览器摆破图图标和替代文字
+        const box = img.parentElement!;
+        import('../map/thumbs')
+          .then(({ renderThumb }) => renderThumb(thumbState))
+          .then((url) => {
+            img.src = url;
+            return img.decode();
+          })
+          .then(() => box.classList.add('ready'))
+          .catch(() => box.classList.add('failed'))
+          .finally(() => box.classList.remove('skeleton'));
       },
       { rootMargin: '400px 0px' },
     );

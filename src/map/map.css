@@ -2307,6 +2307,23 @@
     bottom: auto;
   }
 
+  /* 署名挪进 .cover-foot（cover.ts），按钮组下面一行，点开往上展开 */
+  .cover-foot .cover-credits {
+    position: relative;
+    right: auto;
+    bottom: auto;
+    margin-top: 12px;
+  }
+
+  .cover-foot .cover-credits summary {
+    text-align: left;
+  }
+
+  .cover-foot .cover-credits ol {
+    right: auto;
+    left: 0;
+  }
+
   .cover-year b {
     font-size: var(--fs-2xl);
   }

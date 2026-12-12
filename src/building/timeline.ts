@@ -50,7 +50,7 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
     esc(d).split(/(?=（)(.*)/s).filter(Boolean).map((part) => `<span class="tl-seg">${part}</span>`).join('');
   const list = `<ol class="bp-tl" role="list">${events.map((event) => {
     const { item, id } = event;
-    return `<li id="${id}" tabindex="-1" data-kind="${esc(item.kind ?? '')}" data-era="${esc(eraFor(event))}">
+    return `<li id="${id}" tabindex="-1" data-kind="${esc(item.kind ?? '')}" data-era="${esc(eraFor(event))}"${event.uncertain ? ' data-uncertain' : ''}>
       <time>${dateText(item.date)}</time><div><p>${esc(item.text)}${ref(item)}</p></div>
     </li>`;
   }).join('')}</ol>`;
@@ -84,7 +84,7 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
       <div class="bp-tl-ticks" style="--tl-lanes:${lanes.length}">${ticks}</div>
     </div>
   </div>
-  <p class="bp-tl-caption">色带按朝代起始年分段${plotted.some(({ uncertain }) => uncertain) ? ' · 空心刻度表示年代未定' : ''}</p>
+  <p class="bp-tl-caption">色带按朝代起始年分段${plotted.some(({ uncertain }) => uncertain) ? ' · 空心点表示年代未定' : ''}</p>
   <div class="bp-tl-body">
     <div class="bp-tl-reading" aria-hidden="true"><span class="bp-tl-reading-date"></span><span class="bp-tl-reading-era"></span></div>
     ${list}

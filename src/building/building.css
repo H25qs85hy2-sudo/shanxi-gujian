@@ -195,7 +195,8 @@ body.bp-page {
   animation: banner-in 0.4s var(--ease) both;
 }
 
-/* 左边压暗给竖排名字，底下压暗给横排小字，四角再收一点（暗角），整幅照片像沉在纸里 */
+/* 左边压暗给竖排名字和旁边的地点、年代小字（压暗一直淡到画面三分之二，小字压在木构、窗棂上也读得清），
+ * 底下压暗给按钮，四角再收一点（暗角），整幅照片像沉在纸里 */
 .bp-banner::after {
   content: '';
   position: absolute;
@@ -204,7 +205,7 @@ body.bp-page {
   background:
     radial-gradient(130% 120% at 60% 40%, transparent 55%, rgb(20 14 8 / 0.45) 100%),
     linear-gradient(180deg, rgb(20 14 8 / 0.3) 0%, transparent 22%, transparent 55%, rgb(20 14 8 / 0.7) 100%),
-    linear-gradient(90deg, rgb(20 14 8 / 0.58) 0%, rgb(20 14 8 / 0.2) 30%, transparent 50%);
+    linear-gradient(90deg, rgb(20 14 8 / 0.58) 0%, rgb(20 14 8 / 0.34) 30%, rgb(20 14 8 / 0.14) 50%, transparent 66%);
   pointer-events: none;
 }
 
@@ -227,7 +228,6 @@ body.bp-page {
   height: 100%;
   margin: 0 auto;
   padding: 56px 32px 44px;
-  animation: banner-text 0.5s 0.05s var(--ease) both;
 }
 
 /* 竖排的建筑名：字数多就小一号，保证整列放得进头图（--name-len 由 main.ts 写） */
@@ -341,14 +341,9 @@ body.bp-page {
   to { opacity: 1; }
 }
 
-@keyframes banner-text {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: none; }
-}
-
+/* 竖排名字、年代签和右下小字是首屏主视觉，进来就在，不做淡入（2026-12-12）；只有照片从墨色底淡出来 */
 @media (prefers-reduced-motion: reduce) {
-  .bp-banner-img,
-  .bp-banner-in {
+  .bp-banner-img {
     animation: none;
   }
 }
@@ -686,18 +681,24 @@ button.bp-tl-tick {
   display: none;
 }
 
+/* 节点和上面长卷的刻度一个画法：年份确定的实心，“约”“相传”“一说”这类年代未定的空心 */
 .bp-tl > li::after {
+  --tl-dot: var(--accent);
   width: 7px;
   height: 7px;
-  background: var(--panel);
-  border: 2px solid var(--accent);
+  background: var(--tl-dot);
+  border: 2px solid var(--tl-dot);
   border-radius: 50%;
   translate: -50% -50%;
 }
 
+.bp-tl > li[data-uncertain]::after {
+  background: var(--panel);
+}
+
 .bp-tl > li[data-kind='学界推断']::after {
-  /* 7 像素的小圈画虚线会碎成几段，像没画好；学界推断改用石青实线区分 */
-  border-color: var(--qing);
+  /* 7 像素的小圈画虚线会碎成几段，像没画好；学界推断改用石青区分 */
+  --tl-dot: var(--qing);
 }
 
 .bp-tl time {
@@ -893,6 +894,46 @@ button.bp-tl-tick {
   border-radius: var(--r-md);
 }
 
+/* 示意小图：现场用 three.js 画，画好、解码完才淡入；之前是占位，画不出来写一句说明 */
+.bp-thumb-box {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+  background: var(--line-soft);
+  border-radius: var(--r-md);
+}
+
+.bp-form .bp-thumb-box img,
+.bp-compare .bp-thumb-box img {
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.4s var(--ease);
+}
+
+.bp-thumb-box.ready img {
+  opacity: 1;
+}
+
+.bp-thumb-box.failed::after {
+  content: '示意小图没画出来（这个浏览器可能不支持 WebGL）';
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-form .bp-thumb-box img,
+  .bp-compare .bp-thumb-box img {
+    transition: none;
+  }
+}
+
 .bp-form figcaption {
   margin-top: 6px;
   font-size: var(--fs-xs);
@@ -1020,6 +1061,22 @@ button.bp-tl-tick {
   right: -10px;
   rotate: 40deg;
   transform-origin: left center;
+}
+
+/* 上方放不下或撞了别的标签时放到点的下方（main.ts 挑方向） */
+.bp-mark.down b {
+  top: 8px;
+  bottom: auto;
+}
+
+.bp-mark.down b::before {
+  top: -6px;
+  bottom: auto;
+  rotate: 40deg;
+}
+
+.bp-mark.down.left b::before {
+  rotate: -40deg;
 }
 
 .bp-real.no-marks .bp-mark {

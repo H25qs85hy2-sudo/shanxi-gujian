@@ -31,7 +31,7 @@ function makeMaterials() {
     plank: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.3, false, 0.8, 0.5), color: new THREE.Color(0.95, 0.55, 0.4), vertexColors: true, normalScale: new THREE.Vector2(0.5, 0.5) }),
     frame: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.7, 0.7, false, 0.8, 0.6), color: new THREE.Color(0.58, 0.34, 0.25), vertexColors: true, normalScale: new THREE.Vector2(0.6, 0.6) }),
     // 殿内：没有环境光遮蔽，室内会和室外一样亮；地面和墙里皮直接用暗一些的颜色，近似照片里门洞内的幽暗
-    floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(0.42, 0.36, 0.29) }),
+    floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     plasterIn: plastered(new THREE.Color(0.55, 0.5, 0.42), 'plastered_wall_04', 0.5, false),
     // 直棂窗后面的白纸（照片上窗格是浅色的）
     paper: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.5, 0.47, 0.41), roughness: 1, side: THREE.DoubleSide }),

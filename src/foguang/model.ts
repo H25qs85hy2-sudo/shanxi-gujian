@@ -32,7 +32,7 @@ function makeMaterials() {
     // 门板：褪色的橘红，每块板深浅不同（顶点色）
     plank: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.3, false, 0.8, 0.5), color: new THREE.Color(1.05, 0.56, 0.4), vertexColors: true, normalScale: new THREE.Vector2(0.5, 0.5) }),
     nail: new THREE.MeshStandardMaterial({ color: 0x4a3c34, roughness: 0.6, metalness: 0.3 }),
-    floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(0.42, 0.36, 0.29) }),
+    floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     plasterIn: plastered(new THREE.Color(0.55, 0.5, 0.42), 'plastered_wall_04', 0.5, false),
     paper: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.4, 0.37, 0.33), roughness: 1, side: THREE.DoubleSide }),
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.95, 0.94, 0.92), side: THREE.DoubleSide }),

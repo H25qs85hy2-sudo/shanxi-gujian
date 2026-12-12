@@ -79,6 +79,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       rows.push(`<li><b>${esc(info?.(id)?.name ?? '')}</b> ${esc(p.author)} · ${esc(p.license)}（抠图修改） · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a></li>`);
     }
     credits.innerHTML = rows.join('');
+    // 手机上右下角和底边的地图署名挤在一起：挪进按钮组下面，跟着排版走
+    const box = credits.parentElement!;
+    const foot = el.querySelector<HTMLElement>('.cover-foot')!;
+    const small = matchMedia('(max-width: 760px)');
+    const seat = () => (small.matches ? foot.append(box) : foot.after(box));
+    seat();
+    small.addEventListener('change', seat);
   }
   const yearB = el.querySelector<HTMLElement>('.cover-year b')!;
   const yearS = el.querySelector<HTMLElement>('.cover-year span')!;
@@ -329,7 +336,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const r = credit.getBoundingClientRect();
       if (r.height && r.top > base.top + base.height / 2) bottom = Math.min(bottom, r.top - base.top - 4);
     }
-    bounds = [6, 6, base.width - 6, bottom];
+    // 手机上页头底边和屋脊贴得太近，上沿多留一点
+    bounds = [6, narrow.matches ? 20 : 6, base.width - 6, bottom];
   }
   let resizeT = 0;
   addEventListener('resize', () => {
