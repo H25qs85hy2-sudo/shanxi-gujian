@@ -99,6 +99,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   addEventListener('resize', fitHeader);
   // 地形读好之前只有纸色底和标题：别让先画出来的平面图、亮满的点闪一下
   main.classList.add('cover-on', 'cover-wait');
+  document.documentElement.classList.add('cover-mode');
   requestAnimationFrame(() => el.classList.add('in'));
 
   // ---------- 样片：航线走到哪，那里冒出这座建筑 ----------
@@ -124,6 +125,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     el: HTMLElement;
     art: HTMLElement | null;
     dot: HTMLElement;
+    leader: SVGGElement;
     line: SVGLineElement;
     aspect: number;
     height: number;
@@ -160,6 +162,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const CALL_END = CALL_RAMP * 2 + CALL_HOLD;
   const PING_MS = 1100;
   const pins: Pin[] = [];
+  let lastPicked: Pin | undefined;
   let pinRaf = 0;
   let pinLast = 0;
   let adjusting = false;
@@ -247,14 +250,20 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const dot = document.createElement('i');
     dot.className = `cover-dot ${s ? 'is-s' : 'is-a'}`;
     dot.setAttribute('aria-hidden', 'true');
+    // 纸色底线复用同一根直线，图签浮动时只需更新一组端点。
+    const leader = document.createElementNS('http://www.w3.org/2000/svg', 'g');
     const line = document.createElementNS('http://www.w3.org/2000/svg', 'line');
-    leaders.append(line);
+    line.id = `cover-leader-${id}`;
+    const backing = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+    backing.setAttribute('href', `#${line.id}`);
+    leader.append(backing, line);
+    leaders.append(leader);
     pinLayer.append(dot, pin);
     const aspect = a?.aspect ?? 1;
     // 宽高用同一比例，先限高再限宽，留住抠图原来的宽高比。
     const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect))));
     const entry: Pin = {
-      id, s, el: pin, art: artEl, dot, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
+      id, s, el: pin, art: artEl, dot, leader, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
       eraWidth: era.offsetWidth + 20, floatPeriod: 5000 + Math.random() * 2000, floatPhase: Math.random() * Math.PI * 2,
       t0: performance.now(), ready: !a, rest, hover: false, focus: false, cand: -1, ox: 0, oy: 0, move: null,
       k: 0, lh: 0, hx: 0, hy: 0, gx: 0, gy: 0, vis: false,
@@ -279,10 +288,15 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     if (artEl) {
       artEl.setAttribute('aria-label', meta.name);
       artEl.addEventListener('pointerenter', (e) => {
-        if (e.pointerType !== 'touch') entry.hover = true;
+        if (e.pointerType === 'touch') return;
+        entry.hover = true;
+        lastPicked = entry;
       });
       artEl.addEventListener('pointerleave', () => (entry.hover = false));
-      artEl.addEventListener('focus', () => (entry.focus = true));
+      artEl.addEventListener('focus', () => {
+        entry.focus = true;
+        lastPicked = entry;
+      });
       artEl.addEventListener('blur', () => (entry.focus = false));
       artEl.addEventListener('click', () => enter(true, id));
       artEl.addEventListener('keydown', (e) => {
@@ -524,6 +538,12 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       el.classList.add('settled');
     }
     updateCallout(now, positioned, engaged);
+    // 自动点名也会放大图签；只有定格后的手动指认才压淡其余建筑。
+    let picked: Pin | undefined;
+    if (positioned && engaged) {
+      picked = lastPicked?.vis && (lastPicked.hover || lastPicked.focus) ? lastPicked : live.find((p) => p.hover || p.focus);
+    }
+    pinLayer.classList.toggle('has-pick', !!picked);
     const age = callout ? now - callout.t0 : 0;
     const lift = easeIO(Math.min(1, age / CALL_RAMP, Math.max(0, (CALL_END - age) / CALL_RAMP)));
     const f = STILL ? 1 : Math.min(1, dt * 9);
@@ -534,14 +554,16 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       if (p.el.inert === placed) p.el.inert = !placed;
       p.dot.classList.toggle('on', p.vis);
       const called = p === callout?.pin;
-      p.dot.classList.toggle('calling', called && age < PING_MS);
+      p.el.classList.toggle('picked', p === picked);
+      p.leader.classList.toggle('picked', p === picked);
+      p.dot.classList.toggle('calling', p === picked || (called && age < PING_MS));
       if (!p.vis) {
-        p.line.style.opacity = '0';
+        p.leader.style.opacity = '0';
         continue;
       }
       p.dot.style.translate = `${p.gx}px ${p.gy}px`;
       if (!placed) {
-        p.line.style.opacity = '0';
+        p.leader.style.opacity = '0';
         continue;
       }
       let grow = 1;
@@ -554,7 +576,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         if (first) grow = 0.3 + 0.7 * e;
         if (t >= 1) p.move = null;
       }
-      const held = p.hover || p.focus;
+      const held = picked ? p === picked : p.hover || p.focus;
       const detail = held || called;
       const raisedK = held ? 1 : p.s ? 0.8 : 0.62;
       const targetK = held ? raisedK : called ? smallK(p) + (raisedK - smallK(p)) * lift : kOf(p);
@@ -600,7 +622,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       p.line.setAttribute('y1', y1.toFixed(1));
       p.line.setAttribute('x2', endX.toFixed(1));
       p.line.setAttribute('y2', endY.toFixed(1));
-      p.line.style.opacity = Math.hypot(endX - x1, endY - y1) < 6 ? '0' : dim ? '0.3' : '';
+      p.leader.style.opacity = p !== picked && Math.hypot(endX - x1, endY - y1) < 6 ? '0' : dim ? '0.3' : '';
     }
   }
   function preloadPhotos() {
@@ -617,6 +639,24 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   let enteredMap = false;
   let picking = false;
   let leaveTimer = 0;
+  let sealFlight: Animation | undefined;
+
+  function flySeal() {
+    if (!seal || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const to = header?.querySelector('.seal')?.getBoundingClientRect();
+    const from = seal.getBoundingClientRect();
+    if (!to?.width || !from.width || !el.classList.contains('in')) return;
+    const stamp = seal.cloneNode(true) as SVGElement;
+    stamp.classList.add('cover-flying-seal');
+    Object.assign(stamp.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+    document.body.append(stamp);
+    const flight = stamp.animate([
+      { transform: 'none', opacity: 1 },
+      { transform: `translate(${to.left - from.left}px, ${to.top - from.top}px) scale(${to.width / from.width})`, opacity: 0 },
+    ], { duration: 600, easing: getComputedStyle(el).getPropertyValue('--ease').trim() });
+    sealFlight = flight;
+    flight.onfinish = flight.oncancel = () => stamp.remove();
+  }
 
   const showYear = (y: number) => {
     const [n, era] = eraOfYear(y).split(' · ');
@@ -680,17 +720,19 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   /** 进地图：封面淡出，右栏滑进来，镜头落到平常的位置 */
   function enter(push = true, id?: string) {
     if (!shown) return;
+    flySeal();
     shown = false;
+    el.inert = true;
     picking = !!id && !!onPick;
     if (playing) settle(false);
     if (SAMPLE) {
       enteredMap = true;
-      el.inert = true;
       cancelAnimationFrame(pinRaf);
       pinRaf = pinLast = 0;
       callout = null;
       nextCallAt = 0;
       floatSince = 0;
+      pinLayer.classList.remove('has-pick');
       for (const p of pins) {
         p.hover = p.focus = false;
         p.dot.classList.remove('calling');
@@ -700,6 +742,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     view?.spotlight?.(false, STILL ? 0 : LEAVE * 1.4);
     el.classList.add('out');
     main.classList.remove('cover-on');
+    document.documentElement.classList.remove('cover-mode');
     main.classList.add('cover-leaving');
     onLayout(STILL ? 0 : LEAVE);
     if (!picking) view?.reset(STILL);
@@ -716,11 +759,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function back() {
     if (shown) return;
     shown = true;
+    el.inert = false;
+    sealFlight?.cancel();
+    document.documentElement.classList.add('cover-mode');
     if (SAMPLE) {
       clearTimeout(leaveTimer);
       picking = false;
       main.classList.remove('cover-leaving');
-      el.inert = false;
       blocks = [];
       if (pins.length && !pinRaf) pinRaf = requestAnimationFrame(placePins);
     }

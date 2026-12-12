@@ -116,6 +116,15 @@ export function startViewer(cfg: ViewerConfig) {
     if (k >= 1) flight = null;
   });
   controls.addEventListener('start', () => (flight = null));
+  if (!MINI && !BARE && !query.has('nohint')) {
+    const hint = $('.hint');
+    hint.classList.add('nc-hint');
+    function dismissHint() {
+      hint.classList.add('is-dismissed');
+      controls.removeEventListener('start', dismissHint);
+    }
+    controls.addEventListener('start', dismissHint);
+  }
   function flyTo(p: THREE.Vector3, t: THREE.Vector3, fov: number, around = false) {
     if (STILL) {
       placeCamera(p, t, fov);
@@ -209,9 +218,11 @@ export function startViewer(cfg: ViewerConfig) {
 
   // 按钮记住所选的层。单独看一层时只暂时改模型，退出后按按钮还原。
   const layerButtons = new Map<Layer, HTMLButtonElement>();
+  let previewedLayer: Layer | null = null;
   function setLayerVisible(layer: Layer, visible: boolean) {
     layerButtons.get(layer)!.setAttribute('aria-pressed', String(visible));
     model.layers[layer].visible = visible;
+    if (!visible && previewedLayer === layer) previewLayer(null);
   }
   for (const layer of LAYERS) {
     const button = document.createElement('button');
@@ -365,7 +376,19 @@ export function startViewer(cfg: ViewerConfig) {
   let currentCol: string | null = null;
   let partHighlighted = false;
   let highlightedLayer: Layer | null = null;
+  function restoreHighlight() {
+    if (highlightedLayer) lightLayer(highlightedLayer);
+    else model.highlight(partHighlighted ? current : null, currentCol);
+  }
+  function previewLayer(layer: Layer | null) {
+    const next = layer && !tour.active && !focus && model.layers[layer].visible ? layer : null;
+    if (next === previewedLayer) return;
+    previewedLayer = next;
+    if (next) lightLayer(next);
+    else restoreHighlight();
+  }
   function showPart(part: string | null, colId: string | null) {
+    previewedLayer = null;
     model.highlight(part, colId);
     current = part;
     currentCol = colId;
@@ -431,6 +454,7 @@ export function startViewer(cfg: ViewerConfig) {
   focusPill.addEventListener('click', () => endFocus(true));
   function startFocus() {
     if (!current) return;
+    previewLayer(null);
     const layer = MODEL.parts[current].layer;
     focus = { layer, back: { p: camera.position.clone(), t: controls.target.clone(), fov: camera.fov } };
     for (const l of LAYERS) model.layers[l].visible = l === layer;
@@ -648,6 +672,7 @@ export function startViewer(cfg: ViewerConfig) {
     stops: cfg.tour,
     showButton: !MINI && !BARE,
     onStart() {
+      previewedLayer = null;
       beforeTourExplode = exTo;
       clearTimeout(fitTimer);
       if (cut?.axis) setCut(null, cutK);
@@ -663,8 +688,7 @@ export function startViewer(cfg: ViewerConfig) {
     },
     onStop(finished) {
       flight = null;
-      if (highlightedLayer) lightLayer(highlightedLayer);
-      else model.highlight(partHighlighted ? current : null, currentCol);
+      restoreHighlight();
       if (finished) {
         endFocus(false);
         for (const l of LAYERS) setLayerVisible(l, true);
@@ -681,6 +705,36 @@ export function startViewer(cfg: ViewerConfig) {
     },
     settled: () => !flight && exNow === exTo,
   });
+  if (!MINI && !BARE) {
+    const canHover = matchMedia('(hover: hover)');
+    let hovered: Layer | null = null;
+    let focused: Layer | null = null;
+    for (const [layer, button] of layerButtons) {
+      button.addEventListener('pointerenter', (e) => {
+        if (e.pointerType !== 'mouse' || !canHover.matches) return;
+        hovered = layer;
+        previewLayer(layer);
+      });
+      button.addEventListener('pointerleave', (e) => {
+        if (e.pointerType !== 'mouse' || hovered !== layer) return;
+        hovered = null;
+        previewLayer(focused && layerButtons.get(focused)!.matches(':focus-visible') ? focused : null);
+      });
+      button.addEventListener('focus', () => {
+        if (!button.matches(':focus-visible')) return;
+        focused = layer;
+        previewLayer(layer);
+      });
+      button.addEventListener('blur', () => {
+        focused = null;
+        previewLayer(hovered);
+      });
+      // 再次显示时，鼠标或键盘焦点可能还停在原按钮上。
+      button.addEventListener('click', () => {
+        if (hovered === layer || button.matches(':focus-visible')) previewLayer(layer);
+      });
+    }
+  }
   stage.beforeRender.push(tour.tick);
   canvas.addEventListener('pointerdown', () => tour.stop(), { capture: true });
   canvas.addEventListener('wheel', () => tour.stop(), { capture: true, passive: true });
@@ -717,6 +771,7 @@ export function startViewer(cfg: ViewerConfig) {
         else fitTimer = window.setTimeout(fitAll, 700);
       }
     } else if (d.cmd === 'layer') {
+      previewedLayer = null;
       partHighlighted = false;
       highlightedLayer = d.layer && LAYERS.includes(d.layer) ? d.layer : null;
       lightLayer(highlightedLayer);

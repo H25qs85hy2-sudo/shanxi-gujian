@@ -86,9 +86,29 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
   </div>
   <p class="bp-tl-caption">色带按朝代起始年分段${plotted.some(({ uncertain }) => uncertain) ? ' · 空心点表示年代未定' : ''}</p>
   <div class="bp-tl-body">
-    <div class="bp-tl-reading" aria-hidden="true"><span class="bp-tl-reading-date"></span><span class="bp-tl-reading-era"></span></div>
+    <div class="bp-tl-reading" aria-hidden="true"><div class="bp-tl-reading-text"><span class="bp-tl-reading-date"></span><span class="bp-tl-reading-era"></span></div></div>
     ${list}
   </div>`;
+}
+
+function fitBandLabels(ribbon: HTMLElement) {
+  const labels = [...ribbon.querySelectorAll<HTMLElement>('.bp-tl-band span')];
+  const fit = () => {
+    // 只给色带上方的小签排位，同一行相邻两签至少留 4 像素。
+    const narrow = labels.filter((label) => getComputedStyle(label).position === 'absolute')
+      .map((label) => ({ label, bounds: label.getBoundingClientRect() }));
+    const ends: number[] = [];
+    for (const { label, bounds } of narrow) {
+      const free = ends.findIndex((end) => end + 4 <= bounds.left);
+      const row = free < 0 ? ends.length : free;
+      ends[row] = bounds.right;
+      label.style.setProperty('--tl-label-row', String(row));
+    }
+    ribbon.style.setProperty('--tl-label-rows', String(ends.length));
+  };
+  fit();
+  void document.fonts.ready.then(fit);
+  new ResizeObserver(fit).observe(ribbon);
 }
 
 // 左栏宽度按这一页最长的年份定（不超过列表宽的四成），年份一行写完，不再被固定栏宽挤成两行
@@ -125,15 +145,29 @@ export function wireTimeline(root: HTMLElement) {
   fitDateColumn(root);
   const reading = root.querySelector<HTMLElement>('.bp-tl-reading');
   if (!reading) return;
+  fitBandLabels(root.querySelector<HTMLElement>('.bp-tl-ribbon')!);
+  const readingText = reading.querySelector<HTMLElement>('.bp-tl-reading-text')!;
   const date = reading.querySelector<HTMLElement>('.bp-tl-reading-date')!;
   const era = reading.querySelector<HTMLElement>('.bp-tl-reading-era')!;
   const rows = [...root.querySelectorAll<HTMLLIElement>('.bp-tl > li')];
   const byId = new Map(rows.map((row) => [row.id, row]));
   const ticks = new Map<string, HTMLButtonElement>();
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const easing = getComputedStyle(reading).getPropertyValue('--ease').trim();
+  const timing = { duration: 90, easing };
+  let animation: Animation | undefined;
   let active: HTMLLIElement | undefined;
+
+  function showDate(row: HTMLLIElement) {
+    date.innerHTML = row.querySelector('time')!.innerHTML;
+    era.textContent = row.dataset.era ?? '';
+  }
 
   function setCurrent(row: HTMLLIElement) {
     if (row === active) return;
+    const animate = !!active && !still.matches && readingText.getClientRects().length > 0;
+    animation?.cancel();
+    animation = undefined;
     if (active) {
       active.classList.remove('on');
       ticks.get(active.id)?.removeAttribute('aria-current');
@@ -141,11 +175,30 @@ export function wireTimeline(root: HTMLElement) {
     active = row;
     row.classList.add('on');
     ticks.get(row.id)?.setAttribute('aria-current', 'true');
-    date.innerHTML = row.querySelector('time')!.innerHTML;
-    era.textContent = row.dataset.era ?? '';
+    if (!animate) {
+      showDate(row);
+      return;
+    }
+    const outgoing = readingText.animate([
+      { opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-6px)' },
+    ], timing);
+    animation = outgoing;
+    outgoing.onfinish = () => {
+      if (animation !== outgoing) return;
+      showDate(row);
+      animation = readingText.animate([
+        { opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' },
+      ], timing);
+    };
   }
 
-  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  still.addEventListener('change', () => {
+    if (still.matches && active) {
+      animation?.cancel();
+      animation = undefined;
+      showDate(active);
+    }
+  });
   for (const tick of root.querySelectorAll<HTMLButtonElement>('.bp-tl-tick')) {
     const row = byId.get(tick.getAttribute('aria-controls')!)!;
     ticks.set(row.id, tick);

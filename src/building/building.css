@@ -522,12 +522,12 @@ body.bp-page {
 
 .bp-tl-ribbon {
   display: flex;
+  margin-top: calc(var(--tl-label-rows, 0) * (var(--fs-2xs) + 6px));
   min-height: 28px;
-  overflow: hidden;
-  border-radius: var(--r-xs);
 }
 
 .bp-tl-band {
+  position: relative;
   display: grid;
   place-items: center;
   flex: 0 0 var(--tl-band-width);
@@ -538,14 +538,40 @@ body.bp-page {
   font-size: var(--fs-xs);
 }
 
+.bp-tl-band:first-child {
+  border-start-start-radius: var(--r-xs);
+  border-end-start-radius: var(--r-xs);
+}
+
+.bp-tl-band:last-child {
+  border-start-end-radius: var(--r-xs);
+  border-end-end-radius: var(--r-xs);
+}
+
 .bp-tl-band span {
-  display: none;
   white-space: nowrap;
 }
 
-@container (min-width: 5em) {
+@container (width < 5em) {
   .bp-tl-band span {
-    display: block;
+    --tl-leader: calc(4px + var(--tl-label-row, 0) * (var(--fs-2xs) + 6px));
+    position: absolute;
+    left: 50%;
+    bottom: calc(100% + var(--tl-leader));
+    translate: -50% 0;
+    font-size: var(--fs-2xs);
+    line-height: 1;
+    color: var(--muted);
+  }
+
+  .bp-tl-band span::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    width: 1px;
+    height: var(--tl-leader);
+    background: var(--line-strong);
   }
 }
 

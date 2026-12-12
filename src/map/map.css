@@ -272,7 +272,6 @@
   pointer-events: none;
 }
 
-.map-wrap:not(.mode-3d) .map-hint,
 .map-wrap:not(.mode-3d) .credit-3d {
   display: none;
 }
@@ -2010,17 +2009,77 @@
   pointer-events: none;
 }
 
-.map-tools,
 .legend,
-.map-hint,
 .labels {
   transition: opacity 0.6s var(--ease);
 }
 
+/* 封面盖着工具条时，Tab 也跳过里面的按钮。 */
+.map-main.cover-on .map-tools,
+.cover-boot .map-tools {
+  visibility: hidden;
+}
+
+.map-tools {
+  transition: opacity 0.6s var(--ease), visibility 0.6s var(--ease);
+}
+
 .map-main.cover-leaving .map-tools,
-.map-main.cover-leaving .legend,
-.map-main.cover-leaving .map-hint {
+.map-main.cover-leaving .legend {
   transition-delay: 0.35s;
+}
+
+.map-hint {
+  transition: opacity 400ms var(--ease), visibility 400ms var(--ease);
+}
+
+.map-hint.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+/* 页头保留原来的占位；纸色从左到右接上封面地形。 */
+.site-header {
+  transition: border-bottom-color 500ms var(--ease);
+}
+
+.site-header::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -1px;
+  pointer-events: none;
+  background: linear-gradient(90deg, var(--paper), color-mix(in srgb, var(--paper) 72%, var(--line)) 42%);
+  opacity: 0;
+  transition: opacity 500ms var(--ease);
+}
+
+.site-header > :is(h1, p) {
+  transition: opacity 500ms var(--ease), visibility 500ms var(--ease);
+}
+
+:is(.cover-boot, .cover-mode) .site-header {
+  border-bottom-color: transparent;
+}
+
+:is(.cover-boot, .cover-mode) .site-header::before {
+  opacity: 1;
+}
+
+:is(.cover-boot, .cover-mode) .site-header > :is(h1, p) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.cover-flying-seal {
+  position: fixed;
+  z-index: 51;
+  transform-origin: top left;
+  pointer-events: none;
+}
+
+.cover.out .cover-seal {
+  visibility: hidden;
 }
 
 /* ---------- 首页封面（src/map/cover.ts）----------
@@ -2281,6 +2340,10 @@
 }
 
 @media (max-width: 760px) {
+  .site-header::before {
+    background: var(--paper);
+  }
+
   .cover {
     background: linear-gradient(180deg, rgb(244 239 230 / 0.85), rgb(244 239 230 / 0) 40%, rgb(244 239 230 / 0) 60%, rgb(244 239 230 / 0.9));
   }
@@ -2330,6 +2393,11 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .site-header,
+  .site-header::before,
+  .site-header > :is(h1, p),
+  .map-tools,
+  .map-hint,
   .map-main > .map-wrap,
   .map-main > .splitter,
   .map-main > .panel,
@@ -2386,10 +2454,31 @@
   overflow: visible;
 }
 
-.cover-leaders line {
-  stroke: rgb(from var(--ink) r g b / 0.5);
-  stroke-width: 1;
-  transition: opacity 0.4s var(--ease);
+.cover-leaders g {
+  stroke: var(--ink-2);
+  stroke-width: 0.8;
+  stroke-opacity: 0.45;
+  transition: opacity 280ms var(--ease), stroke 280ms var(--ease), stroke-opacity 280ms var(--ease);
+}
+
+.cover-leaders use {
+  stroke: var(--paper);
+  stroke-width: 2.8;
+  stroke-opacity: 0.76;
+}
+
+.cover-pins.has-pick .cover-leaders g.picked {
+  stroke: var(--accent);
+  stroke-opacity: 1;
+}
+
+.cover-pins.has-pick .cover-pin.on:not(.picked),
+.cover-pins.has-pick .cover-leaders g:not(.picked) {
+  opacity: 0.48;
+}
+
+.cover-pins.has-pick .cover-pin.picked img {
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--ink) 32%, transparent));
 }
 
 /* 贴地小印：S 级朱砂方印，A 级赭石圆点，都带一圈很淡的暖光；出现时漾一圈 */
@@ -2470,6 +2559,10 @@
   opacity: 1;
 }
 
+.cover.settled .cover-pin {
+  transition-duration: 280ms;
+}
+
 /* 走过的小图被主角或线头挡住时变淡，让开视线 */
 .cover-pin.on.dim {
   opacity: 0.28;
@@ -2500,6 +2593,7 @@
   display: block;
   height: var(--art-h); /* 和排布共用按面积算出的高度，保留原图比例 */
   width: auto;
+  transition: filter 280ms var(--ease);
 }
 
 .pin-name {
@@ -2588,7 +2682,7 @@
     animation: none;
   }
 
-  .cover.look-route :is(.cover-pick-hint, .cover-pin, .cover-dot, .cover-leaders line, .pin-name) {
+  .cover.look-route :is(.cover-pick-hint, .cover-pin, .cover-dot, .cover-leaders g, .pin-name, .pin-art img) {
     transition: none;
   }
 }

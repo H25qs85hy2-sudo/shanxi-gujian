@@ -54,6 +54,7 @@ function setMode(mode: '3d' | '2d') {
   const next = mode === '3d' && terrainView ? terrainView : svgView;
   for (const b of modeButtons) b.setAttribute('aria-pressed', String(b.dataset.mode === (next === svgView ? '2d' : '3d')));
   wrap.classList.toggle('mode-3d', next !== svgView);
+  if (!helpBtn.disabled) hint.textContent = next === svgView ? flatHint : terrainHint;
   if (next === view) return;
   view.show(false);
   view = next;
@@ -89,6 +90,56 @@ function syncRegions(reset = false) {
 }
 
 // 地图工具条：按钮里的字换成线描图标（HTML 里留字，脚本没跑起来时仍能用）；图例小签是图标加字
+const mapTools = $<HTMLElement>('.map-tools');
+const hint = $<HTMLElement>('#map-hint');
+const touch = matchMedia('(hover: none)').matches;
+const terrainHint = touch ? '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角' : hint.textContent;
+const flatHint = touch ? '拖动平移 · 点建筑看详情' : '拖动平移 · 滚轮缩放';
+hint.textContent = flatHint;
+const helpGroup = document.createElement('div');
+const helpBtn = document.createElement('button');
+helpBtn.type = 'button';
+helpBtn.setAttribute('aria-label', '地图操作提示');
+helpBtn.setAttribute('aria-controls', hint.id);
+helpBtn.innerHTML = '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4.1 1.9c-1.2.9-1.6 1.2-1.6 2.6"/><path class="a" d="M12 16.5h.1"/></svg>';
+helpGroup.append(helpBtn);
+mapTools.append(helpGroup);
+function showHint(on: boolean) {
+  hint.classList.toggle('is-hidden', !on);
+  helpBtn.setAttribute('aria-expanded', String(on));
+  helpBtn.dataset.tip = on ? '收起操作提示' : '显示操作提示';
+}
+showHint(true);
+
+// 只在读者亲手操作地图时收起一次；手动打开后，由读者决定何时再收起。
+const firstGesture = new AbortController();
+const gestureOptions = { capture: true, passive: true, signal: firstGesture.signal };
+function dismissHint() {
+  if (firstGesture.signal.aborted || cover?.shown) return;
+  showHint(false);
+  firstGesture.abort();
+}
+helpBtn.addEventListener('click', () => {
+  firstGesture.abort();
+  showHint(hint.classList.contains('is-hidden'));
+});
+wrap.addEventListener('wheel', (e) => {
+  if (view.el.contains(e.target as Node) && (e.deltaY || (view !== svgView && e.deltaX))) dismissHint();
+}, gestureOptions);
+let dragStart: { id: number; x: number; y: number } | null = null;
+wrap.addEventListener('pointerdown', (e) => {
+  if (cover?.shown || !view.el.contains(e.target as Node)) return;
+  dragStart = { id: e.pointerId, x: e.clientX, y: e.clientY };
+}, gestureOptions);
+wrap.addEventListener('pointermove', (e) => {
+  if (!dragStart || e.pointerId !== dragStart.id || !e.buttons) return;
+  if (view === svgView && !view.el.hasPointerCapture(e.pointerId)) return;
+  if (Math.hypot(e.clientX - dragStart.x, e.clientY - dragStart.y) > 3) dismissHint();
+}, gestureOptions);
+mapTools.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('[data-zoom], [data-rotate], #tilt')) dismissHint();
+}, gestureOptions);
+
 for (const el of document.querySelectorAll<HTMLElement>('.map-wrap [data-icon]')) {
   const svg = icon(el.dataset.icon as IconName);
   el.innerHTML = el.tagName === 'SUMMARY' ? `${svg}<span>${el.textContent}</span>` : svg;
@@ -868,7 +919,11 @@ createTerrainView(wrap)
   .catch((e) => {
     console.warn('立体地形没有加载成功，用平面示意图', e);
     for (const b of modeButtons) b.disabled = b.dataset.mode === '3d';
-    $<HTMLElement>('#map-hint').textContent = '立体地形没有加载成功，现在是平面示意图';
+    firstGesture.abort();
+    hint.textContent = '立体地形没有加载成功，现在是平面示意图';
+    showHint(true);
+    helpBtn.disabled = true;
+    helpBtn.dataset.tip = '地形加载提示';
     cover?.ready(svgView);
   });
 
@@ -940,7 +995,12 @@ function layoutLabels() {
   const detail = view.detail();
   const states = lastStates;
   ordered.sort((a, b) => priority(a) - priority(b));
-  const placed: [number, number, number, number][] = [];
+  type Box = [number, number, number, number];
+  const placed: Box[] = [];
+  const frame = wrap.getBoundingClientRect();
+  const r = credit.getBoundingClientRect();
+  const creditBox: Box = [r.left - frame.left, r.top - frame.top, r.right - frame.left, r.bottom - frame.top];
+  const overlaps = (b: Box, o: Box) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1];
   const used = new Set<string>();
   const W = wrap.clientWidth - rightCover(true);
   const H = wrap.clientHeight;
@@ -973,20 +1033,21 @@ function layoutLabels() {
     const pill = el.classList.contains('rank-s') || el.classList.contains('rank-ss');
     const h = pill ? 22 : 16;
     const gap = p.r + (pill ? 6 : 4);
-    // 依次试右边、左边、上边、下边，都被压住就藏起来（选中和悬浮的总是显示在右边）
+    // 选中、悬浮的名字优先在右边；所有候选都要让开底部署名。
     const spots: [number, number][] = [
       [p.x + gap, p.y - h / 2],
       [p.x - gap - w, p.y - h / 2],
       [p.x - w / 2, p.y - gap - h],
       [p.x - w / 2, p.y + gap],
     ];
-    const over = (list: number[][], b: number[]) => list.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
-    const box = ([sx, sy]: [number, number]) => [sx - 2, sy - 1, sx + w + 2, sy + h + 1];
-    let spot: [number, number] | undefined = spots[0];
-    if (pr > 1) spot = spots.find((sp) => !over(placed, box(sp)) && !over(dots, box(sp))) ?? spots.find((sp) => !over(placed, box(sp)));
-    if (!spot) continue;
-    const [x, y] = spot;
-    placed.push([x - 2, y - 1, x + w + 2, y + h + 1]);
+    const box = ([sx, sy]: [number, number]): Box => [sx - 2, sy - 4, sx + w + 2, sy + h + 4];
+    const candidates = spots.map((spot) => ({ spot, bounds: box(spot) })).filter(({ bounds }) =>
+      !overlaps(bounds, creditBox) && (pr <= 1 || !placed.some((o) => overlaps(bounds, o))),
+    );
+    const chosen = pr <= 1 ? candidates[0] : candidates.find(({ bounds }) => !dots.some((o) => overlaps(bounds, o))) ?? candidates[0];
+    if (!chosen) continue;
+    const [x, y] = chosen.spot;
+    placed.push(chosen.bounds);
     used.add(u.id);
     el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
     el.classList.toggle('strong', pr <= 3);
@@ -1006,8 +1067,6 @@ function measure(el: HTMLElement) {
 $<HTMLElement>('#lg-regions').innerHTML = REGIONS.map((r) => `<li><i class="pt mid" style="background:${REGION_COLOR[r]}"></i>${esc(r)}</li>`).join('');
 $<HTMLElement>('#lg-note').innerHTML = `<span class="credit-3d">地形高度放大 ${EXAGGERATION} 倍；</span>S 级、A 级的名字一直显示，放大后显示全部`;
 // 图例默认收起，只露一个“图例”小签，点开才展开（2026-12-09 改：原来展开着压住晋南）
-// 手机、平板没有鼠标和 Shift：操作提示只讲手势
-if (matchMedia('(hover: none)').matches) $<HTMLElement>('#map-hint').textContent = '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角';
 // 手机上提示和图例摆在署名上面：署名折几行由屏幕宽度定，量出来交给 CSS
 const credit = $<HTMLElement>('#map-credit');
 const panelEl = $<HTMLElement>('#panel');
@@ -1020,7 +1079,10 @@ function rightCover(visibleOnly = false) {
   if ($<HTMLElement>('#map-main').classList.contains('cover-on')) return visibleOnly ? 0 : -Math.round(Math.min(380, wrap.clientWidth * 0.26));
   return Math.round(wrap.getBoundingClientRect().right - $<HTMLElement>('#splitter').getBoundingClientRect().left);
 }
-const insetObserver = new ResizeObserver(() => fitInsets());
+const insetObserver = new ResizeObserver(() => {
+  labelsVersion = -1;
+  fitInsets();
+});
 insetObserver.observe(credit);
 insetObserver.observe(wrap);
 insetObserver.observe(panelEl);
