@@ -377,7 +377,7 @@ refs/                             本机的版权参考资料，不进仓库
 
 ### 5.9 其他
 
-- `cutouts.json`：首页封面的建筑抠图（`public/cutouts/<照片目录名>.webp`）。每条写 `photo`（这个单位 `photos.json` 里的照片）或 `render`（本项目示意渲染的来源，没有授权合用照片时用），二者只写一个；还有 `file`、`w`、`h`、`note`（抠的是哪座、有什么毛病）。检查单位是 S、A 级，照片属于这个单位，文件存在。重做：`swiftc -O scripts/cutouts.swift -o 临时目录/cutouts` 编一次，`临时目录/cutouts 照片 输出前缀 [--crop x0,y0,x1,y1] [--instances 1,2]` 出透明 PNG（2026-12-11 加了 `--add 多边形` 补回 Vision 丢掉的台基、踏步、木柱，`--keep 多边形` 沿檐口、殿身收边，`--paint 图 --grade 0` 做白描示意；每张的参数记在 `docs/sources.md`“首页封面的建筑抠图”），再 `node scripts/cutouts-webp.mjs PNG目录 public/cutouts` 转 WebP
+- `cutouts.json`：首页封面的建筑抠图（`public/cutouts/<照片目录名>.webp`）。每条写 `photo`（这个单位 `photos.json` 里的照片）或 `render`（本项目示意渲染的来源，没有授权合用照片时用），二者只写一个；还有 `file`、`w`、`h`、`note`（抠的是哪座、有什么毛病）。检查单位是 S、A 级，照片属于这个单位，文件存在。重做：`swiftc -O scripts/cutouts.swift -o 临时目录/cutouts` 编一次，`临时目录/cutouts 照片 输出前缀 [--crop x0,y0,x1,y1] [--instances 1,2]` 出透明 PNG（2026-12-11 加了 `--add 多边形` 补回 Vision 丢掉的台基、踏步、木柱，`--keep 多边形` 沿檐口、殿身收边，2026-12-12 加 `--bare 多边形`：并进遮罩但只描细淡的边，悬空寺的细木柱用它，免得粗白边连成一排白齿；`--paint 图 --grade 0` 做白描示意；每张的参数记在 `docs/sources.md`“首页封面的建筑抠图”），再 `node scripts/cutouts-webp.mjs PNG目录 public/cutouts` 转 WebP
 - `routes.json`：建议路线，每个片区一条，`region`、`title`、`stops`（单位 id，按到访先后）、`reason`。本项目建议，不要出处；检查每站都在 `units.json`、有坐标、有名片、在这个片区里、不重复
 
 - `boundaries.json`（OSM 边界简化的示意底图）、`rivers.json`、`terrain.json` 都要有 `src` 和 `precision`

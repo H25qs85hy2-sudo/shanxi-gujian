@@ -11,6 +11,7 @@
 // 内圈可以挖空。这个模式直接用人工遮罩。
 // --add 同样写法的多边形：并进 Vision 遮罩（台基、踏步、一点地面，下沿就是这条边，不再坑坑洼洼）。
 // --keep 同样写法的多边形：只留遮罩落在多边形里的部分（先并 --add，再按 --keep 收）。
+// --bare 同样写法的多边形：也并进遮罩，但只描一圈细淡的边（悬空寺撑楼的细木柱：粗白边会连成一排白齿）。
 // --paint 另一张同尺寸的图：遮罩按原图取，贴纸里画这张（稷王庙、开化寺的白描线稿就是这样做的），配 --grade 0。
 // 输出前缀不带扩展名。按遮罩外接框等比缩放，加描边和阴影后最多 960×480 像素（2026-12-11 起，原来 360×240；
 // 封面上主角最高 150 像素，两倍屏要 300 像素才清楚）。描边、阴影、留边按高度等比放大。
@@ -345,7 +346,8 @@ func blurred(_ mask: [Float], width: Int, height: Int, weights: [Float]) -> [Flo
   return result
 }
 
-func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int, grade: Bool = true) -> CGImage {
+func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int, grade: Bool = true,
+             bare: CGImage? = nil) -> CGImage {
   let unit = Double(maxHeight) / 240 // 原来按 240 高定的描边、阴影、留边，按这个倍数放大
   let padding = 18.0 * unit
   let scale = min((Double(maxHeight) * 2 - 2 * padding) / bounds.width, (Double(maxHeight) - 2 * padding) / bounds.height)
@@ -366,12 +368,35 @@ func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int, 
     for x in 0..<w { silhouette[y * w + x] = Float(grayPixels[y * alpha.bytesPerRow + x]) / 255 }
   }
   if grade { gradePixels(pixels, rgb.bytesPerRow, silhouette, w, h) }
-  let edge = blurred(expanded(silhouette, width: w, height: h, radius: Int((5 * unit).rounded())), width: w, height: h,
+  // --bare 的部分不进粗描边，只另描一圈细而淡的边
+  var thick = silhouette, thin = [Float](repeating: 0, count: w * h)
+  if let bare {
+    let b = bitmap(w, h, grayMask: true)
+    b.interpolationQuality = .high
+    b.draw(bare.cropping(to: bounds)!, in: placement)
+    let bp = b.data!.assumingMemoryBound(to: UInt8.self)
+    var raw = [Float](repeating: 0, count: w * h)
+    for y in 0..<h {
+      for x in 0..<w { raw[y * w + x] = Float(bp[y * b.bytesPerRow + x]) / 255 }
+    }
+    // 多边形往外扩两像素：柱子边上半透明的一圈也不进粗描边，免得粗边以半透明的样子又冒出来
+    let cover = expanded(raw, width: w, height: h, radius: max(2, Int((1.5 * unit).rounded())))
+    for i in 0..<raw.count {
+      thin[i] = silhouette[i] * cover[i]
+      thick[i] = silhouette[i] * (1 - cover[i])
+    }
+  }
+  var edge = blurred(expanded(thick, width: w, height: h, radius: Int((5 * unit).rounded())), width: w, height: h,
                      weights: [0.1, 0.8, 0.1])
+  if bare != nil {
+    let fine = blurred(expanded(thin, width: w, height: h, radius: max(1, Int((0.8 * unit).rounded()))), width: w, height: h,
+                       weights: [0.25, 0.5, 0.25])
+    for i in 0..<edge.count { edge[i] = max(edge[i], 0.6 * fine[i]) }
+  }
   let g = Int((12 * unit).rounded()), gs = Float(32 * unit * unit)
   let gaussian = (-g...g).map { expf(-Float($0 * $0) / gs) }
   let sum = gaussian.reduce(0, +)
-  let shade = blurred(edge, width: w, height: h, weights: gaussian.map { $0 / sum })
+  let shade = blurred(zip(edge, silhouette).map { max($0, $1) }, width: w, height: h, weights: gaussian.map { $0 / sum })
 
   // 每个颜色乘上各层最终可见的不透明度，直接写成预乘 RGBA。
   let white: [Float] = [255, 253, 249]
@@ -472,7 +497,7 @@ func run(_ args: [String]) throws {
     throw CutoutError("用法见 scripts/cutouts.swift 开头的注释")
   }
   var photo = try readImage(args[0])
-  var crop: String?, outline: String?, instances: IndexSet?, grade = true, paint: String?, keep: String?, add: String?
+  var crop: String?, outline: String?, instances: IndexSet?, grade = true, paint: String?, keep: String?, add: String?, bare: String?
   for i in stride(from: 2, to: args.count, by: 2) {
     let value = args[i + 1]
     switch args[i] {
@@ -483,6 +508,7 @@ func run(_ args: [String]) throws {
     case "--paint": paint = value
     case "--keep": keep = value
     case "--add": add = value
+    case "--bare": bare = value
     default: throw CutoutError("未知参数 \(args[i])")
     }
   }
@@ -495,6 +521,7 @@ func run(_ args: [String]) throws {
     guard painted.width == photo.width, painted.height == photo.height else { throw CutoutError("--paint 的图要和原图一样大") }
   }
   let mask: CGContext
+  var bareImage: CGImage?
   if let outline {
     guard instances == nil else { throw CutoutError("人工轮廓不能和 Vision 实例编号一起用") }
     mask = try outlineMask(photo, outline: outline)
@@ -503,6 +530,18 @@ func run(_ args: [String]) throws {
     // --add：把多边形里的部分并进遮罩（台基、踏步、地面这类 Vision 抠得坑坑洼洼的地方），再由 --keep 收边
     if let add {
       let region = try outlineMask(photo, outline: add)
+      let m = mask.data!.assumingMemoryBound(to: UInt8.self), r = region.data!.assumingMemoryBound(to: UInt8.self)
+      for y in 0..<mask.height {
+        for x in 0..<mask.width {
+          let i = y * mask.bytesPerRow + x
+          m[i] = max(m[i], r[y * region.bytesPerRow + x])
+        }
+      }
+    }
+    // --bare：并进遮罩，记下来给 sticker 少画描边
+    if let bare {
+      let region = try outlineMask(photo, outline: bare)
+      bareImage = region.makeImage()
       let m = mask.data!.assumingMemoryBound(to: UInt8.self), r = region.data!.assumingMemoryBound(to: UInt8.self)
       for y in 0..<mask.height {
         for x in 0..<mask.width {
@@ -525,7 +564,7 @@ func run(_ args: [String]) throws {
   }
   let bounds = try maskBounds(mask)
   let maskImage = mask.makeImage()!
-  var image = sticker(painted, maskImage, bounds: bounds, maxHeight: 480, grade: grade)
+  var image = sticker(painted, maskImage, bounds: bounds, maxHeight: 480, grade: grade, bare: bareImage)
   var data: Data
   let ext: String
   if let web = webpData(image) {
@@ -538,7 +577,7 @@ func run(_ args: [String]) throws {
     data = full
     if data.count > limit { data = try indexedPNG(image, colors: 216) }
     if data.count > limit {
-      image = sticker(painted, maskImage, bounds: bounds, maxHeight: 400, grade: grade)
+      image = sticker(painted, maskImage, bounds: bounds, maxHeight: 400, grade: grade, bare: bareImage)
       guard let small = encode(image, type: png) else { throw CutoutError("PNG 写入失败") }
       data = small.count <= limit ? small : try indexedPNG(image, colors: 216)
       if data.count > limit { data = try indexedPNG(image, colors: 128) }
