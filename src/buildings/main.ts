@@ -22,7 +22,7 @@ const norm = (t: string) => t.toLowerCase().replace(/[\s·・,，、。（）()�
 const keyOf = (b: (typeof list)[number]) => norm(b.name + b.place + b.era + b.region + b.tier + '级' + (tierNames[b.tier] ?? ''));
 const card = (b: (typeof list)[number], stop?: number) => `<li data-key="${esc(keyOf(b))}" data-unit="${esc(b.unitId)}"><a class="bl-card" href="./building.html?id=${esc(b.id)}">
     <span class="bl-img${b.cover ? '' : ' bl-img--plain'}">
-      ${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover)}" alt="${esc(b.coverAlt)}" />` : ''}
+      ${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover)}" alt="${esc(b.coverAlt)}"${b.coverPos ? ` style="object-position:${esc(b.coverPos)}"` : ''} />` : ''}
       <span class="bl-name">${esc(b.name)}</span>
       ${stop === undefined ? '' : `<span class="bl-stop">第${STOP_NUMBERS[stop - 1] ?? stop}站</span>`}
       <span class="bl-mark" hidden></span>
@@ -32,7 +32,7 @@ const card = (b: (typeof list)[number], stop?: number) => `<li data-key="${esc(k
       <span class="bl-era">${esc(b.era)}</span>
       <span class="bl-card-foot">
         ${b.model ? '<span class="bl-tag">可拆 3D 模型</span>' : ''}
-        <span class="bl-tier" title="${esc(b.tier)} 级">${esc(tierNames[b.tier] ?? `${b.tier} 级`)}</span>
+        <span class="bl-tier">${esc(tierNames[b.tier] ?? `${b.tier} 级`)}</span>
       </span>
     </span>
   </a></li>`;

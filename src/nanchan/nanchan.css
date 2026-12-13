@@ -562,7 +562,7 @@ html.mini main {
 .nc-callout line {
   stroke: var(--accent);
   stroke-width: 1.5;
-  animation: callout-draw 0.35s var(--ease);
+  animation: callout-draw var(--motion-normal) var(--ease);
 }
 
 .nc-callout circle {
@@ -583,7 +583,7 @@ html.mini main {
   background: var(--accent);
   border-radius: 999px;
   box-shadow: var(--shadow-2);
-  animation: callout-in 0.3s var(--ease);
+  animation: callout-in var(--motion-normal) var(--ease);
 }
 
 @keyframes callout-draw {
@@ -675,7 +675,7 @@ html.mini main {
   width: 100%;
   max-height: 260px;
   object-fit: cover;
-  transition: scale 0.4s var(--ease);
+  transition: scale var(--motion-normal) var(--ease);
 }
 
 .nc-real button:hover img {

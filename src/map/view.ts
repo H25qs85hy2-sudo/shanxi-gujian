@@ -89,11 +89,13 @@ export function rankOf(u: Unit): Rank {
   if (c?.suggested === 'A') return 'A';
   return 'B';
 }
-/** 名片和悬浮卡上的层级字样：作者定了的写“A 级”，只是候选清单建议的写“建议 A 级”；B 档不写 */
+/** 对读者的层级叫法（2026-12-13 按外部评估 4.4）：S 旗舰、A 标准、其余是名录；数据里仍是 S、A、B */
+export const TIER_NAME: Record<string, string> = { S: '旗舰', A: '标准' };
+/** 名片和悬浮卡上的层级字样：作者定了的写“旗舰”“标准”，只是候选清单建议的写“建议旗舰”；B 档不写 */
 export function rankLabel(u: Unit): string {
   const c = u.curated;
   if (rankOf(u) === 'B') return '';
-  return c?.tier ? `${c.tier} 级` : `建议 ${c?.suggested} 级`;
+  return c?.tier ? TIER_NAME[c.tier] : `建议${TIER_NAME[c?.suggested ?? ''] ?? ''}`;
 }
 
 /** 点的大小（屏幕像素，半径） */

@@ -167,7 +167,7 @@ main.cmp .cmp-stage {
   background: var(--tint);
   mask-size: 100% 100%;
   -webkit-mask-size: 100% 100%;
-  transition: left 0.5s var(--ease), width 0.5s var(--ease), height 0.5s var(--ease);
+  transition: left var(--motion-panel) var(--ease), width var(--motion-panel) var(--ease), height var(--motion-panel) var(--ease);
 }
 
 .cmp-canvas.overlay .cmp-shape {

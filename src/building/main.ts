@@ -5,7 +5,10 @@ import '../style.css';
 import '../map/map.css';
 import './building.css';
 import { sources, units, type Unit } from '../map/data';
-import { coverOf, galleryBlock, openPhoto, photosOf, wireGallery } from '../map/photos';
+import { coverOf, focusPos, galleryBlock, openPhoto, photosOf, wireGallery, type Photo } from '../map/photos';
+/** 头图的裁切焦点：电脑、手机各一组，CSS 按窄屏挑（building.css 的 .bp-banner-img） */
+const focusStyle = (f: Photo['focus']) =>
+  [f?.banner && `--focus:${focusPos(f.banner)}`, (f?.mobile ?? f?.banner) && `--focus-m:${focusPos(f.mobile ?? f.banner)}`].filter(Boolean).join(';');
 import type { MorphState } from '../roof/params';
 import { morphHref, thumbFor } from '../map/thumbspec';
 import { MODEL_PLAN_IDS, hasPlan, loadModelPlans, planSvg, type PlanSpec } from './plan';
@@ -100,6 +103,43 @@ if (load)
 // 网址里的 id 不对：指到建筑总目录
 else root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的建筑页都在<a href="./buildings.html">建筑总目录</a>里。</p></section>`;
 
+/**
+ * 故事的版式跟着内容走（2026-12-13 按外部评估 5.3），不拿别的照片凑：
+ * - 竖幅照片：占满一行，照片窄、文字宽（tall），不裁成横条
+ * - 横幅照片配长文（第一个故事，或 180 字以上）：占满一行，图文左右并排；几个这样的故事左右交替（flip）
+ * - 横幅照片配短文、没有照片的：两个一行；照片在上
+ * - 两个一行的落了单（夹在整行之间、或在最后）：它也占满一行，有照片的照上面并排，没照片的长文分两栏（solo）
+ */
+function storyLayouts(stories: NonNullable<Page['stories']>, unitId: string) {
+  const items = stories.map((s) => {
+    const ph = s.photo ? photosOf(unitId).find((x) => x.file === s.photo) : undefined;
+    const len = s.paras.reduce((n, x) => n + x.text.length, 0);
+    return { s, ph, len, full: false, cls: '' };
+  });
+  items.forEach((it, i) => {
+    if (it.ph && (it.ph.h > it.ph.w * 0.87 || i === 0 || it.len >= 180)) it.full = true;
+  });
+  // 落单的半行
+  let run: typeof items = [];
+  const close = () => {
+    if (run.length % 2) run[run.length - 1].full = true;
+    run = [];
+  };
+  for (const it of items) {
+    if (it.full) close();
+    else run.push(it);
+  }
+  close();
+  let side = 0;
+  for (const it of items) {
+    if (!it.full) continue;
+    if (it.ph) {
+      it.cls = ' wide' + (it.ph.h > it.ph.w * 0.87 ? ' tall' : '') + (side++ % 2 ? ' flip' : '');
+    } else it.cls = ' solo' + (it.len >= 140 ? ' cols' : '');
+  }
+  return items;
+}
+
 function render(p: Page) {
   const unit = units.find((u) => u.id === p.unitId)!;
   const card = unit.curated!.card!;
@@ -114,7 +154,8 @@ function render(p: Page) {
   };
 
   // ---------- 名片 ----------
-  const tier = unit.curated?.tier ? `<span class="bp-tier">${esc(unit.curated.tier)} 级</span>` : '';
+  // 对读者写“旗舰”“标准”，不写 S、A（2026-12-13 按外部评估 4.4，和地图、总目录一致）
+  const tier = unit.curated?.tier ? `<span class="bp-tier">${esc(({ S: '旗舰', A: '标准' } as Record<string, string>)[unit.curated.tier] ?? unit.curated.tier)}</span>` : '';
   // 单体没写年份（年代有争议、没定）时照录名录
   const era = building.year
     ? building.year.label + (building.year.check ? `（${building.year.check}）` : '')
@@ -129,7 +170,7 @@ function render(p: Page) {
   // 头图：整幅封面照片，标题压在照片上；没有照片的单位用墨色底
   const cover = coverOf(unit.id);
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
-    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" /></div>` : ''}
+    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" style="${focusStyle(cover.photo.focus)}" /></div>` : ''}
     <div class="bp-banner-in">
       <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
       <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>
@@ -188,14 +229,12 @@ function render(p: Page) {
       'stories',
       '故事与典故',
       `<p class="bp-legend">段首的“传说”和“推断”标出内容类型，段末的数字角标可查看出处和待核说明。</p>
-      <div class="bp-stories">${p.stories
-        .map((s, i) => {
-          const ph = s.photo ? photosOf(unit.id).find((x) => x.file === s.photo) : undefined;
+      <div class="bp-stories">${storyLayouts(p.stories, unit.id)
+        .map(({ s, ph, cls }, i) => {
           const fig = ph
             ? `<figure class="bp-story-img"><button type="button" data-open-photo="${esc(ph.file)}" title="看大图"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + ph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(ph.caption)}" /></button><figcaption><span class="tag real">实拍</span>${esc(ph.caption)}</figcaption></figure>`
             : '';
-          // 第一个故事有照片时占满一行，图在左、文在右
-          return `<article class="${ph ? 'has-photo' : 'no-photo'}${ph && i === 0 ? ' wide' : ''}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${cite.text(x)}</p>`).join('')}${storyBtn(s.scene)}</div></article>`;
+          return `<article class="${ph ? 'has-photo' : 'no-photo'}${cls}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${cite.text(x)}</p>`).join('')}${storyBtn(s.scene)}</div></article>`;
         })
         .join('')}</div>`,
     );

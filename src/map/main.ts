@@ -2,7 +2,7 @@ import catalog from 'virtual:catalog';
 import '../style.css';
 import './map.css';
 import { ERA_GROUPS, parseEra, type EraGroup } from './era';
-import { coverOf, galleryBlock, photosOf, wireGallery } from './photos';
+import { coverOf, focusPos, galleryBlock, photosOf, wireGallery } from './photos';
 import { makeIndex, normalizeSearch, type Hit } from './search';
 import { kmBetween, nearby } from './geo';
 import routesJson from '../../data/routes.json';
@@ -182,11 +182,17 @@ splitter.onChange(() => {
 });
 
 // ---------- 筛选 ----------
-const RANK_GROUPS = ['S 级', 'A 级', '其余'] as const;
+// 点位数和国保数为什么对不上（2026-12-13 按外部评估 4.4）：名录 537 条里有 6 条是和别的单位合并的项目，
+// 照名录单列；537 条里 3 条没有坐标，所以图上是 534 个点
+const MERGED = units.filter((u) => /合并/.test(u.record.note ?? '')).length;
+const COUNT_NOTE = `名录共 ${units.length} 条：${units.length - MERGED} 处国保，另有 ${MERGED} 项后来并入别的单位、照名录单列；${
+  units.filter((u) => !u.location).length
+} 条没有坐标，不在图上`;
+const RANK_GROUPS = ['旗舰', '标准', '名录'] as const;
 type RankGroup = (typeof RANK_GROUPS)[number];
 const rankGroup = (u: Unit): RankGroup => {
   const r = rankOf(u);
-  return r === 'S' || r === 'S?' ? 'S 级' : r === 'A' ? 'A 级' : '其余';
+  return r === 'S' || r === 'S?' ? '旗舰' : r === 'A' ? '标准' : '名录';
 };
 const CATEGORIES = [...new Set(units.map((u) => u.record.category))];
 const regionParam = new URLSearchParams(location.search).get('region')?.split(',').map((r) => r.trim()) ?? [];
@@ -428,7 +434,8 @@ function update() {
   const filtered = Object.values(state).some((v) => v instanceof Set && v.size);
   countEl.textContent = filtered
     ? `筛出 ${shown} 处，其中 ${lit} 处在这个年份已经亮起`
-    : `共 ${units.length} 条名录，${located.length} 处标在图上；现在亮着 ${lit} 处`;
+    : `名录 ${units.length} 条（${units.length - MERGED} 处国保，另 ${MERGED} 项合并单列），${located.length} 条标在图上，现在亮着 ${lit} 处`;
+  countEl.title = filtered ? '' : COUNT_NOTE;
 
   // 有筛选时列出结果，按亮起的先后排
   const list = filtered ? units.filter(matches).sort((a, b) => a.litYear - b.litYear) : [];
@@ -532,7 +539,7 @@ function bareCard(u: Unit): string {
   if (!near.length && u.location) {
     // 附近没有，就推荐同片区的 S 级（最近的两处），免得硬凑一个很远的“附近”
     near = nearby(u, curatedUnits.filter((x) => x.region === u.region && rankOf(x) === 'S'), 2);
-    nearTitle = `${u.region}的 S 级`;
+    nearTitle = `${u.region}的旗舰`;
     nearSub = `${NEAR_KM} 公里内没有已整理的，这是同片区里最近的`;
   }
   const rec = `<dl class="bare-rec">
@@ -582,6 +589,10 @@ function select(id: string | null) {
   const cite = citer();
   const page = BUILDING_PAGES[u.id];
   const model = MODEL_PAGES[u.id];
+  // 代表单体：建筑页讲的那一座（单位名里已经有它的就不重复）
+  const hallId = catalog.find((b) => b.unitId === u.id)?.buildingId;
+  const hall = c?.buildings?.find((b) => b.id === hallId) ?? (c?.buildings?.length === 1 ? c.buildings[0] : undefined);
+  const hallName = hall && !u.name.includes(hall.name) ? hall.name : '';
   const t3 = thumbFor(u);
   const hasPhotos = photosOf(u.id).length > 0;
   // 有复原模型的嵌模型页的精简模式（同一套光照、阴影、地面）；其余用示意殿堂的转台
@@ -619,24 +630,24 @@ function select(id: string | null) {
         }${hasPhotos ? `<div class="media-photo"${first3d ? ' hidden' : ''}>${galleryBlock(u.id)}</div>` : ''}${spinBlock}</div>`
       : '';
 
+  // 第一屏（2026-12-13 按外部评估 4.4）：名字、代表单体、年代、地点 → 照片或 3D → 一句特点 → 深入了解 → 想去、去过、分享，
+  // 三句话里另两句、出处、名录放在下面。“特点”只在上面出现一次，下面不重复
+  const lead = c?.card ? `<p class="card-lead"><span class="q">特点</span>${esc(c.card.feature.text)}${cite.ref(c.card.feature, '特点')}</p>` : '';
   const three = c?.card
     ? `<ol class="three">
         <li><span class="q">是什么</span>${esc(c.card.what.text)}${cite.ref(c.card.what, '是什么')}</li>
-        <li><span class="q">特点</span>${esc(c.card.feature.text)}${cite.ref(c.card.feature, '特点')}</li>
         <li><span class="q">价值</span>${esc(c.card.value.text)}${cite.ref(c.card.value, '价值')}</li>
       </ol>`
     : bareCard(u);
 
   // ---- 入口：建筑页是主按钮；分享图放在动作区末尾 ----
   const morph = t3 && !model ? `<a class="btn" href="${morphHref(t3.state)}">到屋顶变形器认形制&nbsp;→</a>` : '';
-  const actions = `${!page && c?.tier === 'S' ? '<p class="card-soon">S 级，建筑页编写中。</p>' : ''}
+  const actions = `${!page && c?.tier === 'S' ? '<p class="card-soon">旗舰，建筑页编写中。</p>' : ''}
     <div class="card-actions">${page
-      ? `<a class="btn primary" href="${page}">打开建筑页&nbsp;→<small>时间轴、故事、三把钥匙、到现场必看</small></a>${
-          model ? `<a class="btn" href="./${model}.html">拆开 3D 模型</a>` : ''
-        }`
+      ? `<a class="btn primary" href="${page}">深入了解这座建筑&nbsp;→<small>时间轴、故事、三把钥匙、到现场必看</small></a>`
       : morph}
-      ${marksBlock(u.id)}
-      <button type="button" class="share-trigger share-trigger-map" aria-haspopup="dialog">生成分享图</button>
+      <div class="card-minor">${marksBlock(u.id)}
+      <button type="button" class="share-trigger share-trigger-map" aria-haspopup="dialog">生成分享图</button></div>
     </div>`;
 
   // 有建筑页的，单体、看点交给建筑页
@@ -662,10 +673,11 @@ function select(id: string | null) {
     <button type="button" class="widen" aria-pressed="${splitter.isWide()}" title="把详情栏放大到约半屏，再点一次还原">${splitter.isWide() ? '还原' : '放大'}</button>
     <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
     <h2>${esc(u.name)}</h2>
-    ${c?.card ? `<p class="card-sub">${esc(eraText(u))} · ${esc(r.prefecture)}${esc(r.county)}</p>` : ''}
+    ${c?.card ? `<p class="card-sub">${hallName ? `${esc(hallName)} · ${esc(hall?.year?.label ?? eraText(u))}` : esc(eraText(u))} · ${esc(r.prefecture)}${esc(r.county)}</p>` : ''}
     ${media}
-    ${three}
+    ${lead}
     ${actions}
+    ${three}
     ${buildings}
     ${unitHighlights}
     ${cite.block()}
@@ -943,7 +955,8 @@ createTerrainView(wrap)
 function coverBlock(u: Unit) {
   const c = coverOf(u.id);
   if (!c) return '';
-  return `<figure class="hover-photo"><img alt="${esc(c.photo.caption)}" src="${esc(c.small)}" data-big="${esc(c.mid)}" /><figcaption>${esc(c.photo.caption)}</figcaption></figure>`;
+  const pos = focusPos(c.photo.focus?.banner);
+  return `<figure class="hover-photo"><img alt="${esc(c.photo.caption)}" src="${esc(c.small)}" data-big="${esc(c.mid)}"${pos ? ` style="object-position:${pos}"` : ''} /><figcaption>${esc(c.photo.caption)}</figcaption></figure>`;
 }
 function sharpen(root: HTMLElement) {
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-big]')) {
@@ -1076,7 +1089,7 @@ function measure(el: HTMLElement) {
 
 // ---------- 图例 ----------
 $<HTMLElement>('#lg-regions').innerHTML = REGIONS.map((r) => `<li><i class="pt mid" style="background:${REGION_COLOR[r]}"></i>${esc(r)}</li>`).join('');
-$<HTMLElement>('#lg-note').innerHTML = `<span class="credit-3d">地形高度放大 ${EXAGGERATION} 倍；</span>S 级、A 级的名字一直显示，放大后显示全部`;
+$<HTMLElement>('#lg-note').innerHTML = `<span class="credit-3d">地形高度放大 ${EXAGGERATION} 倍；</span>旗舰、标准的名字一直显示，放大后显示全部`;
 // 图例默认收起，只露一个“图例”小签，点开才展开（2026-12-09 改：原来展开着压住晋南）
 // 手机上提示和图例摆在署名上面：署名折几行由屏幕宽度定，量出来交给 CSS
 const credit = $<HTMLElement>('#map-credit');

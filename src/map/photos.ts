@@ -21,6 +21,9 @@ export interface Photo {
   source: string;
   /** 作者指定的封面（建筑页头图、地图悬浮卡），一个单位最多一张；不写就取第一张横幅照片 */
   cover?: boolean;
+  /** 裁切焦点（2026-12-13）：照片铺满一个比例不同的框时，哪一点要留在画面里（0–1，从左上角量）。
+   * banner：电脑上的建筑页头图和地图悬浮卡；mobile：手机头图（不写就用 banner）；card：总目录 4:5 卡片。都不写就是居中 */
+  focus?: { banner?: [number, number]; mobile?: [number, number]; card?: [number, number] };
 }
 
 const BASE = import.meta.env.BASE_URL + 'photos/';
@@ -78,6 +81,8 @@ export function coverOf(unitId: string) {
   const p = list.find((q) => q.cover) ?? list.find((q) => q.w >= q.h) ?? list[0];
   return p && { photo: p, small: BASE + small(p.file), mid: BASE + mid(p.file), big: BASE + p.file };
 }
+/** 裁切焦点写成 object-position（没写就是空串，照 CSS 默认居中） */
+export const focusPos = (f?: [number, number]) => (f ? `${Math.round(f[0] * 100)}% ${Math.round(f[1] * 100)}%` : '');
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
 /** 名片里的轮播：一张大图、左右箭头、一排小图 */

@@ -2,6 +2,8 @@
 export interface CatalogEntry {
   id: string;
   unitId: string;
+  /** 建筑页讲的单体（curated.json 这个单位 buildings 里的 id） */
+  buildingId: string;
   name: string;
   tier: string;
   region: string;
@@ -12,6 +14,8 @@ export interface CatalogEntry {
   model: boolean;
   /** public/photos/ 下中图的路径；没有照片是 null */
   cover: string | null;
+  /** 卡片照片的 object-position（photos.json 的 focus.card）；没写是空串 */
+  coverPos: string;
   coverAlt: string;
   /** 审核状态（建筑页 JSON 的 review 原文） */
   review: string;

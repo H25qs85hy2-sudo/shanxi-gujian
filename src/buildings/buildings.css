@@ -86,7 +86,7 @@ main.bl {
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r-sm);
-  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), scale 0.12s var(--ease);
+  transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), scale var(--motion-press) var(--ease);
 }
 
 .bl-jump a:hover,
@@ -309,7 +309,7 @@ main.bl {
 
 @media (prefers-reduced-motion: no-preference) {
   .bl-card {
-    transition: box-shadow var(--dur) var(--ease), scale 0.12s var(--ease);
+    transition: box-shadow var(--dur) var(--ease), scale var(--motion-press) var(--ease);
   }
 
   .bl-card:active {

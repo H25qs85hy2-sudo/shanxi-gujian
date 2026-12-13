@@ -99,6 +99,13 @@ for (const [id, list] of Object.entries(photos)) {
       err(wp, '缺原图链接（维基共享资源文件页或 Flickr 照片页）');
     if (!p.caption) err(wp, '缺说明');
     if (!PHOTO_KINDS.includes(p.kind)) err(wp, `类别 ${p.kind} 不在 ${PHOTO_KINDS.join('、')} 里`);
+    // 裁切焦点：banner、mobile、card 三个可选，每个是 [x, y]，0–1
+    if (p.focus !== undefined) {
+      for (const [k, v] of Object.entries(p.focus)) {
+        if (!['banner', 'mobile', 'card'].includes(k)) err(wp, `focus 里不认识 ${k}，只能写 banner、mobile、card`);
+        else if (!Array.isArray(v) || v.length !== 2 || v.some((n) => typeof n !== 'number' || n < 0 || n > 1)) err(wp, `focus.${k} 要写 [x, y]，都在 0 到 1 之间`);
+      }
+    }
     for (const f of [p.file, p.file?.replace(/\.jpg$/, '-s.jpg'), p.file?.replace(/\.jpg$/, '-m.jpg')])
       if (!f || !existsSync(new URL(`../public/photos/${f}`, import.meta.url))) err(wp, `文件 public/photos/${f} 不在`);
   }

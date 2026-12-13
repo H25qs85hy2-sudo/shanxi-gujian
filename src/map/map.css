@@ -29,7 +29,7 @@
   stroke: var(--panel);
   stroke-width: calc(1px * var(--s, 1));
   fill-opacity: 0.16;
-  transition: fill-opacity 0.2s;
+  transition: fill-opacity var(--motion-fast);
 }
 
 .city.dim {
@@ -62,7 +62,7 @@
   stroke: #fffaf0;
   stroke-width: calc(0.8px * var(--s, 1));
   cursor: pointer;
-  transition: fill 0.25s, opacity 0.25s;
+  transition: fill var(--motion-fast), opacity var(--motion-fast);
 }
 
 .dot.r-n { fill: var(--r-n); }
@@ -445,7 +445,7 @@
 }
 
 .hover-card:not([hidden]) {
-  animation: hover-in 0.18s ease-out;
+  animation: hover-in var(--motion-fast) var(--ease-enter);
 }
 
 @keyframes hover-in {
@@ -1055,7 +1055,7 @@
 
 /* 名片从右边滑进来（每换一座重放，见 main.ts 的 select） */
 .card.card-in {
-  animation: card-in 0.55s var(--ease) both;
+  animation: card-in var(--motion-panel) var(--ease-enter) both;
 }
 
 @keyframes card-in {
@@ -1164,7 +1164,7 @@
   background: rgba(43, 38, 32, 0.6);
   border-radius: var(--r-lg);
   pointer-events: none;
-  transition: opacity 0.4s;
+  transition: opacity var(--motion-normal);
 }
 
 .spin-wait {
@@ -1306,6 +1306,18 @@
   opacity: 0.85;
 }
 
+/* 想去、去过、分享图排一行，次于主按钮 */
+.card-minor {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.card-minor .share-trigger-map {
+  margin-left: auto;
+}
+
 .card-soon {
   margin: 4px 0 6px;
   font-size: var(--fs-sm);
@@ -1370,6 +1382,25 @@
   cursor: pointer;
 }
 
+/* 第一屏的一句特点：比下面两句大一号 */
+.card-lead {
+  margin: 0 0 12px;
+  font-size: var(--fs-read);
+  line-height: 1.7;
+}
+
+.card-lead .q,
+.three .q {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 0 6px;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-sm);
+  vertical-align: 0.1em;
+}
+
 .card-kicker {
   margin: 0;
   font-size: var(--fs-sm);
@@ -1377,7 +1408,7 @@
 }
 
 .three {
-  margin: 0;
+  margin: 12px 0 0;
   padding: 0;
   list-style: none;
 }
@@ -1387,15 +1418,6 @@
   line-height: 1.7;
 }
 
-.three .q {
-  display: inline-block;
-  margin-right: 8px;
-  padding: 0 6px;
-  font-size: var(--fs-xs);
-  color: var(--accent);
-  border: 1px solid var(--accent);
-  border-radius: var(--r-sm);
-}
 
 .fact-meta {
   display: block;
@@ -1505,7 +1527,7 @@
   margin-top: -22px;
   border-radius: var(--r-xs);
   background: var(--line);
-  transition: background 0.15s;
+  transition: background var(--motion-fast);
 }
 
 .splitter:hover::after,
@@ -1588,7 +1610,7 @@
 
 /* 换图时先出的小图糊一点，清楚的换上时淡开（src/map/photos.ts 的 progressive） */
 .g-open img {
-  transition: filter 0.3s var(--ease), scale 0.3s var(--ease);
+  transition: filter var(--motion-normal) var(--ease), scale var(--motion-normal) var(--ease);
 }
 
 .g-open img.is-low {
@@ -1618,7 +1640,7 @@
   border-radius: var(--r-sm);
   cursor: pointer;
   opacity: 0;
-  transition: opacity 0.15s, background 0.15s;
+  transition: opacity var(--motion-fast), background var(--motion-fast);
 }
 
 .g-prev {
@@ -2036,7 +2058,7 @@
 }
 
 .map-hint {
-  transition: opacity 400ms var(--ease), visibility 400ms var(--ease);
+  transition: opacity var(--motion-panel) var(--ease), visibility var(--motion-panel) var(--ease);
 }
 
 .map-hint.is-hidden {

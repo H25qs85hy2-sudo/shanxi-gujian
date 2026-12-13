@@ -29,6 +29,7 @@ export function catalog() {
     list.push({
       id: b.id,
       unitId: b.unitId,
+      buildingId: b.buildingId,
       name: b.name,
       tier: c.tier ?? c.suggested ?? '',
       region: u?.region ?? '',
@@ -38,6 +39,8 @@ export function catalog() {
       era: bd?.year?.label ?? (u ? `名录作“${u.record.era}”` : ''),
       model: !!(b.model || b.models?.length),
       cover: cover ? cover.file.replace(/\.jpg$/, '-m.jpg') : null,
+      // 4:5 卡片的裁切焦点（photos.json 的 focus.card），写成 object-position；没写是空串
+      coverPos: cover?.focus?.card ? `${Math.round(cover.focus.card[0] * 100)}% ${Math.round(cover.focus.card[1] * 100)}%` : '',
       coverAlt: cover?.caption ?? '',
       review: b.review ?? '',
     });
@@ -89,8 +92,8 @@ export function siteHeader(page, list = catalog()) {
         <div class="nav-menu">
           <a href="./buildings.html"${cur(isBuilding)} aria-haspopup="true" aria-expanded="false">建筑<span class="nav-caret" aria-hidden="true"></span></a>
           <div class="nav-drop">
-            ${col('S', '旗舰 · S 级')}
-            ${col('A', '标准 · A 级')}
+            ${col('S', '旗舰')}
+            ${col('A', '标准')}
             <a class="nav-all" href="./buildings.html">全部 ${list.length} 座建筑页，按片区看 →</a>
             <a class="nav-compare" href="./compare.html">同比例对比 →</a>
           </div>

@@ -191,8 +191,10 @@ body.bp-page {
   width: 100%;
   height: 100%;
   object-fit: cover;
+  /* 裁切焦点：photos.json 的 focus（塔尖、屋脊别切掉，主体别压在竖排名字底下） */
+  object-position: var(--focus, 50% 50%);
   filter: var(--photo-filter);
-  animation: banner-in 0.4s var(--ease) both;
+  animation: banner-in var(--motion-normal) var(--ease) both;
 }
 
 /* 左边压暗给竖排名字和旁边的地点、年代小字（压暗一直淡到画面三分之二，小字压在木构、窗棂上也读得清），
@@ -832,7 +834,7 @@ button.bp-tl-tick {
   color: var(--muted);
 }
 
-/* 第一个故事有照片：占满一行，图在左、文在右 */
+/* 占满一行的故事（版式由 main.ts 的 storyLayouts 按照片横竖、文字长短挑）：图文左右并排 */
 .bp-stories article.wide {
   display: grid;
   grid-column: 1 / -1;
@@ -863,10 +865,75 @@ button.bp-tl-tick {
   padding: 24px 28px;
 }
 
+/* 竖幅照片：照片一栏窄些，整张不裁成横条 */
+.bp-stories article.wide.tall {
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.4fr);
+}
+
+.bp-stories article.wide.tall .bp-story-img img {
+  min-height: 340px;
+}
+
+/* 几个整行的故事左右交替：这一个照片在右 */
+.bp-stories article.wide.flip {
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+}
+
+.bp-stories article.wide.tall.flip {
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.72fr);
+}
+
+.bp-stories article.wide.flip .bp-story-img {
+  order: 2;
+}
+
+/* 没有照片、落了单的故事：占满一行，长的分两栏，不在右边留一块空 */
+.bp-stories article.solo {
+  grid-column: 1 / -1;
+}
+
+.bp-stories article.solo .bp-story-text {
+  max-width: 46em;
+}
+
+.bp-stories article.solo.cols .bp-story-text {
+  max-width: none;
+  columns: 2 20em;
+  column-gap: 40px;
+}
+
+.bp-stories article.solo.cols :is(.bp-story-n, h3, .bp-story-3d) {
+  column-span: all;
+}
+
+.bp-stories article.solo.cols .bp-story-text p {
+  break-inside: avoid-column;
+}
+
 @media (max-width: 760px) {
+  .bp-banner-img {
+    object-position: var(--focus-m, var(--focus, 50% 50%));
+  }
+
   .bp-stories,
-  .bp-stories article.wide {
+  .bp-stories article.wide,
+  .bp-stories article.wide.tall,
+  .bp-stories article.wide.flip,
+  .bp-stories article.wide.tall.flip {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bp-stories article.wide.flip .bp-story-img {
+    order: 0;
+  }
+
+  .bp-stories article.wide .bp-story-img img {
+    min-height: 0;
+    max-height: 70svh;
+  }
+
+  .bp-stories article.solo.cols .bp-story-text {
+    columns: auto;
   }
 }
 
@@ -934,7 +1001,7 @@ button.bp-tl-tick {
   width: 100%;
   height: 100%;
   opacity: 0;
-  transition: opacity 0.4s var(--ease);
+  transition: opacity var(--motion-normal) var(--ease);
 }
 
 .bp-thumb-box.ready img {
@@ -1242,7 +1309,7 @@ button.bp-tl-tick {
   border-radius: var(--r);
   opacity: 0.5;
   cursor: pointer;
-  transition: opacity 0.35s var(--ease), border-color 0.35s var(--ease), box-shadow 0.35s var(--ease), transform 0.35s var(--ease);
+  transition: opacity var(--motion-normal) var(--ease), border-color var(--motion-normal) var(--ease), box-shadow var(--motion-normal) var(--ease), transform var(--motion-normal) var(--ease);
 }
 
 .bp-step:first-child {
@@ -1355,7 +1422,7 @@ button.bp-tl-tick {
 }
 
 .bp-stage-cap:not(:empty) {
-  animation: cap-in 0.3s var(--ease);
+  animation: cap-in var(--motion-normal) var(--ease);
 }
 
 @keyframes cap-in {
@@ -1507,7 +1574,7 @@ button.bp-tl-tick {
   fill: var(--accent);
   stroke: #fff;
   stroke-width: 0.1;
-  transition: r 0.15s;
+  transition: r var(--motion-fast);
 }
 
 .plan .mk text {
@@ -1721,7 +1788,7 @@ button.bp-tl-tick {
 .bp-sources-fold::details-content {
   height: 0;
   overflow: clip;
-  transition: height 0.35s var(--ease), content-visibility 0.35s allow-discrete;
+  transition: height var(--motion-normal) var(--ease), content-visibility var(--motion-normal) allow-discrete;
 }
 
 .bp-sources-fold[open]::details-content {

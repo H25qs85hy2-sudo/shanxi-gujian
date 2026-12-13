@@ -71,9 +71,17 @@
   --shadow-2: 0 8px 24px rgb(43 33 22 / 0.14), 0 2px 6px rgb(43 33 22 / 0.06);
   --shadow-3: 0 24px 60px rgb(30 22 14 / 0.28);
 
-  /* 动效 */
-  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
-  --dur: 0.2s;
+  /* 动效（2026-12-13 按外部评估 7.1 统一成五档）：常用控件只引用这几档，不再各写各的时长。
+   * 开场镜头、封面航线、地图飞行、三维镜头是单独编排的，不套这几档 */
+  --motion-press: 100ms;  /* 按钮按下 */
+  --motion-fast: 180ms;   /* 悬停、标签切换、小开关 */
+  --motion-normal: 280ms; /* 图片换清晰度、卡片展开、模型高亮、引线 */
+  --motion-panel: 400ms;  /* 名片、侧栏、提示条进出 */
+  --motion-scene: 800ms;  /* 整块画面换场 */
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1); /* 常用：快出慢停 */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1); /* 进场：冲一下再停稳 */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);  /* 退场：慢起快走 */
+  --dur: var(--motion-fast);
 
   /* 照片统一调性（2026-12-09）：照片来自不同作者，色温、饱和度差得多，放在一起显得杂。
    * 显示时统一压一点饱和、偏一点暖，原图不改，全屏看图（灯箱）和分享图仍是原色 */
@@ -177,7 +185,7 @@ a {
  */
 /* 按下有反馈、可点的箭头链接悬停时往前挪一点。用独立的 scale、translate 属性，不碰各处已经用来定位的 transform */
 button:not(:disabled) {
-  transition: scale 0.12s var(--ease);
+  transition: scale var(--motion-press) var(--ease);
 }
 
 button:not(:disabled):active {
@@ -380,7 +388,7 @@ body.embed > .site-header {
   opacity: 0;
   visibility: hidden;
   translate: 0 -4px;
-  transition: opacity 0.16s var(--ease), translate 0.16s var(--ease), visibility 0s 0.16s;
+  transition: opacity var(--motion-fast) var(--ease), translate var(--motion-fast) var(--ease), visibility 0s var(--motion-fast);
 }
 
 /* 鼠标从“建筑”移到下拉的空隙里不收起 */
@@ -547,7 +555,7 @@ main {
 
 /* 模型贴图读好之前藏起画布（不然是一块黑剪影），露出读入中的占位；读好淡出来（viewer.ts 的 texturesReady） */
 #stage {
-  transition: opacity 0.4s var(--ease);
+  transition: opacity var(--motion-normal) var(--ease);
 }
 
 .stage-loading #stage {
@@ -881,7 +889,7 @@ input[type='range']:focus-visible {
   height: 22px;
   border-radius: var(--r-lg);
   background: var(--line-strong);
-  transition: background 0.2s;
+  transition: background var(--motion-fast);
 }
 
 .sw-knob::after {
@@ -893,7 +901,7 @@ input[type='range']:focus-visible {
   height: 18px;
   border-radius: 50%;
   background: var(--surface);
-  transition: transform 0.2s;
+  transition: transform var(--motion-fast);
 }
 
 .switch[aria-checked='true'] {

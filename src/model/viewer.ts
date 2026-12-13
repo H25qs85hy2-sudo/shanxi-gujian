@@ -103,7 +103,8 @@ export function startViewer(cfg: ViewerConfig) {
   let flight: { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; orbit?: [THREE.Spherical, THREE.Spherical] } | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
-    const k = Math.min(1, (performance.now() - flight.start) / 1000);
+    // 视角切换 0.8 秒（2026-12-13 按外部评估 7.1：600–900 毫秒看得出方向，又不拖）；中途拖动立即接管
+    const k = Math.min(1, (performance.now() - flight.start) / 800);
     const e = k * k * (3 - 2 * k);
     controls.target.lerpVectors(flight.t0, flight.t1, e);
     if (flight.orbit) {
