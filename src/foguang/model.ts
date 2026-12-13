@@ -383,7 +383,7 @@ export function buildFoguang(): BuiltModel {
     const geo = new THREE.LatheGeometry(pts, 24);
     const mesh = new THREE.Mesh(geo, mats.column);
     mesh.position.set(k.x, 0, k.z);
-    mesh.userData = { part: 'zhu', col: k.id };
+    mesh.userData = { part: k.ring === 'outer' ? 'zhu' : 'neizhu', col: k.id };
     layers['柱'].add(mesh);
     columnMeshes.push(mesh);
     // 柱础：方石，上面隆起覆盆

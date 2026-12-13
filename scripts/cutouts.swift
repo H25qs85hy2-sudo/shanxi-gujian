@@ -12,6 +12,7 @@
 // --add 同样写法的多边形：并进 Vision 遮罩（台基、踏步、一点地面，下沿就是这条边，不再坑坑洼洼）。
 // --keep 同样写法的多边形：只留遮罩落在多边形里的部分（先并 --add，再按 --keep 收）。
 // --bare 同样写法的多边形：也并进遮罩，但只描一圈细淡的边（悬空寺撑楼的细木柱：粗白边会连成一排白齿）。
+// --stroke 描边宽度的倍数（默认 1），--shadow 落影浓淡的倍数（默认 1）：2026-12-13 起做“细边、轻影”对照样片用。
 // --paint 另一张同尺寸的图：遮罩按原图取，贴纸里画这张（稷王庙、开化寺的白描线稿就是这样做的），配 --grade 0。
 // 输出前缀不带扩展名。按遮罩外接框等比缩放，加描边和阴影后最多 960×480 像素（2026-12-11 起，原来 360×240；
 // 封面上主角最高 150 像素，两倍屏要 300 像素才清楚）。描边、阴影、留边按高度等比放大。
@@ -346,6 +347,9 @@ func blurred(_ mask: [Float], width: Int, height: Int, weights: [Float]) -> [Flo
   return result
 }
 
+var strokeScale = 1.0
+var shadowScale: Float = 1
+
 func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int, grade: Bool = true,
              bare: CGImage? = nil) -> CGImage {
   let unit = Double(maxHeight) / 240 // 原来按 240 高定的描边、阴影、留边，按这个倍数放大
@@ -386,7 +390,7 @@ func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int, 
       thick[i] = silhouette[i] * (1 - cover[i])
     }
   }
-  var edge = blurred(expanded(thick, width: w, height: h, radius: Int((5 * unit).rounded())), width: w, height: h,
+  var edge = blurred(expanded(thick, width: w, height: h, radius: max(1, Int((5 * unit * strokeScale).rounded()))), width: w, height: h,
                      weights: [0.1, 0.8, 0.1])
   if bare != nil {
     let fine = blurred(expanded(thin, width: w, height: h, radius: max(1, Int((0.8 * unit).rounded()))), width: w, height: h,
@@ -407,7 +411,7 @@ func sticker(_ photo: CGImage, _ mask: CGImage, bounds: CGRect, maxHeight: Int, 
       let a = silhouette[i]
       let b = (1 - a) * edge[i]
       let lift = Int((2 * unit).rounded())
-      let s: Float = y >= lift ? (1 - a - b) * shade[i - lift * w] * 0.18 : 0
+      let s: Float = y >= lift ? (1 - a - b) * shade[i - lift * w] * 0.18 * shadowScale : 0
       for c in 0..<3 {
         let value = a * Float(pixels[p + c]) + b * white[c] + s * shadow[c]
         pixels[p + c] = UInt8(max(0, min(255, value.rounded())))
@@ -509,6 +513,8 @@ func run(_ args: [String]) throws {
     case "--keep": keep = value
     case "--add": add = value
     case "--bare": bare = value
+    case "--stroke": strokeScale = Double(value) ?? 1
+    case "--shadow": shadowScale = Float(value) ?? 1
     default: throw CutoutError("未知参数 \(args[i])")
     }
   }

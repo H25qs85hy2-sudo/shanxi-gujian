@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createScenery, skyTexture } from './scenery';
 
 /**
@@ -58,7 +59,39 @@ export function createStage(canvas: HTMLCanvasElement) {
   sun.shadow.radius = 3;
   scene.add(sun);
 
-  scene.add(createScenery());
+  const scenery = createScenery();
+  scene.add(scenery);
+
+  // ---------- 陈列模式的底（2026-12-13 样片）----------
+  // 博物馆展台的样子：宣纸暖灰渐变的底、哑光的地、只留接触阴影，不要天、山、树、院子。默认藏着，切到“陈列”才换上
+  const museumFloor = new THREE.Mesh(
+    new THREE.CircleGeometry(160, 96),
+    new THREE.MeshStandardMaterial({ color: 0xe9e0d1, roughness: 1, metalness: 0 }),
+  );
+  museumFloor.rotation.x = -Math.PI / 2;
+  museumFloor.position.y = -0.02;
+  museumFloor.receiveShadow = true;
+  museumFloor.visible = false;
+  scene.add(museumFloor);
+  const museumBg = (() => {
+    const c = document.createElement('canvas');
+    c.width = 4;
+    c.height = 256;
+    const g = c.getContext('2d')!;
+    const grad = g.createLinearGradient(0, 0, 0, 256);
+    grad.addColorStop(0, '#f3eee5');
+    grad.addColorStop(0.55, '#ece4d7');
+    grad.addColorStop(1, '#e4dacb');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 4, 256);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  })();
+  // 轮廓光：从背后斜上方打过来，勾出屋脊、檐口的边；平常是 0
+  const rim = new THREE.DirectionalLight(0xfff3e2, 0);
+  rim.position.set(36, 30, -52);
+  scene.add(rim);
 
   function resize() {
     const { clientWidth, clientHeight } = canvas.parentElement ?? canvas;
@@ -78,20 +111,23 @@ export function createStage(canvas: HTMLCanvasElement) {
   // ---------- 光线：上午（默认）、清晨、黄昏 ----------
   // 只是示意的光，方向不对应哪座殿的实际朝向；切换时约一秒半渐变过去。
   // 太阳离原点的距离保持不变（木塔等高建筑会把它挪远，见 viewer.ts 的 shadowSpan）
-  type LightState = { dir: THREE.Vector3; sun: THREE.Color; sunI: number; sky: THREE.Color; ground: THREE.Color; hemiI: number; bounceI: number; exposure: number; env: number; bg: number; fog: THREE.Color };
-  const preset = (dir: [number, number, number], sunC: number, sunI: number, sky: number, ground: number, hemiI: number, bounceI: number, exposure: number, env: number, bg: number, fog: number): LightState => ({
-    dir: new THREE.Vector3(...dir).normalize(), sun: new THREE.Color(sunC), sunI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI, bounceI, exposure, env, bg, fog: new THREE.Color(fog),
+  type LightState = { dir: THREE.Vector3; sun: THREE.Color; sunI: number; sky: THREE.Color; ground: THREE.Color; hemiI: number; bounceI: number; exposure: number; env: number; bg: number; fog: THREE.Color; rimI: number; museum: boolean };
+  const preset = (dir: [number, number, number], sunC: number, sunI: number, sky: number, ground: number, hemiI: number, bounceI: number, exposure: number, env: number, bg: number, fog: number, rimI = 0, museum = false): LightState => ({
+    dir: new THREE.Vector3(...dir).normalize(), sun: new THREE.Color(sunC), sunI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI, bounceI, exposure, env, bg, fog: new THREE.Color(fog), rimI, museum,
   });
   const LIGHTS = {
     morning: preset([-34, 40, 44], 0xffe7c4, 3.4, 0xcfdcec, 0xd9c7a6, 0.9, 0.7, 0.95, 1.0, 1.0, 0xd5dcdc),
     dawn: preset([-52, 14, 26], 0xffc58f, 3.0, 0xb7c3d8, 0xc9ad8c, 0.75, 0.45, 0.92, 0.8, 1.0, 0xe2d6c8),
     dusk: preset([50, 11, 30], 0xff9a5a, 2.8, 0x8e9cbc, 0xb28d6c, 0.65, 0.35, 0.9, 0.7, 1.0, 0xd8b9a0),
+    // 陈列：柔和的主光（略高、偏正面，檐下不至于全黑）、暖白补光、背后轮廓光；环境光换成中性的“室内”反射
+    museum: preset([-30, 46, 40], 0xfff0de, 2.5, 0xf4eee4, 0xcdbfa8, 1.15, 0.9, 1.0, 0.55, 1.0, 0xebe3d6, 1.3, true),
   };
   // 每种光配一张天：背景和环境光都换，第一次用到时才画
   const skies = new Map<string, { bg: THREE.Texture; env: THREE.Texture }>([['morning', { bg: sky, env: scene.environment! }]]);
   const skyOf = (name: keyof typeof LIGHTS) => {
+    if (!skies.has(name) && name === 'museum') skies.set(name, { bg: museumBg, env: pmrem.fromScene(new RoomEnvironment(), 0.04).texture });
     if (!skies.has(name)) {
-      const bg = skyTexture(name);
+      const bg = skyTexture(name as Exclude<keyof typeof LIGHTS, 'museum'>);
       skies.set(name, { bg, env: pmrem.fromEquirectangular(bg).texture });
     }
     return skies.get(name)!;
@@ -99,6 +135,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   const read = (): LightState => ({
     dir: sun.position.clone().normalize(), sun: sun.color.clone(), sunI: sun.intensity, sky: hemi.color.clone(), ground: hemi.groundColor.clone(), hemiI: hemi.intensity, bounceI: bounce.intensity,
     exposure: renderer.toneMappingExposure, env: scene.environmentIntensity, bg: scene.backgroundIntensity, fog: (scene.fog as THREE.Fog).color.clone(),
+    rimI: rim.intensity, museum: museumFloor.visible,
   });
   let fade: { from: LightState; to: LightState; t0: number; sky: { bg: THREE.Texture; env: THREE.Texture }; swapped: boolean } | null = null;
   beforeRender.push(() => {
@@ -120,10 +157,17 @@ export function createStage(canvas: HTMLCanvasElement) {
     if (!fade.swapped && k >= 0.5) {
       scene.background = fade.sky.bg;
       scene.environment = fade.sky.env;
+      // 陈列和自然场景之间：天、山、树、院子和展台的地在这一刻互换；陈列时雾收近一些，地的远处融进底色
+      scenery.visible = !b.museum;
+      museumFloor.visible = b.museum;
+      const fog = scene.fog as THREE.Fog;
+      fog.near = b.museum ? 70 : 140;
+      fog.far = b.museum ? 190 : 420;
       fade.swapped = true;
     }
     scene.backgroundIntensity = (a.bg + (b.bg - a.bg) * e) * (1 - 0.35 * Math.sin(Math.PI * k));
     (scene.fog as THREE.Fog).color.copy(a.fog).lerp(b.fog, e);
+    rim.intensity = a.rimI + (b.rimI - a.rimI) * e;
     if (k >= 1) fade = null;
   });
   const loop = () => {

@@ -437,21 +437,25 @@ export function startViewer(cfg: ViewerConfig) {
   }
 
   // ---------- 光线 ----------
+  // ?look=museum：一打开就是陈列模式（2026-12-13 样片：建筑页拆结构、独立模型页都可以加这个参数对照）
+  const MUSEUM = query.get('look') === 'museum';
+  if (MUSEUM) stage.setLight('museum', true);
   if (!MINI && !BARE) {
     const sec = document.createElement('section');
     sec.innerHTML = `<h3>光线</h3>
       <div class="nc-seg" role="radiogroup" aria-label="光线">
-        <button type="button" role="radio" aria-checked="true" data-light="morning">上午</button>
+        <button type="button" role="radio" aria-checked="${!MUSEUM}" data-light="morning">上午</button>
         <button type="button" role="radio" aria-checked="false" data-light="dawn">清晨</button>
         <button type="button" role="radio" aria-checked="false" data-light="dusk">黄昏</button>
+        <button type="button" role="radio" aria-checked="${MUSEUM}" data-light="museum">陈列</button>
       </div>
-      <p class="desc nc-small">示意的光线，太阳方向不对应这座殿的实际朝向。</p>`;
+      <p class="desc nc-small">示意的光线，太阳方向不对应这座殿的实际朝向。“陈列”去掉天、山、树和院子，换成展台式的底和光，方便看清构件。</p>`;
     markToolTitle(sec.querySelector('h3')!, 'light');
     colorSec.before(sec);
     for (const b of sec.querySelectorAll<HTMLButtonElement>('[data-light]'))
       b.addEventListener('click', () => {
         for (const o of sec.querySelectorAll('[data-light]')) o.setAttribute('aria-checked', String(o === b));
-        stage.setLight(b.dataset.light as 'morning' | 'dawn' | 'dusk', STILL);
+        stage.setLight(b.dataset.light as 'morning' | 'dawn' | 'dusk' | 'museum', STILL);
       });
   }
 
@@ -611,6 +615,7 @@ export function startViewer(cfg: ViewerConfig) {
     const hits = ray.intersectObjects(visible, false);
     const hit = cut?.axis ? hits.find(({ point }) => cut?.contains(point)) : hits[0];
     const part: string | null = hit ? hit.object.userData.part : null;
+    setTags([]);
     showPart(part, hit?.object.userData.col ?? null);
     pin = hit && part ? { obj: hit.object, local: hit.object.worldToLocal(hit.point.clone()), name: MODEL.parts[part].name } : null;
     calloutText.textContent = pin?.name ?? '';
@@ -658,6 +663,72 @@ export function startViewer(cfg: ViewerConfig) {
     calloutLine.setAttribute('x2', lx.toFixed(1));
     calloutLine.setAttribute('y2', ly.toFixed(1));
     calloutText.style.transform = `translate(${(dx < 0 ? lx - lw : lx).toFixed(1)}px, ${(ly - 12).toFixed(1)}px)`;
+  });
+
+  // ---------- 讲解里的代表构件标注（2026-12-13） ----------
+  // { cmd: 'tags', tags: [{ part, col? }] }：在每类构件里挑一个代表（写了 col 就是那一根柱），拉引线写构件名。
+  // 讲内柱、檐柱时两类各标一根，读者看得出哪几根是内柱。标签往画面外侧放，免得两个挤在一起
+  type Tag = { el: HTMLElement; line: SVGLineElement; dot: SVGCircleElement; text: HTMLElement; obj: THREE.Mesh; local: THREE.Vector3 };
+  let tags: Tag[] = [];
+  function setTags(list: { part?: unknown; col?: unknown }[]) {
+    for (const t of tags) t.el.remove();
+    tags = [];
+    for (const item of list) {
+      const part = typeof item.part === 'string' && MODEL.parts[item.part] ? item.part : null;
+      if (!part) continue;
+      const all = model.meshes.filter((m) => m.userData.part === part && !(m as THREE.InstancedMesh).isInstancedMesh) as THREE.Mesh[];
+      const obj = all.find((m) => m.userData.col === item.col) ?? all[0];
+      if (!obj) continue;
+      obj.geometry.computeBoundingBox();
+      const bb = obj.geometry.boundingBox!;
+      // 点在构件中段偏上（柱身三分之二高），不压在柱础、柱头斗拱上
+      const local = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.66, (bb.min.z + bb.max.z) / 2);
+      const el = document.createElement('div');
+      el.className = 'nc-callout nc-tag';
+      el.innerHTML = `<svg aria-hidden="true"><line /><circle r="3.5" /></svg><span></span>`;
+      el.querySelector('span')!.textContent = MODEL.parts[part].name;
+      wrapEl.append(el);
+      tags.push({ el, line: el.querySelector('line')!, dot: el.querySelector('circle')!, text: el.querySelector('span')!, obj, local });
+    }
+  }
+  stage.beforeRender.push(() => {
+    if (!tags.length) return;
+    const w = wrapEl.clientWidth;
+    const h = wrapEl.clientHeight;
+    const placed: { x: number; y: number; w: number }[] = [];
+    for (const t of tags) {
+      const show = !photoOn && !!t.obj.parent?.visible && !!t.obj.parent?.parent?.visible;
+      t.obj.updateWorldMatrix(true, false);
+      pv.copy(t.local);
+      t.obj.localToWorld(pv);
+      if (!show || (cut?.axis && !cut.contains(pv)) || pv.project(camera).z > 1) {
+        t.el.hidden = true;
+        continue;
+      }
+      t.el.hidden = false;
+      const x = (pv.x * 0.5 + 0.5) * w;
+      const y = (-pv.y * 0.5 + 0.5) * h;
+      const lw = t.text.offsetWidth + 4;
+      // 画面左半边的往左上标，右半边的往右上标；贴边了就翻过来
+      let dx = x < w / 2 ? -56 : 56;
+      if (dx < 0 && x + dx - lw < 6) dx = 56;
+      if (dx > 0 && x + dx + lw > w - 6) dx = -56;
+      let dy = y - 70 < 8 ? 44 : -44;
+      // 和前面已放的标签撞上就翻到下方
+      const box = (yy: number) => ({ x: dx < 0 ? x + dx - lw : x + dx, y: yy - 12, w: lw });
+      const hits = (b: { x: number; y: number; w: number }) => placed.some((q) => b.x < q.x + q.w + 6 && q.x < b.x + b.w + 6 && Math.abs(b.y - q.y) < 30);
+      if (hits(box(y + dy))) dy = -dy;
+      placed.push(box(y + dy));
+      const lx = x + dx;
+      const ly = y + dy;
+      t.dot.setAttribute('cx', x.toFixed(1));
+      t.dot.setAttribute('cy', y.toFixed(1));
+      t.line.setAttribute('x1', x.toFixed(1));
+      t.line.setAttribute('y1', y.toFixed(1));
+      t.line.setAttribute('x2', lx.toFixed(1));
+      t.line.setAttribute('y2', ly.toFixed(1));
+      t.text.style.transform = `translate(${(dx < 0 ? lx - lw : lx).toFixed(1)}px, ${(ly - 12).toFixed(1)}px)`;
+    }
   });
 
   // ---------- 和实拍照片对照 ----------
@@ -859,7 +930,7 @@ export function startViewer(cfg: ViewerConfig) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
@@ -894,6 +965,7 @@ export function startViewer(cfg: ViewerConfig) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
       setCut(d.axis, k);
     } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
+    else if (d.cmd === 'tags') setTags(Array.isArray(d.tags) ? d.tags : []);
   });
   // 贴图没读到之前，材质从贴图取到的颜色是黑的，建筑和地面成了一块黑剪影（网慢、第一次打开时看得见几秒）。
   // 所以先藏起画布、铺读入中的占位；贴图都读好（LoadingManager.onLoad）、再画出两帧把贴图传上显卡，才淡出来，

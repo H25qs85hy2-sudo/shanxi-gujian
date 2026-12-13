@@ -451,7 +451,8 @@
               "梁架",
               "墙门窗"
             ],
-            "part": "zhu"
+            "part": "neizhu",
+            "tags": [{"part": "neizhu", "col": "C2"}, {"part": "zhu", "col": "B6"}]
           },
           "kind": "史料记载",
           "src": [

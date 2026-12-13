@@ -58,6 +58,9 @@ interface Page {
 }
 
 /** 滚动讲解里模型的一个画面：只是演示，不是事实，不要出处 */
+// 页面网址带 look=museum 时，讲解和故事里的模型都用陈列模式（2026-12-13 样片）
+const LOOK = new URLSearchParams(location.search).get('look') === 'museum' ? '&look=museum' : '';
+
 interface Scene {
   /** 一页几个模型时写是哪个（models 里的 id），不写就是第一个 */
   model?: string;
@@ -69,6 +72,8 @@ interface Scene {
   explode?: number;
   /** 藏起来的层 */
   hide?: string[];
+  /** 挑几个代表构件拉引线写名字（col 指定哪一根柱） */
+  tags?: { part: string; col?: string }[];
 }
 
 const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
@@ -625,7 +630,7 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
   el.setAttribute('aria-label', `${title}三维模型`);
   el.innerHTML = `<div class="bp-modal-box">
       <div class="bp-modal-head"><p>${esc(title)}<small></small></p><a href="./${esc(sc.model)}.html">打开完整模型&nbsp;→</a><button type="button" class="bp-modal-close" aria-label="关闭（Esc）">×</button></div>
-      <div class="bp-modal-stage loading skeleton"><iframe src="./${esc(sc.model)}.html?bare&nohint" title="${esc(title)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p></div>
+      <div class="bp-modal-stage loading skeleton"><iframe src="./${esc(sc.model)}.html?bare&nohint${LOOK}" title="${esc(title)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p></div>
       <p class="bp-modal-cap">${sc.layer ? `亮起来的是：${esc(sc.layer)}层` : ''}</p>
     </div>`;
   document.body.append(el);
@@ -644,6 +649,7 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
       if (sc.view) send({ cmd: 'view', view: sc.view, now: true });
       if (sc.part) send({ cmd: 'part', part: sc.part });
       else send({ cmd: 'layer', layer: sc.layer ?? null });
+      send({ cmd: 'tags', tags: sc.tags ?? [] });
     } else if (d.type === 'model-part') {
       cap.textContent = d.name ? `亮起来的是：${d.name}（${d.layer}层）` : '';
     }
@@ -697,7 +703,7 @@ function wireScrolly() {
     const f = frames.get(id);
     if (!f || iframes.has(id)) return;
     f.classList.add('open', 'loading', 'skeleton');
-    f.innerHTML = `<iframe src="./${id}.html?bare&nohint" title="${esc(f.dataset.title!)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
+    f.innerHTML = `<iframe src="./${id}.html?bare&nohint${LOOK}" title="${esc(f.dataset.title!)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
     const frame = f.querySelector('iframe')!;
     iframes.set(id, frame);
     // 万一模型页没发 model-ready，读完几秒后也把占位撤掉
@@ -725,6 +731,7 @@ function wireScrolly() {
     if (sc.view) send(id, { cmd: 'view', view: sc.view, now: now || still });
     if (sc.part) send(id, { cmd: 'part', part: sc.part });
     else send(id, { cmd: 'layer', layer: sc.layer ?? null });
+    send(id, { cmd: 'tags', tags: sc.tags ?? [] });
   };
   const activate = (el: HTMLElement) => {
     if (el.classList.contains('on')) return;

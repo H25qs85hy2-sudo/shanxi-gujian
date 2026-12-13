@@ -212,7 +212,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   // 拆结构的滚动讲解：scene 里的模型、视角、层、构件都要对得上
   const pageModels = b.models?.map((m) => m.id) ?? (b.model ? [b.model] : []);
   const VIEWS = ['front', 'corner', 'eave', 'inside', 'top'];
-  const SCENE_KEYS = ['model', 'view', 'layer', 'part', 'explode', 'hide'];
+  const SCENE_KEYS = ['model', 'view', 'layer', 'part', 'explode', 'hide', 'tags'];
   // 故事的“在模型里看”也用 scene，规则一样
   for (const [ws, sc] of [
     [`${w} 拆结构导语`, k.structure?.scene],
@@ -224,7 +224,8 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     for (const key of Object.keys(sc)) if (!SCENE_KEYS.includes(key)) err(ws, `scene 里不认识 ${key}，只能写 ${SCENE_KEYS.join('、')}`);
     const mid = sc.model ?? pageModels[0];
     if (!pageModels.includes(mid)) { err(ws, `scene.model ${mid} 不是这一页的模型`); continue; }
-    const parts = read(`models/${mid}.json`).parts;
+    const model = read(`models/${mid}.json`);
+    const parts = model.parts;
     if (sc.view !== undefined && !VIEWS.includes(sc.view)) err(ws, `scene.view 只能是 ${VIEWS.join(' / ')}`);
     if (sc.layer !== undefined && !LAYERS.includes(sc.layer)) err(ws, `scene.layer ${sc.layer} 不在 ${LAYERS.join('、')} 里`);
     if (sc.part !== undefined && !parts[sc.part]) err(ws, `scene.part ${sc.part} 不在 models/${mid}.json 的构件里`);
@@ -233,6 +234,14 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     for (const l of sc.hide ?? []) if (!LAYERS.includes(l)) err(ws, `scene.hide 里的 ${l} 不在 ${LAYERS.join('、')} 里`);
     if (sc.part && sc.hide?.includes(parts[sc.part]?.layer)) err(ws, `scene 高亮的 ${sc.part} 所在的${parts[sc.part].layer}层被藏起来了`);
     if (sc.layer && sc.hide?.includes(sc.layer)) err(ws, `scene 高亮的${sc.layer}层被藏起来了`);
+    // tags：挑代表构件拉引线写名字，构件要在参数表里、所在的层没被藏起来；col 是模型里柱子的编号（参数表 colTop 里有就核对）
+    if (sc.tags !== undefined && !Array.isArray(sc.tags)) err(ws, 'scene.tags 是数组');
+    for (const t of Array.isArray(sc.tags) ? sc.tags : []) {
+      if (!parts[t?.part]) { err(ws, `scene.tags 里的 ${t?.part} 不在 models/${mid}.json 的构件里`); continue; }
+      if (sc.hide?.includes(parts[t.part].layer)) err(ws, `scene.tags 标的 ${t.part} 所在的${parts[t.part].layer}层被藏起来了`);
+      const cols = model?.params?.colTop?.value;
+      if (t.col !== undefined && cols && typeof cols === 'object' && !(t.col in cols)) err(ws, `scene.tags 的 col ${t.col} 不在 models/${mid}.json 的 colTop 里`);
+    }
   }
   // 没有模型时方位图按实测柱网画：尺寸要带出处，门窗要和开间对上
   for (const [i, pl] of [...(b.plan ? [b.plan] : []), ...(b.plans ?? [])].entries()) {
