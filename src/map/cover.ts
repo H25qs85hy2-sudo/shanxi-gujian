@@ -336,6 +336,22 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     Math.max(0, bounds[0] - b[0]) - Math.max(0, b[2] - bounds[2]),
     Math.max(0, bounds[1] - b[1]) - Math.max(0, b[3] - bounds[3]),
   ] as const;
+  /** 外框 b 压到标题、按钮这些字上时，挪出去要的最小位移（每块字挑上下左右里最近、且不出屏的一边） */
+  function escapeBlocks(b: Box): [number, number] {
+    let dx = 0, dy = 0;
+    for (const k of blocks) {
+      const x0 = b[0] + dx, y0 = b[1] + dy, x1 = b[2] + dx, y1 = b[3] + dy;
+      if (x1 <= k[0] || x0 >= k[2] || y1 <= k[1] || y0 >= k[3]) continue;
+      const opts = ([[k[0] - x1, 0], [k[2] - x0, 0], [0, k[1] - y1], [0, k[3] - y0]] as const).filter(
+        ([ox, oy]) => x0 + ox >= bounds[0] && x1 + ox <= bounds[2] && y0 + oy >= bounds[1] && y1 + oy <= bounds[3],
+      );
+      if (!opts.length) continue;
+      const [ox, oy] = [...opts].sort((m, n) => Math.abs(m[0]) + Math.abs(m[1]) - Math.abs(n[0]) - Math.abs(n[1]))[0];
+      dx += ox;
+      dy += oy;
+    }
+    return [dx, dy];
+  }
   /** 封面上的字和按钮占的地方、图能摆的范围（页头以下、底边署名以上） */
   function measure(ending = false) {
     const base = pinLayer.getBoundingClientRect();
@@ -590,6 +606,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       if (detail) {
         const b = geom(p, p.ox, p.oy, raisedK, targetLH, true).box;
         [sx, sy] = fitShift(b);
+        // 放大后碰到标题、按钮：挪出去，不隐身（点名的那张要让人看得见）
+        const [ex, ey] = escapeBlocks([b[0] + sx, b[1] + sy, b[2] + sx, b[3] + sy]);
+        sx += ex;
+        sy += ey;
         if (called) {
           sx *= lift;
           sy *= lift;
@@ -599,6 +619,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       p.hy += (sy - p.hy) * f;
       adjusting ||= Math.abs(p.k - targetK * grow) > 0.002 || Math.abs(p.lh - targetLH) > 0.1 || Math.abs(p.hx - sx) > 0.1 || Math.abs(p.hy - sy) > 0.1;
       const g = geom(p, p.ox + p.hx, p.oy + p.hy, p.k, p.lh, detail);
+      // 标题、印章、按钮、跳过是硬避让区（2026-12-13）：放大的那张（悬停、聚焦、点名）在上面挪出去；
+      // 其余跟着地图漂进去的（手机上航线途中常见）退到几乎看不见、点不着，字和按钮始终清楚
+      const veiled = !detail && blocks.some((bk) => overlap(bk, g.box) > 0.04 * area(g.box));
       const dim = p.rest && !detail && (activeBoxes.some((b) => overlap(b, g.box) > 0.15 * area(g.box)) || ahead.some((a, j) => inBox(g.box, a.x, a.y, j ? 4 : 20)));
       // 浮动只加给图签和引线上端，碰撞和小印仍按原来的落点。
       const floatY = !STILL && floatSince && !held && !p.move
@@ -610,6 +633,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const dx = g.cx + clipX;
       const dy = floatY + clipY;
       p.el.classList.toggle('dim', dim);
+      p.el.classList.toggle('veiled', veiled);
       p.el.style.translate = `${dx}px ${g.cy + dy}px`;
       p.el.style.setProperty('--k', p.k.toFixed(3));
       p.el.classList.toggle('rest', p.rest && !detail);
@@ -622,7 +646,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       p.line.setAttribute('y1', y1.toFixed(1));
       p.line.setAttribute('x2', endX.toFixed(1));
       p.line.setAttribute('y2', endY.toFixed(1));
-      p.leader.style.opacity = p !== picked && Math.hypot(endX - x1, endY - y1) < 6 ? '0' : dim ? '0.3' : '';
+      p.leader.style.opacity = p !== picked && Math.hypot(endX - x1, endY - y1) < 6 ? '0' : veiled ? '0' : dim ? '0.3' : '';
     }
   }
   function preloadPhotos() {
@@ -759,6 +783,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function back() {
     if (shown) return;
     shown = true;
+    quietUntil = performance.now() + 600; // “后退”回来时手上可能还在滚，先别又进地图
     el.inert = false;
     sealFlight?.cancel();
     document.documentElement.classList.add('cover-mode');
@@ -784,8 +809,47 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     if (e.key === 'Escape' && playing) settle(true);
     else if (e.key === 'Enter' && document.activeElement === document.body) enter();
   });
-  // 在封面上往下滚，就当是要进地图
-  el.addEventListener('wheel', (e) => e.deltaY > 0 && enter(), { passive: true });
+  // 在封面上往下滚，就当是要进地图。触控板轻轻一碰、惯性余波、横滑、捏合都不算：
+  // 同一次手势（相邻两下不超过 250 毫秒）里纵向往下累计够 200 像素才进；
+  // 进去以后这次手势剩下的滚动全吞掉，免得地图跟着缩放（新的拖动不受影响）。
+  let wheelSum = 0, wheelAt = 0, swallowAt = 0, quietUntil = 0;
+  const px = (e: WheelEvent, d: number) => d * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+  el.addEventListener(
+    'wheel',
+    (e) => {
+      const now = performance.now();
+      if (now - wheelAt > 250) wheelSum = 0;
+      wheelAt = now;
+      if (!shown || now < quietUntil || e.ctrlKey || e.metaKey) return;
+      const dy = px(e, e.deltaY), dx = px(e, e.deltaX);
+      if (Math.abs(dx) > Math.abs(dy) || dy <= 0) {
+        wheelSum = 0;
+        return;
+      }
+      wheelSum += dy;
+      if (wheelSum < 200) return;
+      wheelSum = 0;
+      swallowAt = now;
+      enter();
+    },
+    { passive: true },
+  );
+  addEventListener(
+    'wheel',
+    (e) => {
+      const now = performance.now();
+      if (!swallowAt || shown) return;
+      // 余波：上一下之后 200 毫秒内接着来、总共不超过 1.5 秒
+      if (now - wheelAt > 200 || now - swallowAt > 1500) {
+        swallowAt = 0;
+        return;
+      }
+      wheelAt = now;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    },
+    { capture: true, passive: false },
+  );
   addEventListener('popstate', () => (wantCover() ? back() : enter(false)));
 
   return {

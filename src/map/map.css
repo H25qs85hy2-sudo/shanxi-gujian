@@ -947,7 +947,7 @@
 
 .bare-rec dt {
   font-size: var(--fs-2xs);
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .bare-rec dd {
@@ -1023,13 +1023,13 @@
 .bare-note {
   margin: 4px 0 0;
   font-size: var(--fs-2xs);
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .bare-todo {
   margin: 14px 0 6px;
   font-size: var(--fs-xs);
-  color: var(--faint);
+  color: var(--muted);
 }
 
 /* ---------- 名片 ---------- */
@@ -2566,6 +2566,16 @@
 /* 走过的小图被主角或线头挡住时变淡，让开视线 */
 .cover-pin.on.dim {
   opacity: 0.28;
+}
+
+/* 跟着地图挪进了标题、按钮那一块：退到几乎看不见，也不挡点击（cover.ts 的 veiled） */
+.cover-pin.on.veiled {
+  opacity: 0.08;
+}
+
+.cover-pin.on.veiled .pin-art,
+.cover-pin.on.veiled .pin-name {
+  pointer-events: none;
 }
 
 .pin-art {

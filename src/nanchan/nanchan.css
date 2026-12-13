@@ -247,7 +247,7 @@
 }
 
 .nc-layers button[aria-pressed='false'] {
-  color: var(--faint);
+  color: var(--muted);
   background: none;
   border-style: dashed;
 }

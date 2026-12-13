@@ -847,6 +847,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const scl = new THREE.Vector3();
   const v = new THREE.Vector3();
   let last = performance.now();
+  let lastIdle = 0;
   const SETTLE = 1e-3;
 
   function frame(now: number) {
@@ -996,9 +997,15 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
     drawRings(now, h, tanHalf);
     if (!dirty && !moving) {
+      // 镜头和点都不动时，画面上只剩 S 级脚下的光圈在漾：每秒约 30 帧就够（刚亮起的涟漪、到站光环仍逐帧）。
+      // 减少动效时光圈不画，画面基本不变，每秒补画 4 次兜底。
+      const gap = STILL ? 250 : ripples.length || flashes.length ? 0 : 32;
+      if (now - lastIdle < gap) return;
+      lastIdle = now;
       renderer.render(scene, camera);
       return;
     }
+    lastIdle = now;
     dirty = false;
     ver++;
 

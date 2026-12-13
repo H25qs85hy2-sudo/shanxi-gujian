@@ -554,8 +554,19 @@ function bareCard(u: Unit): string {
   return rec + pick;
 }
 
+/** 选中的单位写进网址的“#单位 id”，刷新、复制链接、从建筑页后退都能回到这张名片；
+ *  用 replaceState，不为每次点选新添一条浏览记录。关掉名片时去掉，并补上 ?map，免得刷新回到封面。 */
+function syncHash(id: string | null) {
+  if (cover?.shown) return;
+  const url = new URL(location.href);
+  url.hash = id ?? '';
+  if (!id && !url.searchParams.has('map') && (!url.search || url.search === '?cover=a')) url.search = url.search ? '?map&cover=a' : '?map';
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+
 function select(id: string | null) {
   selected = id;
+  syncHash(id);
   view.setSelected(id);
   hover(null, 0, 0);
   labelsVersion = -1;

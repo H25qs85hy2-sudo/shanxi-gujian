@@ -841,5 +841,21 @@ export function startViewer(cfg: ViewerConfig) {
     setTimeout(() => tell('model-ready'), 8000);
   }
 
+  // 嵌在别的页面里（建筑页滚动讲解、故事弹窗、古建入门、地图名片）时，画面滚出视野就停下渲染，
+  // 滚回来再接着画。iframe 里的 IntersectionObserver 按顶层窗口算可见，不用外面的页面发指令。
+  // 标签页切走时浏览器本来就停 requestAnimationFrame，这里不用管。
+  if (window.top !== window) {
+    let seen = true;
+    new IntersectionObserver(([e]) => {
+      if (e.isIntersecting === seen) return;
+      seen = e.isIntersecting;
+      if (!seen) {
+        clearTimeout(miniIdle);
+        stage.setRunning(false);
+      } else if (MINI) kickMini(1500);
+      else stage.setRunning(true);
+    }).observe(canvas);
+  }
+
   return { refreshCutBounds: () => cut?.updateBounds() };
 }

@@ -16,8 +16,8 @@
   /* 墨 */
   --ink: #2b2620;            /* 正文 */
   --ink-2: #3d342b;          /* 次一级的深色 */
-  --muted: #7a6f62;          /* 说明文字 */
-  --faint: #a0947f;          /* 更淡的说明、禁用 */
+  --muted: #736859;          /* 说明文字；宣纸底上约 4.8:1（2026-12-13 从 #7a6f62 加深，原来 4.3:1 小字不够） */
+  --faint: #a0947f;          /* 禁用、占位提示、按键提示；只有约 2.6:1，别拿它写要读的字 */
   /* 线 */
   --line: #ddd3c3;
   --line-soft: #e9e2d5;
@@ -431,7 +431,7 @@ body.embed > .site-header {
 }
 
 .nav-col-h span {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .nav-col ul {
@@ -460,7 +460,7 @@ body.embed > .site-header {
 
 .site-nav .nav-col a span {
   font-size: var(--fs-xs);
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .site-nav .nav-col a:hover,
@@ -971,7 +971,7 @@ input[type='range']:disabled {
 }
 
 .src-assumed {
-  color: var(--faint);
+  color: var(--muted);
 }
 
 .legend {
