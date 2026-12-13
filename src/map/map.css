@@ -1043,6 +1043,12 @@
 }
 
 /* 复原模型的小窗（?mini）底下有自己的视角按钮，名片这边的“拖动旋转”提示让开 */
+/* 模型名片底下是视角按钮条，“正在读入”挪到左上，别压在按钮上 */
+.model-box .spin-wait {
+  top: 8px;
+  bottom: auto;
+}
+
 .model-box .spin-hint {
   display: none;
 }

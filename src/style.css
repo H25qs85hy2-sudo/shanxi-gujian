@@ -545,6 +545,16 @@ main {
   cursor: grabbing;
 }
 
+/* 模型贴图读好之前藏起画布（不然是一块黑剪影），露出读入中的占位；读好淡出来（viewer.ts 的 texturesReady） */
+#stage {
+  transition: opacity 0.4s var(--ease);
+}
+
+.stage-loading #stage {
+  opacity: 0;
+  transition: none; /* 藏起时不渐隐，免得那 0.4 秒里透出黑剪影；只在露出时渐显 */
+}
+
 .hint {
   position: absolute;
   left: 24px;

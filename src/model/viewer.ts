@@ -146,13 +146,119 @@ export function startViewer(cfg: ViewerConfig) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
+  // 拆开程度：exNow 是眼下的，exTo 是要去的（下面“拆开、分层”里用；取景要按拆开到位后的大小算，放在这里先声明）
+  let exNow = 0;
+  let exTo = 0;
+
+  // ---------- 自动取景（2026-12-13） ----------
+  // 预设视角是按某个窗口比例调的；窗口窄了（建筑页里的竖框、名片小窗），两头屋檐、边柱会被切掉。
+  // 室外几个视角（正面、斜看、俯瞰）按眼下看得见的那几层、拆开到位后的外框，把 8 个角投到画面上，
+  // 出了安全框就沿原方向往后退到刚好装下；装得下就不动，作者调好的远近不变。
+  // 檐下、殿内是有意的近景，照片对照用校过的机位，都不管。
+  const OUTDOOR: readonly View[] = ['front', 'corner', 'top'];
+  const probe = new THREE.PerspectiveCamera();
+  /** 画面四边要让出的比例（NDC，-1 到 1）：留边，再让开压在画面上的视角条 */
+  function safeEdges() {
+    const edge = 0.1;
+    let top = edge;
+    let bottom = edge;
+    const bar = document.querySelector<HTMLElement>('.nc-views');
+    const wr = canvas.getBoundingClientRect();
+    if (bar && bar.offsetParent && wr.height) {
+      const br = bar.getBoundingClientRect();
+      // 视角条盖在画面上沿（完整页面、讲解）就按它的下沿让，盖在下沿（地图名片小窗）就按它的上沿让
+      if (br.bottom > wr.top && br.top < wr.top + wr.height / 3) top = Math.max(top, (2 * (br.bottom - wr.top + 6)) / wr.height);
+      else if (br.top < wr.bottom && br.bottom > wr.bottom - wr.height / 3) bottom = Math.max(bottom, (2 * (wr.bottom - br.top + 6)) / wr.height);
+    }
+    return { x: edge, top, bottom };
+  }
+  function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number): THREE.Vector3 {
+    // 从看得见的那几层的构件顶点里均匀抽样（最多约 2 万个点）；用外接长方体的角会把庑殿顶上角算宽，退得过远
+    const k0 = exNow;
+    if (exTo !== exNow) model.explode(exTo);
+    model.group.updateMatrixWorld(true);
+    const meshes: THREE.Mesh[] = [];
+    let total = 0;
+    for (const l of LAYERS) {
+      if (!model.layers[l].visible) continue;
+      model.layers[l].traverseVisible((o) => {
+        const pos = (o as THREE.Mesh).isMesh ? (o as THREE.Mesh).geometry.getAttribute('position') : null;
+        if (!pos) return;
+        meshes.push(o as THREE.Mesh);
+        total += pos.count;
+      });
+    }
+    const stride = Math.max(1, Math.ceil(total / 20000));
+    const corners: THREE.Vector3[] = [];
+    for (const mesh of meshes) {
+      if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+        // 成排的椽这类实例：顶点只是一根的，按全部实例的外框算（椽子低、扁，外框的角不会多算多少）
+        const im = mesh as THREE.InstancedMesh;
+        im.computeBoundingBox();
+        const bb = im.boundingBox!;
+        for (let i = 0; i < 8; i++)
+          corners.push(new THREE.Vector3(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z).applyMatrix4(im.matrixWorld));
+        continue;
+      }
+      const pos = mesh.geometry.getAttribute('position');
+      for (let i = 0; i < pos.count; i += stride) corners.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
+    }
+    if (exTo !== k0) model.explode(k0);
+    if (!corners.length) return p;
+    probe.fov = fov;
+    probe.aspect = camera.aspect;
+    probe.near = camera.near;
+    probe.far = camera.far;
+    probe.updateProjectionMatrix();
+    const dir = p.clone().sub(t);
+    const d0 = dir.length();
+    dir.normalize();
+    const m = safeEdges();
+    const v = new THREE.Vector3();
+    const fits = (d: number) => {
+      probe.position.copy(t).addScaledVector(dir, d);
+      probe.lookAt(t);
+      probe.updateMatrixWorld();
+      return corners.every((c) => {
+        v.copy(c).project(probe);
+        return v.z < 1 && v.x > -1 + m.x && v.x < 1 - m.x && v.y > -1 + m.bottom && v.y < 1 - m.top;
+      });
+    };
+    if (fits(d0)) return p;
+    let lo = d0;
+    let hi = d0 * 1.4;
+    while (!fits(hi) && hi < d0 * 6) [lo, hi] = [hi, hi * 1.4];
+    for (let i = 0; i < 14; i++) {
+      const mid = (lo + hi) / 2;
+      if (fits(mid)) hi = mid;
+      else lo = mid;
+    }
+    return t.clone().addScaledVector(dir, hi);
+  }
+  let lastView: View | null = null;
+  let userMoved = false;
+  controls.addEventListener('start', () => (userMoved = true));
   function goTo(v: View, animate = true) {
-    const { p, t, fov = 32 } = pose(v);
+    const { p: p0, t, fov = 32 } = pose(v);
+    let p = p0;
     // 名片里的小窗比完整页面窄，室外几个视角往后退，台基、月台才框得全
     if (MINI && v !== 'inside' && v !== 'eave') p.sub(t).multiplyScalar(cfg.miniBack ?? 1.45).add(t);
+    if (OUTDOOR.includes(v)) p = framed(p, t, fov);
+    lastView = v;
+    userMoved = false;
     if (animate) flyTo(p, t, fov);
     else placeCamera(p, t, fov);
   }
+  // 窗口、嵌入框大小明显变了：读者没自己转过的话，按新比例重新取景
+  let frameSize = '';
+  new ResizeObserver(() => {
+    const size = `${Math.round(canvas.clientWidth / 40)}x${Math.round(canvas.clientHeight / 40)}`;
+    if (size === frameSize) return;
+    const first = !frameSize;
+    frameSize = size;
+    if (first || userMoved || flight || !lastView || !OUTDOOR.includes(lastView)) return;
+    goTo(lastView, false);
+  }).observe(canvas);
   if (!MINI) $('.nc-views').insertAdjacentHTML('afterbegin', icon('view'));
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     b.addEventListener('click', () => {
@@ -181,8 +287,6 @@ export function startViewer(cfg: ViewerConfig) {
   updateRange(explode);
   // 拖滑块、外面页面发指令时，模型不是一下跳到位，而是追着目标值走（约半秒），配合各层错开先后，看得出一层层飞出去
   let cut: ReturnType<typeof createCut> | undefined;
-  let exNow = 0;
-  let exTo = 0;
   let exLast = performance.now();
   const setExplode = (k: number) => {
     exNow = k;
@@ -791,7 +895,23 @@ export function startViewer(cfg: ViewerConfig) {
       setCut(d.axis, k);
     } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
   });
-  if (!MINI) tell('model-ready', { precision: MODEL.precision, building: MODEL.building });
+  // 贴图没读到之前，材质从贴图取到的颜色是黑的，建筑和地面成了一块黑剪影（网慢、第一次打开时看得见几秒）。
+  // 所以先藏起画布、铺读入中的占位；贴图都读好（LoadingManager.onLoad）、再画出两帧把贴图传上显卡，才淡出来，
+  // 这时才告诉外面的页面 model-ready。最多等 15 秒，读不到也照样露出来（2026-12-13）
+  wrap.classList.add('stage-loading', 'skeleton');
+  const texturesReady = new Promise<void>((resolve) => {
+    THREE.DefaultLoadingManager.onLoad = () => resolve();
+    setTimeout(resolve, 15000);
+  });
+  texturesReady
+    .then(() => {
+      if (MINI) kickMini(1200);
+      return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    })
+    .then(() => {
+      wrap.classList.remove('stage-loading', 'skeleton');
+      tell('model-ready', MINI ? {} : { precision: MODEL.precision, building: MODEL.building });
+    });
 
   // 调试用：在控制台里看模型
   Object.assign(window, { [cfg.name]: { model, camera, controls, goTo } });
@@ -832,13 +952,8 @@ export function startViewer(cfg: ViewerConfig) {
     });
     controls.addEventListener('end', () => kickMini(1500));
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => kickMini(1600));
-    THREE.DefaultLoadingManager.onLoad = () => {
-      kickMini(1200);
-      tell('model-ready');
-    };
+    // 贴图读好时跑一阵、告诉名片 model-ready：见上面的 texturesReady
     kickMini(8000);
-    // 贴图没有经过 LoadingManager 的情况：最晚 8 秒也算读好
-    setTimeout(() => tell('model-ready'), 8000);
   }
 
   // 嵌在别的页面里（建筑页滚动讲解、故事弹窗、古建入门、地图名片）时，画面滚出视野就停下渲染，
