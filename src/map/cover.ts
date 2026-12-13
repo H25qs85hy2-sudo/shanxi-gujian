@@ -18,7 +18,7 @@ import { SAMPLE, type MapView } from './view';
 export function wantCover() {
   if (new URLSearchParams(location.search).has('intro')) return true; // 旧的“再看一遍开场”地址
   if (location.hash) return false;
-  // ?cover=a 是样片；样片可再带 idle=calm（待机放慢的对照）
+  // ?cover=a 是样片；idle=calm 是 2026-12-13 待机放慢样片的旧地址（放慢已是默认），照样认
   const q = new URLSearchParams(location.search);
   const keys = [...q.keys()];
   return !keys.length || (q.get('cover') === 'a' && keys.every((k) => k === 'cover' || k === 'idle'));
@@ -160,9 +160,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const REST_A = 0.433;
   const ACTIVE_MS = 2300;
   const GROW_MS = 700;
-  // ?cover=a&idle=calm：定格后的待机放慢的样片（2026-12-13，按外部评估 3.4）：先静止 2.5 秒；点名间隔 7 秒；
+  // 定格后的待机放慢（2026-12-13 作者定，按外部评估 3.4）：先静止 2.5 秒；点名间隔 7 秒；
   // 轻浮只剩 1 像素；悬停、聚焦时镜头漂移也停，离开 3 秒后再接着漂；90 秒没有任何操作，镜头不再漂，只留点名
-  const CALM = SAMPLE && new URLSearchParams(location.search).get('idle') === 'calm';
+  const CALM = !!SAMPLE;
   const CALM_STILL = 2500;
   const CALL_INTERVAL = CALM ? 7000 : 3500;
   let calmDrift = true;

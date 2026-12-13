@@ -58,8 +58,9 @@ interface Page {
 }
 
 /** 滚动讲解里模型的一个画面：只是演示，不是事实，不要出处 */
-// 页面网址带 look=museum 时，讲解和故事里的模型都用陈列模式（2026-12-13 样片）
-const LOOK = new URLSearchParams(location.search).get('look') === 'museum' ? '&look=museum' : '';
+// 讲解和故事里的模型默认用陈列模式（2026-12-13 作者定）：拆结构是看构件，天、山、树、院子只会分心。
+// 网址带 look=nature 时换回自然场景，方便对照
+const LOOK = new URLSearchParams(location.search).get('look') === 'nature' ? '' : '&look=museum';
 
 interface Scene {
   /** 一页几个模型时写是哪个（models 里的 id），不写就是第一个 */

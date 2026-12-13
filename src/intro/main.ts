@@ -221,7 +221,8 @@ for (const b of root.querySelectorAll<HTMLButtonElement>('[data-open]')) {
     const which = b.dataset.open!;
     const box = b.parentElement!;
     box.classList.add('open');
-    box.innerHTML = `<iframe src="./${which}.html?bare" title="${NAMES[which]}三维模型"></iframe>`;
+    // 古建入门里数出跳、拆结构都是看构件，和建筑页讲解一样用陈列模式（2026-12-13）
+    box.innerHTML = `<iframe src="./${which}.html?bare&look=museum" title="${NAMES[which]}三维模型"></iframe>`;
     frames[which] = box.querySelector('iframe');
   });
 }
