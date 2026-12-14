@@ -597,11 +597,12 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const legKm: number[] = [];
   const arrT: number[] = []; // 到第 k 站的时刻
   const depT: number[] = []; // 离开第 k 站的时刻（停的站比到站晚）
-  // 开场节奏样片（2026-12-14，外部评估 3.3）：?pace=b 在晋祠、佛光寺、应县木塔这三座轮廓鲜明的各停 1.1 秒、镜头压近一点，
-  // 其余各段按比例加快，从第一站到最后一站的总时长和默认一样
+  // 开场节奏样片（2026-12-14，外部评估 3.3）：?pace=b 在起点永乐宫和晋祠、佛光寺、应县木塔各停 0.9 秒、镜头压近一点，
+  // 晋南、晋中、晋北各有一处落脚；其余各段按比例加快，从第一站到最后一站的总时长和默认一样
+  // （第一版只停后三座、各 1.1 秒，三次停顿都在后半程，开头 5 秒只是赶路，作者看过方案后改成这版）
   const PACE_B = new URLSearchParams(location.search).get('pace') === 'b';
-  const HOLD_IDS = new Set(['1-0085-3-038', '1-0080-3-033', '1-0071-3-024']);
-  const HOLD = 1100;
+  const HOLD_IDS = new Set(['1-0093-3-046', '1-0085-3-038', '1-0080-3-033', '1-0071-3-024']);
+  const HOLD = 900;
   let routePts: THREE.Vector3[] = [];
   const routeLen: number[] = []; // 从起点沿线走到第 k 个采样点的距离（世界单位）
   const lineMats: LineMaterial[] = [];
@@ -899,7 +900,11 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       while (leg < last - 1 && t >= depT[leg + 1]) leg++;
       let holding = false;
       if (t <= 0) front = 0;
-      else if (t >= arrT[last]) front = 1;
+      else if (t < depT[0]) {
+        // 停在起点上（只有样片有）
+        front = 0;
+        holding = true;
+      } else if (t >= arrT[last]) front = 1;
       else if (t >= arrT[leg + 1]) {
         // 停在重点站上（只有样片有）
         front = (leg + 1) / last;
