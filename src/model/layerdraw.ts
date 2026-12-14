@@ -22,6 +22,8 @@ export function drawLayers(
   exNow: number,
   cssW: number,
   on: { hover(l: Layer | null): void; pick(l: Layer | null): void },
+  /** 小图（建筑页滚动讲解里压在模型画面角上）：只写亮着那一层的名字，不能点 */
+  compact = false,
 ): LayerDrawing {
   // ---------- 照三遍 ----------
   const meshes = model.meshes;
@@ -118,9 +120,9 @@ export function drawLayers(
   }
   const aspect = (cam.top - cam.bottom) / (cam.right - cam.left);
   // 右边留一列写层名
-  const GUTTER = 46;
+  const GUTTER = compact ? 40 : 46;
   const artW = cssW - GUTTER;
-  const cssH = Math.round(Math.min(artW * 1.45, artW * aspect));
+  const cssH = Math.round(Math.min(artW * (compact ? 1.2 : 1.45), artW * aspect));
   // 高被限住时左右收窄，保持比例
   const drawW = Math.round(cssH / aspect);
   const W = Math.round(drawW * dpr);
@@ -184,7 +186,7 @@ export function drawLayers(
 
   // ---------- 画布和交互 ----------
   const el = document.createElement('figure');
-  el.className = 'nc-draw';
+  el.className = compact ? 'nc-draw compact' : 'nc-draw';
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -258,6 +260,7 @@ export function drawLayers(
       d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = a;
     }
     ctx.putImageData(img, 0, 0);
+    el.classList.toggle('idle', !state.active && !state.pinned);
     for (const [l, t] of tags) {
       const on = l === state.active || l === state.pinned;
       t.btn.classList.toggle('on', on);

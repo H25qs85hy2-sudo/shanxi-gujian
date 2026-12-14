@@ -81,6 +81,7 @@ export function startViewer(cfg: ViewerConfig) {
   const MINI = query.has('mini');
   // 嵌在古建入门里（?bare）：去掉右边的面板，拆开、高亮由外面的页面发消息控制
   const BARE = query.has('bare');
+  const LAYERMAP = BARE && query.has('layermap');
   if (query.has('embed') || MINI || BARE) document.body.classList.add('embed');
   if (BARE) {
     document.documentElement.classList.add('bare');
@@ -354,7 +355,8 @@ export function startViewer(cfg: ViewerConfig) {
   let drawing: LayerDrawing | null = null;
   function syncDraw() {
     drawing?.update({
-      active: previewedLayer,
+      // 讲解里亮着的层（layer 指令）或亮着的构件所在的层也算
+      active: previewedLayer ?? highlightedLayer ?? (partHighlighted && current ? MODEL.parts[current].layer : null),
       pinned: pinnedLayer,
       hidden: new Set(LAYERS.filter((l) => layerButtons.get(l)?.getAttribute('aria-pressed') === 'false')),
     });
@@ -1246,10 +1248,13 @@ export function startViewer(cfg: ViewerConfig) {
       partHighlighted = false;
       highlightedLayer = d.layer && LAYERS.includes(d.layer) ? d.layer : null;
       lightLayer(highlightedLayer);
+      syncDraw();
     } else if (d.cmd === 'part') {
       lightLayer(null);
       const part = d.part && MODEL.parts[d.part] ? d.part : null;
+      highlightedLayer = null;
       showPart(part, null);
+      syncDraw();
       // 建筑页的滚动讲解要在画面上写出高亮的是什么
       if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null });
     } else if (d.cmd === 'hide') {
@@ -1286,13 +1291,22 @@ export function startViewer(cfg: ViewerConfig) {
       }
       tell('model-ready', MINI ? {} : { precision: MODEL.precision, building: MODEL.building });
       // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
-      if (!MINI && !BARE) {
+      // ?bare&layermap（建筑页滚动讲解）：小图压在画面左上角，标出讲到哪一层，不能点（2026-12-14，外部评估 6.3）
+      // 画面太小（手机上讲解的模型框只有半屏）时不放，免得挡住模型
+      if (!MINI && (!BARE || (LAYERMAP && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420))) {
+        const layerOf = (m: THREE.Object3D) => MODEL.parts[m.userData.part]?.layer;
         const make = () => {
-          drawing = drawLayers(stage.renderer, model, (m) => MODEL.parts[m.userData.part]?.layer, exNow, Math.max(200, layerBox.clientWidth || 260), {
-            hover: (l) => previewLayer(l),
-            pick: (l) => pinLayer(l),
-          });
-          layerBox.before(drawing.el);
+          if (BARE) {
+            drawing = drawLayers(stage.renderer, model, layerOf, exNow, 164, { hover() {}, pick() {} }, true);
+            drawing.el.classList.add('nc-draw-inset');
+            wrapEl.append(drawing.el);
+          } else {
+            drawing = drawLayers(stage.renderer, model, layerOf, exNow, Math.max(200, layerBox.clientWidth || 260), {
+              hover: (l) => previewLayer(l),
+              pick: (l) => pinLayer(l),
+            });
+            layerBox.before(drawing.el);
+          }
           syncDraw();
         };
         'requestIdleCallback' in window ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300);

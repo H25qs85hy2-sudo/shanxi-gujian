@@ -1166,3 +1166,35 @@ body:not(.bare) .nc-split-tag {
   color: var(--muted);
   min-height: 1.5em;
 }
+
+/* 建筑页滚动讲解里的小线稿（?bare&layermap）：压在画面左上角，只写亮着那一层 */
+.nc-draw-inset {
+  position: absolute;
+  top: 66px; /* 让开左上角的视角条 */
+  left: 10px;
+  z-index: 3;
+  margin: 0;
+  padding: 8px 6px 6px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+  pointer-events: none;
+  transition: opacity var(--motion-normal) var(--ease);
+}
+
+.nc-draw-inset.idle {
+  opacity: 0.55;
+}
+
+.nc-draw.compact figcaption {
+  display: none;
+}
+
+.nc-draw.compact .nc-draw-tag:not(.on),
+.nc-draw.compact svg g:not(.on) {
+  visibility: hidden;
+}
+
+.nc-draw.compact .nc-draw-tag.on {
+  font-weight: 700;
+}

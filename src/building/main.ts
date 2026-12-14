@@ -865,7 +865,8 @@ function wireScrolly() {
     const f = frames.get(id);
     if (!f || iframes.has(id)) return;
     f.classList.add('open', 'loading', 'skeleton');
-    f.innerHTML = `<iframe src="./${id}.html?bare&nohint${LOOK}" title="${esc(f.dataset.title!)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
+    // layermap：模型画面左上角一张小线稿，标出讲到哪一层（2026-12-14，外部评估 6.3）
+    f.innerHTML = `<iframe src="./${id}.html?bare&nohint&layermap${LOOK}" title="${esc(f.dataset.title!)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
     const frame = f.querySelector('iframe')!;
     iframes.set(id, frame);
     // 万一模型页没发 model-ready，读完几秒后也把占位撤掉
