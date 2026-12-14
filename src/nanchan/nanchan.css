@@ -1088,3 +1088,81 @@ body:not(.bare) .nc-split-tag {
   z-index: 4;
   pointer-events: none;
 }
+
+/* 分层线稿（layerdraw.ts）：全拆开的轴测线稿，点一层亮一层 */
+.nc-draw {
+  margin: 4px 0 12px;
+  text-align: center;
+}
+
+.nc-draw-art {
+  position: relative;
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.nc-draw canvas {
+  position: absolute;
+  top: 0;
+  display: block;
+  touch-action: manipulation;
+}
+
+.nc-draw svg {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.nc-draw svg path {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 0.8;
+  opacity: 0.7;
+}
+
+.nc-draw svg circle {
+  fill: var(--muted);
+}
+
+.nc-draw svg g.on path {
+  stroke: var(--accent);
+  opacity: 1;
+}
+
+.nc-draw svg g.on circle {
+  fill: var(--accent);
+}
+
+.nc-draw-tag {
+  position: absolute;
+  translate: 0 -50%;
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  font-family: var(--font-ui);
+  font-size: var(--fs-2xs);
+  line-height: 1.3;
+  color: var(--ink-2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.nc-draw-tag:hover,
+.nc-draw-tag.on {
+  color: var(--accent);
+}
+
+.nc-draw-tag.off {
+  color: var(--faint);
+  text-decoration: line-through;
+}
+
+.nc-draw figcaption {
+  margin-top: 6px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  min-height: 1.5em;
+}

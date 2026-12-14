@@ -3,6 +3,7 @@
 import '../style.css';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
+import { drawLayers, type LayerDrawing } from './layerdraw';
 import sourcesJson from '../../data/sources.json';
 import { icon, type IconName } from '../icons';
 import { openPhoto, photosOf, sourceName } from '../map/photos';
@@ -348,10 +349,22 @@ export function startViewer(cfg: ViewerConfig) {
   // 按钮记住所选的层。单独看一层时只暂时改模型，退出后按按钮还原。
   const layerButtons = new Map<Layer, HTMLButtonElement>();
   let previewedLayer: Layer | null = null;
+  // 分层线稿（layerdraw.ts）：点了亮着的层；悬停预演退回时落到它上面
+  let pinnedLayer: Layer | null = null;
+  let drawing: LayerDrawing | null = null;
+  function syncDraw() {
+    drawing?.update({
+      active: previewedLayer,
+      pinned: pinnedLayer,
+      hidden: new Set(LAYERS.filter((l) => layerButtons.get(l)?.getAttribute('aria-pressed') === 'false')),
+    });
+  }
   function setLayerVisible(layer: Layer, visible: boolean) {
     layerButtons.get(layer)!.setAttribute('aria-pressed', String(visible));
     model.layers[layer].visible = visible;
+    if (!visible && pinnedLayer === layer) pinnedLayer = null;
     if (!visible && previewedLayer === layer) previewLayer(null);
+    syncDraw();
   }
   for (const layer of LAYERS) {
     const button = document.createElement('button');
@@ -518,14 +531,31 @@ export function startViewer(cfg: ViewerConfig) {
     else model.highlight(partHighlighted ? current : null, currentCol);
   }
   function previewLayer(layer: Layer | null) {
-    const next = layer && !tour.active && !focus && model.layers[layer].visible ? layer : null;
+    const want = layer ?? pinnedLayer;
+    const next = want && !tour.active && !focus && model.layers[want].visible ? want : null;
     if (next === previewedLayer) return;
     previewedLayer = next;
     if (next) lightLayer(next);
     else restoreHighlight();
+    syncDraw();
+  }
+  /** 线稿上点了一层：亮起来（藏着的先显示），再点同一层取消 */
+  function pinLayer(layer: Layer | null) {
+    if (focus) endFocus(false);
+    if (tour.active) tour.stop();
+    pinnedLayer = layer && layer !== pinnedLayer ? layer : null;
+    if (pinnedLayer) {
+      if (partHighlighted) showPart(null, null);
+      if (!model.layers[pinnedLayer].visible) setLayerVisible(pinnedLayer, true);
+    }
+    previewedLayer = null;
+    previewLayer(null);
+    if (!pinnedLayer) restoreHighlight();
+    syncDraw();
   }
   function showPart(part: string | null, colId: string | null) {
     previewedLayer = null;
+    if (part && pinnedLayer) (pinnedLayer = null), syncDraw();
     model.highlight(part, colId);
     current = part;
     currentCol = colId;
@@ -1255,6 +1285,18 @@ export function startViewer(cfg: ViewerConfig) {
         setSplit(true);
       }
       tell('model-ready', MINI ? {} : { precision: MODEL.precision, building: MODEL.building });
+      // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
+      if (!MINI && !BARE) {
+        const make = () => {
+          drawing = drawLayers(stage.renderer, model, (m) => MODEL.parts[m.userData.part]?.layer, exNow, Math.max(200, layerBox.clientWidth || 260), {
+            hover: (l) => previewLayer(l),
+            pick: (l) => pinLayer(l),
+          });
+          layerBox.before(drawing.el);
+          syncDraw();
+        };
+        'requestIdleCallback' in window ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300);
+      }
     });
 
   // 调试用：在控制台里看模型
