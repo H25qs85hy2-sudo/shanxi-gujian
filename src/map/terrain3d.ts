@@ -12,7 +12,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { REGIONS, REGION_CITIES, units, type Region, type Unit } from './data';
 import { boundaries } from './boundaries';
-import { LOD_SAMPLE, REGION_COLOR, SAMPLE, pointRadius, rankOf, type MapView, type PointState } from './view';
+import { REGION_COLOR, SAMPLE, pointRadius, rankOf, type MapView, type PointState } from './view';
 
 /** 山西境内的高度放大倍数；省外再减半 */
 export const EXAGGERATION = 6;
@@ -41,7 +41,7 @@ const S_RING = new THREE.Color('#e2b85a');
 /** S 级脚下漾开的光圈：比点边的金色深一点，浅色地形上才看得见 */
 const S_PULSE = new THREE.Color('#c98a2b');
 const S_LINE = new THREE.Color('#5a2a1c');
-/** 样片 ?lod=1：看全省时名录的点褪向这个浅色 */
+/** 看全省时名录的点褪向这个浅色（点位随远近分层） */
 const PALE = new THREE.Color('#cdc2b0');
 const A_LINE = new THREE.Color('#3a312a');
 
@@ -1011,12 +1011,12 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     dirty = false;
     ver++;
 
-    // 样片 ?lod=1（外部评估 4.2）：按镜头远近分层。zoomK 和 detail() 同一个量：看全省 0，点一个片区约 0.6–0.7，再拉近到城市到 1。
+    // 点位随远近分层（2026-12-14 按外部评估 4.2，作者看过样片采用）。zoomK 和 detail() 同一个量：看全省 0，点一个片区约 0.78，再拉近到城市到 1。
     // 名录（B 级）的点看全省时缩小约四成、不立针、褪向浅色，拉近到片区、城市逐步恢复；
     // 选中一座、凑得很近时，别的点再退淡一点（仍能点）。旗舰、标准不变
     const zoomK = Math.min(1, Math.max(0, (fullDist / camera.position.distanceTo(controls.target) - 1) / 2.5));
-    const bk = LOD_SAMPLE ? smooth(0.3, 1, zoomK) : 1;
-    const near = LOD_SAMPLE && selected >= 0 ? smooth(0.5, 0.85, zoomK) : 0;
+    const bk = smooth(0.3, 1, zoomK);
+    const near = selected >= 0 ? smooth(0.5, 0.85, zoomK) : 0;
     for (let i = 0; i < n; i++) {
       const dist = camera.position.distanceTo(base[i]);
       const wpp = (2 * tanHalf * dist) / h;

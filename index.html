@@ -82,54 +82,75 @@
           <h2>山西国保地图</h2>
           <p class="lead"><span id="count"></span></p>
 
-          <section>
-            <h3>时间轴</h3>
-            <button type="button" id="play" class="play-btn" aria-pressed="false">
-              <span class="play-ic" aria-hidden="true"></span>
-              <span class="play-t"><b>从唐开始播放</b><small>十几秒看全省国保按年代一座座亮起来</small></span>
-            </button>
-            <div class="row">
-              <span class="label">拖到</span>
-              <output id="year-name" for="year"></output>
-            </div>
-            <input id="year" type="range" min="600" max="1912" step="1" value="1912" aria-label="时间轴：从唐拖到清" />
-            <div class="era-ticks" id="era-ticks"></div>
-            <p class="how">亮着的点是这个年份已经有遗存的单位，按名录“年代”里最早的时代算，取那个朝代的开始年；整理过单体年代的（如佛光寺东大殿 857 年）用确切年份。唐以前的一直亮着，民国以后的拖到最右端才亮。</p>
-          </section>
+          <!-- 右栏分三页（2026-12-14 按外部评估 4.3）：探索、年代、筛选。切换、计数、“从这里开始”和精选建筑由 main.ts 的 setupTabs 接上 -->
+          <div class="side-tabs" role="tablist" aria-label="右栏模式">
+            <button type="button" class="side-tab" id="tab-explore" role="tab" aria-controls="pane-explore" aria-selected="true"><b>探索<i class="side-n" hidden></i></b><small>先看哪里</small></button>
+            <button type="button" class="side-tab" id="tab-time" role="tab" aria-controls="pane-time" aria-selected="false" tabindex="-1"><b>年代<i class="side-n" hidden></i></b><small>按时代看</small></button>
+            <button type="button" class="side-tab" id="tab-filter" role="tab" aria-controls="pane-filter" aria-selected="false" tabindex="-1"><b>筛选<i class="side-n" hidden></i></b><small>找某一类</small></button>
+          </div>
+          <div class="side-status" hidden><span></span><button type="button" class="side-clear">清除全部条件</button></div>
 
-          <section>
-            <h3>片区</h3>
-            <div class="chips" id="f-region"></div>
-            <div class="routes" id="routes" hidden></div>
-            <p class="how" id="region-note">四个片区按地级市划分。点一个片区，看这片的建议路线。</p>
-          </section>
+          <div class="side-pane" id="pane-explore" role="tabpanel" aria-labelledby="tab-explore">
+            <section class="side-clues" id="side-clues">
+              <h3>从这里开始 <span class="tag">本项目建议</span></h3>
+              <ul></ul>
+            </section>
+            <section class="side-featured" id="side-featured">
+              <h3>精选建筑 <span class="sub">有建筑页的，点了看名片</span></h3>
+            </section>
+            <section>
+              <h3>片区</h3>
+              <div class="chips" id="f-region"></div>
+              <div class="routes" id="routes" hidden></div>
+              <p class="how" id="region-note">四个片区按地级市划分。点一个片区，看这片的建议路线。</p>
+            </section>
 
-          <section>
-            <h3>层级 <span class="sub">本项目的内容分级</span></h3>
-            <div class="chips" id="f-rank"></div>
-          </section>
+            <section id="mark-filter" hidden>
+              <h3>我标的</h3>
+              <div class="chips" id="f-marks"></div>
+              <p class="how" id="mark-hint">在名片或建筑页里点“想去”“去过”，这里就能筛出来</p>
+            </section>
+          </div>
 
-          <section id="mark-filter" hidden>
-            <h3>我标的</h3>
-            <div class="chips" id="f-marks"></div>
-            <p class="how" id="mark-hint">在名片或建筑页里点“想去”“去过”，这里就能筛出来</p>
-          </section>
+          <div class="side-pane" id="pane-time" role="tabpanel" aria-labelledby="tab-time" hidden>
+            <section>
+              <h3>时间轴</h3>
+              <button type="button" id="play" class="play-btn" aria-pressed="false">
+                <span class="play-ic" aria-hidden="true"></span>
+                <span class="play-t"><b>从唐开始播放</b><small>十几秒看全省国保按年代一座座亮起来</small></span>
+              </button>
+              <div class="row">
+                <span class="label">拖到</span>
+                <output id="year-name" for="year"></output>
+              </div>
+              <input id="year" type="range" min="600" max="1912" step="1" value="1912" aria-label="时间轴：从唐拖到清" />
+              <div class="era-ticks" id="era-ticks"></div>
+              <p class="how">亮着的点是这个年份已经有遗存的单位，按名录“年代”里最早的时代算，取那个朝代的开始年；整理过单体年代的（如佛光寺东大殿 857 年）用确切年份。唐以前的一直亮着，民国以后的拖到最右端才亮。</p>
+            </section>
 
-          <section>
-            <h3>朝代 <span class="sub">按最早的遗存</span></h3>
-            <div class="chips" id="f-era"></div>
-          </section>
+            <section>
+              <h3>朝代 <span class="sub">按最早的遗存</span></h3>
+              <div class="chips" id="f-era"></div>
+            </section>
+          </div>
 
-          <section>
-            <h3>类别</h3>
-            <div class="chips" id="f-cat"></div>
-          </section>
+          <div class="side-pane" id="pane-filter" role="tabpanel" aria-labelledby="tab-filter" hidden>
+            <section>
+              <h3>层级 <span class="sub">本项目的内容分级</span></h3>
+              <div class="chips" id="f-rank"></div>
+            </section>
 
-          <section>
-            <h3>形制和看点 <span class="sub">只有已整理的单位有</span></h3>
-            <div class="chips" id="f-form"></div>
-            <div class="chips" id="f-hl"></div>
-          </section>
+            <section>
+              <h3>类别</h3>
+              <div class="chips" id="f-cat"></div>
+            </section>
+
+            <section>
+              <h3>形制和看点 <span class="sub">只有已整理的单位有</span></h3>
+              <div class="chips" id="f-form"></div>
+              <div class="chips" id="f-hl"></div>
+            </section>
+          </div>
 
           <section id="list-section" hidden>
             <h3 id="list-title"></h3>

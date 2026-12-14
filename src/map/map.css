@@ -284,7 +284,7 @@
 }
 
 /* 只管地图上的点位名字（#labels 里），别碰页面上别处同名的 .label，比如时间轴的“拖到” */
-/* 样片 ?lod=1：名字换到点的另一边时滑过去（main.ts 的 lastSpot） */
+/* 名字换到点的另一边时滑过去（main.ts 的 lastSpot） */
 .labels .label.hop {
   transition: transform var(--motion-fast) var(--ease);
 }
@@ -621,7 +621,7 @@
   color: inherit;
 }
 
-/* ---------- 样片 ?tabs=1：右栏分成探索、年代、筛选三种模式（外部评估 4.3，main.ts 的 setupTabs） ---------- */
+/* ---------- 右栏分成探索、年代、筛选三页（2026-12-14 按外部评估 4.3，main.ts 的 setupTabs） ---------- */
 .side-tabs {
   position: sticky;
   top: 0;
@@ -710,7 +710,7 @@
 }
 
 /* 模式页里第一节不画分隔线（标签下面已有一条） */
-.tabbed .side-pane > section:first-child {
+.side-pane > section:first-child {
   border-top: 0;
   margin-top: 6px;
 }

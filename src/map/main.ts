@@ -15,7 +15,7 @@ import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
 import { morphHref, thumbFor } from './thumbs';
 import { SPIN_VIEWS, mountTurntable, unmountTurntable } from './turntable';
-import { LOD_SAMPLE, REGION_COLOR, TABS_SAMPLE, rankLabel, rankOf, shortName, type MapView, type PointState } from './view';
+import { REGION_COLOR, rankLabel, rankOf, shortName, type MapView, type PointState } from './view';
 import {
   BATCH_DATES,
   FORMS,
@@ -1084,15 +1084,13 @@ const labelEls = new Map<string, HTMLElement>();
 const RANK_PRIORITY = { S: 2, 'S?': 2.5, A: 3, B: 4 } as const;
 const priority = (u: Unit) => (u.id === selected ? 0 : u.id === hovered ? 1 : RANK_PRIORITY[rankOf(u)]);
 const ordered = [...located].sort((a, b) => priority(a) - priority(b));
-/** 样片 ?lod=1（外部评估 4.2）：每个名字上一帧放在点的哪一边（spots 的序号），这一帧先试它，碰到了才换；
+/** 名字排布（2026-12-14 按外部评估 4.2，作者看过样片采用）：每个名字上一帧放在点的哪一边（spots 的序号），这一帧先试它，碰到了才换；
  *  换方位时滑过去（.hop），按着鼠标、手指拖动时不滑，免得字跟不上点 */
 const lastSpot = new Map<string, number>();
 let pointerDown = false;
-if (LOD_SAMPLE) {
-  wrap.addEventListener('pointerdown', () => (pointerDown = true));
-  addEventListener('pointerup', () => (pointerDown = false));
-  addEventListener('pointercancel', () => (pointerDown = false));
-}
+wrap.addEventListener('pointerdown', () => (pointerDown = true));
+addEventListener('pointerup', () => (pointerDown = false));
+addEventListener('pointercancel', () => (pointerDown = false));
 function layoutLabels() {
   requestAnimationFrame(layoutLabels);
   const v = view.version();
@@ -1107,14 +1105,13 @@ function layoutLabels() {
   const r = credit.getBoundingClientRect();
   const creditBox: Box = [r.left - frame.left, r.top - frame.top, r.right - frame.left, r.bottom - frame.top];
   const overlaps = (b: Box, o: Box) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1];
-  // 样片：名字也让开左上角工具条、顶上的操作提示、图例小签（它们浮在地图上）
+  // 名字也让开左上角工具条、顶上的操作提示、图例小签（它们浮在地图上）
   const blocks: Box[] = [];
-  if (LOD_SAMPLE)
-    for (const el of [document.querySelector('.map-tools'), document.querySelector('#map-hint'), document.querySelector('#legend')]) {
-      if (!el || getComputedStyle(el).opacity === '0') continue;
-      const b = el.getBoundingClientRect();
-      if (b.width && b.height) blocks.push([b.left - frame.left - 4, b.top - frame.top - 4, b.right - frame.left + 4, b.bottom - frame.top + 4]);
-    }
+  for (const el of [document.querySelector('.map-tools'), document.querySelector('#map-hint'), document.querySelector('#legend')]) {
+    if (!el || getComputedStyle(el).opacity === '0') continue;
+    const b = el.getBoundingClientRect();
+    if (b.width && b.height) blocks.push([b.left - frame.left - 4, b.top - frame.top - 4, b.right - frame.left + 4, b.bottom - frame.top + 4]);
+  }
   const used = new Set<string>();
   const W = wrap.clientWidth - rightCover(true);
   const H = wrap.clientHeight;
@@ -1128,8 +1125,8 @@ function layoutLabels() {
   }
   for (const u of ordered) {
     const pr = priority(u);
-    // 样片 ?lod=1：名录的名字等拉近到城市一级再出（片区一级先看路线和主要建筑）
-    if (pr === 4 && detail < (LOD_SAMPLE ? 0.9 : 0.35)) continue;
+    // 名录的名字等拉近到城市一级再出（片区一级先看路线和主要建筑；原来 0.35）
+    if (pr === 4 && detail < 0.9) continue;
     const st = states.get(u.id);
     if (!st?.shown || (!st.lit && pr > 1)) continue;
     const p = view.screenPos(u.id);
@@ -1159,20 +1156,17 @@ function layoutLabels() {
     let candidates = spots.map((spot, k) => ({ spot, k, bounds: box(spot) })).filter(({ bounds }) =>
       !overlaps(bounds, creditBox) && !blocks.some((o) => overlaps(bounds, o)) && (pr <= 1 || !placed.some((o) => overlaps(bounds, o))),
     );
-    // 样片：上一帧的方位排在最前（不碰别的大点时就用它）
+    // 上一帧的方位排在最前（不碰别的大点时就用它）
     const prev = lastSpot.get(u.id);
-    if (LOD_SAMPLE && prev !== undefined) candidates = [...candidates.filter((c) => c.k === prev), ...candidates.filter((c) => c.k !== prev)];
+    if (prev !== undefined) candidates = [...candidates.filter((c) => c.k === prev), ...candidates.filter((c) => c.k !== prev)];
     const chosen = pr <= 1 ? candidates[0] : candidates.find(({ bounds }) => !dots.some((o) => overlaps(bounds, o))) ?? candidates[0];
     if (!chosen) continue;
-    if (LOD_SAMPLE) {
-      const shown = el.style.display !== 'none';
-      if (shown && prev !== undefined && prev !== chosen.k && !pointerDown) {
-        el.classList.add('hop');
-        clearTimeout(Number(el.dataset.hop));
-        el.dataset.hop = String(setTimeout(() => el!.classList.remove('hop'), 220));
-      }
-      lastSpot.set(u.id, chosen.k);
+    if (el.style.display !== 'none' && prev !== undefined && prev !== chosen.k && !pointerDown) {
+      el.classList.add('hop');
+      clearTimeout(Number(el.dataset.hop));
+      el.dataset.hop = String(setTimeout(() => el!.classList.remove('hop'), 220));
     }
+    lastSpot.set(u.id, chosen.k);
     const [x, y] = chosen.spot;
     placed.push(chosen.bounds);
     used.add(u.id);
@@ -1245,78 +1239,43 @@ function openFromHash() {
   const id = decodeURIComponent(location.hash.slice(1));
   if (byId.has(id)) select(id);
 }
-// ---------- 样片 ?tabs=1：右栏分成探索、年代、筛选三种模式（外部评估 4.3，作者看过再定） ----------
-if (TABS_SAMPLE) setupTabs();
+// ---------- 右栏分成探索、年代、筛选三页（2026-12-14 按外部评估 4.3，作者看过样片采用） ----------
+setupTabs();
 function setupTabs() {
   const filters = $<HTMLElement>('#filters');
-  const sec = (sel: string) => $<HTMLElement>(sel).closest('section') as HTMLElement;
-  filters.classList.add('tabbed');
 
-  // 探索：几条入口（本项目建议，只指到站里已有的页面和功能，说明里的年代取建筑页目录）、精选建筑、片区路线、我标的
+  // 探索：几条入口（本项目建议，只指到站里已有的页面和功能，说明里的年代取建筑页目录）、精选建筑
   const page = (id: string) => catalog.find((c) => c.id === id)!;
   const yr = (id: string) => page(id).year ?? '';
-  const clues = `<section class="side-clues"><h3>从这里开始 <span class="tag">本项目建议</span></h3><ul>
+  $<HTMLElement>('#side-clues ul').innerHTML = `
     <li><a href="./compare.html?ids=nanchan,foguang"><b>两座唐代木构并排看</b><small>${esc(page('nanchan').name)}（${yr('nanchan')}）、${esc(page('foguang').name)}（${yr('foguang')}），同比例对比</small></a></li>
     <li><a href="./building.html?id=shengmudian"><b>从晋祠圣母殿看北宋殿堂</b><small>${esc(page('shengmudian').name)} · ${esc(page('shengmudian').era)}</small></a></li>
     <li><a href="./building.html?id=muta#keys"><b>看一座木塔怎么搭起来</b><small>${esc(page('muta').name)} · ${esc(page('muta').era)} · 拆结构</small></a></li>
-    <li><button type="button" data-clue="play"><b>看建筑按年代一座座亮起来</b><small>到“年代”里从唐开始播放</small></button></li>
-  </ul></section>`;
+    <li><button type="button" data-clue="play"><b>看建筑按年代一座座亮起来</b><small>到“年代”里从唐开始播放</small></button></li>`;
   const group = (tier: 'S' | 'A', label: string) => {
     const list = catalog.filter((c) => c.tier === tier);
     return `<div class="feat-row"><span class="feat-k">${label} ${list.length}</span><div class="feat-list">${list
       .map((c) => `<button type="button" class="feat" data-unit="${esc(c.unitId)}">${esc(c.name)}</button>`)
       .join('')}</div></div>`;
   };
-  const featured = `<section class="side-featured"><h3>精选建筑 <span class="sub">有建筑页的，点了看名片</span></h3>${group('S', '旗舰')}${group('A', '标准')}</section>`;
+  $<HTMLElement>('#side-featured').insertAdjacentHTML('beforeend', group('S', '旗舰') + group('A', '标准'));
 
-  const MODES = [
-    { id: 'explore', name: '探索', hint: '先看哪里' },
-    { id: 'time', name: '年代', hint: '按时代看' },
-    { id: 'filter', name: '筛选', hint: '找某一类' },
-  ] as const;
-  type Mode = (typeof MODES)[number]['id'];
-  const bar = document.createElement('div');
-  bar.className = 'side-tabs';
-  bar.setAttribute('role', 'tablist');
-  bar.setAttribute('aria-label', '右栏模式');
-  const status = document.createElement('div');
-  status.className = 'side-status';
-  status.hidden = true;
-  status.innerHTML = '<span></span><button type="button" class="side-clear">清除全部条件</button>';
-  const panes = new Map<Mode, HTMLElement>();
-  const tabs = new Map<Mode, HTMLButtonElement>();
-  for (const m of MODES) {
-    const t = document.createElement('button');
-    t.type = 'button';
-    t.className = 'side-tab';
-    t.id = `tab-${m.id}`;
-    t.setAttribute('role', 'tab');
-    t.setAttribute('aria-controls', `pane-${m.id}`);
-    t.innerHTML = `<b>${m.name}<i class="side-n" hidden></i></b><small>${m.hint}</small>`;
-    t.addEventListener('click', () => show(m.id, true));
-    bar.append(t);
-    tabs.set(m.id, t);
-    const p = document.createElement('div');
-    p.className = 'side-pane';
-    p.id = `pane-${m.id}`;
-    p.setAttribute('role', 'tabpanel');
-    p.setAttribute('aria-labelledby', t.id);
-    panes.set(m.id, p);
-  }
+  const MODES = ['explore', 'time', 'filter'] as const;
+  type Mode = (typeof MODES)[number];
+  const bar = $<HTMLElement>('.side-tabs');
+  const status = $<HTMLElement>('.side-status');
+  const tabs = new Map(MODES.map((m) => [m, $<HTMLButtonElement>(`#tab-${m}`)]));
+  const panes = new Map(MODES.map((m) => [m, $<HTMLElement>(`#pane-${m}`)]));
+  for (const m of MODES) tabs.get(m)!.addEventListener('click', () => show(m, true));
   // 方向键在三个标签间走
   bar.addEventListener('keydown', (e) => {
-    const k = MODES.findIndex((m) => tabs.get(m.id) === document.activeElement);
+    const k = MODES.findIndex((m) => tabs.get(m) === document.activeElement);
     if (k < 0 || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
-    const next = MODES[(k + (e.key === 'ArrowRight' ? 1 : MODES.length - 1)) % MODES.length].id;
+    const next = MODES[(k + (e.key === 'ArrowRight' ? 1 : MODES.length - 1)) % MODES.length];
     show(next, true);
     tabs.get(next)!.focus();
   });
   const explore = panes.get('explore')!;
-  explore.insertAdjacentHTML('beforeend', clues + featured);
-  explore.append(sec('#f-region'), $<HTMLElement>('#mark-filter'));
-  panes.get('time')!.append(sec('#play'), sec('#f-era'));
-  panes.get('filter')!.append(sec('#f-rank'), sec('#f-cat'), sec('#f-form'));
-  $<HTMLElement>('#filters .lead').after(bar, status, ...panes.values());
   // 标签条贴在搜索框下面（搜索框自己也吸顶，电脑上 top 是负的）
   const search = $<HTMLElement>('.map-search');
   const stick = () => (bar.style.top = `${search.offsetHeight + (parseFloat(getComputedStyle(search).top) || 0)}px`);
@@ -1325,10 +1284,10 @@ function setupTabs() {
 
   function show(mode: Mode, remember = false) {
     for (const m of MODES) {
-      const on = m.id === mode;
-      tabs.get(m.id)!.setAttribute('aria-selected', String(on));
-      tabs.get(m.id)!.tabIndex = on ? 0 : -1;
-      panes.get(m.id)!.hidden = !on;
+      const on = m === mode;
+      tabs.get(m)!.setAttribute('aria-selected', String(on));
+      tabs.get(m)!.tabIndex = on ? 0 : -1;
+      panes.get(m)!.hidden = !on;
     }
     if (remember) sessionStorage.setItem('guanjin-side-tab', mode);
   }
@@ -1345,6 +1304,12 @@ function setupTabs() {
   );
 
   for (const b of explore.querySelectorAll<HTMLButtonElement>('.feat')) b.addEventListener('click', () => select(b.dataset.unit!));
+  // 搜索框里“按某某筛选”替读者按下的按钮可能在别的页里：跳到那一页，让读者看见按下了什么
+  filters.addEventListener('click', (e) => {
+    const pane = (e.target as Element).closest<HTMLElement>('.side-pane');
+    const m = pane && MODES.find((x) => panes.get(x) === pane);
+    if (m && pane.hidden) show(m, true);
+  });
   explore.querySelector('[data-clue="play"]')!.addEventListener('click', () => {
     show('time', true);
     if (playing === null) playBtn.click();
@@ -1369,9 +1334,9 @@ function setupTabs() {
     };
     let total = 0;
     for (const m of MODES) {
-      const n = per[m.id];
+      const n = per[m];
       total += n;
-      const i = tabs.get(m.id)!.querySelector<HTMLElement>('.side-n')!;
+      const i = tabs.get(m)!.querySelector<HTMLElement>('.side-n')!;
       i.hidden = !n;
       i.textContent = String(n);
     }
