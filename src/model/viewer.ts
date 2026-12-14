@@ -40,6 +40,26 @@ export interface ViewerConfig {
   maxPolar?: number;
   /** 自定义导览站点，省略时按参数表生成 */
   tour?: TourStop[];
+  /**
+   * 讲解用的标注（2026-12-14，外部评估 6.6 样片）：按名字登记几组画在模型上的区块、尺寸线、编号，
+   * 外面的页面发 { cmd: 'guides', names } 打开。名字要和参数表 guides 里登记的对上（数据检查核对）。
+   * 坐标是世界坐标（米），数字从参数表读，不在这里另写
+   */
+  guides?: Record<string, GuideSet>;
+}
+
+type V3 = [number, number, number];
+export type GuideItem =
+  /** 地上的一块：pts 是一圈或几圈（几圈时按奇偶填，外圈套内圈就是一圈回廊）；strong 用朱砂，否则淡墨 */
+  | { t: 'zone'; rings: V3[][]; label?: string; at?: V3; strong?: boolean }
+  /** 尺寸线：从 a 到 b，两头画短竖，label 写在中间 */
+  | { t: 'dim'; a: V3; b: V3; label: string }
+  /** 编号小圆 */
+  | { t: 'num'; at: V3; label: string; strong?: boolean };
+export interface GuideSet {
+  items: GuideItem[];
+  /** 画面底下一行小字，说明数字是什么、从哪来 */
+  note?: string;
 }
 
 export function startViewer(cfg: ViewerConfig) {
@@ -683,7 +703,24 @@ export function startViewer(cfg: ViewerConfig) {
       obj.geometry.computeBoundingBox();
       const bb = obj.geometry.boundingBox!;
       // 点在构件中段偏上（柱身三分之二高），不压在柱础、柱头斗拱上
-      const local = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.66, (bb.min.z + bb.max.z) / 2);
+      let local = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.66, (bb.min.z + bb.max.z) / 2);
+      // 剖开时：同一类构件合成一块，包围盒中心常落在剖掉的那边或半空。改取剖面后面 4 米内这类构件的顶点，
+      // 找离它们重心最近的那个顶点（落在构件上），标的就是剖面上露出来的那一榀
+      if (cut?.axis) {
+        const pos = obj.geometry.getAttribute('position');
+        const w = new THREE.Vector3();
+        const near: THREE.Vector3[] = [];
+        obj.updateWorldMatrix(true, false);
+        for (let i = 0; i < pos.count; i += 3) {
+          w.fromBufferAttribute(pos, i);
+          obj.localToWorld(w);
+          if (cut.contains(w) && cut.depth(w) < 4) near.push(new THREE.Vector3().fromBufferAttribute(pos, i));
+        }
+        if (near.length) {
+          const c = near.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(near.length);
+          local = near.reduce((best, v) => (v.distanceToSquared(c) < best.distanceToSquared(c) ? v : best));
+        }
+      }
       const el = document.createElement('div');
       el.className = 'nc-callout nc-tag';
       el.innerHTML = `<svg aria-hidden="true"><line /><circle r="3.5" /></svg><span></span>`;
@@ -710,16 +747,22 @@ export function startViewer(cfg: ViewerConfig) {
       const x = (pv.x * 0.5 + 0.5) * w;
       const y = (-pv.y * 0.5 + 0.5) * h;
       const lw = t.text.offsetWidth + 4;
-      // 画面左半边的往左上标，右半边的往右上标；贴边了就翻过来
-      let dx = x < w / 2 ? -56 : 56;
-      if (dx < 0 && x + dx - lw < 6) dx = 56;
-      if (dx > 0 && x + dx + lw > w - 6) dx = -56;
-      let dy = y - 70 < 8 ? 44 : -44;
-      // 和前面已放的标签撞上就翻到下方
-      const box = (yy: number) => ({ x: dx < 0 ? x + dx - lw : x + dx, y: yy - 12, w: lw });
-      const hits = (b: { x: number; y: number; w: number }) => placed.some((q) => b.x < q.x + q.w + 6 && q.x < b.x + b.w + 6 && Math.abs(b.y - q.y) < 30);
-      if (hits(box(y + dy))) dy = -dy;
-      placed.push(box(y + dy));
+      // 画面左半边的往左上标，右半边的往右上标；出了画面或和前面已放的标签撞上，依次试另一侧、拉高一档、放到下方
+      const box = (dx: number, dy: number) => ({ x: dx < 0 ? x + dx - lw : x + dx, y: y + dy - 12, w: lw });
+      const hits = (b: { x: number; y: number; w: number }) =>
+        b.x < 6 || b.x + b.w > w - 6 || b.y < 64 || b.y > h - 30 || /* 顶上 64 像素是视角条 */ placed.some((q) => b.x < q.x + q.w + 6 && q.x < b.x + b.w + 6 && Math.abs(b.y - q.y) < 30);
+      const side = x < w / 2 ? -1 : 1;
+      let dx = side * 56;
+      let dy = -44;
+      search: for (const s of [side, -side])
+        for (const yy of [-44, -84, 44, 84]) {
+          if (!hits(box(s * 56, yy))) {
+            dx = s * 56;
+            dy = yy;
+            break search;
+          }
+        }
+      placed.push(box(dx, dy));
       const lx = x + dx;
       const ly = y + dy;
       t.dot.setAttribute('cx', x.toFixed(1));
@@ -729,6 +772,87 @@ export function startViewer(cfg: ViewerConfig) {
       t.line.setAttribute('x2', lx.toFixed(1));
       t.line.setAttribute('y2', ly.toFixed(1));
       t.text.style.transform = `translate(${(dx < 0 ? lx - lw : lx).toFixed(1)}px, ${(ly - 12).toFixed(1)}px)`;
+    }
+  });
+
+  // ---------- 讲解标注：区块、尺寸线、编号（2026-12-14，外部评估 6.6 样片） ----------
+  const guideEl = document.createElement('div');
+  guideEl.className = 'nc-guides';
+  guideEl.hidden = true;
+  guideEl.innerHTML = '<svg aria-hidden="true"></svg><p class="nc-guide-note"></p>';
+  wrapEl.append(guideEl);
+  const guideSvg = guideEl.querySelector('svg')!;
+  const guideNote = guideEl.querySelector('p')!;
+  type Drawn = { item: GuideItem; path?: SVGPathElement; tick?: SVGPathElement; text?: HTMLElement };
+  let drawn: Drawn[] = [];
+  const NS = 'http://www.w3.org/2000/svg';
+  function setGuides(names: string[]) {
+    guideSvg.replaceChildren();
+    for (const d of drawn) d.text?.remove();
+    drawn = [];
+    const sets = names.map((n) => cfg.guides?.[n]).filter((g): g is GuideSet => !!g);
+    guideEl.hidden = !sets.length;
+    guideNote.textContent = sets.map((g) => g.note).filter(Boolean).join(' ');
+    // 区块先画、在最底下；尺寸线、编号压在上面
+    const items = sets.flatMap((g) => g.items).sort((a, b) => Number(b.t === 'zone') - Number(a.t === 'zone'));
+    for (const item of items) {
+      const d: Drawn = { item };
+      if (item.t !== 'num') {
+        d.path = document.createElementNS(NS, 'path');
+        d.path.setAttribute('class', `g-${item.t}${'strong' in item && item.strong ? ' strong' : ''}`);
+        guideSvg.append(d.path);
+      }
+      if (item.t === 'dim') {
+        d.tick = document.createElementNS(NS, 'path');
+        d.tick.setAttribute('class', 'g-tick');
+        guideSvg.append(d.tick);
+      }
+      const label = item.label;
+      if (label) {
+        d.text = document.createElement('span');
+        d.text.className = `g-label g-${item.t}-label${'strong' in item && item.strong ? ' strong' : ''}`;
+        d.text.textContent = label;
+        guideEl.append(d.text);
+      }
+      drawn.push(d);
+    }
+  }
+  const gp = new THREE.Vector3();
+  stage.beforeRender.push(() => {
+    if (!drawn.length) return;
+    guideEl.style.visibility = photoOn ? 'hidden' : '';
+    const w = wrapEl.clientWidth;
+    const h = wrapEl.clientHeight;
+    const scr = (p: V3) => {
+      gp.set(p[0], p[1], p[2]).project(camera);
+      return [(gp.x * 0.5 + 0.5) * w, (-gp.y * 0.5 + 0.5) * h] as const;
+    };
+    const put = (el: HTMLElement | undefined, x: number, y: number) => {
+      if (el) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+    };
+    for (const d of drawn) {
+      const it = d.item;
+      if (it.t === 'zone') {
+        d.path!.setAttribute('d', it.rings.map((r) => 'M' + r.map((p) => scr(p).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join(''));
+        const at = it.at ?? (it.rings[0].reduce((a, p) => [a[0] + p[0] / it.rings[0].length, a[1] + p[1] / it.rings[0].length, a[2] + p[2] / it.rings[0].length], [0, 0, 0]) as V3);
+        const [x, y] = scr(at);
+        put(d.text, x, y);
+      } else if (it.t === 'dim') {
+        const [ax, ay] = scr(it.a);
+        const [bx, by] = scr(it.b);
+        d.path!.setAttribute('d', `M${ax.toFixed(1)},${ay.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}`);
+        // 两头的短竖垂直于画面上的线
+        const len = Math.hypot(bx - ax, by - ay) || 1;
+        const nx = (-(by - ay) / len) * 6;
+        const ny = ((bx - ax) / len) * 6;
+        d.tick!.setAttribute('d', `M${(ax - nx).toFixed(1)},${(ay - ny).toFixed(1)}l${(2 * nx).toFixed(1)},${(2 * ny).toFixed(1)}M${(bx - nx).toFixed(1)},${(by - ny).toFixed(1)}l${(2 * nx).toFixed(1)},${(2 * ny).toFixed(1)}`);
+        put(d.text, (ax + bx) / 2, (ay + by) / 2);
+        // 线在画面上太短，字放不下就藏起来
+        if (d.text) d.text.hidden = len < d.text.offsetWidth * 0.8;
+      } else {
+        const [x, y] = scr(it.at);
+        put(d.text, x, y);
+      }
     }
   });
 
@@ -931,7 +1055,7 @@ export function startViewer(cfg: ViewerConfig) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
@@ -967,6 +1091,7 @@ export function startViewer(cfg: ViewerConfig) {
       setCut(d.axis, k);
     } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
     else if (d.cmd === 'tags') setTags(Array.isArray(d.tags) ? d.tags : []);
+    else if (d.cmd === 'guides') setGuides(Array.isArray(d.names) ? d.names.filter((n): n is string => typeof n === 'string') : []);
   });
   // 贴图没读到之前，材质从贴图取到的颜色是黑的，建筑和地面成了一块黑剪影（网慢、第一次打开时看得见几秒）。
   // 所以先藏起画布、铺读入中的占位；贴图都读好（LoadingManager.onLoad）、再画出两帧把贴图传上显卡，才淡出来，

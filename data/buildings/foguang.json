@@ -418,6 +418,7 @@
       "scene": {
         "view": "corner"
       },
+      "sceneSample": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋"], "guides": ["cao"]},
       "facts": [
         {
           "text": "中间五间等宽，每间 5040 毫米；两头尽间和每一间进深都是 4410 毫米，通面阔 34.02 米，通进深 17.64 米。论文作者算出 1 分° = 21 毫米，明间合 240 分°，尽间、进深合 210 分°。",
@@ -434,6 +435,7 @@
             ],
             "layer": "柱"
           },
+          "sceneSample": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋", "墙门窗"], "layer": "柱", "guides": ["bays", "depth"]},
           "kind": "学界推断",
           "src": [
             "zhang-2020"
@@ -467,6 +469,7 @@
             "explode": 0.6,
             "layer": "梁架"
           },
+          "sceneSample": {"cut": {"axis": "x", "k": 0.5}, "layer": "梁架", "tags": [{"part": "mingfu"}, {"part": "caofu"}, {"part": "pingliang"}, {"part": "chashou"}]},
           "kind": "史料记载",
           "src": [
             "liang-1944"

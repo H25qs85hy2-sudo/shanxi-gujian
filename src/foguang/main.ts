@@ -1,11 +1,48 @@
 // 佛光寺东大殿页：按实测尺寸生成的模型，可以分层拆开，点构件看尺寸和出处。
 import * as THREE from 'three';
-import { startViewer } from '../model/viewer';
+import { startViewer, type GuideItem } from '../model/viewer';
 import { buildFoguang } from './model';
-import { COLUMNS, Db, FEN, MODEL, SIZES, Wb } from './params';
+import { COLUMNS, Db, FEN, MODEL, SIZES, Wb, XS } from './params';
 
 const ROW: Record<string, string> = { B: '前檐', C: '前内柱缝', D: '中缝', E: '后内柱缝', F: '后檐' };
 const H = SIZES.platformH;
+
+// ---------- 讲解标注（2026-12-14，外部评估 6.6 样片） ----------
+// 都画在台明面上（y = H），柱网取参数表的实测开间、进深，数字照参数表写，不另编
+const G = H + 0.02;
+const D1 = Db / 2; // 每间进深
+const BAYS = MODEL.params.bays.value as number[];
+const rect = (x0: number, x1: number, z0: number, z1: number): [number, number, number][] => [[x0, G, z0], [x1, G, z0], [x1, G, z1], [x0, G, z1]];
+const meters = (mm: number) => (mm / 1000).toFixed(2);
+const N = XS.length - 1;
+const FRONT = Db + 2.6; // 前檐尺寸线：台明上、前檐柱外 2.6 米（编号在柱里 1.3 米，两者错开）
+const SIDE = XS[N] + 2.3; // 进深尺寸线：南山柱外 2.3 米
+const guides = {
+  // 金箱斗底槽：外圈檐柱和里圈内柱之间是外槽，里圈以内是内槽
+  cao: {
+    items: [
+      { t: 'zone', rings: [rect(XS[0], XS[N], -Db, Db), rect(XS[1], XS[N - 1], -D1, D1)], label: '外槽', at: [(XS[N - 1] + XS[N]) / 2, G, 0] },
+      { t: 'zone', rings: [rect(XS[1], XS[N - 1], -D1, D1)], label: '内槽', strong: true, at: [0, G, 0] },
+    ] as GuideItem[],
+    note: '外圈是檐柱，往里退一间是内柱一圈',
+  },
+  // 面阔七间：编号、明间、尽间、每间的实测开间
+  bays: {
+    items: [
+      { t: 'zone', rings: [rect(XS[3], XS[4], -Db, Db)], label: '明间', strong: true, at: [(XS[3] + XS[4]) / 2, G, 0] },
+      { t: 'zone', rings: [rect(XS[0], XS[1], -Db, Db)], label: '尽间', at: [(XS[0] + XS[1]) / 2, G, 0] },
+      { t: 'zone', rings: [rect(XS[N - 1], XS[N], -Db, Db)], label: '尽间', at: [(XS[N - 1] + XS[N]) / 2, G, 0] },
+      ...BAYS.map((_, i) => ({ t: 'num', at: [(XS[i] + XS[i + 1]) / 2, G, Db - 1.3], label: String(i + 1), strong: i === 3 })),
+      ...BAYS.map((v, i) => ({ t: 'dim', a: [XS[i], G, FRONT], b: [XS[i + 1], G, FRONT], label: meters(v) })),
+    ] as GuideItem[],
+    note: '前檐七间从北往南编号；尺寸线上是参数表里的实测开间（米）',
+  },
+  // 进深四间：每间取四间的实测均值
+  depth: {
+    items: [0, 1, 2, 3].map((k) => ({ t: 'dim', a: [SIDE, G, Db - k * D1], b: [SIDE, G, Db - (k + 1) * D1], label: meters(MODEL.params.depth.value as number) })) as GuideItem[],
+    note: '进深四间，每间取四间实测的均值',
+  },
+};
 
 startViewer({
   name: 'foguang',
@@ -52,5 +89,6 @@ startViewer({
     },
   },
   maxDistance: 150,
+  guides,
   miniBack: 1.1,
 });

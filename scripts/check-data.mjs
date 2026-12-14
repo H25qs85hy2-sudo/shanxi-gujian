@@ -219,11 +219,14 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   // 拆结构的滚动讲解：scene 里的模型、视角、层、构件都要对得上
   const pageModels = b.models?.map((m) => m.id) ?? (b.model ? [b.model] : []);
   const VIEWS = ['front', 'corner', 'eave', 'inside', 'top'];
-  const SCENE_KEYS = ['model', 'view', 'layer', 'part', 'explode', 'hide', 'tags'];
+  const SCENE_KEYS = ['model', 'view', 'layer', 'part', 'explode', 'hide', 'tags', 'guides', 'cut'];
   // 故事的“在模型里看”也用 scene，规则一样
   for (const [ws, sc] of [
     [`${w} 拆结构导语`, k.structure?.scene],
     ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}`, x.scene]),
+    // 讲解标注样片（?teach=1）用的场景，规则一样
+    [`${w} 拆结构导语（样片）`, k.structure?.sceneSample],
+    ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}（样片）`, x.sceneSample]),
     ...(b.stories ?? []).map((x, i) => [`${w} 故事 ${i + 1}`, x.scene]),
   ]) {
     if (sc === undefined) continue;
@@ -248,6 +251,14 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
       if (sc.hide?.includes(parts[t.part].layer)) err(ws, `scene.tags 标的 ${t.part} 所在的${parts[t.part].layer}层被藏起来了`);
       const cols = model?.params?.colTop?.value;
       if (t.col !== undefined && cols && typeof cols === 'object' && !(t.col in cols)) err(ws, `scene.tags 的 col ${t.col} 不在 models/${mid}.json 的 colTop 里`);
+    }
+    // guides：讲解标注的名字要在参数表的 guides 里登记过（画法在模型页的 main.ts 里）
+    if (sc.guides !== undefined && !Array.isArray(sc.guides)) err(ws, 'scene.guides 是数组');
+    for (const g of Array.isArray(sc.guides) ? sc.guides : []) if (!model.guides?.[g]) err(ws, `scene.guides 里的 ${g} 没在 models/${mid}.json 的 guides 里登记`);
+    // cut：剖开看，写了就不写 view（镜头由剖切摆）
+    if (sc.cut !== undefined) {
+      if (!['x', 'z', 'y'].includes(sc.cut?.axis) || !(typeof sc.cut?.k === 'number' && sc.cut.k >= 0 && sc.cut.k <= 1)) err(ws, 'scene.cut 写成 { axis: x / z / y, k: 0–1 }');
+      if (sc.view !== undefined) err(ws, 'scene 写了 cut 就不写 view，镜头由剖切摆到正对剖面处');
     }
   }
   // 没有模型时方位图按实测柱网画：尺寸要带出处，门窗要和开间对上

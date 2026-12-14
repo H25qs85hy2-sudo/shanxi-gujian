@@ -147,5 +147,7 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     get axis() { return axis; },
     set, pose, updateBounds, showGuide, releaseGuide,
     contains: (p: THREE.Vector3) => !axis || plane.distanceToPoint(p) >= 0,
+    /** 点离剖面多远（在留下的那一侧为正） */
+    depth: (p: THREE.Vector3) => plane.distanceToPoint(p),
   };
 }
