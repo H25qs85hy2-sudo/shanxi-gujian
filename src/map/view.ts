@@ -68,6 +68,14 @@ export interface MapView {
  * 首页封面样片（2026-12-10 作者选了方向，还在看效果）：网址加 ?cover=a。封面上只有 S、A 级，一条朱砂线按四条建议路线
  * 从南往北串起 23 处 S、A 级，镜头跟着线走，线走到哪里，那里的 S、A 级冒出来、弹一张实拍照片；B 级进地图时才淡出来。不加参数是现在的样子。
  */
+/**
+ * 地图两项样片（2026-12-14 按外部评估 4.2、4.3，作者看过再定）：
+ * ?lod=1 点位和名字随远近分层（看全省时名录的点缩成低饱和小点、不立针，拉近才恢复；名字沿用上一帧的方位、让开工具条和提示）；
+ * ?tabs=1 右栏分成“探索、年代、筛选”三种模式。不加参数是原来的样子
+ */
+const SAMPLE_Q = new URLSearchParams(location.search);
+export const LOD_SAMPLE = SAMPLE_Q.get('lod') === '1';
+export const TABS_SAMPLE = SAMPLE_Q.get('tabs') === '1';
 export const SAMPLE: '' | 'a' = new URLSearchParams(location.search).get('cover') === 'a' ? 'a' : '';
 
 /** 名录名字太长的（如五台山建筑群），标签只取括号前面 */

@@ -284,6 +284,17 @@
 }
 
 /* 只管地图上的点位名字（#labels 里），别碰页面上别处同名的 .label，比如时间轴的“拖到” */
+/* 样片 ?lod=1：名字换到点的另一边时滑过去（main.ts 的 lastSpot） */
+.labels .label.hop {
+  transition: transform var(--motion-fast) var(--ease);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .labels .label.hop {
+    transition: none;
+  }
+}
+
 .labels .label {
   position: absolute;
   top: 0;
@@ -608,6 +619,184 @@
 
 .map-credit a {
   color: inherit;
+}
+
+/* ---------- 样片 ?tabs=1：右栏分成探索、年代、筛选三种模式（外部评估 4.3，main.ts 的 setupTabs） ---------- */
+.side-tabs {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 14px 0 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+
+.side-tab {
+  padding: 8px 6px 9px;
+  font: inherit;
+  text-align: left;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  cursor: pointer;
+  transition: color var(--motion-fast) var(--ease), border-color var(--motion-fast) var(--ease);
+}
+
+.side-tab b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--fs-body);
+}
+
+.side-tab small {
+  display: block;
+  margin-top: 1px;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+}
+
+.side-tab:hover {
+  color: var(--ink);
+}
+
+.side-tab[aria-selected='true'] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+}
+
+/* 这一页里选了几项条件 */
+.side-n {
+  min-width: 16px;
+  padding: 0 4px;
+  font-size: var(--fs-2xs);
+  font-style: normal;
+  line-height: 16px;
+  text-align: center;
+  color: var(--surface);
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.side-status {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 0 0;
+  padding: 6px 10px;
+  font-size: var(--fs-sm);
+  background: var(--accent-tint);
+  border-radius: var(--r-md);
+}
+
+.side-status[hidden] {
+  display: none;
+}
+
+.side-clear {
+  padding: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+/* 模式页里第一节不画分隔线（标签下面已有一条） */
+.tabbed .side-pane > section:first-child {
+  border-top: 0;
+  margin-top: 6px;
+}
+
+.side-clues ul {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.side-clues a,
+.side-clues button {
+  display: block;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+  text-align: left;
+  color: var(--ink);
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: border-color var(--motion-fast) var(--ease);
+}
+
+.side-clues a b::after {
+  content: '\00a0→';
+  color: var(--accent);
+}
+
+.side-clues a:hover,
+.side-clues button:hover {
+  border-color: var(--line-strong);
+}
+
+.side-clues small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-xs);
+  font-weight: normal;
+  color: var(--muted);
+}
+
+.feat-row {
+  display: grid;
+  grid-template-columns: 4.2em minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+}
+
+.feat-row + .feat-row {
+  margin-top: 8px;
+}
+
+.feat-k {
+  padding-top: 3px;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  letter-spacing: 0.06em;
+}
+
+.feat-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+}
+
+.feat {
+  padding: 2px 0;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-bottom: 1px dotted var(--line-strong);
+  cursor: pointer;
+}
+
+.feat:hover {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
 }
 
 /* ---------- 面板 ---------- */

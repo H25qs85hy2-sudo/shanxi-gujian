@@ -12,7 +12,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { REGIONS, REGION_CITIES, units, type Region, type Unit } from './data';
 import { boundaries } from './boundaries';
-import { REGION_COLOR, SAMPLE, pointRadius, rankOf, type MapView, type PointState } from './view';
+import { LOD_SAMPLE, REGION_COLOR, SAMPLE, pointRadius, rankOf, type MapView, type PointState } from './view';
 
 /** 山西境内的高度放大倍数；省外再减半 */
 export const EXAGGERATION = 6;
@@ -41,6 +41,8 @@ const S_RING = new THREE.Color('#e2b85a');
 /** S 级脚下漾开的光圈：比点边的金色深一点，浅色地形上才看得见 */
 const S_PULSE = new THREE.Color('#c98a2b');
 const S_LINE = new THREE.Color('#5a2a1c');
+/** 样片 ?lod=1：看全省时名录的点褪向这个浅色 */
+const PALE = new THREE.Color('#cdc2b0');
 const A_LINE = new THREE.Color('#3a312a');
 
 const smooth = (lo: number, hi: number, v: number) => {
@@ -1009,14 +1011,24 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     dirty = false;
     ver++;
 
+    // 样片 ?lod=1（外部评估 4.2）：按镜头远近分层。zoomK 和 detail() 同一个量：看全省 0，点一个片区约 0.6–0.7，再拉近到城市到 1。
+    // 名录（B 级）的点看全省时缩小约四成、不立针、褪向浅色，拉近到片区、城市逐步恢复；
+    // 选中一座、凑得很近时，别的点再退淡一点（仍能点）。旗舰、标准不变
+    const zoomK = Math.min(1, Math.max(0, (fullDist / camera.position.distanceTo(controls.target) - 1) / 2.5));
+    const bk = LOD_SAMPLE ? smooth(0.3, 1, zoomK) : 1;
+    const near = LOD_SAMPLE && selected >= 0 ? smooth(0.5, 0.85, zoomK) : 0;
     for (let i = 0; i < n; i++) {
       const dist = camera.position.distanceTo(base[i]);
       const wpp = (2 * tanHalf * dist) / h;
       const r = rise[i];
       const big = i === selected ? 1.4 : i === hovered ? 1.2 : 1;
       const ev = eff[i];
-      const rad = radius[i] * wpp * (0.55 + 0.45 * r) * ev * big;
-      const stem = stemPx[i] * wpp * r * ev;
+      const isBpt = rank[i] === 'B';
+      const lodR = isBpt && i !== selected && i !== hovered ? 0.62 + 0.38 * bk : 1;
+      const lodS = isBpt && i !== selected ? bk : 1;
+      const pale = i === selected || i === hovered ? 0 : Math.max(isBpt ? 0.55 * (1 - bk) : 0, near * (isBpt ? 0.5 : 0.25));
+      const rad = radius[i] * wpp * (0.55 + 0.45 * r) * ev * big * lodR;
+      const stem = stemPx[i] * wpp * r * ev * lodS;
       headPos[i].copy(base[i]).setY(base[i].y + stem + rad * 0.9);
 
       mat.compose(headPos[i], q, scl.setScalar(rad));
@@ -1032,11 +1044,11 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       lines.setMatrixAt(i, mat);
       mat.compose(base[i], q, scl.set(0.9 * wpp * ev, stem, 0.9 * wpp * ev));
       stems.setMatrixAt(i, mat);
-      const sh = (rk === 'B' ? 2.4 : 3.6) * wpp * ev * r;
+      const sh = (rk === 'B' ? 2.4 : 3.6) * wpp * ev * r * lodS;
       mat.compose(v.copy(base[i]).setY(base[i].y + 0.05), q, scl.set(sh, 1, sh));
       shadows.setMatrixAt(i, mat);
 
-      heads.setColorAt(i, tmpC.copy(UNLIT).lerp(top ? S_HEAD : regionColor[i], r));
+      heads.setColorAt(i, tmpC.copy(UNLIT).lerp(top ? S_HEAD : regionColor[i], r).lerp(PALE, pale));
       rims.setColorAt(i, top ? tmpC.copy(WHITE).lerp(S_RING, r) : WHITE);
       lines.setColorAt(i, i === selected ? ACCENT : top ? S_LINE : A_LINE);
 
@@ -1051,7 +1063,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       s.x = (v.x * 0.5 + 0.5) * w;
       s.y = (-v.y * 0.5 + 0.5) * h;
       // 算上外面两圈边，标签从边外开始写
-      s.r = radius[i] * big * (0.55 + 0.45 * r) * (rank[i] === 'B' ? 1.2 : 1.4);
+      s.r = radius[i] * big * (0.55 + 0.45 * r) * (rank[i] === 'B' ? 1.2 : 1.4) * lodR;
     }
     if (spark.visible) {
       const wpp = (2 * tanHalf * camera.position.distanceTo(spark.position)) / h;
