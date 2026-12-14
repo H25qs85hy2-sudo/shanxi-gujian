@@ -766,9 +766,52 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     raf = requestAnimationFrame(step);
   }
 
+  /**
+   * 点封面上的建筑图进地图（2026-12-14，外部评估 7.2）：其余跟着封面淡出，点中的这张图复制一份留在画面上，
+   * 一边缩小一边沿引线落向地上那一点，再跟着镜头飞行追到地图上这一座的针头，到了淡掉，名片同时滑进来。
+   * 读者一路看得出是同一座。减少动效时不做；手机版式名片排在地图下面、选中后页面会滚过去，也不做
+   */
+  function flyPick(id: string) {
+    const entry = pins.find((p) => p.id === id);
+    const host = el.parentElement;
+    const img = entry?.art?.querySelector('img');
+    if (STILL || narrow.matches || !entry || !host || !img) return;
+    const box = host.getBoundingClientRect();
+    const r = img.getBoundingClientRect();
+    if (!r.width) return;
+    const fly = img.cloneNode() as HTMLImageElement;
+    fly.className = 'cover-flyer';
+    Object.assign(fly.style, { height: `${r.height}px`, width: `${r.width}px` });
+    // 挂在页面最上层：起点常在画面右边，右栏滑进来会盖住它
+    document.body.append(fly);
+    entry.el.classList.add('flown');
+    entry.leader.classList.add('flown');
+    const x0 = r.left + r.width / 2;
+    const y0 = r.bottom;
+    const T = 1300;
+    const t0 = performance.now();
+    let last = { x: x0, y: y0 };
+    const step = (now: number) => {
+      const t = Math.min(1, (now - t0) / T);
+      // 前一段先沿引线落到地上那一点，后一段跟着镜头追到针头
+      const pos = view?.screenPos(id);
+      if (pos) last = { x: box.left + pos.x, y: box.top + pos.y };
+      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      const x = x0 + (last.x - x0) * e;
+      const y = y0 + (last.y - y0) * e;
+      const s = 1 - 0.86 * e;
+      fly.style.transform = `translate(${x - r.width / 2}px, ${y - r.height}px) scale(${s})`;
+      fly.style.opacity = String(t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
+      if (t < 1) requestAnimationFrame(step);
+      else fly.remove();
+    };
+    requestAnimationFrame(step);
+  }
+
   /** 进地图：封面淡出，右栏滑进来，镜头落到平常的位置 */
   function enter(push = true, id?: string) {
     if (!shown) return;
+    if (id) flyPick(id);
     flySeal();
     shown = false;
     el.inert = true;
@@ -816,6 +859,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       clearTimeout(leaveTimer);
       picking = false;
       main.classList.remove('cover-leaving');
+      for (const p of pins) p.el.classList.remove('flown'), p.leader.classList.remove('flown');
       blocks = [];
       if (pins.length && !pinRaf) pinRaf = requestAnimationFrame(placePins);
     }

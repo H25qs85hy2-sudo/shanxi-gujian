@@ -2925,3 +2925,23 @@
     transition: none;
   }
 }
+
+/* 点封面建筑进地图（2026-12-14，外部评估 7.2）：点中的图复制一份，缩小着落到地图上这一座的针头（cover.ts 的 flyPick） */
+.cover-flyer {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 60;
+  transform-origin: 50% 100%;
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--ink) 32%, transparent));
+  pointer-events: none;
+  will-change: transform, opacity;
+}
+
+.cover-pin.flown {
+  visibility: hidden;
+}
+
+.cover-leaders g.flown {
+  opacity: 0;
+}
