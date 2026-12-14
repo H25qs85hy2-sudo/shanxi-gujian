@@ -592,7 +592,7 @@ function writeUrl() {
   }
   if (state.year < MAX) q.set('year', String(state.year));
   else q.delete('year');
-  if (![...q.keys()].some((k) => k !== 'cover' && k !== 'idle' && k !== 'pace')) q.set('map', '');
+  if (![...q.keys()].some((k) => k !== 'cover' && k !== 'idle' && k !== 'pace')) q.set('map', ''); // pace：开场节奏样片的旧地址
   // 不带值的参数（map）照原样写成 ?map，中文照原样（浏览器地址栏里也读得懂），逗号不转义
   const search = [...q].map(([k, v]) => (v ? `${k}=${encodeURIComponent(v).replace(/%2C/g, ',')}` : k)).join('&');
   const url = new URL(location.href);

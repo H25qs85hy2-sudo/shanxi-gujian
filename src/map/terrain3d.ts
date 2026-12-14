@@ -597,10 +597,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const legKm: number[] = [];
   const arrT: number[] = []; // 到第 k 站的时刻
   const depT: number[] = []; // 离开第 k 站的时刻（停的站比到站晚）
-  // 开场节奏样片（2026-12-14，外部评估 3.3）：?pace=b 在起点永乐宫和晋祠、佛光寺、应县木塔各停 0.9 秒、镜头压近一点，
-  // 晋南、晋中、晋北各有一处落脚；其余各段按比例加快，从第一站到最后一站的总时长和默认一样
-  // （第一版只停后三座、各 1.1 秒，三次停顿都在后半程，开头 5 秒只是赶路，作者看过方案后改成这版）
-  const PACE_B = new URLSearchParams(location.search).get('pace') === 'b';
+  // 开场节奏（2026-12-14，外部评估 3.3，作者看过样片 ?pace=b 定为默认）：在起点永乐宫和晋祠、佛光寺、应县木塔各停 0.9 秒、
+  // 镜头压近一点，晋南、晋中、晋北各有一处落脚；其余各段按比例加快，从第一站到最后一站的总时长和原来一样（约 15 秒）
   const HOLD_IDS = new Set(['1-0093-3-046', '1-0085-3-038', '1-0080-3-033', '1-0071-3-024']);
   const HOLD = 900;
   let routePts: THREE.Vector3[] = [];
@@ -657,8 +655,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       legKm.push(km);
       legT.push(legT[k - 1] + 430 + (km / 300) * 1000);
     }
-    // 到站、出站时刻。默认不停（两者相同）；?pace=b 样片在重点站停一下，其余各段按比例加快，总时长不变
-    const holdAt = (k: number) => (PACE_B && HOLD_IDS.has(located[stops[k]].id) ? HOLD : 0);
+    // 到站、出站时刻：重点站停一下（出站比到站晚），其余各段按比例加快，总时长不变
+    const holdAt = (k: number) => (HOLD_IDS.has(located[stops[k]].id) ? HOLD : 0);
     const holds = stops.reduce((s, _, k) => s + holdAt(k), 0);
     const scale = Math.max(0.5, (legT[stops.length - 1] - holds) / legT[stops.length - 1]);
     let cur = 0;
@@ -901,12 +899,12 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       let holding = false;
       if (t <= 0) front = 0;
       else if (t < depT[0]) {
-        // 停在起点上（只有样片有）
+        // 停在起点上
         front = 0;
         holding = true;
       } else if (t >= arrT[last]) front = 1;
       else if (t >= arrT[leg + 1]) {
-        // 停在重点站上（只有样片有）
+        // 停在重点站上
         front = (leg + 1) / last;
         holding = true;
       } else {
