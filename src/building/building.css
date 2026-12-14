@@ -976,12 +976,24 @@ button.bp-tl-tick {
   border-color: var(--accent);
 }
 
+.bp-match-prec {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.bp-match-prec .tag {
+  margin-right: 6px;
+}
+
 .bp-match .bp-go {
   font-size: var(--fs-sm);
 }
 
+/* 竖幅照片（木塔全貌）不超过一屏高：宽度按比例收窄 */
 .bp-match-stage {
+  --ar: 1.5;
   position: relative;
+  width: min(100%, calc(78vh * var(--ar)));
   display: grid;
   place-items: center;
   overflow: hidden;

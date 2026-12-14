@@ -364,10 +364,11 @@ function render(p: Page) {
       <figcaption>
         <h3>照片和模型对上号</h3>
         <p>同一个机位：竖线左边是实拍，右边是模型。按住画面左右拖，看柱子、斗拱、屋檐在照片里各是哪一块。</p>
-        ${shots.length > 1 ? `<div class="bp-match-tabs" role="group" aria-label="选照片">${shots.map((s, i) => `<button type="button" data-photo="${esc(idOf(s.file))}" data-ratio="${s.w} / ${s.h}" aria-pressed="${i === 0}">${esc(s.caption)}</button>`).join('')}</div>` : ''}
+        ${shots.length > 1 ? `<div class="bp-match-tabs" role="group" aria-label="选照片">${shots.map((s, i) => `<button type="button" data-photo="${esc(idOf(s.file))}" data-ratio="${s.w} / ${s.h}" data-ar="${(s.w / s.h).toFixed(3)}" aria-pressed="${i === 0}">${esc(s.caption)}</button>`).join('')}</div>` : ''}
+        <p class="bp-match-prec" hidden></p>
         <a class="bp-go" href="./${esc(model)}.html">到模型页看机位怎么定、差多少&nbsp;→</a>
       </figcaption>
-      <div class="bp-match-stage skeleton" style="aspect-ratio:${shots[0].w} / ${shots[0].h}"><button type="button" class="bp-model-open">读入对照</button></div>
+      <div class="bp-match-stage skeleton" style="aspect-ratio:${shots[0].w} / ${shots[0].h};--ar:${(shots[0].w / shots[0].h).toFixed(3)}"><button type="button" class="bp-model-open">读入对照</button></div>
     </figure>`;
   };
   const onsite = os
@@ -803,6 +804,11 @@ function wireMatch() {
       if (e.source !== frame?.contentWindow || e.data?.type !== 'model-ready') return;
       ready = true;
       done();
+      // 精度跟模型页发来的走；示意模型对不上的地方多，说一句，免得把差别当成实物
+      const prec = fig.querySelector<HTMLElement>('.bp-match-prec')!;
+      const level = typeof e.data.precision === 'string' ? e.data.precision : '';
+      prec.hidden = !level;
+      prec.innerHTML = level ? `<span class="tag">${esc(level)}</span>${level === '示意' ? '这座的模型不少尺寸是推测的，门窗、屋脊对不上的地方，就是还没核实的地方。' : '主要尺寸取自测绘图和论文，和照片差多少记在模型页。'}` : '';
       if (want !== first) frame.contentWindow!.postMessage({ cmd: 'photo', id: want, split: true }, location.origin);
     });
   };
@@ -821,6 +827,7 @@ function wireMatch() {
     b.addEventListener('click', () => {
       want = b.dataset.photo!;
       stage.style.aspectRatio = b.dataset.ratio!;
+      stage.style.setProperty('--ar', b.dataset.ar!);
       for (const x of fig.querySelectorAll('.bp-match-tabs button')) x.setAttribute('aria-pressed', String(x === b));
       if (!frame) load();
       else if (ready) frame.contentWindow!.postMessage({ cmd: 'photo', id: want, split: true }, location.origin);

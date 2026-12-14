@@ -988,3 +988,97 @@ body:not(.bare) .nc-split-tag {
 .photo-split .hint {
   display: none;
 }
+
+/* 面板分常用、专业两层（2026-12-14，外部评估 6.4）：剖切、光线、看依据、照片对照收在“更多工具”里 */
+.nc-pro {
+  margin-top: 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.nc-pro > summary {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  padding: 14px 0 4px;
+  font-family: var(--font-ui);
+  cursor: pointer;
+  list-style: none;
+}
+
+.nc-pro > summary::-webkit-details-marker {
+  display: none;
+}
+
+.nc-pro > summary::before {
+  content: '';
+  align-self: center;
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+  transition: rotate var(--motion-fast) var(--ease);
+}
+
+.nc-pro[open] > summary::before {
+  rotate: 45deg;
+}
+
+.nc-pro-title {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.nc-pro > summary small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.nc-pro > summary:hover .nc-pro-title {
+  color: var(--accent);
+}
+
+.nc-pro > section {
+  margin-top: 18px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line-soft);
+}
+
+.nc-pro > section:first-of-type {
+  border-top: 0;
+  padding-top: 6px;
+}
+
+/* 画面上的退出：几个状态同时在就并排 */
+.nc-exits {
+  position: absolute;
+  left: 50%;
+  bottom: 44px;
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  translate: -50% 0;
+}
+
+.nc-exits:empty {
+  display: none;
+}
+
+.nc-exits .nc-exit {
+  position: static;
+  translate: none;
+}
+
+.stage-wrap:has(.nc-focus-pill:not([hidden], .nc-exit)) .nc-exits {
+  bottom: 84px;
+}
+
+.nc-touring .nc-exits {
+  display: none;
+}

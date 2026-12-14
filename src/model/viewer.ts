@@ -395,6 +395,7 @@ export function startViewer(cfg: ViewerConfig) {
       const { p, t, fov } = cut.pose(axis);
       flyTo(p, t, fov, true);
     }
+    updateExits();
   }
 
   if (!MINI && !BARE) {
@@ -408,6 +409,7 @@ export function startViewer(cfg: ViewerConfig) {
       </div>
       <input type="range" class="nc-range" id="cut-position" aria-label="剖切位置" min="0" max="1" step="0.01" value="0.5" disabled />`;
     markToolTitle(sec.querySelector('h3')!, 'cut');
+    sec.dataset.tool = 'cut';
     layerSection.after(sec);
     const slider = sec.querySelector<HTMLInputElement>('input')!;
     cutInput = slider;
@@ -458,6 +460,7 @@ export function startViewer(cfg: ViewerConfig) {
       for (const o of document.querySelectorAll('[data-color]')) o.setAttribute('aria-checked', String(o === b));
       model.colorBy(b.dataset.color as 'material' | 'basis');
       document.body.classList.toggle('by-basis', b.dataset.color === 'basis');
+      updateExits();
     });
   }
 
@@ -476,6 +479,7 @@ export function startViewer(cfg: ViewerConfig) {
       </div>
       <p class="desc nc-small">示意的光线，太阳方向不对应这座殿的实际朝向。“陈列”去掉天、山、树和院子，换成展台式的底和光，方便看清构件。</p>`;
     markToolTitle(sec.querySelector('h3')!, 'light');
+    sec.dataset.tool = 'light';
     colorSec.before(sec);
     for (const b of sec.querySelectorAll<HTMLButtonElement>('[data-light]'))
       b.addEventListener('click', () => {
@@ -899,6 +903,7 @@ export function startViewer(cfg: ViewerConfig) {
     overlay.hidden = credit.hidden = photoCtl.hidden = !id;
     if (!id) setSplit(false);
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.setAttribute('aria-pressed', String(b.dataset.photo === id));
+    updateExits();
     if (!id) {
       camera.fov = BASE_FOV;
       camera.updateProjectionMatrix();
@@ -990,6 +995,51 @@ export function startViewer(cfg: ViewerConfig) {
   photoCtl.insertAdjacentHTML('afterbegin', '<div class="nc-seg nc-photo-mode" role="group" aria-label="对照方式"><button type="button" data-photo-mode="fade" aria-pressed="true">叠在一起</button><button type="button" data-photo-mode="split" aria-pressed="false">左右拖着比</button></div>');
   for (const b of photoCtl.querySelectorAll<HTMLButtonElement>('[data-photo-mode]')) {
     b.addEventListener('click', () => setSplit(b.dataset.photoMode === 'split'));
+  }
+
+  // ---------- 面板分常用、专业两层（2026-12-14，外部评估 6.4） ----------
+  // 常用：拆开、分层（木塔还有倾斜）、点构件的说明；剖切、光线、看依据、照片对照收进“更多工具”，
+  // 这次会话里展开过就一直展开（sessionStorage）。陈列模式、网址带 ?photo 时直接展开
+  if (!MINI && !BARE) {
+    const tools = [
+      document.querySelector<HTMLElement>('[data-tool="cut"]'),
+      document.querySelector<HTMLElement>('[data-tool="light"]'),
+      colorSec,
+      photoCtl.closest<HTMLElement>('section'),
+    ].filter((x): x is HTMLElement => !!x);
+    const names = tools.map((s) => s.querySelector('h3')?.textContent?.trim().replace('和实拍照片对照', '照片对照').replace('颜色', '看依据') ?? '');
+    const pro = document.createElement('details');
+    pro.className = 'nc-pro';
+    pro.innerHTML = `<summary><span class="nc-pro-title">更多工具</span><small>${esc(names.join(' · '))}</small></summary>`;
+    $('.nc-panel .sources').before(pro);
+    pro.before(info);
+    pro.append(...tools);
+    const KEY = 'guanjin-model-pro';
+    pro.open = sessionStorage.getItem(KEY) === '1' || MUSEUM || query.has('photo');
+    pro.addEventListener('toggle', () => sessionStorage.setItem(KEY, pro.open ? '1' : '0'));
+  }
+
+  // 每种状态在画面上有一个明确的“退出”：剖开了、在和照片对照、在看依据颜色（单独看一层的“回到整座”、导览的退出另有）
+  function updateExits() {
+    const box = document.querySelector<HTMLElement>('.nc-exits');
+    if (!box) return;
+    const items: [string, () => void][] = [];
+    if (cut?.axis) items.push([`正在${{ x: '横剖', z: '纵剖', y: '平剖' }[cut.axis]} · 退出`, () => setCut(null, cutK)]);
+    if (photoOn) items.push(['正在和照片对照 · 退出', () => setPhoto(null)]);
+    if (document.body.classList.contains('by-basis')) items.push(['正在看依据颜色 · 换回材质', () => document.querySelector<HTMLButtonElement>('[data-color="material"]')?.click()]);
+    box.replaceChildren(...items.map(([label, act]) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'nc-focus-pill nc-exit';
+      b.textContent = label;
+      b.addEventListener('click', act);
+      return b;
+    }));
+  }
+  if (!MINI && !BARE) {
+    const box = document.createElement('div');
+    box.className = 'nc-exits';
+    wrap.append(box);
   }
 
   // ---------- 导览和嵌入页共用的高亮、取景 ----------
