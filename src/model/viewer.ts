@@ -281,7 +281,7 @@ export function startViewer(cfg: ViewerConfig) {
     if (size === frameSize) return;
     const first = !frameSize;
     frameSize = size;
-    if (first || userMoved || flight || !lastView || !OUTDOOR.includes(lastView)) return;
+    if (first || userMoved || flight || photoOn || !lastView || !OUTDOOR.includes(lastView)) return;
     goTo(lastView, false);
   }).observe(canvas);
   if (!MINI) $('.nc-views').insertAdjacentHTML('afterbegin', icon('view'));
@@ -897,6 +897,7 @@ export function startViewer(cfg: ViewerConfig) {
   function setPhoto(id: string | null) {
     photoOn = id;
     overlay.hidden = credit.hidden = photoCtl.hidden = !id;
+    if (!id) setSplit(false);
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.setAttribute('aria-pressed', String(b.dataset.photo === id));
     if (!id) {
       camera.fov = BASE_FOV;
@@ -907,7 +908,7 @@ export function startViewer(cfg: ViewerConfig) {
     if (cut?.axis) setCut(null, cutK);
     const p = photoOf(id);
     overlay.src = `${import.meta.env.BASE_URL}photos/${p.file}`;
-    overlay.style.opacity = photoOp.value;
+    overlay.style.opacity = split ? '1' : photoOp.value;
     credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a>`;
     $('#photo-note').textContent = PHOTO_POSES[id].note;
     // 拆开的、藏起来的层先复原，才好对照
@@ -918,12 +919,78 @@ export function startViewer(cfg: ViewerConfig) {
     b.addEventListener('click', () => setPhoto(photoOn === b.dataset.photo ? null : b.dataset.photo!));
   }
   photoOp.addEventListener('input', () => {
-    overlay.style.opacity = photoOp.value;
+    if (!split) overlay.style.opacity = photoOp.value;
     $('#photo-op-out').textContent = `${Math.round(Number(photoOp.value) * 100)}%`;
   });
   // 一转动模型，视角就和照片对不上了，照片收起
   controls.addEventListener('start', () => photoOn && setPhoto(null));
   new ResizeObserver(placeForPhoto).observe(wrap);
+
+  // ---------- 左右拖着比（2026-12-14，外部评估 11.1） ----------
+  // 照片和模型同一机位，一条竖线左边是照片、右边是模型，拖线比较。对照时不能转动镜头（一转就对不上了）。
+  // 模型页在“和照片对照”里切换“叠合 / 左右拖”；建筑页嵌 ?bare&photo=照片号，或发 { cmd: 'photo', id, split }
+  let split = false;
+  let splitX = 0.5;
+  const splitEl = document.createElement('div');
+  splitEl.className = 'nc-split';
+  splitEl.hidden = true;
+  splitEl.tabIndex = 0;
+  splitEl.setAttribute('role', 'slider');
+  splitEl.setAttribute('aria-label', '左右拖动，比较实拍照片和模型');
+  splitEl.setAttribute('aria-valuemin', '0');
+  splitEl.setAttribute('aria-valuemax', '100');
+  splitEl.innerHTML = '<span class="nc-split-tag l">实拍</span><span class="nc-split-tag r">模型</span><span class="nc-split-line"><span class="nc-split-knob" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span></span>';
+  wrap.append(splitEl);
+  function setSplitX(x: number) {
+    splitX = THREE.MathUtils.clamp(x, 0, 1);
+    overlay.style.clipPath = `inset(0 ${((1 - splitX) * 100).toFixed(2)}% 0 0)`;
+    splitEl.style.setProperty('--x', `${(splitX * 100).toFixed(2)}%`);
+    splitEl.setAttribute('aria-valuenow', String(Math.round(splitX * 100)));
+    splitEl.setAttribute('aria-valuetext', `照片占左边 ${Math.round(splitX * 100)}%`);
+  }
+  function setSplit(on: boolean) {
+    if (on === split) return;
+    split = on;
+    splitEl.hidden = !on;
+    wrap.classList.toggle('photo-split', on);
+    controls.enabled = !on;
+    for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo-mode]')) b.setAttribute('aria-pressed', String((b.dataset.photoMode === 'split') === on));
+    photoOp.closest('.nc-photo-ctl')?.classList.toggle('is-split', on);
+    if (on) {
+      overlay.style.opacity = '1';
+      setSplitX(splitX);
+    } else {
+      overlay.style.clipPath = '';
+      overlay.style.opacity = photoOp.value;
+    }
+  }
+  // 整个画面都能按住拖：按到哪里线就到哪里
+  splitEl.addEventListener('pointerdown', (e) => {
+    splitEl.setPointerCapture(e.pointerId);
+    const r = wrap.getBoundingClientRect();
+    setSplitX((e.clientX - r.left) / r.width);
+    const move = (ev: PointerEvent) => setSplitX((ev.clientX - r.left) / r.width);
+    const up = () => {
+      splitEl.removeEventListener('pointermove', move);
+      splitEl.removeEventListener('pointerup', up);
+      splitEl.removeEventListener('pointercancel', up);
+    };
+    splitEl.addEventListener('pointermove', move);
+    splitEl.addEventListener('pointerup', up);
+    splitEl.addEventListener('pointercancel', up);
+  });
+  splitEl.addEventListener('keydown', (e) => {
+    const step = e.shiftKey ? 0.2 : 0.05;
+    const to = { ArrowLeft: splitX - step, ArrowRight: splitX + step, Home: 0, End: 1 }[e.key];
+    if (to === undefined) return;
+    e.preventDefault();
+    setSplitX(to);
+  });
+  // 模型页面板：叠合、左右拖两种对照方式
+  photoCtl.insertAdjacentHTML('afterbegin', '<div class="nc-seg nc-photo-mode" role="group" aria-label="对照方式"><button type="button" data-photo-mode="fade" aria-pressed="true">叠在一起</button><button type="button" data-photo-mode="split" aria-pressed="false">左右拖着比</button></div>');
+  for (const b of photoCtl.querySelectorAll<HTMLButtonElement>('[data-photo-mode]')) {
+    b.addEventListener('click', () => setSplit(b.dataset.photoMode === 'split'));
+  }
 
   // ---------- 导览和嵌入页共用的高亮、取景 ----------
   function lightLayer(layer: Layer | null) {
@@ -1059,13 +1126,20 @@ export function startViewer(cfg: ViewerConfig) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
       return;
     }
-    if (['explode', 'layer', 'part', 'hide', 'cut', 'view'].includes(d.cmd)) tour.stop();
+    if (['explode', 'layer', 'part', 'hide', 'cut', 'view', 'photo'].includes(d.cmd)) tour.stop();
+    // { cmd: 'photo', id: '03', split: true } 摆到这张照片的机位、左右拖着比；id 为 null 收起
+    if (d.cmd === 'photo') {
+      const id = typeof d.id === 'string' && PHOTO_POSES[d.id] ? d.id : null;
+      setPhoto(id);
+      if (id) setSplit(d.split !== false);
+      return;
+    }
     if (d.cmd === 'explode') {
       setExplodeTarget(Math.min(1, Math.max(0, d.k ?? 0)));
       // 小窗里拆开后各层会顶出画面：停手后往后退，把整个模型框进来
@@ -1112,6 +1186,11 @@ export function startViewer(cfg: ViewerConfig) {
     })
     .then(() => {
       wrap.classList.remove('stage-loading', 'skeleton');
+      const start = query.get('photo');
+      if (start && PHOTO_POSES[start]) {
+        setPhoto(start);
+        setSplit(true);
+      }
       tell('model-ready', MINI ? {} : { precision: MODEL.precision, building: MODEL.building });
     });
 

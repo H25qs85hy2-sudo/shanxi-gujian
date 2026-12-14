@@ -57,7 +57,8 @@ interface Page {
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 AGENTS.md 5.7） */
     structure?: { text: string; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
   };
-  onsite?: { note: string; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; links?: { label: string; url: string }[] })[] };
+  /** match：和模型同一机位的实拍，左右拖着比（2026-12-14，外部评估 11.1）；照片的机位要在模型页 photoPoses 里算好 */
+  onsite?: { note: string; match?: { photos: string[] }; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; links?: { label: string; url: string }[] })[] };
   practical: { address?: Item; pending?: string };
 }
 
@@ -353,11 +354,28 @@ function render(p: Page) {
           .join('')
       : planSvg(p.model, markersOf(), p.plan);
   const unitPhotos = photosOf(unit.id);
+  // 实拍和模型左右拖着比：同一机位，竖线左边照片、右边模型。框的宽高比跟第一张照片，免得上下留边
+  const matchBlock = () => {
+    const model = p.model ?? p.models?.[0].id;
+    const shots = (os?.match?.photos ?? []).flatMap((f) => unitPhotos.filter((x) => x.file === f));
+    if (!model || !shots.length) return '';
+    const idOf = (f: string) => f.replace(/^.*\/|\.jpg$/g, '');
+    return `<figure class="bp-match" data-model="${esc(model)}" data-photo="${esc(idOf(shots[0].file))}">
+      <figcaption>
+        <h3>照片和模型对上号</h3>
+        <p>同一个机位：竖线左边是实拍，右边是模型。按住画面左右拖，看柱子、斗拱、屋檐在照片里各是哪一块。</p>
+        ${shots.length > 1 ? `<div class="bp-match-tabs" role="group" aria-label="选照片">${shots.map((s, i) => `<button type="button" data-photo="${esc(idOf(s.file))}" data-ratio="${s.w} / ${s.h}" aria-pressed="${i === 0}">${esc(s.caption)}</button>`).join('')}</div>` : ''}
+        <a class="bp-go" href="./${esc(model)}.html">到模型页看机位怎么定、差多少&nbsp;→</a>
+      </figcaption>
+      <div class="bp-match-stage skeleton" style="aspect-ratio:${shots[0].w} / ${shots[0].h}"><button type="button" class="bp-model-open">读入对照</button></div>
+    </figure>`;
+  };
   const onsite = os
     ? add(
         'onsite',
         '到现场必看',
         `<button type="button" class="chip bp-print-trigger">打印现场手卡</button>
+        ${matchBlock()}
         <div class="bp-onsite"${planned ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}>
         ${planned ? `<figure class="bp-plan">${planHtml()}<figcaption><span class="tag">示意</span>${p.plan ? citationKind(p.plan) : ''}${esc(os.note)}${p.plan ? cite.ref(p.plan) + printCitation(p.plan) : ''}</figcaption></figure>` : ''}
         <ol class="bp-spots">${os.items
@@ -647,6 +665,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
     });
 
   wireScrolly();
+  wireMatch();
   wireTimeline(root);
   for (const b of root.querySelectorAll<HTMLButtonElement>('.bp-story-3d'))
     b.addEventListener('click', () => openModelScene(JSON.parse(b.dataset.scene!) as Scene & { model: string }, b.dataset.title!, b));
@@ -764,6 +783,51 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
  * 拆结构的滚动讲解：读到哪一条，右边的模型（?bare 模式的模型页）就照这一条的 scene 换视角、藏层、拆开、高亮。
  * 模型在快滚到这一节时才读入；省流量模式下等读者点按钮。
  */
+// 实拍和模型左右拖着比：快滚到才读入模型（省流量时等读者点），换照片发 { cmd: 'photo' }
+function wireMatch() {
+  const fig = root.querySelector<HTMLElement>('.bp-match');
+  if (!fig) return;
+  const stage = fig.querySelector<HTMLElement>('.bp-match-stage')!;
+  let frame: HTMLIFrameElement | null = null;
+  let ready = false;
+  let want = fig.dataset.photo!;
+  const first = want;
+  const load = () => {
+    if (frame) return;
+    stage.classList.add('loading');
+    stage.innerHTML = `<iframe src="./${fig.dataset.model}.html?bare&nohint&photo=${encodeURIComponent(first)}" title="实拍和模型左右对照"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
+    frame = stage.querySelector('iframe')!;
+    const done = () => stage.classList.remove('loading', 'skeleton');
+    frame.addEventListener('load', () => setTimeout(done, 4000), { once: true });
+    addEventListener('message', (e) => {
+      if (e.source !== frame?.contentWindow || e.data?.type !== 'model-ready') return;
+      ready = true;
+      done();
+      if (want !== first) frame.contentWindow!.postMessage({ cmd: 'photo', id: want, split: true }, location.origin);
+    });
+  };
+  stage.querySelector('button')!.addEventListener('click', load);
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (!saveData && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        load();
+      }
+    }, { rootMargin: '400px 0px' });
+    io.observe(stage);
+  }
+  for (const b of fig.querySelectorAll<HTMLButtonElement>('.bp-match-tabs button')) {
+    b.addEventListener('click', () => {
+      want = b.dataset.photo!;
+      stage.style.aspectRatio = b.dataset.ratio!;
+      for (const x of fig.querySelectorAll('.bp-match-tabs button')) x.setAttribute('aria-pressed', String(x === b));
+      if (!frame) load();
+      else if (ready) frame.contentWindow!.postMessage({ cmd: 'photo', id: want, split: true }, location.origin);
+    });
+  }
+}
+
 function wireScrolly() {
   const box = root.querySelector<HTMLElement>('.bp-scrolly');
   if (!box) return;

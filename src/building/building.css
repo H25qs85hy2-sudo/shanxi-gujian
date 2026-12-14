@@ -931,6 +931,97 @@ button.bp-tl-tick {
   margin: 0;
 }
 
+/* 到现场必看：照片和模型对上号（2026-12-14，外部评估 11.1） */
+.bp-match {
+  display: grid;
+  grid-template-columns: minmax(0, 15rem) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin: 18px 0 36px;
+}
+
+.bp-match h3 {
+  margin: 0 0 8px;
+  font-size: var(--fs-lg);
+}
+
+.bp-match figcaption p {
+  margin: 0 0 14px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.bp-match-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 14px;
+}
+
+.bp-match-tabs button {
+  padding: 4px 12px;
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  cursor: pointer;
+}
+
+.bp-match-tabs button[aria-pressed='true'] {
+  color: var(--surface);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.bp-match .bp-go {
+  font-size: var(--fs-sm);
+}
+
+.bp-match-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--panel);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-1);
+}
+
+.bp-match-stage iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.bp-match-stage .bp-loading {
+  position: relative;
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.bp-match-stage:not(.loading) .bp-loading {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .bp-match {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+}
+
+@media print {
+  .bp-match {
+    display: none;
+  }
+}
+
 /* 故事 */
 .bp-stories {
   display: grid;

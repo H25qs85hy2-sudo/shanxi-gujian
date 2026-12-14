@@ -443,6 +443,95 @@ body:not(.by-basis) .nc-legend {
   color: inherit;
 }
 
+/* 左右拖着比（2026-12-14，外部评估 11.1）：竖线左边是照片、右边是模型；整个画面都能按住拖 */
+.nc-split {
+  --x: 50%;
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  cursor: ew-resize;
+  touch-action: none;
+}
+
+.nc-split[hidden] {
+  display: none;
+}
+
+.nc-split:focus-visible {
+  outline: none;
+}
+
+.nc-split-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--x);
+  width: 2px;
+  translate: -50% 0;
+  background: var(--surface);
+  box-shadow: 0 0 0 1px rgb(43 33 22 / 0.25);
+}
+
+.nc-split-knob {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  translate: -50% -50%;
+  color: var(--accent);
+  background: var(--surface);
+  border-radius: 50%;
+  box-shadow: var(--shadow-2);
+}
+
+.nc-split:focus-visible .nc-split-knob {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.nc-split-knob svg {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nc-split-tag {
+  position: absolute;
+  top: 12px;
+  padding: 2px 9px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  color: var(--surface);
+  background: rgb(43 38 32 / 0.62);
+  border-radius: var(--r-pill);
+  pointer-events: none;
+}
+
+.nc-split-tag.l {
+  left: 12px;
+}
+
+.nc-split-tag.r {
+  right: 12px;
+}
+
+/* 拖着比时透明度用不上 */
+.nc-photo-ctl.is-split .row,
+.nc-photo-ctl.is-split #photo-op {
+  display: none;
+}
+
+.nc-photo-mode {
+  margin-bottom: 10px;
+}
+
 .nc-small {
   font-size: var(--fs-sm);
   color: var(--muted);
@@ -490,6 +579,16 @@ html.bare main {
 .bare .nc-panel,
 .bare .nc-overlay,
 .bare .nc-credit {
+  display: none;
+}
+
+/* 建筑页嵌的对照框要照片和署名（署名是授权条件） */
+.bare .photo-split .nc-overlay:not([hidden]),
+.bare .photo-split .nc-credit:not([hidden]) {
+  display: block;
+}
+
+.bare .photo-split .nc-views {
   display: none;
 }
 
@@ -871,4 +970,21 @@ html.mini main {
   .nc-real button:hover img {
     scale: none;
   }
+}
+
+.photo-split .nc-credit {
+  z-index: 4;
+}
+
+/* 模型页上对照时：视角条照常能点（点了就退出对照），标签挪到视角条下面，旋转提示收起 */
+.photo-split .nc-views {
+  z-index: 5;
+}
+
+body:not(.bare) .nc-split-tag {
+  top: 66px;
+}
+
+.photo-split .hint {
+  display: none;
 }

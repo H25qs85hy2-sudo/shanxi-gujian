@@ -197,6 +197,12 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (!x?.where) err(where, '缺出处里的位置 where（页码、卷次或表号）');
     if (!x?.text && x?.a === undefined) err(where, '缺文字');
   };
+  // 到现场必看的“照片和模型对上号”：要有模型，照片在这个单位下（机位在模型页 photoPoses 里算，这里查不到）
+  if (b.onsite?.match) {
+    if (!b.model && !b.models?.length) err(`${w} onsite.match`, '这一页没有模型');
+    for (const f of b.onsite.match.photos ?? []) if (!(photos[b.unitId] ?? []).some((p) => p.file === f)) err(`${w} onsite.match`, `照片 ${f} 不在 photos.json 这个单位下`);
+    if (!b.onsite.match.photos?.length) err(`${w} onsite.match`, '缺 photos');
+  }
   (b.timeline ?? []).forEach((t, i) => {
     item(`${w} 时间轴 ${i + 1}`, t);
     if (!t.date) err(`${w} 时间轴 ${i + 1}`, '缺日期');
