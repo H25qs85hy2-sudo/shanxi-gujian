@@ -1082,3 +1082,9 @@ body:not(.bare) .nc-split-tag {
 .nc-touring .nc-exits {
   display: none;
 }
+
+/* 对照时在照片上点一下：引线和名字压在照片和竖线上面 */
+.photo-split .nc-callout {
+  z-index: 4;
+  pointer-events: none;
+}

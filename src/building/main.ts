@@ -363,8 +363,9 @@ function render(p: Page) {
     return `<figure class="bp-match" data-model="${esc(model)}" data-photo="${esc(idOf(shots[0].file))}">
       <figcaption>
         <h3>照片和模型对上号</h3>
-        <p>同一个机位：竖线左边是实拍，右边是模型。按住画面左右拖，看柱子、斗拱、屋檐在照片里各是哪一块。</p>
+        <p>同一个机位：竖线左边是实拍，右边是模型。按住画面左右拖比较；在照片上点一下柱子、斗拱、屋檐，看它叫什么、做什么用。模型和照片差几厘米到几十厘米，点在两样东西交界处可能认成旁边那件。</p>
         ${shots.length > 1 ? `<div class="bp-match-tabs" role="group" aria-label="选照片">${shots.map((s, i) => `<button type="button" data-photo="${esc(idOf(s.file))}" data-ratio="${s.w} / ${s.h}" data-ar="${(s.w / s.h).toFixed(3)}" aria-pressed="${i === 0}">${esc(s.caption)}</button>`).join('')}</div>` : ''}
+        <p class="bp-match-part" aria-live="polite" hidden></p>
         <p class="bp-match-prec" hidden></p>
         <a class="bp-go" href="./${esc(model)}.html">到模型页看机位怎么定、差多少&nbsp;→</a>
       </figcaption>
@@ -801,7 +802,15 @@ function wireMatch() {
     const done = () => stage.classList.remove('loading', 'skeleton');
     frame.addEventListener('load', () => setTimeout(done, 4000), { once: true });
     addEventListener('message', (e) => {
-      if (e.source !== frame?.contentWindow || e.data?.type !== 'model-ready') return;
+      if (e.source !== frame?.contentWindow) return;
+      // 照片上点到的构件：名字和一句说明写在左边（说明取自模型参数表）
+      if (e.data?.type === 'model-part') {
+        const out = fig.querySelector<HTMLElement>('.bp-match-part')!;
+        out.hidden = !e.data.name;
+        out.innerHTML = e.data.name ? `<b>${esc(e.data.name)}</b><span class="bp-match-layer">${esc(e.data.layer ?? '')}层</span>${e.data.desc ? `<br>${esc(e.data.desc)}` : ''}` : '';
+        return;
+      }
+      if (e.data?.type !== 'model-ready') return;
       ready = true;
       done();
       // 精度跟模型页发来的走；示意模型对不上的地方多，说一句，免得把差别当成实物

@@ -638,8 +638,12 @@ export function startViewer(cfg: ViewerConfig) {
   canvas.addEventListener('pointerup', (e) => {
     if (MINI) return;
     if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+    pickAt(e.clientX, e.clientY);
+  });
+  /** 屏幕上这一点是哪个构件：亮起来、拉引线写名字、面板写说明。照片对照时点照片也走这里（机位和照片一样，点到的就是照片里那一块） */
+  function pickAt(cx: number, cy: number) {
     const r = canvas.getBoundingClientRect();
-    ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
+    ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
     const visible = model.meshes.filter((m) => m.parent?.visible);
     const hits = ray.intersectObjects(visible, false);
     const hit = cut?.axis ? hits.find(({ point }) => cut?.contains(point)) : hits[0];
@@ -649,7 +653,7 @@ export function startViewer(cfg: ViewerConfig) {
     pin = hit && part ? { obj: hit.object, local: hit.object.worldToLocal(hit.point.clone()), name: MODEL.parts[part].name } : null;
     calloutText.textContent = pin?.name ?? '';
     if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null });
-  });
+  }
 
   // ---------- 引线标注 ----------
   // 点到构件时，从点到的地方拉一条线到旁边，写构件名。点记在构件自己的坐标里，拆开、转动时跟着走
@@ -665,7 +669,7 @@ export function startViewer(cfg: ViewerConfig) {
   let pin: { obj: THREE.Object3D; local: THREE.Vector3; name: string } | null = null;
   const pv = new THREE.Vector3();
   stage.beforeRender.push(() => {
-    const show = !!pin && !MINI && !photoOn && !!pin.obj.parent?.visible && !!pin.obj.parent?.parent?.visible;
+    const show = !!pin && !MINI && (!photoOn || split) && !!pin.obj.parent?.visible && !!pin.obj.parent?.parent?.visible;
     callout.hidden = !show;
     if (!show || !pin) return;
     pin.obj.updateWorldMatrix(true, false);
@@ -969,13 +973,19 @@ export function startViewer(cfg: ViewerConfig) {
       overlay.style.opacity = photoOp.value;
     }
   }
-  // 整个画面都能按住拖：按到哪里线就到哪里
+  // 按住竖线附近就拖；画面别处按住一挪也开始拖，线跟到手指下。不挪、只点一下：认出点到的构件（照片局部进到结构，2026-12-14）
   splitEl.addEventListener('pointerdown', (e) => {
     splitEl.setPointerCapture(e.pointerId);
     const r = wrap.getBoundingClientRect();
-    setSplitX((e.clientX - r.left) / r.width);
-    const move = (ev: PointerEvent) => setSplitX((ev.clientX - r.left) / r.width);
-    const up = () => {
+    const sx = e.clientX;
+    const sy = e.clientY;
+    let dragging = Math.abs(e.clientX - (r.left + splitX * r.width)) < 22;
+    const move = (ev: PointerEvent) => {
+      if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) dragging = true;
+      if (dragging) setSplitX((ev.clientX - r.left) / r.width);
+    };
+    const up = (ev: PointerEvent) => {
+      if (!dragging && ev.type === 'pointerup') pickAt(ev.clientX, ev.clientY);
       splitEl.removeEventListener('pointermove', move);
       splitEl.removeEventListener('pointerup', up);
       splitEl.removeEventListener('pointercancel', up);
@@ -1186,6 +1196,9 @@ export function startViewer(cfg: ViewerConfig) {
     // { cmd: 'photo', id: '03', split: true } 摆到这张照片的机位、左右拖着比；id 为 null 收起
     if (d.cmd === 'photo') {
       const id = typeof d.id === 'string' && PHOTO_POSES[d.id] ? d.id : null;
+      // 换照片：上一张上点的构件不再对得上，先清掉
+      showPart(null, null);
+      if (BARE) tell('model-part', { part: null, name: null, layer: null, desc: null });
       setPhoto(id);
       if (id) setSplit(d.split !== false);
       return;

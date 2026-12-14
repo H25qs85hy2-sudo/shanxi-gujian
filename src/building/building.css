@@ -976,6 +976,27 @@ button.bp-tl-tick {
   border-color: var(--accent);
 }
 
+.bp-match-part {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: var(--panel);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+
+.bp-match-part b {
+  color: var(--ink);
+}
+
+.bp-match-layer {
+  margin-left: 8px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
 .bp-match-prec {
   font-size: var(--fs-xs);
   color: var(--muted);
