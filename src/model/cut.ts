@@ -17,7 +17,8 @@ const shadeBack: THREE.Material['onBeforeCompile'] = (shader) => {
   `);
 };
 
-export function createCut({ camera, renderer, scene }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean) {
+/** frameSkip：取景时不算进去的构件（圣母殿殿前的飞梁，算进去殿就缩得很小），剖切面位置仍按整座算 */
+export function createCut({ camera, renderer, scene }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean, frameSkip: string[] = []) {
   const plane = new THREE.Plane();
   const planes = [plane];
   const bounds = new THREE.Box3();
@@ -91,10 +92,21 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     updateBounds();
   }
 
+  function frameBox() {
+    if (!frameSkip.length) return bounds;
+    const box = new THREE.Box3();
+    model.group.updateWorldMatrix(true, true);
+    model.group.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !frameSkip.includes(o.userData.part)) box.expandByObject(o);
+    });
+    return box.isEmpty() ? bounds : box;
+  }
+
   function pose(axis: CutAxis) {
-    const t = bounds.getCenter(new THREE.Vector3());
+    const fb = frameBox();
+    const t = fb.getCenter(new THREE.Vector3());
     t[axis] = plane.constant;
-    const size = bounds.getSize(new THREE.Vector3());
+    const size = fb.getSize(new THREE.Vector3());
     const fov = 40;
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const width = axis === 'x' ? size.z : size.x;

@@ -41,11 +41,13 @@ export interface ViewerConfig {
   /** 自定义导览站点，省略时按参数表生成 */
   tour?: TourStop[];
   /**
-   * 讲解用的标注（2026-12-14，外部评估 6.6 样片）：按名字登记几组画在模型上的区块、尺寸线、编号，
+   * 讲解用的标注（2026-12-14，外部评估 6.6）：按名字登记几组画在模型上的区块、尺寸线、编号、字签，
    * 外面的页面发 { cmd: 'guides', names } 打开。名字要和参数表 guides 里登记的对上（数据检查核对）。
    * 坐标是世界坐标（米），数字从参数表读，不在这里另写
    */
   guides?: Record<string, GuideSet>;
+  /** 剖切取景时不算进去的构件 key（圣母殿的飞梁） */
+  cutFrameSkip?: string[];
 }
 
 type V3 = [number, number, number];
@@ -55,7 +57,9 @@ export type GuideItem =
   /** 尺寸线：从 a 到 b，两头画短竖，label 写在中间 */
   | { t: 'dim'; a: V3; b: V3; label: string }
   /** 编号小圆 */
-  | { t: 'num'; at: V3; label: string; strong?: boolean };
+  | { t: 'num'; at: V3; label: string; strong?: boolean }
+  /** 一块字签（不画区块），比如剖面上写“明层”“暗层” */
+  | { t: 'text'; at: V3; label: string; strong?: boolean };
 export interface GuideSet {
   items: GuideItem[];
   /** 画面底下一行小字，说明数字是什么、从哪来 */
@@ -374,7 +378,7 @@ export function startViewer(cfg: ViewerConfig) {
   function setCut(axis: CutAxis | null, k: number) {
     if (axis && photoOn) setPhoto(null);
     const changed = axis !== (cut?.axis ?? null);
-    if (axis) cut ??= createCut(stage, model, STILL);
+    if (axis) cut ??= createCut(stage, model, STILL, cfg.cutFrameSkip);
     cutK = k;
     cut?.set(axis, k);
     if (cutInput) {
@@ -775,7 +779,7 @@ export function startViewer(cfg: ViewerConfig) {
     }
   });
 
-  // ---------- 讲解标注：区块、尺寸线、编号（2026-12-14，外部评估 6.6 样片） ----------
+  // ---------- 讲解标注：区块、尺寸线、编号、字签（2026-12-14，外部评估 6.6） ----------
   const guideEl = document.createElement('div');
   guideEl.className = 'nc-guides';
   guideEl.hidden = true;
@@ -792,12 +796,12 @@ export function startViewer(cfg: ViewerConfig) {
     drawn = [];
     const sets = names.map((n) => cfg.guides?.[n]).filter((g): g is GuideSet => !!g);
     guideEl.hidden = !sets.length;
-    guideNote.textContent = sets.map((g) => g.note).filter(Boolean).join(' ');
+    guideNote.textContent = sets.map((g) => g.note).filter(Boolean).join('；');
     // 区块先画、在最底下；尺寸线、编号压在上面
     const items = sets.flatMap((g) => g.items).sort((a, b) => Number(b.t === 'zone') - Number(a.t === 'zone'));
     for (const item of items) {
       const d: Drawn = { item };
-      if (item.t !== 'num') {
+      if (item.t === 'zone' || item.t === 'dim') {
         d.path = document.createElementNS(NS, 'path');
         d.path.setAttribute('class', `g-${item.t}${'strong' in item && item.strong ? ' strong' : ''}`);
         guideSvg.append(d.path);
@@ -810,7 +814,7 @@ export function startViewer(cfg: ViewerConfig) {
       const label = item.label;
       if (label) {
         d.text = document.createElement('span');
-        d.text.className = `g-label g-${item.t}-label${'strong' in item && item.strong ? ' strong' : ''}`;
+        d.text.className = `g-label g-${item.t === 'text' ? 'zone' : item.t}-label${'strong' in item && item.strong ? ' strong' : ''}`;
         d.text.textContent = label;
         guideEl.append(d.text);
       }

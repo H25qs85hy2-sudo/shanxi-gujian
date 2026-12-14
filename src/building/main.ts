@@ -55,7 +55,7 @@ interface Page {
       rows: (Citation & { label: string; a: string; b: string; kind: Kind })[];
     };
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 AGENTS.md 5.7） */
-    structure?: { text: string; scene?: Scene; sceneSample?: Scene; facts?: (Item & { scene?: Scene; sceneSample?: Scene })[]; pending?: string };
+    structure?: { text: string; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
   };
   onsite?: { note: string; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; links?: { label: string; url: string }[] })[] };
   practical: { address?: Item; pending?: string };
@@ -65,8 +65,6 @@ interface Page {
 // 讲解和故事里的模型默认用陈列模式（2026-12-13 作者定）：拆结构是看构件，天、山、树、院子只会分心。
 // 网址带 look=nature 时换回自然场景，方便对照
 const LOOK = new URLSearchParams(location.search).get('look') === 'nature' ? '' : '&look=museum';
-// 讲解标注样片（2026-12-14，外部评估 6.6）：网址加 ?teach=1，拆结构各条改用 sceneSample（开间编号、尺寸线、剖开看梁架），作者看过再定
-const TEACH = new URLSearchParams(location.search).get('teach') === '1';
 
 interface Scene {
   /** 一页几个模型时写是哪个（models 里的 id），不写就是第一个 */
@@ -308,17 +306,15 @@ function render(p: Page) {
     : '';
   // 有模型、而且拆结构的文字里写了 scene：做成滚动讲解，左边一条条读，右边模型固定在屏幕上跟着换
   const scrolly = models.length > 0 && (k.structure?.facts ?? []).some((x) => x.scene);
-  const sceneAttr = (sc: Scene | undefined, sample?: Scene) => {
-    const use = TEACH && sample ? sample : sc;
-    return `data-scene="${esc(JSON.stringify({ model: models[0].id, ...(use?.cut ? {} : { view: 'corner' }), ...use }))}"`;
-  };
+  // 剖开看的条目不写视角，镜头由剖切摆
+  const sceneAttr = (sc: Scene | undefined) => `data-scene="${esc(JSON.stringify({ model: models[0].id, ...(sc?.cut ? {} : { view: 'corner' }), ...sc }))}"`;
   const structKey = k.structure && scrolly
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <div class="bp-scrolly">
         <div class="bp-steps">
-          <div class="bp-step" ${sceneAttr(k.structure.scene, k.structure.sceneSample)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，右边的模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
+          <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，右边的模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
           ${(k.structure.facts ?? [])
-            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene, x.sceneSample) : 'data-scene="{}"'} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${cite.text(x)}</p>${x.scene ? '' : '<p class="bp-step-none">这一条模型里看不到</p>'}</div>`)
+            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${cite.text(x)}</p>${x.scene ? '' : '<p class="bp-step-none">这一条模型里看不到</p>'}</div>`)
             .join('')}
           ${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}
         </div>

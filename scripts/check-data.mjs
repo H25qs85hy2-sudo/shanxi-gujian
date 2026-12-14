@@ -224,9 +224,6 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   for (const [ws, sc] of [
     [`${w} 拆结构导语`, k.structure?.scene],
     ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}`, x.scene]),
-    // 讲解标注样片（?teach=1）用的场景，规则一样
-    [`${w} 拆结构导语（样片）`, k.structure?.sceneSample],
-    ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}（样片）`, x.sceneSample]),
     ...(b.stories ?? []).map((x, i) => [`${w} 故事 ${i + 1}`, x.scene]),
   ]) {
     if (sc === undefined) continue;

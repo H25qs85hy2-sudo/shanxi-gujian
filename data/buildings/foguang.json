@@ -415,27 +415,11 @@
     },
     "structure": {
       "text": "殿身是“金箱斗底槽”：外圈檐柱，里面退进一间再立一圈内柱，把殿分成中间的内槽和四周像回廊的外槽。内槽放佛坛，外槽给人走。",
-      "scene": {
-        "view": "corner"
-      },
-      "sceneSample": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋"], "guides": ["cao"]},
+      "scene": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋"], "guides": ["cao"]},
       "facts": [
         {
           "text": "中间五间等宽，每间 5040 毫米；两头尽间和每一间进深都是 4410 毫米，通面阔 34.02 米，通进深 17.64 米。论文作者算出 1 分° = 21 毫米，明间合 240 分°，尽间、进深合 210 分°。",
-          "scene": {
-            "view": "top",
-            "hide": [
-              "屋面",
-              "椽",
-              "槫",
-              "梁架",
-              "铺作",
-              "额枋",
-              "墙门窗"
-            ],
-            "layer": "柱"
-          },
-          "sceneSample": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋", "墙门窗"], "layer": "柱", "guides": ["bays", "depth"]},
+          "scene": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋", "墙门窗"], "layer": "柱", "guides": ["bays", "depth"]},
           "kind": "学界推断",
           "src": [
             "zhang-2020"
@@ -464,12 +448,7 @@
         },
         {
           "text": "平闇（天花）以下的明栿刻成弯弯的月梁；平闇以上的草栿不加刨削。最上面的平梁用一对大叉手顶住脊槫，不用侏儒柱，梁思成说这是营造学社多年调查里的唯一孤例。",
-          "scene": {
-            "view": "corner",
-            "explode": 0.6,
-            "layer": "梁架"
-          },
-          "sceneSample": {"cut": {"axis": "x", "k": 0.5}, "layer": "梁架", "tags": [{"part": "mingfu"}, {"part": "caofu"}, {"part": "pingliang"}, {"part": "chashou"}]},
+          "scene": {"cut": {"axis": "x", "k": 0.5}, "layer": "梁架", "tags": [{"part": "mingfu"}, {"part": "caofu"}, {"part": "pingliang"}, {"part": "chashou"}]},
           "kind": "史料记载",
           "src": [
             "liang-1944"

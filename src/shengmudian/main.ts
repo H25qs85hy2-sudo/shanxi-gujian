@@ -1,11 +1,31 @@
 // 晋祠圣母殿页：按公开的平面图、剖面图尺寸生成的模型，可以分层拆开，点构件看尺寸和出处。
 import * as THREE from 'three';
-import { startViewer } from '../model/viewer';
+import { startViewer, type GuideItem } from '../model/viewer';
+import { meters, rect } from '../model/guides';
 import { buildShengmudian } from './model';
-import { COLUMNS, Do, MODEL, SIZES } from './params';
+import { COLUMNS, Do, MODEL, ROWS, SIZES, XS, ZS } from './params';
 
 const ROW: Record<string, string> = { A: '前廊', B: '殿身前檐', C: '内槽', D: '中缝', E: '后中缝', F: '殿身后檐', G: '后廊' };
 const H = SIZES.platformH;
+
+// ---------- 讲解标注（2026-12-14，外部评估 6.6）：柱网取参数表的实测开间、进深 ----------
+// 前廊是 A 到 C 两间；殿身内槽是 C 到 F 三间、2 到 7 缝
+const G = H + 0.02;
+const depths = MODEL.params.depths.value as number[];
+const SIDE = XS[XS.length - 1] + 2.4; // 进深尺寸线：北山柱外 2.4 米（俯瞰从东北看，离镜头近）
+const guides = {
+  lang: {
+    items: [
+      { t: 'zone', rings: [rect(G, XS[0], XS[7], ZS.C, ZS.A)], label: '前廊', strong: true, at: [0, G, (ZS.A + ZS.C) / 2] },
+      { t: 'zone', rings: [rect(G, XS[1], XS[6], ZS.F, ZS.C)], label: '内槽', at: [0, G, (ZS.C + ZS.F) / 2] },
+    ] as GuideItem[],
+    note: '前廊深两间，殿身的内槽深三间',
+  },
+  depth: {
+    items: depths.map((v, i) => ({ t: 'dim', a: [SIDE, G, ZS[ROWS[i]]], b: [SIDE, G, ZS[ROWS[i + 1]]], label: meters(v) })) as GuideItem[],
+    note: '进深六间，参数表里的实测进深（米）',
+  },
+};
 
 startViewer({
   name: 'shengmudian',
@@ -46,4 +66,6 @@ startViewer({
   },
   maxDistance: 150,
   miniBack: 1.1,
+  guides,
+  cutFrameSkip: ['feiliang', 'langan'],
 });

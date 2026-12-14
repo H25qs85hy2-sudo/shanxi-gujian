@@ -242,21 +242,11 @@
     },
     "structure": {
       "text": "两样最特别：前廊深两间，柱头的昂是平的。",
-      "scene": {
-        "view": "corner"
-      },
+      "scene": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋"], "guides": ["lang", "depth"]},
       "facts": [
         {
           "text": "前廊深两间，内槽深三间。做法是在四椽栿上立童柱承上檐。作者说前廊“异常空敞”。",
-          "scene": {
-            "view": "corner",
-            "hide": [
-              "屋面",
-              "椽",
-              "墙门窗"
-            ],
-            "part": "tongzhu"
-          },
+          "scene": {"cut": {"axis": "x", "k": 0.5}, "hide": ["墙门窗"], "part": "tongzhu", "tags": [{"part": "tongzhu"}, {"part": "langfu"}]},
           "kind": "史料记载",
           "src": [
             "lin-liang-1935"
@@ -277,19 +267,7 @@
         },
         {
           "text": "省文物局的介绍说，殿里用减柱法省去了 12 根内柱。",
-          "scene": {
-            "view": "top",
-            "hide": [
-              "屋面",
-              "椽",
-              "槫",
-              "梁架",
-              "铺作",
-              "额枋",
-              "墙门窗"
-            ],
-            "layer": "柱"
-          },
+          "scene": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋", "墙门窗"], "layer": "柱", "guides": ["lang"]},
           "kind": "史料记载",
           "src": [
             "sxwwj-jinci"

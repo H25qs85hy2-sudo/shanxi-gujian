@@ -586,7 +586,7 @@ html.mini main {
   animation: callout-in var(--motion-normal) var(--ease);
 }
 
-/* 讲解标注（2026-12-14，外部评估 6.6 样片）：地上的区块、尺寸线、开间编号。区块用半透明，柱子透得出来 */
+/* 讲解标注（2026-12-14，外部评估 6.6）：地上的区块、尺寸线、开间编号、字签。区块用半透明，柱子透得出来 */
 .nc-guides {
   position: absolute;
   inset: 0;
@@ -695,6 +695,12 @@ html.mini main {
 @media (max-width: 520px) {
   .nc-guide-note {
     display: none;
+  }
+
+  /* 木塔剖面上九块字签挤在一列，窄框里收小 */
+  .nc-guides .g-zone-label {
+    padding: 1px 5px;
+    font-size: var(--fs-2xs);
   }
 }
 

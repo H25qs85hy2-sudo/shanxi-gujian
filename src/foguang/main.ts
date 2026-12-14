@@ -1,19 +1,19 @@
 // 佛光寺东大殿页：按实测尺寸生成的模型，可以分层拆开，点构件看尺寸和出处。
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
+import { meters, rect as rectAt } from '../model/guides';
 import { buildFoguang } from './model';
 import { COLUMNS, Db, FEN, MODEL, SIZES, Wb, XS } from './params';
 
 const ROW: Record<string, string> = { B: '前檐', C: '前内柱缝', D: '中缝', E: '后内柱缝', F: '后檐' };
 const H = SIZES.platformH;
 
-// ---------- 讲解标注（2026-12-14，外部评估 6.6 样片） ----------
+// ---------- 讲解标注（2026-12-14，外部评估 6.6） ----------
 // 都画在台明面上（y = H），柱网取参数表的实测开间、进深，数字照参数表写，不另编
 const G = H + 0.02;
 const D1 = Db / 2; // 每间进深
 const BAYS = MODEL.params.bays.value as number[];
-const rect = (x0: number, x1: number, z0: number, z1: number): [number, number, number][] => [[x0, G, z0], [x1, G, z0], [x1, G, z1], [x0, G, z1]];
-const meters = (mm: number) => (mm / 1000).toFixed(2);
+const rect = (x0: number, x1: number, z0: number, z1: number) => rectAt(G, x0, x1, z0, z1);
 const N = XS.length - 1;
 const FRONT = Db + 2.6; // 前檐尺寸线：台明上、前檐柱外 2.6 米（编号在柱里 1.3 米，两者错开）
 const SIDE = XS[N] + 2.3; // 进深尺寸线：南山柱外 2.3 米

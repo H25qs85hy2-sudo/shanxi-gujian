@@ -1,8 +1,9 @@
 // 南禅寺大殿页：按实测尺寸生成的模型，可以分层拆开，点构件看尺寸和出处。
 import * as THREE from 'three';
-import { startViewer } from '../model/viewer';
+import { startViewer, type GuideItem } from '../model/viewer';
+import { meters, rect } from '../model/guides';
 import { buildNanchan } from './model';
-import { COLUMNS, Db, FEN, MODEL, SIZES, SQUARE, Wb } from './params';
+import { COLUMNS, Db, FEN, MODEL, SIZES, SQUARE, Wb, col } from './params';
 import type { ModelTable } from '../model/kit';
 
 // 拍摄位置是按照片里前檐柱子的柱脚、柱头（位置和高度都是实测值）用最小二乘反推出来的：
@@ -19,6 +20,32 @@ const PHOTO_POSES: Record<string, { q: number[]; note: string }> = {
 };
 
 const H = SIZES.platformH;
+
+// ---------- 讲解标注（2026-12-14，外部评估 6.6）：柱网取实测柱位，数字照参数表写 ----------
+const G = H + 0.02;
+const XB = ['2-B', '3-B', '4-B', '5-B'].map((id) => col(id).x);
+const ZE = ['5-B', '5-C', '5-D', '5-E'].map((id) => col(id).z);
+const bayB = MODEL.params.bayB.value as number[];
+const depthE = MODEL.params.depthE.value as number[];
+const FRONT = Db + 2.3; // 前檐尺寸线：前檐柱外 2.3 米（编号在柱里 1 米）
+const SIDE = Wb + 2.3; // 进深尺寸线：东山柱外 2.3 米（俯瞰从东南看，离镜头近）
+const guides = {
+  bays: {
+    items: [
+      { t: 'zone', rings: [rect(G, XB[1], XB[2], -Db, Db)], label: '明间', strong: true, at: [0, G, 0] },
+      { t: 'zone', rings: [rect(G, XB[0], XB[1], -Db, Db)], label: '次间', at: [(XB[0] + XB[1]) / 2, G, 0] },
+      { t: 'zone', rings: [rect(G, XB[2], XB[3], -Db, Db)], label: '次间', at: [(XB[2] + XB[3]) / 2, G, 0] },
+      ...bayB.map((_, i) => ({ t: 'num', at: [(XB[i] + XB[i + 1]) / 2, G, Db - 1], label: String(i + 1), strong: i === 1 })),
+      ...bayB.map((v, i) => ({ t: 'dim', a: [XB[i], G, FRONT], b: [XB[i + 1], G, FRONT], label: meters(v) })),
+    ] as GuideItem[],
+    note: '前檐三间从西往东编号；尺寸线上是论文实测的前檐开间（米）',
+  },
+  depth: {
+    items: depthE.map((v, i) => ({ t: 'dim', a: [SIDE, G, ZE[i]], b: [SIDE, G, ZE[i + 1]], label: meters(v) })) as GuideItem[],
+    note: '东山三间进深，论文实测（米）',
+  },
+};
+
 startViewer({
   name: 'nanchan',
   build: buildNanchan,
@@ -53,4 +80,5 @@ startViewer({
   },
   photoPoses: PHOTO_POSES,
   maxDistance: 90,
+  guides,
 });
