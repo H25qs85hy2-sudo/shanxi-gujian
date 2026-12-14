@@ -3,6 +3,9 @@
 // 放完停在封面上（S 级点的光圈照常漾，镜头极慢地左右漂），点“进入地图”（或往下滚、回车）才进地图。
 // 进地图在同一页里过渡：封面的字淡出，右栏从右边滑进来盖在地图上，镜头一口气落到平常的位置。画布大小始终不变，
 // 所以没有“咯噔”一下（右栏盖在地图上，地图的取景中心往左让出右栏的宽度，见 terrain3d.ts 的 setInsets）。
+// 2026-12-14 作者定：原来的样片封面（?cover=a）改成默认——封面上只有 S、A 级，一条朱砂线按四条建议路线从南往北串起 23 处，
+// 镜头跟着线走，线到哪里弹出那座建筑的抠图；放完停在封面上点名（见第 14 节）。上面说的“年份从唐走到今天”的开场
+// 只在立体地形读不出来、退回平面图时还用。旧的 ?cover=a 链接照样进封面。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
 import { coverOf, photosOf, sourceName } from './photos';
@@ -12,13 +15,13 @@ interface Cutout { file: string; photo?: string; render?: string; w?: number; h?
 const CUTOUTS: Record<string, Cutout> =
   (Object.values(import.meta.glob('../../data/cutouts.json', { eager: true, import: 'default' }))[0] as { units?: Record<string, Cutout> } | undefined)?.units ?? {};
 const BASE = import.meta.env.BASE_URL;
-import { SAMPLE, type MapView } from './view';
+import { type MapView } from './view';
 
 /** 这次打开要不要先上封面：只有不带参数、不带 #单位 的首页地址才要 */
 export function wantCover() {
   if (new URLSearchParams(location.search).has('intro')) return true; // 旧的“再看一遍开场”地址
   if (location.hash) return false;
-  // ?cover=a 是样片；idle=calm 是 2026-12-13 待机放慢样片的旧地址（放慢已是默认），照样认
+  // ?cover=a 是原来样片的地址（2026-12-14 起已是默认）；idle=calm 是 2026-12-13 待机放慢样片的旧地址（放慢已是默认），照样认
   const q = new URLSearchParams(location.search);
   const keys = [...q.keys()];
   return !keys.length || (q.get('cover') === 'a' && keys.every((k) => k === 'cover' || k === 'idle'));
@@ -50,7 +53,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
 
   const seal = document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
   const el = document.createElement('section');
-  el.className = SAMPLE ? 'cover look-route' : 'cover';
+  el.className = 'cover look-route';
   el.setAttribute('aria-label', '封面');
   el.innerHTML = `
     <div class="cover-title">
@@ -59,14 +62,14 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     </div>
     <div class="cover-foot">
       <p class="cover-lead">到山西看古建筑之前，先在这里看懂它们：<br />是什么，特点在哪，价值在哪。</p>
-      ${SAMPLE ? '<p class="cover-pick-hint">点建筑，看它在哪、讲什么</p>' : ''}
+      <p class="cover-pick-hint">点建筑，看它在哪、讲什么</p>
       <div class="cover-actions">
         <button type="button" class="cover-enter">进入地图<span aria-hidden="true">→</span></button>
         <a href="./intro.html">古建入门</a>
         <a href="./buildings.html">全部建筑</a>
       </div>
     </div>
-    ${SAMPLE ? '<details class="cover-credits"><summary>建筑照片署名</summary><ol></ol></details>' : ''}
+    <details class="cover-credits"><summary>建筑照片署名</summary><ol></ol></details>
     <div class="cover-year" aria-hidden="true"><b></b><span></span></div>
     <p class="cover-loading" role="status">正在读取地形……</p>
     <button type="button" class="cover-skip" hidden>跳过动画</button>`;
@@ -162,7 +165,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const GROW_MS = 700;
   // 定格后的待机放慢（2026-12-13 作者定，按外部评估 3.4）：先静止 2.5 秒；点名间隔 7 秒；
   // 轻浮只剩 1 像素；悬停、聚焦时镜头漂移也停，离开 3 秒后再接着漂；90 秒没有任何操作，镜头不再漂，只留点名
-  const CALM = !!SAMPLE;
+  const CALM = true;
   const CALM_STILL = 2500;
   const CALL_INTERVAL = CALM ? 7000 : 3500;
   let calmDrift = true;
@@ -717,7 +720,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     skipBtn.hidden = true;
     el.classList.remove('playing');
     el.classList.add('done');
-    if (SAMPLE) {
+    {
       if (now) final = false; // 跳过：镜头一口气飞到最后的位置，按它重排
       restAll(true);
     }
@@ -733,13 +736,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     el.querySelector('.cover-loading')?.remove();
     main.classList.remove('cover-wait');
     if (!shown) return;
-    if (SAMPLE) v.spotlight?.(true, 0);
-    if (STILL || !v.intro || (SAMPLE && enteredMap)) return settle(true);
+    v.spotlight?.(true, 0);
+    if (STILL || !v.intro || enteredMap) return settle(true);
     playing = true;
     skipBtn.hidden = false;
     el.classList.add('playing');
-    if (SAMPLE && v.tour && v.spotlight) {
-      // 样片：所有点按年代都亮着，只是 B 级先藏起来；镜头沿航线飞，年份那一块不用
+    if (v.tour && v.spotlight) {
+      // 立体地图（默认）：所有点按年代都亮着，只是 B 级先藏起来；镜头沿航线飞，年份那一块不用
       setYear(maxYear);
       preloadPhotos();
       v.tour(addPin, () => playing && settle(false), restAll);
@@ -771,7 +774,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     el.inert = true;
     picking = !!id && !!onPick;
     if (playing) settle(false);
-    if (SAMPLE) {
+    {
       enteredMap = true;
       cancelAnimationFrame(pinRaf);
       pinRaf = pinLast = 0;
@@ -792,7 +795,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     main.classList.add('cover-leaving');
     onLayout(STILL ? 0 : LEAVE);
     if (!picking) view?.reset(STILL);
-    if (push) history.pushState(null, '', SAMPLE ? './?map&cover=a' : './?map');
+    if (push) history.pushState(null, '', './?map');
     // 先让开右栏再选中；点图只走选中飞行，回全省会把它盖掉。
     if (id && onPick) onPick(id);
     leaveTimer = window.setTimeout(() => {
@@ -809,7 +812,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     el.inert = false;
     sealFlight?.cancel();
     document.documentElement.classList.add('cover-mode');
-    if (SAMPLE) {
+    {
       clearTimeout(leaveTimer);
       picking = false;
       main.classList.remove('cover-leaving');

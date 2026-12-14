@@ -64,11 +64,6 @@ export interface MapView {
   onPick(cb: (id: string | null) => void): void;
 }
 
-/**
- * 首页封面样片（2026-12-10 作者选了方向，还在看效果）：网址加 ?cover=a。封面上只有 S、A 级，一条朱砂线按四条建议路线
- * 从南往北串起 23 处 S、A 级，镜头跟着线走，线走到哪里，那里的 S、A 级冒出来、弹一张实拍照片；B 级进地图时才淡出来。不加参数是现在的样子。
- */
-export const SAMPLE: '' | 'a' = new URLSearchParams(location.search).get('cover') === 'a' ? 'a' : '';
 
 /** 名录名字太长的（如五台山建筑群），标签只取括号前面 */
 export const shortName = (name: string) => name.replace(/（.*$/, '');

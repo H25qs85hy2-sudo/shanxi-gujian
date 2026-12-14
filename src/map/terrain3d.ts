@@ -12,7 +12,7 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { REGIONS, REGION_CITIES, units, type Region, type Unit } from './data';
 import { boundaries } from './boundaries';
-import { REGION_COLOR, SAMPLE, pointRadius, rankOf, type MapView, type PointState } from './view';
+import { REGION_COLOR, pointRadius, rankOf, type MapView, type PointState } from './view';
 
 /** 山西境内的高度放大倍数；省外再减半 */
 export const EXAGGERATION = 6;
@@ -442,7 +442,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   texCanvas.height = TH;
   let pickedNow: Set<Region> = new Set();
   let routesNow: [number, number][][] = [];
-  let sampleCover = !!SAMPLE && !!wrap.closest('.cover-on');
+  let sampleCover = !!wrap.closest('.cover-on');
   paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
   const tex = new THREE.CanvasTexture(texCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -568,7 +568,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     lines.setColorAt(i, INK);
   }
 
-  // ---------- 封面航线（样片 ?cover=a） ----------
+  // ---------- 封面航线（2026-12-10 起的样片，2026-12-14 改成默认） ----------
   // 23 处 S、A 级按四条建议路线（data/routes.json）首尾相接：晋南 → 晋中 → 晋东南 → 晋北，每条倒过来走（都从南往北）。
   // 这个片区顺序是试遍各种顺序、正反走法后挑的：连接线互不交叉、总长最短（先去晋东南会和晋南那段交叉成 X）。
   // 片区里的线和地图上的建议路线是同一份数据；只有片区之间的三段连接是封面另加的。
@@ -587,11 +587,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const routeAt = new Float32Array(n).fill(0);
   const ROUTE_ORDER: Region[] = ['晋南', '晋中', '晋东南', '晋北'];
   const routeList = (routesJson as unknown as { routes: { region: Region; stops: string[] }[] }).routes;
-  const stops = SAMPLE
-    ? ROUTE_ORDER.flatMap((r) => [...(routeList.find((x) => x.region === r)?.stops ?? [])].reverse())
-        .map((id) => idx.get(id))
-        .filter((i): i is number => i !== undefined)
-    : [];
+  const stops = ROUTE_ORDER.flatMap((r) => [...(routeList.find((x) => x.region === r)?.stops ?? [])].reverse())
+    .map((id) => idx.get(id))
+    .filter((i): i is number => i !== undefined);
   const ROUTE_N = 1400;
   const LEAD = 1100; // 镜头先从全省落下来，线再开始走
   const COMET = 120000 / M_PER_UNIT; // 线头实线那一段的长度（世界单位，约 120 公里）
@@ -1358,7 +1356,6 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     },
     coverMoving: () => !!(fly || slide || spotAnim || tour),
     spotlight(on, ms) {
-      if (!SAMPLE) return;
       if (on !== sampleCover) {
         // 市界只随封面开关重画一次，大底图晚到时也沿用这份状态。
         sampleCover = on;
