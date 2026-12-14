@@ -103,7 +103,7 @@ export function latticeWindow() {
 export function photo(name: string, repeatX: number, repeatY: number, rotate = false, saturation = 1, contrast = 1) {
   const load = (kind: 'diff' | 'nor' | 'arm') => {
     const url = `${import.meta.env.BASE_URL}textures/${name}_${kind}.jpg`;
-    const texture = kind === 'diff' && (saturation < 1 || contrast < 1) ? desaturated(url, saturation, contrast) : new THREE.TextureLoader().load(url);
+    const texture = shared(url, kind === 'diff' ? saturation : 1, kind === 'diff' ? contrast : 1);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeatX, repeatY);
     if (rotate) texture.rotation = Math.PI / 2;
@@ -116,31 +116,60 @@ export function photo(name: string, repeatX: number, repeatY: number, rotate = f
   return { map: load('diff'), normalMap: load('nor'), roughnessMap: arm, aoMap: arm, roughness: 1 };
 }
 
-/** 读入一张照片，降低饱和度（比如把瓦上过多的黄色地衣压成灰色）、对比度（比如让木纹里的深裂缝淡一些）后作为纹理 */
-function desaturated(url: string, saturation: number, contrast = 1) {
-  // 照片读完、处理好之后再把画布交给纹理：纹理一旦按某个尺寸上传到显卡就不能再改尺寸
+/**
+ * 同一张照片、同一组加工参数只读一次、只加工一次，显卡上也只放一份（2026-12-14 按外部评估 8.5）。
+ * 一座殿里木构件几十处都用 rough_wood，原来每处各读、各降饱和、各上传一张 1024×1024 的贴图：
+ * 佛光寺模型页显卡上 70 张贴图，降饱和在主线程上跑 10 次。现在各处的纹理对象只是各自的重复次数、方向，
+ * 底下共用一份图像（THREE.Source；three.js 按 Source 和采样参数共用显卡上的同一张贴图）。
+ * 读入仍走 DefaultLoadingManager，模型页“贴图都读好再露出来”照旧（src/model/viewer.ts）。
+ */
+interface SharedImage {
+  source: THREE.Source<HTMLImageElement | HTMLCanvasElement | null>;
+  ready: boolean;
+  users: THREE.Texture[];
+}
+const sharedImages = new Map<string, SharedImage>();
+function shared(url: string, saturation: number, contrast: number) {
+  const key = `${url}|${saturation}|${contrast}`;
+  let s = sharedImages.get(key);
+  if (!s) {
+    const entry: SharedImage = { source: new THREE.Source(null), ready: false, users: [] };
+    sharedImages.set(key, entry);
+    new THREE.ImageLoader().load(url, (image) => {
+      entry.source.data = saturation < 1 || contrast < 1 ? desaturated(image, saturation, contrast) : image;
+      entry.ready = true;
+      for (const t of entry.users) t.needsUpdate = true;
+      entry.users.length = 0;
+    });
+    s = entry;
+  }
   const texture = new THREE.Texture();
-  new THREE.ImageLoader().load(url, (image) => {
-    const canvas = document.createElement('canvas');
-    canvas.width = image.width;
-    canvas.height = image.height;
-    const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(image, 0, 0);
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const px = data.data;
-    let mean = 0;
-    for (let i = 0; i < px.length; i += 4) mean += 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
-    mean /= px.length / 4;
-    for (let i = 0; i < px.length; i += 4) {
-      const grey = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
-      const g2 = mean + (grey - mean) * contrast;
-      for (let c = 0; c < 3; c++) px[i + c] = g2 + (px[i + c] - grey) * saturation * contrast;
-    }
-    ctx.putImageData(data, 0, 0);
-    texture.image = canvas;
-    texture.needsUpdate = true;
-  });
+  texture.source = s.source;
+  // 照片读好才上传；读好之前用的就等读好时一起通知
+  if (s.ready) texture.needsUpdate = true;
+  else s.users.push(texture);
   return texture;
+}
+
+/** 降低一张照片的饱和度（比如把瓦上过多的黄色地衣压成灰色）、对比度（比如让木纹里的深裂缝淡一些），画在画布上返回 */
+function desaturated(image: HTMLImageElement, saturation: number, contrast = 1) {
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(image, 0, 0);
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = data.data;
+  let mean = 0;
+  for (let i = 0; i < px.length; i += 4) mean += 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+  mean /= px.length / 4;
+  for (let i = 0; i < px.length; i += 4) {
+    const grey = 0.3 * px[i] + 0.59 * px[i + 1] + 0.11 * px[i + 2];
+    const g2 = mean + (grey - mean) * contrast;
+    for (let c = 0; c < 3; c++) px[i + c] = g2 + (px[i + c] - grey) * saturation * contrast;
+  }
+  ctx.putImageData(data, 0, 0);
+  return canvas;
 }
 
 /**

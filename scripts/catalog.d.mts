@@ -22,4 +22,6 @@ export interface CatalogEntry {
 }
 export const REGIONS: string[];
 export function catalog(): CatalogEntry[];
+/** 建筑页先出头图的内联脚本（按 id 预先拼好的头图 HTML） */
+export function earlyBannerScript(): string;
 export function siteHeader(page: string, list?: CatalogEntry[]): string;

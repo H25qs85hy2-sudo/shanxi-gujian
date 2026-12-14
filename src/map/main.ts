@@ -1,7 +1,7 @@
 import catalog from 'virtual:catalog';
 import '../style.css';
 import './map.css';
-import { ERA_GROUPS, parseEra, type EraGroup } from './era';
+import { ERA_GROUPS, parseEra } from './era';
 import { coverOf, focusPos, galleryBlock, photosOf, wireGallery } from './photos';
 import { makeIndex, normalizeSearch, type Hit } from './search';
 import { kmBetween, nearby } from './geo';
@@ -195,16 +195,24 @@ const rankGroup = (u: Unit): RankGroup => {
   return r === 'S' || r === 'S?' ? '旗舰' : r === 'A' ? '标准' : '名录';
 };
 const CATEGORIES = [...new Set(units.map((u) => u.record.category))];
-const regionParam = new URLSearchParams(location.search).get('region')?.split(',').map((r) => r.trim()) ?? [];
+// 筛选写在网址里（2026-12-14 按外部评估 7.4）：复制链接、刷新、浏览器丢了缓存后再“后退”，都回到同样的筛选。
+// 参数名避开 form、era：首页把带这两个参数的旧屋顶变形器链接转到 roof.html（index.html 开头）。
+// 个人标记（想去、去过）不写进网址。
+const URL_KEYS = { region: 'region', rank: 'tier', era: 'period', cat: 'cat', form: 'shape', hl: 'see' } as const;
+const query0 = new URLSearchParams(location.search);
+const fromUrl = <T extends string>(key: string, options: readonly T[]) => {
+  const want = query0.get(key)?.split(',').map((x) => x.trim()) ?? [];
+  return new Set(options.filter((o) => want.includes(o)));
+};
 const state = {
   year: 1912,
-  region: new Set(REGIONS.filter((r) => regionParam.includes(r))),
-  rank: new Set<RankGroup>(),
+  region: fromUrl(URL_KEYS.region, REGIONS),
+  rank: fromUrl(URL_KEYS.rank, RANK_GROUPS),
   mark: new Set<Mark>(),
-  era: new Set<EraGroup>(),
-  cat: new Set<string>(),
-  form: new Set<string>(),
-  hl: new Set<string>(),
+  era: fromUrl(URL_KEYS.era, ERA_GROUPS),
+  cat: fromUrl(URL_KEYS.cat, CATEGORIES),
+  form: fromUrl(URL_KEYS.form, FORMS),
+  hl: fromUrl(URL_KEYS.hl, HIGHLIGHTS),
 };
 
 function chips<T extends string>(container: string, options: readonly T[], set: Set<T>, count: (v: T) => number, onChange?: () => void, label: (v: T) => string = (v) => v) {
@@ -230,10 +238,6 @@ function chips<T extends string>(container: string, options: readonly T[], set: 
 const regionChips = chips('#f-region', REGIONS, state.region, (v) => units.filter((u) => u.region === v).length, () => {
   renderRoutes();
   syncRegions(true);
-  const url = new URL(location.href);
-  if (state.region.size) url.searchParams.set('region', [...state.region].join(','));
-  else url.searchParams.delete('region');
-  history.replaceState(history.state, '', url);
 });
 
 // ---------- 建议路线：选了片区就列出这片的路线，地图上连线 ----------
@@ -339,6 +343,13 @@ const yearSlider = $<HTMLInputElement>('#year');
 const yearName = $<HTMLOutputElement>('#year-name');
 const MIN = Number(yearSlider.min);
 const MAX = Number(yearSlider.max);
+{
+  const y = Number(query0.get('year'));
+  if (query0.has('year') && Number.isInteger(y) && y >= MIN && y < MAX) {
+    state.year = y;
+    yearSlider.value = String(y);
+  }
+}
 const ticksEl = $<HTMLElement>('#era-ticks');
 for (const [name, y] of TICKS) {
   const b = document.createElement('button');
@@ -420,6 +431,7 @@ const countEl = $<HTMLElement>('#count');
 const listSection = $<HTMLElement>('#list-section');
 const listEl = $<HTMLOListElement>('#list');
 function update() {
+  syncUrl();
   yearName.value = eraOfYear(state.year);
   const states = pointStates();
   let shown = 0;
@@ -559,6 +571,62 @@ function bareCard(u: Unit): string {
         .join('')}</ul><p class="bare-note">直线距离，按 Wikidata 坐标算，不是路程。</p></div>`
     : '';
   return rec + pick;
+}
+
+/** 筛选、年份写进网址的查询串（参数名见 URL_KEYS）。拖时间轴、播放时一直在变，停下 300 毫秒再写；
+ *  用 replaceState，不添浏览记录；封面上不写（封面开场也在拨年份）。只剩空的时候补上 ?map，免得刷新回到封面 */
+let urlTimer = 0;
+function syncUrl() {
+  clearTimeout(urlTimer);
+  urlTimer = window.setTimeout(writeUrl, 300);
+}
+function writeUrl() {
+  if (cover?.shown) return;
+  const q = new URLSearchParams(location.search);
+  for (const [k, key] of Object.entries(URL_KEYS)) {
+    const set = state[k as keyof typeof URL_KEYS] as Set<string>;
+    if (set.size) q.set(key, [...set].join(','));
+    else q.delete(key);
+  }
+  if (state.year < MAX) q.set('year', String(state.year));
+  else q.delete('year');
+  if (![...q.keys()].some((k) => k !== 'cover' && k !== 'idle')) q.set('map', '');
+  // 不带值的参数（map）照原样写成 ?map，中文照原样（浏览器地址栏里也读得懂），逗号不转义
+  const search = [...q].map(([k, v]) => (v ? `${k}=${encodeURIComponent(v).replace(/%2C/g, ',')}` : k)).join('&');
+  const url = new URL(location.href);
+  url.search = search ? '?' + search : '';
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+
+/** 镜头和右栏滚到哪儿存进这条浏览记录（history.state，不进网址）：浏览器没留住整页（往返缓存）时，
+ *  从建筑页后退回来照样摆回原处。离开页面、点链接前存一次 */
+interface SavedMap {
+  mode: '3d' | '2d';
+  cam?: number[];
+  scroll: number;
+}
+const savedMap = (history.state as { map?: SavedMap } | null)?.map;
+function saveMap() {
+  if (cover?.shown) return;
+  const map: SavedMap = { mode: view === svgView ? '2d' : '3d', cam: view.camState?.(), scroll: panelEl.scrollTop };
+  history.replaceState({ ...(history.state ?? {}), map }, '');
+}
+addEventListener('pagehide', saveMap);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveMap();
+});
+document.addEventListener('click', (e) => {
+  if ((e.target as Element).closest?.('a[href]')) saveMap();
+}, true);
+/** 摆回存下的镜头：立体地图读好后调（读不出来就在平面图上摆） */
+let camRestored = false;
+function restoreCam(mode: '3d' | '2d') {
+  if (camRestored || cover?.shown || !savedMap?.cam || savedMap.mode !== mode) return;
+  camRestored = true;
+  if (mode === '2d' && view !== svgView) setMode('2d');
+  view.setCamState?.(savedMap.cam);
+  if (mode === '3d') setTilt(savedMap.cam[6] === 1);
+  labelsVersion = -1;
 }
 
 /** 选中的单位写进网址的“#单位 id”，刷新、复制链接、从建筑页后退都能回到这张名片；
@@ -938,6 +1006,8 @@ createTerrainView(wrap)
     svgView.show(true);
     setMode('3d');
     cover?.ready(v);
+    if (savedMap?.mode === '2d') restoreCam('2d');
+    else restoreCam('3d');
   })
   .catch((e) => {
     console.warn('立体地形没有加载成功，用平面示意图', e);
@@ -948,6 +1018,7 @@ createTerrainView(wrap)
     helpBtn.disabled = true;
     helpBtn.dataset.tip = '地形加载提示';
     cover?.ready(svgView);
+    restoreCam('2d');
   });
 
 // ---------- 悬浮卡的封面照片 ----------
@@ -1144,3 +1215,5 @@ function openFromHash() {
 }
 openFromHash();
 window.addEventListener('hashchange', openFromHash);
+// 右栏滚到哪儿：名片画好后摆回去（见 saveMap）
+if (savedMap?.scroll && !cover?.shown) requestAnimationFrame(() => (panelEl.scrollTop = savedMap.scroll));

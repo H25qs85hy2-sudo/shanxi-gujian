@@ -19,6 +19,7 @@ import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 import { timelineBlock, wireTimeline } from './timeline';
+import { icon } from '../icons';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item extends Citation {
@@ -207,6 +208,7 @@ function render(p: Page) {
           .map(([k, f]) => `<div><dt>${k}</dt><dd><p>${cite.text(f)}</p></dd></div>`)
           .join('')}
       </dl>
+      <!--path-->
       <p class="bp-review">${esc(p.review)}<a href="#errata">我发现了错误</a></p>
     </div>
     <div class="bp-hero-photo">${galleryBlock(unit.id, cover ? photosOf(unit.id).indexOf(cover.photo) + 1 : 0)}</div>
@@ -422,7 +424,42 @@ function render(p: Page) {
     .join('')}</nav>`;
   const pageUrl = new URL(`./building.html?id=${encodeURIComponent(p.id)}`, location.href).href;
   const printFooter = os ? `<footer class="bp-print-footer"><span>观晋｜看懂山西古建筑</span><span>${esc(pageUrl)}</span></footer>` : '';
-  root.innerHTML = `${banner}${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>${printFooter}`;
+  // 三句话之后的“接着读”（2026-12-14 按外部评估 5.2）：按读者想做什么，跳到这页已有的几节；
+  // 每条下面的小字只取这页数据里已有的（故事题目、形制、看点数），不另写新内容
+  const forms = building.form?.value.join('、');
+  const paths = [
+    p.stories?.length && {
+      href: '#stories', ic: 'book' as const, title: '听一段故事',
+      sub: `${p.stories[0].title}${p.stories.length > 1 ? `等 ${p.stories.length} 个` : ''}`,
+    },
+    {
+      href: '#keys', ic: 'layers' as const, title: '看懂这座建筑',
+      sub: [k.form && (forms ? `认形制（${forms}）` : '认形制'), g && '读等级', k.structure && (models.length ? '拆开 3D 模型' : '拆结构')].filter(Boolean).join(' · '),
+    },
+    os && {
+      href: '#onsite', ic: 'pin' as const, title: '准备去现场',
+      sub: [planned && '方位图', `${os.items.length} 个看点`, '现场手卡'].filter(Boolean).join(' · '),
+    },
+  ].filter((x): x is { href: string; ic: 'book' | 'layers' | 'pin'; title: string; sub: string } => !!x);
+  const pathNav = `<nav class="bp-path" aria-label="接着读"><p class="bp-path-h">接着读</p><div class="bp-path-list">${paths
+    .map((x) => `<a href="${x.href}"><b>${icon(x.ic)}${esc(x.title)}</b><small>${x.sub.split(' · ').map((t) => `<span>${esc(t)}</span>`).join(' · ')}</small></a>`)
+    .join('')}</div></nav>`;
+  const rest = `${hero.replace('<!--path-->', pathNav)}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>${printFooter}`;
+  // building.html 末尾的小脚本可能已经先摆好了头图（scripts/catalog.mjs 的 earlyBannerScript，2026-12-14 按外部评估 7.3）。
+  // 照片是同一张中图时接着用它：照片那个节点不动（动了会重新淡入、闪一下），只换上完整的名字、地点、按钮这些
+  const early = root.querySelector<HTMLElement>(':scope > .bp-early');
+  const earlyImg = early?.querySelector<HTMLImageElement>('.bp-banner-img');
+  if (early && (cover ? earlyImg && earlyImg.src === new URL(cover.mid, location.href).href : !earlyImg)) {
+    const tmp = document.createElement('div');
+    tmp.innerHTML = banner;
+    const full = tmp.firstElementChild as HTMLElement;
+    if (earlyImg && cover) earlyImg.dataset.big = cover.big;
+    for (const el of [...early.children]) if (!el.classList.contains('bp-banner-media')) el.remove();
+    for (const el of [...full.children]) if (!el.classList.contains('bp-banner-media')) early.append(el);
+    early.className = full.className;
+    for (const el of [...root.children]) if (el !== early) el.remove();
+    early.insertAdjacentHTML('afterend', rest);
+  } else root.innerHTML = banner + rest;
 
   cite.wire(root);
   const refreshMarks = wireMarks(root, unit.id);

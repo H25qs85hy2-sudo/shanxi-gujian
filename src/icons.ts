@@ -38,6 +38,8 @@ const P = {
   /** 建筑页：一座小殿 */
   building: '<path d="M6 21V5l6-2 6 2v16"/><path d="M6 9h12"/><path class="a" d="M10 21v-5h4v5"/>',
   pin: '<path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle class="a" cx="12" cy="10" r="2.2"/>',
+  // 翻开的书：建筑页“接着读”里的“听一段故事”
+  book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5"/><path d="M12 6.5C14 5 17 4.5 20.5 5v13c-3.5-.5-6.5 0-8.5 1.5"/><path class="a" d="M12 6.5v13"/>',
 } satisfies Record<string, string>;
 
 export type IconName = keyof typeof P;

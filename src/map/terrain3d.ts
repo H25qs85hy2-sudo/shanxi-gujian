@@ -1309,6 +1309,21 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const dist = Math.max((size.z * Math.cos(TILT) + 40) / (2 * Math.tan(vfov / 2)), (size.x + 40) / (2 * Math.tan(hfov / 2))) * 1.15;
       flyTo(center.add(new THREE.Vector3(0, 0, size.z * 0.04)), Math.min(fullDist, Math.max(120, dist)), FULL_DIR);
     },
+    camState() {
+      const t = controls.target;
+      const p = camera.position;
+      return [t.x, t.y, t.z, p.x, p.y, p.z, topDown ? 1 : 0].map((v) => Math.round(v * 100) / 100);
+    },
+    setCamState(s) {
+      if (s.length !== 7 || s.some((v) => !Number.isFinite(v))) return;
+      stopTour();
+      fly = null;
+      topDown = s[6] === 1;
+      controls.target.set(s[0], s[1], s[2]);
+      camera.position.set(s[3], s[4], s[5]);
+      controls.update();
+      dirty = true;
+    },
     reset(now) {
       topDown = false;
       stopTour();

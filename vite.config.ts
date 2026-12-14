@@ -1,7 +1,7 @@
 // @ts-expect-error Vite 配置在 Node 里运行，项目未引入 Node 类型。
 import { readFile } from 'node:fs/promises';
 import { defineConfig, type Plugin } from 'vite';
-import { catalog, siteHeader } from './scripts/catalog.mjs';
+import { catalog, earlyBannerScript, siteHeader } from './scripts/catalog.mjs';
 
 const REGISTER_SW = `
 window.addEventListener('load', () => {
@@ -41,12 +41,15 @@ function site(): Plugin {
         const hasIcon = /<link\b[^>]*\srel\s*=\s*(?:"(?:[^"]*\s)?icon(?:\s[^"]*)?"|'(?:[^']*\s)?icon(?:\s[^']*)?'|icon(?=[\s/>]))/i.test(head);
         return hasIcon ? head : head.replace(/<\/head>$/i, '  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />\n  </head>');
       });
-      if (ctx.server) return withIcon;
+      // 建筑页：页面脚本还在路上时先摆出头图照片、名字和年代签（见 scripts/catalog.mjs 的 earlyBannerScript）
+      const early = page === 'building' ? [{ tag: 'script', children: earlyBannerScript(), injectTo: 'body' as const }] : [];
+      if (ctx.server) return { html: withIcon, tags: early };
       return {
         html: withIcon,
         tags: [
           { tag: 'script', attrs: { type: 'speculationrules' }, children: JSON.stringify(SPECULATION_RULES), injectTo: 'head' },
           { tag: 'script', children: REGISTER_SW, injectTo: 'head' },
+          ...early,
         ],
       };
     },

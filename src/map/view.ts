@@ -20,6 +20,9 @@ export interface MapView {
   /** 画建议路线：每条是按到访先后排的 [经度, 纬度]；空数组就不画 */
   setRoutes(lines: [number, number][][]): void;
   fitTo(list: Unit[]): void;
+  /** 眼下的镜头（立体图是看的中心、相机位置、是否俯视；平面图是框），存进浏览记录，后退时摆回来 */
+  camState?(): number[];
+  setCamState?(s: number[]): void;
   /** 回到看全省；now 为真时不飞，直接到 */
   reset(now?: boolean): void;
   /** 首页开场：从全省正上方高处一路落到斜看全省，用时 dur 毫秒；平面图没有 */

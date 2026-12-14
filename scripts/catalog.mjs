@@ -51,6 +51,45 @@ export function catalog() {
   return list;
 }
 
+// 建筑页的“先出头图”（2026-12-14 按外部评估 7.3）：页面脚本和这一页的 JSON 还在路上时，
+// building.html 末尾一段内联小脚本按网址里的 id 先把头图照片、竖排名字和年代签摆上（和 main.ts 画的头图同一套结构、同一张中图），
+// 页面画好时 main.ts 接着用这块头图，不重画照片。这里按 id 预先拼好这块 HTML。
+const escHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pos = (f) => `${Math.round(f[0] * 100)}% ${Math.round(f[1] * 100)}%`;
+export function earlyBannerScript() {
+  const curated = read('data/curated.json').units;
+  const unitsRaw = read('data/units.json');
+  const units = new Map((Array.isArray(unitsRaw) ? unitsRaw : unitsRaw.units).map((u) => [u.id, u]));
+  const photos = read('data/photos.json').units;
+  const html = {};
+  for (const f of readdirSync(join(ROOT, 'data/buildings')).filter((n) => n.endsWith('.json'))) {
+    const b = read('data/buildings/' + f);
+    const u = units.get(b.unitId);
+    const bd = curated[b.unitId]?.buildings?.find((x) => x.id === b.buildingId);
+    const ph = photos[b.unitId] ?? [];
+    const cover = ph.find((q) => q.cover) ?? ph.find((q) => q.w >= q.h) ?? ph[0];
+    // 以下照 src/building/main.ts 的 render() 画头图
+    const main = b.name.replace(/（.*）$/, '');
+    const alt = b.name.slice(main.length);
+    const len = [...main].length + [...alt].length * 0.5;
+    const seal = bd?.year ? bd.year.label.split('（')[0] : (u?.record.era ?? '');
+    const fo = cover?.focus;
+    const style = [fo?.banner && `--focus:${pos(fo.banner)}`, (fo?.mobile ?? fo?.banner) && `--focus-m:${pos(fo.mobile ?? fo.banner)}`].filter(Boolean).join(';');
+    const media = cover
+      ? `<div class="bp-banner-media"><img class="bp-banner-img" src="./photos/${escHtml(cover.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${escHtml(cover.caption)}" fetchpriority="high" style="${style}" /></div>`
+      : '';
+    html[b.id] = `<section class="bp-banner bp-early${cover ? '' : ' no-photo'}" aria-label="${escHtml(b.name)}">${media}<div class="bp-banner-in"><h1 style="--name-len:${len}">${escHtml(main)}${alt ? `<small>${escHtml(alt)}</small>` : ''}</h1><p class="bp-era-seal" aria-hidden="true">${escHtml(seal)}</p></div></section>`;
+  }
+  return `(() => {
+  const D = ${JSON.stringify(html).replace(/</g, '\\u003c')};
+  const h = D[new URLSearchParams(location.search).get('id')];
+  const sk = document.querySelector('#page > .bp-skel');
+  if (!h || !sk) return;
+  sk.insertAdjacentHTML('beforebegin', h);
+  sk.querySelector('.bp-skel-banner')?.remove();
+})();`;
+}
+
 // 手机、平板没有鼠标悬停：第一下点“建筑”展开下拉，再点一下才进总目录；点别处收起。
 // 每页都要用、又只有几行，直接写进页头，不另做模块。
 const NAV_TOUCH = `(() => {

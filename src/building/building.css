@@ -408,6 +408,74 @@ body.bp-page {
   letter-spacing: 0.02em;
 }
 
+/* 三句话之后的“接着读”：按读者想做什么跳到已有的几节（2026-12-14 按外部评估 5.2）。
+   不做成大卡片，免得在正文前多一屏导航；左侧目录照旧管长文定位 */
+.bp-path {
+  display: grid;
+  grid-template-columns: 4em minmax(0, 1fr);
+  gap: 12px;
+  padding: 12px 0 0;
+  border-top: 1px solid var(--line);
+}
+
+/* 和上面“是什么、特点、价值”的栏目名一样 */
+.bp-path-h {
+  margin: 0;
+  padding-top: 9px;
+  font-size: var(--fs-ui);
+  color: var(--accent);
+  letter-spacing: 0.1em;
+}
+
+.bp-path-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5em, 1fr));
+  gap: 8px;
+}
+
+.bp-path a {
+  display: block;
+  padding: 9px 10px;
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-md);
+  color: var(--ink);
+  text-decoration: none;
+  transition: border-color var(--motion-fast) var(--ease), background-color var(--motion-fast) var(--ease);
+}
+
+.bp-path a:hover,
+.bp-path a:focus-visible {
+  border-color: var(--line-strong);
+  background: var(--paper-2);
+}
+
+.bp-path b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: var(--fs-ui);
+  font-weight: 700;
+}
+
+.bp-path .icon {
+  width: 18px;
+  height: 18px;
+  color: var(--ink-2);
+}
+
+.bp-path small {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+/* 小字按“ · ”分段，每段不折开 */
+.bp-path small span {
+  white-space: nowrap;
+}
+
 .bp-review {
   margin: 14px 0 0;
   font-size: var(--fs-sm);
@@ -911,6 +979,10 @@ button.bp-tl-tick {
 }
 
 @media (max-width: 760px) {
+  .bp-path-list {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .bp-banner-img {
     object-position: var(--focus-m, var(--focus, 50% 50%));
   }

@@ -218,6 +218,12 @@ export function createSvgView(map: SVGSVGElement): MapView {
       view = { ...FULL };
       apply();
     },
+    camState: () => [view.x, view.y, view.w, view.h].map((v) => Math.round(v * 100) / 100),
+    setCamState(s) {
+      if (s.length !== 4 || s.some((v) => !Number.isFinite(v)) || s[2] <= 0 || s[3] <= 0) return;
+      view = { x: s[0], y: s[1], w: s[2], h: s[3] };
+      apply();
+    },
     zoom(f) {
       zoomAt(f);
     },
