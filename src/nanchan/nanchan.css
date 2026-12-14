@@ -69,6 +69,7 @@
   min-height: 34px;
   padding: 4px 8px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink-2);
@@ -85,7 +86,7 @@
 }
 
 .nc-views button {
-  border-radius: var(--r);
+  border-radius: var(--r-btn);
   white-space: nowrap;
 }
 
@@ -180,6 +181,7 @@
   min-height: 34px;
   padding: 3px 8px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   color: var(--ink);
   background: var(--paper-2);
@@ -213,10 +215,26 @@
   gap: 6px;
 }
 
+/* 分层（2026-12-14，外部评估 9.3）：原来九个胶囊叠在一起太闹，改成勾选格：
+ * 不加框、不铺底，字前一个小方块，显示着的实心朱砂、藏起来的空心，悬停才铺浅底 */
 .nc-layers button {
-  padding-inline: 4px;
-  border-color: var(--line);
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding-inline: 6px;
+  text-align: left;
+  background: none;
+  border-color: transparent;
+}
+
+.nc-layers button::before {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  content: '';
+  border: 1.5px solid currentColor;
+  border-radius: var(--r-xs);
+  transition: background-color var(--motion-fast) var(--ease);
 }
 
 .nc-seg {
@@ -239,17 +257,17 @@
   border-color: var(--accent);
 }
 
-/* 层按钮默认全开，九个都是实心朱砂太闹：显示着的是浅朱砂底，藏起来的是虚线框、淡字（2026-12-09 调） */
 .nc-layers button[aria-pressed='true'] {
-  color: var(--accent-deep);
-  background: var(--accent-tint);
-  border-color: var(--accent-tint);
+  color: var(--ink-2);
+}
+
+.nc-layers button[aria-pressed='true']::before {
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .nc-layers button[aria-pressed='false'] {
   color: var(--muted);
-  background: none;
-  border-style: dashed;
 }
 
 /* 两个滑块共用同一根细轨道，填色跟到圆钮中心。 */
@@ -739,6 +757,7 @@ html.mini main {
   margin-top: 12px;
   padding: 7px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--accent);
   background: var(--accent-tint);
@@ -761,6 +780,7 @@ html.mini main {
   z-index: 3;
   padding: 6px 14px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   color: var(--on-dark);
   background: rgb(43 38 32 / 0.82);

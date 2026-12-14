@@ -155,6 +155,7 @@
 .in-layers button {
   padding: 5px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-body);
   color: var(--ink);
   background: var(--panel);

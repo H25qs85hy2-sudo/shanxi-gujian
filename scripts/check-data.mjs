@@ -200,6 +200,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   (b.timeline ?? []).forEach((t, i) => {
     item(`${w} 时间轴 ${i + 1}`, t);
     if (!t.date) err(`${w} 时间轴 ${i + 1}`, '缺日期');
+    // event：手动指定事件类型（不写就按文字里的关键词判，判不准时写这一项；“无”就不标）
+    const EVENTS = ['建造', '重建', '修缮', '考察', '保护', '毁损', '无'];
+    if (t.event !== undefined && !EVENTS.includes(t.event)) err(`${w} 时间轴 ${i + 1}`, `event 只能是 ${EVENTS.join(' / ')}`);
   });
   for (const s of b.stories ?? []) {
     if (!s.title || !s.paras?.length) err(`${w} 故事`, '缺标题或段落');

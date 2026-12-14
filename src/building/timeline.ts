@@ -1,9 +1,29 @@
 import type { Citation } from '../cite';
+import { icon, type IconName } from '../icons';
 import { parseEra } from '../map/era';
 
 interface TimelineItem extends Citation {
   date: string;
   text: string;
+  /** 手动指定事件类型；不写按文字里的关键词判 */
+  event?: string;
+}
+
+// 事件类型（2026-12-14，外部评估 5.4）：按条目文字里的关键词判，只沾一类的才标图标，
+// 几类都沾（如“大修时发现题记”）或都不沾的保留通用节点；判错的在数据里写 event 指定，“无”就不标。
+// 这只是帮读者扫一眼的分类，不是新事实
+const EVENTS: { name: string; icon: IconName; re: RegExp }[] = [
+  { name: '保护', icon: 'evProtect', re: /重点文物保护单位|文物保护单位|世界遗产|世界文化遗产|列为|列入|公布为/ },
+  { name: '考察', icon: 'evFind', re: /发现|找到|调查|考察|测绘|认出|勘察|上报|发表|扫描|监测/ },
+  { name: '重建', icon: 'evRebuild', re: /重建|复建|迁建|搬迁|移建|迁到|迁至|异地|重筑/ },
+  { name: '修缮', icon: 'evRepair', re: /重修|修缮|大修|落架|维修|修葺|补修|加固|翻修|整修|修复|重妆|补塑|重塑|重绘|修了|修过|修完|修殿|修补|修一次|妆饰/ },
+  { name: '建造', icon: 'evCreate', re: /(始|创|初|兴|增|扩|所|先|盖)建|建(?=[了成造起寺庙殿楼塔阁院堂新山西东南北“清乐弥祠观])|盖造|筑了|筑起|开凿|凿穴|塑成|画成|立起|设寺|落成/ },
+  { name: '毁损', icon: 'evLoss', re: /毁|被盗|盗走|坍塌|塌了|中炮|掠走|卖给|拆掉|拆除|地震|歪闪|火灾|焚|击中|砸/ },
+];
+export function eventOf(item: { text: string; event?: string }) {
+  if (item.event) return EVENTS.find((e) => e.name === item.event); // “无”找不到，就不标
+  const hit = EVENTS.filter((e) => e.re.test(item.text));
+  return hit.length === 1 ? hit[0] : undefined;
 }
 
 // 色带沿用地图的起始年。五代和辽、宋和辽有并行时期，带名用“·”并列（山西北部属辽、南部属宋）；金以后照朝代名。
@@ -32,6 +52,7 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
     year: timelineYear(item.date),
     era: parseEra(item.date.replace(/\d+/g, '')),
     uncertain: /相传|约|一说|疑问|或|前后/.test(item.date),
+    ev: eventOf(item),
   }));
   const dated = events.flatMap((event) => event.year === null ? [] : [{ ...event, year: event.year }])
     .sort((a, b) => a.year - b.year);
@@ -46,12 +67,14 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
   // 年份里数字和“年”“世纪”之间用不断行的空格，免得“471–499”和“年”分到两行
   // 年份范围“471–499”的连接号后面也不断开
   // 每段年份不折行（white-space: nowrap）；特别长的（带括注、几种说法）只在“（”前分段，左栏放不下时才在段与段之间换行
+  // “相传”“约”“一说”这类说明排小一号（.tl-q），数字年份一组不拆开
   const dateText = (d: string) =>
-    esc(d).split(/(?=（)(.*)/s).filter(Boolean).map((part) => `<span class="tl-seg">${part}</span>`).join('');
+    esc(d).split(/(?=（)(.*)/s).filter(Boolean).map((part) => `<span class="tl-seg">${part.replace(/^(相传|约|一说|大约)\s*/, '<span class="tl-q">$1</span> ')}</span>`).join('');
+  const evTag = (ev: (typeof EVENTS)[number] | undefined) => ev ? `<span class="tl-ev">${icon(ev.icon)}${ev.name}</span>` : '';
   const list = `<ol class="bp-tl" role="list">${events.map((event) => {
-    const { item, id } = event;
+    const { item, id, ev } = event;
     return `<li id="${id}" tabindex="-1" data-kind="${esc(item.kind ?? '')}" data-era="${esc(eraFor(event))}"${event.uncertain ? ' data-uncertain' : ''}>
-      <time>${dateText(item.date)}</time><div><p>${esc(item.text)}${ref(item)}</p></div>
+      <time>${dateText(item.date)}</time><div><p>${evTag(ev)}${esc(item.text)}${ref(item)}</p></div>
     </li>`;
   }).join('')}</ol>`;
   if (!hasScroll) return `<div class="bp-tl-body">${list}</div>`;
@@ -68,13 +91,15 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
   // 点的横坐标只由年份决定。同年或挤在一起时换一行，给每个按钮留出点击范围。
   // 轴最窄 40rem，4% 留得出 24px 的点击范围。
   const lanes: number[] = [];
-  const ticks = plotted.map(({ item, id, year, uncertain }) => {
+  const ticks = plotted.map(({ item, id, year, uncertain, ev }) => {
     const x = percent(year);
     const free = lanes.findIndex((last) => x - last >= 4);
     const lane = free < 0 ? lanes.length : free;
     lanes[lane] = x;
-    const label = `${item.date} · ${item.text.slice(0, 16)}${item.text.length > 16 ? '…' : ''}${uncertain ? '（年代未定）' : ''}`;
-    return `<button type="button" class="bp-tl-tick"${uncertain ? ' data-uncertain' : ''} aria-controls="${id}" aria-label="${esc(label)}" title="${esc(label)}" style="--tl-x:${x}%;--tl-lane:${lane}"></button>`;
+    const label = `${item.date} · ${ev ? `${ev.name} · ` : ''}${item.text.slice(0, 16)}${item.text.length > 16 ? '…' : ''}${uncertain ? '（年代未定）' : ''}`;
+    // 悬停、聚焦时浮出的摘要：年份、事件类型、正文前四十来个字（data-peek，wireTimeline 里摆）
+    const peek = `<b>${dateText(item.date)}</b>${evTag(ev)}<span class="tl-peek-text">${esc(item.text.length > 44 ? `${item.text.slice(0, 42)}…` : item.text)}</span>`;
+    return `<button type="button" class="bp-tl-tick"${uncertain ? ' data-uncertain' : ''} aria-controls="${id}" aria-label="${esc(label)}" data-peek="${esc(peek)}" style="--tl-x:${x}%;--tl-lane:${lane}"></button>`;
   }).join('');
 
   return `<div class="bp-tl-scroll" role="region" aria-label="朝代长卷" tabindex="0">
@@ -158,9 +183,15 @@ export function wireTimeline(root: HTMLElement) {
   let animation: Animation | undefined;
   let active: HTMLLIElement | undefined;
 
+  // 右边大字年份不拆开数字（“471–499 年”一组不折行），放不下就一档档缩小字号
+  const SIZES = ['', 'var(--fs-3xl)', 'var(--fs-2xl)', 'var(--fs-xl)'];
   function showDate(row: HTMLLIElement) {
     date.innerHTML = row.querySelector('time')!.innerHTML;
     era.textContent = row.dataset.era ?? '';
+    for (const size of SIZES) {
+      reading!.style.fontSize = size;
+      if (date.scrollWidth <= readingText.clientWidth + 1) break;
+    }
   }
 
   function setCurrent(row: HTMLLIElement) {
@@ -199,10 +230,47 @@ export function wireTimeline(root: HTMLElement) {
       showDate(active);
     }
   });
+  // 长卷上的点：悬停、键盘聚焦先浮出摘要；点了跳到那一条。手指点按没有悬停，第一下出摘要，再点同一个才跳
+  const peek = document.createElement('div');
+  peek.className = 'bp-tl-peek';
+  peek.hidden = true;
+  peek.setAttribute('aria-hidden', 'true');
+  document.body.append(peek);
+  let peeking: HTMLButtonElement | null = null;
+  let touch = false;
+  function showPeek(tick: HTMLButtonElement) {
+    peeking = tick;
+    peek.innerHTML = tick.dataset.peek ?? '';
+    peek.hidden = false;
+    const r = tick.getBoundingClientRect();
+    const w = peek.offsetWidth;
+    const x = Math.min(Math.max(r.left + r.width / 2, w / 2 + 8), innerWidth - w / 2 - 8);
+    // 默认放在点的上方，上面放不下就放下方
+    const above = r.top - peek.offsetHeight - 6 > 70;
+    peek.style.left = `${x}px`;
+    peek.style.top = `${above ? r.top - 6 : r.bottom + 6}px`;
+    peek.classList.toggle('below', !above);
+  }
+  function hidePeek() {
+    peeking = null;
+    peek.hidden = true;
+  }
+  addEventListener('scroll', hidePeek, { passive: true });
+  root.querySelector('.bp-tl-scroll')?.addEventListener('scroll', hidePeek, { passive: true });
   for (const tick of root.querySelectorAll<HTMLButtonElement>('.bp-tl-tick')) {
     const row = byId.get(tick.getAttribute('aria-controls')!)!;
     ticks.set(row.id, tick);
+    tick.addEventListener('pointerdown', (e) => (touch = e.pointerType === 'touch'));
+    tick.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && showPeek(tick));
+    tick.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && hidePeek());
+    tick.addEventListener('focus', () => tick.matches(':focus-visible') && showPeek(tick));
+    tick.addEventListener('blur', hidePeek);
     tick.addEventListener('click', () => {
+      if (touch && peeking !== tick) {
+        showPeek(tick);
+        return;
+      }
+      hidePeek();
       row.focus({ preventScroll: true });
       row.scrollIntoView({ block: 'start', behavior: still.matches ? 'instant' : 'smooth' });
       setCurrent(row);

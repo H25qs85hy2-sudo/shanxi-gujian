@@ -46,11 +46,12 @@ main.bl {
   min-width: 0;
   padding: 7px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--ink);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
   transition: border-color var(--dur) var(--ease);
 }
 
@@ -80,12 +81,13 @@ main.bl {
 .bl-marks button {
   padding: 6px 10px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   color: var(--ink);
   text-decoration: none;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-pill);
   transition: border-color var(--dur) var(--ease), color var(--dur) var(--ease), scale var(--motion-press) var(--ease);
 }
 

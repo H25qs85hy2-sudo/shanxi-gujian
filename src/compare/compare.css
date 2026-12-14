@@ -69,6 +69,7 @@ main.cmp {
 .cmp .chip {
   padding: 5px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--ink);
   background: var(--surface);
@@ -105,6 +106,7 @@ main.cmp {
 .cmp .seg button {
   padding: 6px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--muted);
   background: none;

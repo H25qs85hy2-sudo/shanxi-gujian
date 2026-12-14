@@ -647,17 +647,18 @@ body.bp-page {
 
 .bp-tl-ticks {
   position: relative;
-  height: calc(var(--tl-lanes) * 24px);
+  height: calc(var(--tl-lanes) * 28px);
 }
 
 button.bp-tl-tick {
   position: absolute;
   left: var(--tl-x);
-  top: calc(var(--tl-lane) * 24px);
+  top: calc(var(--tl-lane) * 28px);
   display: grid;
   place-items: center;
-  width: 24px;
-  height: 24px;
+  /* 点击范围 26×28（点本身 6 像素）；挤在一起的点换行，不叠 */
+  width: 26px;
+  height: 28px;
   padding: 0;
   translate: -50% 0;
   border: 0;
@@ -815,9 +816,111 @@ button.bp-tl-tick {
   color: var(--muted);
 }
 
+/* 右边大字：数字年份一组不折行（放不下由 timeline.ts 缩字号），“相传”“约”单独一行小字 */
 .bp-tl-reading .tl-seg {
+  white-space: nowrap;
+}
+
+.bp-tl-reading .tl-seg + .tl-seg {
+  display: block;
+  margin-top: 4px;
+  font-size: var(--fs-body);
+  font-weight: 400;
+  color: var(--muted);
   white-space: normal;
-  word-break: keep-all;
+}
+
+.bp-tl-reading .tl-q {
+  display: block;
+  font-size: var(--fs-body);
+  letter-spacing: 0.12em;
+}
+
+/* 左栏年份里的“相传”“约”“一说”小一号、淡一点 */
+.tl-q {
+  font-size: 0.78em;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+/* 事件类型（2026-12-14，外部评估 5.4）：正文上方一行小字加线描图标 */
+.tl-ev {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* 列表里排在正文开头，和年份同一行 */
+.bp-tl .tl-ev {
+  margin: 0 8px 0 0;
+  vertical-align: 1px;
+}
+
+.tl-ev .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* 长卷上点的摘要：悬停、聚焦时浮在点上方（手指点第一下也是它） */
+.bp-tl-peek {
+  position: fixed;
+  z-index: 30;
+  display: grid;
+  gap: 3px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: 8px 11px;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+  translate: -50% -100%;
+  pointer-events: none;
+  animation: tl-peek-in var(--motion-fast) var(--ease);
+}
+
+.bp-tl-peek.below {
+  translate: -50% 0;
+}
+
+.bp-tl-peek[hidden] {
+  display: none;
+}
+
+.bp-tl-peek b {
+  font-size: var(--fs-body);
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.bp-tl-peek .tl-q {
+  color: var(--muted);
+}
+
+.bp-tl-peek .tl-seg + .tl-seg {
+  display: block;
+  font-size: var(--fs-xs);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+@keyframes tl-peek-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-tl-peek {
+    animation: none;
+  }
 }
 
 .bp-tl > li.on time {
@@ -1252,11 +1355,12 @@ button.bp-tl-tick {
   margin-left: 8px;
   padding: 0 6px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-2xs);
   color: var(--accent);
   background: none;
   border: 1px solid var(--accent-tint);
-  border-radius: var(--r-xs);
+  border-radius: var(--r-btn);
   cursor: pointer;
 }
 
@@ -2057,6 +2161,7 @@ button.bp-tl-tick {
   margin-top: 4px;
   padding: 6px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   color: var(--accent);
   background: var(--accent-tint);

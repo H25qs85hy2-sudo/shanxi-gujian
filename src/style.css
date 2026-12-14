@@ -65,6 +65,10 @@
   --r-md: 6px;
   --r: 8px;
   --r-lg: 12px;
+  /* 控件形状的含义（2026-12-14，外部评估 9.3）：小方印只给标志和节编号；主要操作是小圆角矩形（--r-btn）；
+   * 筛选和状态用胶囊（--r-pill）；细线描边表示辅助操作；纯文字加箭头表示跳到别处的内容 */
+  --r-btn: var(--r-md);
+  --r-pill: 999px;
 
   /* 阴影：一层贴面、二层浮起、三层弹出 */
   --shadow-1: 0 1px 2px rgb(43 33 22 / 0.1), 0 2px 6px rgb(43 33 22 / 0.06);
@@ -113,6 +117,29 @@ h1, h2, h3, h4 {
 
 .cite-glue {
   white-space: nowrap;
+}
+
+/* 字体分工（2026-12-14，外部评估 9.2）：品牌、建筑名、标题、故事和正文用思源宋体；
+ * 按钮、筛选、菜单、地图工具、三维控件用系统黑体（--font-ui，苹果设备上是苹方）。
+ * 各控件的规则写了 font: inherit 的，要在下面再写一行 font-family: var(--font-ui)；
+ * 列出建筑名、站名的按钮（精选建筑、路线站、附近单位）算内容，仍用宋体 */
+button,
+input,
+select,
+textarea {
+  font-family: var(--font-ui);
+}
+
+/* 尺寸、年份、计数用等宽数字，上下几行的数字对得齐 */
+.bp-tl time,
+.bp-tl-reading,
+.nc-v,
+.nc-p,
+.chip .n,
+.cmp-legend .dim,
+.g-count,
+.tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 ::selection {
@@ -730,6 +757,7 @@ input[type='range']:focus-visible {
   border: 0;
   background: none;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   color: var(--muted);
   white-space: nowrap;
@@ -853,9 +881,10 @@ input[type='range']:focus-visible {
   margin-top: 10px;
   padding: 10px 12px;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
   background: var(--surface);
   font: inherit;
+  font-family: var(--font-ui);
   color: var(--ink);
   text-align: left;
   cursor: pointer;
@@ -1014,9 +1043,10 @@ input[type='range']:disabled {
 .forms button {
   padding: 8px 0;
   border: 1px solid var(--line);
-  border-radius: var(--r-sm);
+  border-radius: var(--r-btn);
   background: var(--surface);
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-body);
   color: var(--ink);
   cursor: pointer;
@@ -1085,6 +1115,7 @@ input[type='range']:disabled {
 .share-download {
   padding: 7px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--accent);
   background: var(--surface);
@@ -1168,6 +1199,7 @@ html:has(.share-dialog[open]) {
   min-width: 36px;
   min-height: 36px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-xl);
   color: var(--ink);
   background: var(--surface);

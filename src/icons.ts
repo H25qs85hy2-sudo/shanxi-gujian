@@ -40,6 +40,13 @@ const P = {
   pin: '<path d="M12 21s7-6 7-11a7 7 0 1 0-14 0c0 5 7 11 7 11z"/><circle class="a" cx="12" cy="10" r="2.2"/>',
   // 翻开的书：建筑页“接着读”里的“听一段故事”
   book: '<path d="M12 6.5C10 5 7 4.5 3.5 5v13c3.5-.5 6.5 0 8.5 1.5"/><path d="M12 6.5C14 5 17 4.5 20.5 5v13c-3.5-.5-6.5 0-8.5 1.5"/><path class="a" d="M12 6.5v13"/>',
+  // 时间轴事件（2026-12-14，外部评估 5.4）：建造、重建、修缮、考察（含发现）、保护、毁损
+  evCreate: '<path d="M3 10l9-6 9 6"/><path d="M6 10v10M18 10v10M4 20h16"/><path class="a" d="M10 20v-5h4v5"/>',
+  evRebuild: '<path d="M4 11l8-6 8 6M6 11v9h12v-9"/><path class="a" d="M12 19v-6M9.5 15.5L12 13l2.5 2.5"/>',
+  evRepair: '<path d="M13 3.5l5.5 5.5-3 3L10 6.5z"/><path class="a" d="M12.5 9.5L4 18l2 2 8.5-8.5"/>',
+  evFind: '<circle cx="11" cy="11" r="6.5"/><path class="a" d="M16 16l5 5"/>',
+  evProtect: '<path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/><path class="a" d="M9 12l2 2 4-4"/>',
+  evLoss: '<rect x="4" y="4" width="16" height="16" rx="2"/><path class="a" d="M12 4l-2 5 3 3-2 4 1 4"/>',
 } satisfies Record<string, string>;
 
 export type IconName = keyof typeof P;

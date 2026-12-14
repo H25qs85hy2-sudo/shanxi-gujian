@@ -207,6 +207,7 @@
   height: 36px;
   padding: 0;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--ink-2);
   background: none;
@@ -636,6 +637,7 @@
 .side-tab {
   padding: 8px 6px 9px;
   font: inherit;
+  font-family: var(--font-ui);
   text-align: left;
   color: var(--muted);
   background: none;
@@ -701,6 +703,7 @@
 .side-clear {
   padding: 0;
   font: inherit;
+  font-family: var(--font-ui);
   color: var(--accent);
   background: none;
   border: 0;
@@ -825,6 +828,7 @@
 .chip {
   padding: 4px 10px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--ink);
   background: var(--surface);
@@ -859,6 +863,7 @@
   transform: translateX(-50%);
   padding: 0;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
   color: var(--muted);
   background: none;
@@ -882,6 +887,7 @@
   padding: 10px 14px;
   overflow: hidden;
   font: inherit;
+  font-family: var(--font-ui);
   text-align: left;
   color: var(--on-dark);
   background: var(--accent);
@@ -1002,6 +1008,7 @@
   box-sizing: border-box;
   padding: 8px 34px 8px 12px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-ui);
   color: var(--ink);
   background: var(--surface);
@@ -1027,6 +1034,7 @@
   translate: 0 -50%;
   padding: 0 6px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
   color: var(--faint);
   border: 1px solid var(--line);
@@ -1289,6 +1297,7 @@
   flex: 1;
   padding: 4px 0;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   color: var(--muted);
   background: none;
@@ -1383,6 +1392,7 @@
 .spin-views button {
   padding: 2px 8px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
   color: var(--ink);
   background: none;
@@ -1746,6 +1756,7 @@
   right: 40px;
   padding: 2px 8px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
   color: var(--muted);
   background: none;
@@ -2541,6 +2552,7 @@
   right: 18px;
   padding: 6px 16px;
   font: inherit;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
   color: var(--ink-2);
   background: rgb(255 253 249 / 0.86);
