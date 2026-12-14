@@ -24,6 +24,8 @@ export function wantCover() {
   // ?cover=a 是原来样片的地址（2026-12-14 起已是默认）；idle=calm 是 2026-12-13 待机放慢样片的旧地址（放慢已是默认），照样认
   const q = new URLSearchParams(location.search);
   const keys = [...q.keys()];
+  // ?pace=b 是开场节奏样片（2026-12-14，外部评估 3.3）
+  if (q.get('pace') === 'b' && keys.every((k) => k === 'pace')) return true;
   return !keys.length || (q.get('cover') === 'a' && keys.every((k) => k === 'cover' || k === 'idle'));
 }
 

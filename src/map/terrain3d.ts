@@ -595,6 +595,13 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const COMET = 120000 / M_PER_UNIT; // 线头实线那一段的长度（世界单位，约 120 公里）
   const legT: number[] = []; // 走到第 k 站的时刻（毫秒，从航线开始算）
   const legKm: number[] = [];
+  const arrT: number[] = []; // 到第 k 站的时刻
+  const depT: number[] = []; // 离开第 k 站的时刻（停的站比到站晚）
+  // 开场节奏样片（2026-12-14，外部评估 3.3）：?pace=b 在晋祠、佛光寺、应县木塔这三座轮廓鲜明的各停 1.1 秒、镜头压近一点，
+  // 其余各段按比例加快，从第一站到最后一站的总时长和默认一样
+  const PACE_B = new URLSearchParams(location.search).get('pace') === 'b';
+  const HOLD_IDS = new Set(['1-0085-3-038', '1-0080-3-033', '1-0071-3-024']);
+  const HOLD = 1100;
   let routePts: THREE.Vector3[] = [];
   const routeLen: number[] = []; // 从起点沿线走到第 k 个采样点的距离（世界单位）
   const lineMats: LineMaterial[] = [];
@@ -648,6 +655,17 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const km = (Math.hypot(base[stops[k]].x - base[stops[k - 1]].x, base[stops[k]].z - base[stops[k - 1]].z) * M_PER_UNIT) / 1000;
       legKm.push(km);
       legT.push(legT[k - 1] + 430 + (km / 300) * 1000);
+    }
+    // 到站、出站时刻。默认不停（两者相同）；?pace=b 样片在重点站停一下，其余各段按比例加快，总时长不变
+    const holdAt = (k: number) => (PACE_B && HOLD_IDS.has(located[stops[k]].id) ? HOLD : 0);
+    const holds = stops.reduce((s, _, k) => s + holdAt(k), 0);
+    const scale = Math.max(0.5, (legT[stops.length - 1] - holds) / legT[stops.length - 1]);
+    let cur = 0;
+    for (let k = 0; k < stops.length; k++) {
+      if (k) cur += (legT[k] - legT[k - 1]) * scale;
+      arrT.push(cur);
+      cur += holdAt(k);
+      depT.push(cur);
     }
     routeGeo = new LineGeometry();
     routeGeo.setPositions(routePts.flatMap((p) => [p.x, p.y, p.z]));
@@ -878,12 +896,17 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const t = now - tour.t0 - LEAD;
       const last = stops.length - 1;
       let leg = 0;
-      while (leg < last - 1 && t >= legT[leg + 1]) leg++;
+      while (leg < last - 1 && t >= depT[leg + 1]) leg++;
+      let holding = false;
       if (t <= 0) front = 0;
-      else if (t >= legT[last]) front = 1;
-      else {
+      else if (t >= arrT[last]) front = 1;
+      else if (t >= arrT[leg + 1]) {
+        // 停在重点站上（只有样片有）
+        front = (leg + 1) / last;
+        holding = true;
+      } else {
         // 每段到站前慢下来、出站后加快，但不停死：一半按缓动、一半匀速
-        const k = Math.min(1, (t - legT[leg]) / (legT[leg + 1] - legT[leg]));
+        const k = Math.min(1, Math.max(0, (t - depT[leg]) / (arrT[leg + 1] - depT[leg])));
         const e = 0.55 * (k * k * (3 - 2 * k)) + 0.45 * k;
         front = (leg + e) / last;
       }
@@ -902,7 +925,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       let toYaw: number;
       let toPol: number;
       let time = 0.6;
-      if (front >= 1 && t > legT[last] + 500 && !tour.ending) {
+      if (front >= 1 && t > depT[last] + 500 && !tour.ending) {
         tour.ending = true;
         cometFade = now;
         tour.onEnd?.();
@@ -914,10 +937,10 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         toPol = TILT;
         time = 0.75;
       } else {
-        const kf = Math.min(ROUTE_N, Math.round(Math.min(1, front + 0.08 / last) * ROUTE_N));
+        const kf = Math.min(ROUTE_N, Math.round(Math.min(1, front + (holding ? 0 : 0.08 / last)) * ROUTE_N));
         toT = routePts[kf].clone().setY(0);
         const km = legKm[leg] ?? 50;
-        toD = Math.min(600, 300 + km * 1.1);
+        toD = Math.min(600, 300 + km * 1.1) * (holding ? 0.72 : 1);
         const a = routePts[Math.max(0, kf - 20)];
         const b = routePts[Math.min(ROUTE_N, kf + 20)];
         toYaw = Math.max(-0.55, Math.min(0.55, Math.atan2(-(b.x - a.x), -(b.z - a.z))));
