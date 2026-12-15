@@ -1,0 +1,142 @@
+/* 专题样片（2026-12-15，外部评估 11.3）：版式沿用古建入门（intro.css），这里只补专题自己的几样 */
+
+.tp-badge {
+  margin: 0 0 6px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.tp-badge .tag {
+  margin-right: 6px;
+}
+
+/* 开头四个问题：一行一个，比古建入门的三把钥匙窄 */
+.tp-keys {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tp-keys a {
+  font-size: var(--fs-read);
+}
+
+/* 唐、宋、清三张示意小图 */
+.tp-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.tp-thumbs img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: var(--line-soft);
+  border-radius: var(--r);
+}
+
+.tp-thumbs b {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--fs-lg);
+}
+
+.tp-thumbs small {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.tp-scroll {
+  overflow-x: auto;
+}
+
+.tp-era th small {
+  display: block;
+  font-weight: 400;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+.tp-era td small {
+  display: block;
+  margin-top: 2px;
+  font-size: var(--fs-2xs);
+  line-height: 1.45;
+  color: var(--muted);
+}
+
+.tp-era td b {
+  font-weight: 700;
+}
+
+.tp-k {
+  margin-left: 6px;
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  font-family: var(--font-ui);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+  vertical-align: 1px;
+}
+
+.tp-k-实测 {
+  color: var(--accent);
+  border-color: currentColor;
+}
+
+.tp-guess b {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.tp-srcs {
+  margin: 4px 0 14px;
+  padding-left: 1.2em;
+}
+
+.tp-compare {
+  height: 760px;
+  margin-top: 10px;
+}
+
+.tp-model {
+  margin-top: 12px;
+}
+
+@media (max-width: 760px) {
+  .tp-keys {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .tp-thumbs {
+    gap: 8px;
+  }
+  .tp-era td small {
+    display: none;
+  }
+  /* 三个时代一行三格，项目名单占一行放在上面 */
+  .tp-era tr {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .tp-era tbody th {
+    grid-column: 1 / -1;
+    margin-bottom: 4px;
+  }
+  .tp-era thead th:first-child {
+    display: none;
+  }
+  .tp-era th small {
+    display: none;
+  }
+  .tp-k {
+    margin-left: 0;
+  }
+  .tp-compare {
+    height: 720px;
+  }
+}

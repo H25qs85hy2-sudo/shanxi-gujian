@@ -115,7 +115,7 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
  */
 export function siteHeader(page, list = catalog()) {
   const cur = (on) => (on ? ' aria-current="page"' : '');
-  const isBuilding = page === 'building' || page === 'buildings' || !['index', 'intro', 'roof'].includes(page);
+  const isBuilding = page === 'building' || page === 'buildings' || !['index', 'intro', 'roof', 'topic'].includes(page);
   const col = (tier, title) => {
     const items = list.filter((b) => b.tier === tier);
     if (!items.length) return '';

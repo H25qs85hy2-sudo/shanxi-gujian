@@ -349,3 +349,12 @@ main.cmp .cmp-stage.is-3d {
     flex-basis: 100%;
   }
 }
+
+/* ?embed：嵌在专题页里（2026-12-15），标题和说明外面的页面已经写了，不放；四边留白收窄 */
+body.embed .cmp-head {
+  display: none;
+}
+
+body.embed main.cmp {
+  padding: 16px 16px 24px;
+}

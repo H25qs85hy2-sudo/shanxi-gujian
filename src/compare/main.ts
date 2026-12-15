@@ -137,6 +137,8 @@ function shapeOf(e: Entry, { group, box }: Model, side: Side): Shape {
 // ---------- 页面 ----------
 // 网址参数：?ids=nanchan,foguang 先选好这几座；&side=side 侧面；&mode=overlay 叠在一起（建筑页、古建入门链过来时用）
 const qs = new URLSearchParams(location.search);
+// ?embed：嵌在专题页里，去掉站点页头（和 roof.html?embed 一样）
+if (qs.has('embed')) document.body.classList.add('embed');
 const qIds = (qs.get('ids') ?? '').split(',').filter((id): id is ModelId => Object.hasOwn(ENTRIES, id));
 const state = {
   picked: new Set(qIds.length ? qIds : DEFAULT),

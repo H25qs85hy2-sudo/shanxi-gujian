@@ -1,0 +1,171 @@
+// 专题样片：时代演变（2026-12-15，外部评估 11.3）。
+// 不另写新事实：每一节的说法都取自站里已有、带出处的数据（古建入门 data/intro.json、两座建筑页、屋顶变形器的时代参照点
+// src/roof/references.ts），交互也都复用现成的（示意小图、屋顶变形器、同比例对比、佛光寺模型的逐跳点亮）。
+// 本页只负责按四个问题把它们串起来；问题和过渡的话不是事实，不标出处。
+import '../style.css';
+import '../map/map.css';
+import '../building/building.css';
+import '../intro/intro.css';
+import './topic.css';
+import intro from '../../data/intro.json';
+import foguangPage from '../../data/buildings/foguang.json';
+import nanchanPage from '../../data/buildings/nanchan.json';
+import { renderThumb } from '../map/thumbs';
+import { reveal } from '../reveal';
+import { ERA_REFS, SOURCES, type EraRef, type SourceKey } from '../roof/references';
+import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
+
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const root = document.querySelector<HTMLElement>('#page')!;
+const cite = createCitations();
+const fact = (f: Citation & { text: string }) => `<p>${cite.text(f)}</p>`;
+const sections: [string, string][] = [];
+const add = (sid: string, q: string, html: string) => {
+  sections.push([sid, q]);
+  return `<section class="bp-sec in-sec tp-q" id="${sid}"><h2>${sectionNumber(sections.length)}${esc(q)}</h2>${html}</section>`;
+};
+
+// ---------- 壹 屋顶、出檐、斗拱 ----------
+// 时代参照点的数字和出处在 src/roof/references.ts（屋顶变形器用的同一份）；“没有出处，暂时假定”的标“推测”
+const KIND: Record<SourceKey, string> = { liang1944: '实测', qinghua2011: '实测', yzfs: '规定', qing: '规定', derived: '换算', assumed: '推测' };
+const ROWS: [string, keyof EraRef, (v: number) => string][] = [
+  ['屋面坡度：檐口一段', 'slopeEave', (v) => `每平进 1 米升 ${v.toFixed(2)} 米`],
+  ['屋面坡度：屋脊一段', 'slopeRidge', (v) => `每平进 1 米升 ${v.toFixed(2)} 米`],
+  ['斗拱出几跳', 'jumps', (v) => `${v} 跳`],
+  ['每跳长', 'jump', (v) => `${v.toFixed(2)} 米`],
+  ['出檐（柱中到檐口）', 'eave', (v) => `${v.toFixed(1)} 米`],
+  ['其中飞椽', 'fly', (v) => (v ? `${v.toFixed(2)} 米` : '没有飞椽')],
+];
+const used = new Set<SourceKey>();
+const eraTable = `<div class="tp-scroll"><table class="bp-grade tp-era"><thead><tr><th></th>${ERA_REFS.map(
+  (r) => `<th>${esc(r.name)}<small>${esc(r.basis)}</small></th>`,
+).join('')}</tr></thead><tbody>${ROWS.map(
+  ([label, key, fmt]) =>
+    `<tr><th scope="row">${esc(label)}</th>${ERA_REFS.map((r) => {
+      const c = r[key] as { v: number; src: SourceKey; note: string };
+      used.add(c.src);
+      const k = KIND[c.src];
+      return `<td class="${k === '推测' ? 'tp-guess' : ''}"><b class="tnum">${esc(fmt(c.v))}</b><span class="tp-k tp-k-${k}" title="${esc(c.note)}">${k}</span><small>${esc(c.note)}</small></td>`;
+    }).join('')}</tr>`,
+).join('')}</tbody></table></div>`;
+const usedList = [...used].filter((k) => k !== 'derived' && k !== 'assumed').map((k) => `<li>${esc(SOURCES[k])}</li>`).join('');
+const ERA = intro.form.era;
+const q1 = add(
+  'roof',
+  '唐宋到明清，屋顶、出檐、斗拱怎么变？',
+  `<p class="bp-lead">${esc(ERA.lead)}</p>
+  <ol class="tp-thumbs">${ERA_REFS.map(
+    (r) => `<li><img data-era="${r.at}" alt="${esc(r.name)}的示意殿堂" /><b>${esc(r.name)}</b><small>${esc(r.basis)}</small></li>`,
+  ).join('')}</ol>
+  <p class="in-small"><span class="tag">示意</span>三张都是屋顶变形器的示意殿堂，同样七间、同样庑殿顶，只换了时代的尺寸，不是哪一座建筑的复原。</p>
+  <h3>换了哪些尺寸</h3>
+  ${eraTable}
+  <p class="in-small">“实测”是唐那一列取佛光寺东大殿量出来的数，“规定”是《营造法式》《工程做法》的条文按一种材等换算，“换算”是由别的数算出来的，“推测”是没找到出处、暂时假定的（淡色）。鼠标停在标签上看每个数是怎么来的。这一张表的出处：</p>
+  <ul class="tp-srcs in-small">${usedList}</ul>
+  ${fact(ERA.facts[1])}
+  <h3>中间怎么过渡：拖一拖</h3>
+  <p>拖“时代”滑块，从唐一路拖到清。<span class="tag">示意</span>滑块上只有唐、宋、清三个参照点，中间是按比例插出来的，元代没有自己的参照，拖到中间看到的不是哪个朝代的实物。</p>
+  <div class="in-frame in-roof"><iframe src="./roof.html?embed&form=%E5%BA%91%E6%AE%BF&era=0" title="屋顶变形器" loading="lazy"></iframe></div>`,
+);
+
+// ---------- 贰 同是唐代的两座殿 ----------
+const FG = foguangPage.keys.grade;
+const pick = ['年代', '面阔', '屋顶', '柱头斗拱', '柱间斗拱（补间）', '用材'];
+const rows = FG.rows.filter((r) => pick.includes(r.label));
+const q2 = add(
+  'tang',
+  '同是唐代，南禅寺和佛光寺差在哪？',
+  `<p>${esc(FG.text)}</p>
+  <div class="tp-scroll"><table class="bp-grade"><thead><tr><th></th><th>佛光寺东大殿</th><th>${esc(FG.with)}</th></tr></thead><tbody>${rows
+    .map((r) => `<tr><th scope="row">${citationKind(r)}${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}${cite.ref(r)}</td></tr>`)
+    .join('')}</tbody></table></div>
+  ${fact(ERA.facts[2])}
+  <h3>按同一比例站在一起</h3>
+  <p>两座都是按实测尺寸生成的模型，从正面照成剪影，旁边站一个 1.7 米的人。可以换成侧面、叠在一起，或者加别的殿进来。</p>
+  <div class="in-frame tp-compare"><iframe src="./compare.html?embed&ids=nanchan,foguang&side=front" title="同比例对比：南禅寺大殿和佛光寺东大殿" loading="lazy"></iframe></div>`,
+);
+
+// ---------- 叁 斗拱逐跳 ----------
+const jumpFact = foguangPage.keys.structure.facts.find((f) => (f as { scene?: { jumps?: boolean } }).scene?.jumps)!;
+const q3 = add(
+  'jumps',
+  '斗拱怎么一跳一跳往外出？',
+  `${fact(intro.grade.puzuo)}
+  ${fact(jumpFact)}
+  <div class="in-frame in-model tp-model" id="jump-box"><button type="button" class="bp-model-open" data-open="foguang">打开佛光寺东大殿模型，看四跳依次亮起<small>要读入不少贴图，比较占内存</small></button></div>
+  <p class="in-small">模型从前檐一朵柱头斗拱的旁边剖开，侧面看这一朵。模型里两层下昂外端都伸到第四跳头（实物下层只到第三跳），是模型的简化。</p>`,
+);
+
+// ---------- 肆 空间尺度 ----------
+const NS = nanchanPage.keys.structure;
+const FS = foguangPage.keys.structure;
+const inner = FG.rows.find((r) => r.label === '殿内柱子')!;
+const q4 = add(
+  'space',
+  '两座大殿的里面，空间差多少？',
+  `<div class="in-two">
+    <div><h4>南禅寺大殿</h4>${fact(NS.facts[0])}</div>
+    <div><h4>佛光寺东大殿</h4>${fact(FS.facts[0])}</div>
+  </div>
+  <table class="bp-grade"><tbody><tr><th scope="row">${citationKind(inner)}${esc(inner.label)}</th><td>佛光寺：${esc(inner.a)}</td><td>南禅寺：${esc(inner.b)}${cite.ref(inner)}</td></tr></tbody></table>
+  <h3>侧面叠在一起看</h3>
+  <p>同一比例、从侧面照，两座的进深、柱高、屋顶高叠在一起比。</p>
+  <div class="in-frame tp-compare"><iframe src="./compare.html?embed&ids=nanchan,foguang&side=side&mode=overlay" title="同比例对比：侧面叠在一起" loading="lazy"></iframe></div>`,
+);
+
+const biblio = add('sources', '出处', cite.list());
+const hero = `<header class="in-hero" id="top">
+  <p class="tp-badge"><span class="tag">样片</span>专题</p>
+  <h1>从唐到清：殿顶怎么变</h1>
+  <p class="bp-lead">四个问题，用站里已有的示意殿堂、同比例对比和佛光寺模型来回答。每一节的说法都取自建筑页、古建入门里已有出处的条目；示意的地方都标出来。</p>
+  <ol class="in-keys tp-keys">${sections
+    .slice(0, 4)
+    .map(([sid, q], i) => `<li><a href="#${sid}"><b>${'一二三四'[i]}</b>${esc(q)}</a></li>`)
+    .join('')}</ol>
+</header>`;
+const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#top">开头</a>${sections
+  .map(([sid, t], i) => `<a href="#${sid}">${i < 4 ? ['屋顶', '两座唐殿', '斗拱', '空间'][i] : esc(t)}</a>`)
+  .join('')}</nav>`;
+root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${q1 + q2 + q3 + q4}${biblio}</div></div>`;
+cite.wire(root);
+reveal(root, '.bp-sec > *');
+
+// 三张示意小图排队画
+(async () => {
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-era]')) {
+    img.src = await renderThumb({ t: 0, g: 0, era: Number(img.dataset.era), dbl: 0, jp: 0, zj: 0 });
+  }
+})();
+
+// 佛光寺模型：点了才读；读好后横剖在一朵柱头铺作旁边，逐跳点亮（和建筑页拆结构第 3 条同一个画面）
+let frame: HTMLIFrameElement | null = null;
+const box = root.querySelector<HTMLElement>('#jump-box')!;
+box.querySelector('button')!.addEventListener('click', () => {
+  box.classList.add('open');
+  box.innerHTML = `<iframe src="./foguang.html?bare&nohint&look=museum" title="佛光寺东大殿三维模型"></iframe>`;
+  frame = box.querySelector('iframe');
+});
+const scene = (jumpFact as { scene?: { cut?: { axis: string; k: number } } }).scene!;
+window.addEventListener('message', (e) => {
+  if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow) return;
+  if ((e.data as { type?: string }).type !== 'model-ready') return;
+  const send = (m: Record<string, unknown>) => frame!.contentWindow!.postMessage(m, location.origin);
+  send({ cmd: 'cut', axis: scene.cut!.axis, k: scene.cut!.k });
+  send({ cmd: 'jumps', on: true });
+});
+
+// 目录跟着滚动高亮
+const links = new Map([...root.querySelectorAll<HTMLAnchorElement>('.bp-toc a')].map((a) => [a.hash.slice(1), a]));
+const io = new IntersectionObserver(
+  (entries) => {
+    for (const en of entries) {
+      if (!en.isIntersecting) continue;
+      for (const [k, a] of links) k === en.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+    }
+  },
+  { rootMargin: '-30% 0px -60% 0px' },
+);
+for (const k of links.keys()) {
+  const el = document.getElementById(k);
+  if (el) io.observe(el);
+}
