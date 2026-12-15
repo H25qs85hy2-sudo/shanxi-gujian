@@ -124,7 +124,7 @@ export function photo(name: string, repeatX: number, repeatY: number, rotate = f
  * 读入仍走 DefaultLoadingManager，模型页“贴图都读好再露出来”照旧（src/model/viewer.ts）。
  */
 interface SharedImage {
-  source: THREE.Source<HTMLImageElement | HTMLCanvasElement | null>;
+  source: THREE.Source<HTMLImageElement | HTMLCanvasElement | ImageData | null>;
   ready: boolean;
   users: THREE.Texture[];
 }
@@ -135,12 +135,29 @@ function shared(url: string, saturation: number, contrast: number) {
   if (!s) {
     const entry: SharedImage = { source: new THREE.Source(null), ready: false, users: [] };
     sharedImages.set(key, entry);
-    new THREE.ImageLoader().load(url, (image) => {
-      entry.source.data = saturation < 1 || contrast < 1 ? desaturated(image, saturation, contrast) : image;
+    const done = (data: HTMLImageElement | HTMLCanvasElement | ImageData) => {
+      entry.source.data = data;
       entry.ready = true;
       for (const t of entry.users) t.needsUpdate = true;
       entry.users.length = 0;
-    });
+    };
+    const onMain = () => new THREE.ImageLoader().load(url, (image) => done(saturation < 1 || contrast < 1 ? desaturated(image, saturation, contrast) : image));
+    if (saturation < 1 || contrast < 1) {
+      // 要降饱和的交给后台线程（读图、解码、逐像素算都不占主线程）；后台线程用不了就照旧在主线程上做。
+      // 读入计数另记一项，等算好才算读完，模型页“贴图都读好再露出来”照旧
+      const manager = THREE.DefaultLoadingManager;
+      manager.itemStart(key);
+      offMain(url, saturation, contrast).then((data) => {
+        if (data) {
+          done(data);
+          manager.itemEnd(key);
+        } else {
+          onMain();
+          // ImageLoader 自己也记一项，这一项可以先结
+          queueMicrotask(() => manager.itemEnd(key));
+        }
+      });
+    } else onMain();
     s = entry;
   }
   const texture = new THREE.Texture();
@@ -149,6 +166,45 @@ function shared(url: string, saturation: number, contrast: number) {
   if (s.ready) texture.needsUpdate = true;
   else s.users.push(texture);
   return texture;
+}
+
+// ---------- 后台线程（desaturate.worker.ts） ----------
+let worker: Worker | null | undefined;
+const jobs = new Map<number, (d: ImageData | null) => void>();
+let jobId = 0;
+function getWorker() {
+  if (worker !== undefined) return worker;
+  worker = null;
+  try {
+    if (typeof OffscreenCanvas !== 'undefined' && typeof createImageBitmap === 'function') {
+      const w = new Worker(new URL('./desaturate.worker.ts', import.meta.url), { type: 'module' });
+      w.onmessage = (e: MessageEvent<{ id: number; data?: ImageData }>) => {
+        const job = jobs.get(e.data.id);
+        jobs.delete(e.data.id);
+        job?.(e.data.data ?? null);
+      };
+      // 后台线程起不来：手上的活都退回主线程做，以后也不再用它
+      w.onerror = () => {
+        worker = null;
+        for (const job of jobs.values()) job(null);
+        jobs.clear();
+      };
+      worker = w;
+    }
+  } catch {
+    worker = null;
+  }
+  return worker;
+}
+/** 在后台线程里读图并降饱和；做不了时给 null */
+function offMain(url: string, saturation: number, contrast: number): Promise<ImageData | null> {
+  const w = getWorker();
+  if (!w) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const id = ++jobId;
+    jobs.set(id, resolve);
+    w.postMessage({ id, url: new URL(url, location.href).href, saturation, contrast });
+  });
 }
 
 /** 降低一张照片的饱和度（比如把瓦上过多的黄色地衣压成灰色）、对比度（比如让木纹里的深裂缝淡一些），画在画布上返回 */
