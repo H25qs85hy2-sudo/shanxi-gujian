@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
 import { meters, rect } from '../model/guides';
-import { buildNanchan } from './model';
+import { buildNanchanAsync } from './model';
 import { COLUMNS, Db, FEN, MODEL, SIZES, SQUARE, Wb, col } from './params';
 import type { ModelTable } from '../model/kit';
 
@@ -48,7 +48,7 @@ const guides = {
 
 startViewer({
   name: 'nanchan',
-  build: buildNanchan,
+  build: buildNanchanAsync,
   table: MODEL as unknown as ModelTable,
   fen: FEN,
   basisDesc: {

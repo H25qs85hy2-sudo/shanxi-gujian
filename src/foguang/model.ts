@@ -6,8 +6,7 @@ import { chiweiFin, earlyFinial, plastered, tileEndGeometry, worldUV } from '../
 import { photo } from '../roof/textures';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, seeded, tuofengGeo, uvScale, v3,
-  type BuiltModel, type Layer,
-} from '../model/kit';
+  type BuiltModel, type Layer, runSteps, runStepsAsync } from '../model/kit';
 import {
   COLUMNS, COL_TOP, Db, DROOP, F, FEN, H, INSET, KY, MODEL, RAFTER_R, ROOF, ROOF_Y, SIZES, Wb, XS, col, tilt, type Column,
 } from './params';
@@ -303,7 +302,15 @@ function innerSet(c: C, k: Column, dirs: [number, number][]) {
 }
 
 // ---------- 主程序 ----------
+/** 一口气建完（同比例对比页用） */
 export function buildFoguang(): BuiltModel {
+  return runSteps(foguangSteps());
+}
+/** 分段建，台基、柱、铺作、梁架、屋面、合成等各段之间让出主线程，免得慢处理器上页面卡一秒左右（模型页用；2026-12-15，外部评估 8.4） */
+export function buildFoguangAsync(): Promise<BuiltModel> {
+  return runStepsAsync(foguangSteps());
+}
+function* foguangSteps(): Generator<void, BuiltModel, void> {
   const mats = makeMaterials();
   const c: C = new Collector<MatKey>(MODEL);
   const group = new THREE.Group();
@@ -349,6 +356,7 @@ export function buildFoguang(): BuiltModel {
   };
   const outerSides = sidesOf(outerRing);
 
+  yield;
   // ---- 台基 ----
   {
     const H0 = SIZES.platformH;
@@ -367,6 +375,7 @@ export function buildFoguang(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 柱、柱础 ----
   const columnMeshes: THREE.Mesh[] = [];
   const [baseK, baseH] = SIZES.base;
@@ -393,6 +402,7 @@ export function buildFoguang(): BuiltModel {
     c.add('zhuchu', 'stone', fp, new THREE.Matrix4().makeTranslation(k.x, (side * baseH) / 2 - 0.02, k.z));
   }
 
+  yield;
   // ---- 阑额：内外两圈 ----
   const [laneH, laneT] = SIZES.lane;
   const ringPairs = (ring: Column[]) => ring.map((a, i) => [a, ring[(i + 1) % ring.length]] as const);
@@ -402,6 +412,7 @@ export function buildFoguang(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 铺作 ----
   for (const k of COLUMNS) {
     if (k.ring === 'outer') {
@@ -470,6 +481,7 @@ export function buildFoguang(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 平闇以下的梁：明乳栿、四椽明栿 ----
   const [rfH, rfT] = SIZES.rufu;
   const rufuPairs: [string, string][] = [];
@@ -489,6 +501,7 @@ export function buildFoguang(): BuiltModel {
     boxBetween(c, 'mingfu', 'beam', v3(a.x, y(a), a.z - da), v3(b.x, y(b), b.z + db), mfT, mfH);
   }
 
+  yield;
   // ---- 平闇：内槽高（四边峻脚），外槽低。先按水平做，最后整体随拟合斜面倾斜 ----
   const ceiling: THREE.BufferGeometry[] = [];
   {
@@ -543,6 +556,7 @@ export function buildFoguang(): BuiltModel {
   }
   for (const g of ceiling) c.add('pingan', 'beam', g);
 
+  yield;
   // ---- 平闇以上：草栿、平梁、叉手、驼峰，托住各道槫 ----
   /** 某道槫（0 压槽枋、1 下平、2 中平、3 上平）上皮在 (x, z) 处的高 */
   const tuanTop = (k: number, x: number, z: number) => top(x, z) + [H.yacao, H.xia, H.zhong, H.shang][k];
@@ -618,6 +632,7 @@ export function buildFoguang(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 槫：庑殿顶四面围成一圈圈，脊槫一根 ----
   {
     const ring = (k: number, part: string, round: boolean) => {
@@ -646,6 +661,7 @@ export function buildFoguang(): BuiltModel {
     cylBetween(c, 'jituan', 'beam', v3(-xg - 0.3, jiY(-xg, 0) - tr, 0), v3(xg + 0.3, jiY(xg, 0) - tr, 0), tr);
   }
 
+  yield;
   // ---- 墙、门窗 ----
   {
     const [wt, dado] = SIZES.wall;
@@ -811,6 +827,7 @@ export function buildFoguang(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 屋面、椽 ----
   const roof = buildRoof(ROOF);
   const s = roof.surface;
@@ -905,6 +922,7 @@ export function buildFoguang(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 合成网格 ----
   const meshes: (THREE.Mesh | THREE.InstancedMesh)[] = [...columnMeshes];
   for (const mesh of c.build(mats)) {

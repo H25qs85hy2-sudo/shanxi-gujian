@@ -9,8 +9,7 @@ import { roofProfile, type RoofSpec } from '../roof/params';
 import { photo } from '../roof/textures';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, tuofengGeo, uvScale, v3,
-  type BuiltModel, type Layer, type ModelTable,
-} from '../model/kit';
+  type BuiltModel, type Layer, type ModelTable, runSteps, runStepsAsync } from '../model/kit';
 
 // ======================================================================
 // 参数表 → 尺寸
@@ -481,7 +480,15 @@ function brackets(h: Hall) {
 // ======================================================================
 // 组装
 // ======================================================================
+/** 一口气建完（同比例对比页用） */
 export function buildHall(h: Hall): BuiltModel {
+  return runSteps(hallSteps(h));
+}
+/** 分段建，台基、柱、铺作、梁架、屋面、合成等各段之间让出主线程，免得慢处理器上页面卡一秒左右（模型页用；2026-12-15，外部评估 8.4） */
+export function buildHallAsync(h: Hall): Promise<BuiltModel> {
+  return runStepsAsync(hallSteps(h));
+}
+function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
   const mats = makeMaterials();
   const c: C = new Collector<MatKey>(h.table);
   const group = new THREE.Group();
@@ -517,6 +524,7 @@ export function buildHall(h: Hall): BuiltModel {
     }
   }
 
+  yield;
   // ---- 柱、柱础 ----
   const columnMeshes: THREE.Mesh[] = [];
   for (const k of COLUMNS) {
@@ -544,6 +552,7 @@ export function buildHall(h: Hall): BuiltModel {
     box(c, 'zhuchu', 'stone', s, 0.1, s, k.x + lx * top, 0.05, k.z + lz * top);
   }
 
+  yield;
   // ---- 阑额、普拍枋 ----
   const [laneH, laneT] = LANE;
   const [puW, puH] = PUPAI;
@@ -563,6 +572,7 @@ export function buildHall(h: Hall): BuiltModel {
   ];
   for (const s of sides) for (let q = 0; q < s.cols.length - 1; q++) tie(s.cols[q], s.cols[q + 1]);
 
+  yield;
   // ---- 外檐铺作 ----
   const diagBays = new Set((h.has('diagBu') ? (h.P.diagBu.value as number[]) : []).map((v) => v - 1));
   for (const s of sides) {
@@ -604,6 +614,7 @@ export function buildHall(h: Hall): BuiltModel {
       boxBetween(c, 'gongyan', 'plaster', A.setY(A.y + y1 / 2), Bp.setY(Bp.y + y1 / 2), 0.08, y1, s.out);
     }
 
+  yield;
   // ---- 梁架：每一缝一层层往上。每层按升过这层的内柱分段，两头都是这种柱子的那段不做（柱子直接往上） ----
   const bt = h.beam[1];
   const { zR, yR, nT, LEVELS } = h;
@@ -662,6 +673,7 @@ export function buildHall(h: Hall): BuiltModel {
     }
   }
 
+  yield;
   // ---- 槫：伸到戗脊下 ----
   {
     const liaoZ = zR[0];
@@ -674,6 +686,7 @@ export function buildHall(h: Hall): BuiltModel {
     }
   }
 
+  yield;
   // ---- 墙、门窗 ----
   {
     const wt = h.wall;
@@ -718,6 +731,7 @@ export function buildHall(h: Hall): BuiltModel {
     for (const sx of [1, -1]) wall(sx * Wb - hw, sx * Wb + hw, -Db + hw, Db - hw, sideTop, [sx, 0]);
   }
 
+  yield;
   // ---- 屋面、椽 ----
   const rafters: THREE.Matrix4[] = [];
   const flies: THREE.Matrix4[] = [];
@@ -833,6 +847,7 @@ export function buildHall(h: Hall): BuiltModel {
         c.add('chiwei', 'chiwei', g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
   }
 
+  yield;
   // ---- 合成 ----
   const meshes: (THREE.Mesh | THREE.InstancedMesh)[] = [...columnMeshes];
   for (const mesh of c.build(mats)) {

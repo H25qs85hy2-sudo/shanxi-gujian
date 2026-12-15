@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { startViewer } from '../model/viewer';
 import type { ModelTable } from '../model/kit';
-import { buildHall, derive } from './hall';
+import { buildHallAsync, derive } from './hall';
 
 export interface WudianPage {
   name: string;
@@ -25,7 +25,7 @@ export function startWudian(cfg: WudianPage) {
   const top = h.yR[h.yR.length - 1];
   startViewer({
     name: cfg.name,
-    build: () => buildHall(h),
+    build: () => buildHallAsync(h),
     table: cfg.table,
     fen: h.F.fen / 1000,
     basisDesc: cfg.basisDesc,

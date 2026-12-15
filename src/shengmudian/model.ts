@@ -7,8 +7,7 @@ import { photo } from '../roof/textures';
 import type { RoofSpec } from '../roof/params';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, seeded, tuofengGeo, uvScale, v3,
-  type BuiltModel, type Layer,
-} from '../model/kit';
+  type BuiltModel, type Layer, runSteps, runStepsAsync } from '../model/kit';
 import {
   COLUMNS, Db, Do, F, H, HALL_TOP, LOW, MODEL, R, RAFTER_R, ROOF_L, ROOF_U, SIZES, T, Wb, Wo, XS, YL, YU, ZS, col, type Column, type Row,
 } from './params';
@@ -372,7 +371,15 @@ function dragon(c: C, k: Column) {
   leg(-2.6, y0 + (yT - y0) * 0.55, 0.9, -0.25, 0.22);
 }
 
+/** 一口气建完（同比例对比页用） */
 export function buildShengmudian(): BuiltModel {
+  return runSteps(shengmudianSteps());
+}
+/** 分段建，台基、柱、铺作、梁架、屋面、合成等各段之间让出主线程，免得慢处理器上页面卡一秒左右（模型页用；2026-12-15，外部评估 8.4） */
+export function buildShengmudianAsync(): Promise<BuiltModel> {
+  return runStepsAsync(shengmudianSteps());
+}
+function* shengmudianSteps(): Generator<void, BuiltModel, void> {
   const mats = makeMaterials();
   const c: C = new Collector<MatKey>(MODEL);
   const group = new THREE.Group();
@@ -454,6 +461,7 @@ export function buildShengmudian(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 柱、柱础 ----
   const columnMeshes: THREE.Mesh[] = [];
   for (const k of COLUMNS) {
@@ -487,6 +495,7 @@ export function buildShengmudian(): BuiltModel {
 
   for (const k of COLUMNS) if (k.row === 'A') dragon(c, k);
 
+  yield;
   // ---- 阑额、普拍枋 ----
   const [puW, puH] = SIZES.pupai;
   const [laneH, laneT] = SIZES.lane;
@@ -507,6 +516,7 @@ export function buildShengmudian(): BuiltModel {
     boxBetween(c, 'chengchuan', 'beam', v3(a.x, y, a.z).add(off), v3(b.x, y, b.z).add(off), 0.16, 0.3);
   }
 
+  yield;
   // ---- 匾额 ----
   {
     const [w1, h1, w2, h2] = SIZES.bian;
@@ -532,6 +542,7 @@ export function buildShengmudian(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 铺作 ----
   const mid = (a: Column, b: Column) => puTop(a).lerp(puTop(b), 0.5);
   for (const [sides, set, upper] of [[outer, lowerSet, false], [hall, upperSet, true]] as const) {
@@ -592,6 +603,7 @@ export function buildShengmudian(): BuiltModel {
   for (const s of outer) run(line(s, mm(T(3) + F.timuH) + tr, mm(F.low[1]), 0.3), (a, b) => cylBetween(c, 'liaoyan', 'beam', a, b, tr));
   for (const s of hall) run(line(s, mm(T(4) + F.timuH) + tr, mm(F.up[2]), 0.3), (a, b) => cylBetween(c, 'liaoyan', 'beam', a, b, tr));
 
+  yield;
   // ---- 上檐梁架 ----
   const B = (k: string) => SIZES.beam(k);
   const beamZ = (part: string, x: number, z0: number, z1: number, b: { h: number; t: number; top: number }, mat: MatKey = 'beam') =>
@@ -650,6 +662,7 @@ export function buildShengmudian(): BuiltModel {
     topTruss(xt, 'dingfu');
   }
 
+  yield;
   // ---- 副阶的梁 ----
   {
     const up = SIZES.lowBeam('四椽栿（上）', 0), lo = SIZES.lowBeam('四椽栿（下）', 1), fj = SIZES.lowBeam('乳栿', 2);
@@ -681,6 +694,7 @@ export function buildShengmudian(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 槫、襻间 ----
   {
     const bar = (x0: number, x1: number, y: number, z: number) => {
@@ -704,6 +718,7 @@ export function buildShengmudian(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 墙、门窗 ----
   {
     const [wt, wTop] = SIZES.wall;
@@ -828,6 +843,7 @@ export function buildShengmudian(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 屋面、椽（上下两层） ----
   const rafters: THREE.Matrix4[] = [];
   const flies: THREE.Matrix4[] = [];
@@ -972,6 +988,7 @@ export function buildShengmudian(): BuiltModel {
     c.add('chiwei', 'chiwei', new THREE.LatheGeometry(fin.map(([x, y]) => new THREE.Vector2(x, y * k)), 20), new THREE.Matrix4().makeTranslation(0, rTop, 0));
   }
 
+  yield;
   // ---- 合成 ----
   const meshes: (THREE.Mesh | THREE.InstancedMesh)[] = [...columnMeshes];
   for (const mesh of c.build(mats)) {

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
 import { meters, rect as rectAt } from '../model/guides';
-import { buildFoguang } from './model';
+import { buildFoguangAsync } from './model';
 import { COLUMNS, Db, FEN, MODEL, SIZES, Wb, XS } from './params';
 
 const ROW: Record<string, string> = { B: '前檐', C: '前内柱缝', D: '中缝', E: '后内柱缝', F: '后檐' };
@@ -46,7 +46,7 @@ const guides = {
 
 startViewer({
   name: 'foguang',
-  build: buildFoguang,
+  build: buildFoguangAsync,
   table: MODEL,
   fen: FEN,
   basisDesc: {

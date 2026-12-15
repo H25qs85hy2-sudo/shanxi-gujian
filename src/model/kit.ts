@@ -309,6 +309,22 @@ export function yieldToMain(): Promise<void> {
   return s?.yield ? s.yield() : new Promise((r) => setTimeout(r, 0));
 }
 
+/** 把分段的生成器一口气跑完 */
+export function runSteps<T>(g: Generator<void, T, void>): T {
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+/** 把分段的生成器跑完，段与段之间让出主线程 */
+export async function runStepsAsync<T>(g: Generator<void, T, void>): Promise<T> {
+  let r = g.next();
+  while (!r.done) {
+    await yieldToMain();
+    r = g.next();
+  }
+  return r.value;
+}
+
 /** 模型对查看器公开的接口（南禅寺、佛光寺共用） */
 export interface BuiltModel {
   group: THREE.Group;

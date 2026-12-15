@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
 import { meters, rect } from '../model/guides';
-import { buildShengmudian } from './model';
+import { buildShengmudianAsync } from './model';
 import { COLUMNS, Do, MODEL, ROWS, SIZES, XS, ZS } from './params';
 
 const ROW: Record<string, string> = { A: '前廊', B: '殿身前檐', C: '内槽', D: '中缝', E: '后中缝', F: '殿身后檐', G: '后廊' };
@@ -29,7 +29,7 @@ const guides = {
 
 startViewer({
   name: 'shengmudian',
-  build: buildShengmudian,
+  build: buildShengmudianAsync,
   table: MODEL,
   fen: 0.223 / 15,
   basisDesc: {

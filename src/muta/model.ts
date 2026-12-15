@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { plastered } from '../roof/hall';
 import { photo } from '../roof/textures';
-import { Collector, LAYERS, UP, stagger, yieldToMain, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
+import { Collector, LAYERS, UP, stagger, runSteps, runStepsAsync, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
 import { F, FUJIE, INNER, LANE, MODEL, PUPAI, PZ, RIDGE, SHA_IRON, SHA_SEAT, SIZES, T, T8, TIERS, TOP_TUAN, apo, drift, type Tier } from './params';
 
 function board(text: string) {
@@ -424,19 +424,10 @@ export interface MutaModel extends BuiltModel {
  * buildMuta 一口气跑完（同比例对比页用），buildMutaAsync 段间让一下（模型页用）。两者建出来的东西完全一样
  */
 export function buildMuta(): MutaModel {
-  const g = buildMutaSteps();
-  let r = g.next();
-  while (!r.done) r = g.next();
-  return r.value;
+  return runSteps(buildMutaSteps());
 }
-export async function buildMutaAsync(): Promise<MutaModel> {
-  const g = buildMutaSteps();
-  let r = g.next();
-  while (!r.done) {
-    await yieldToMain();
-    r = g.next();
-  }
-  return r.value;
+export function buildMutaAsync(): Promise<MutaModel> {
+  return runStepsAsync(buildMutaSteps());
 }
 function* buildMutaSteps(): Generator<void, MutaModel, void> {
   const mats = makeMaterials();

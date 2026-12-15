@@ -6,8 +6,7 @@ import { chiweiFin, earlyFinial, fishGeometry, plastered, tileEndGeometry } from
 import { photo } from '../roof/textures';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, tuofengGeo, uvScale, v3,
-  type BuiltModel, type Layer,
-} from '../model/kit';
+  type BuiltModel, type Layer, runSteps, runStepsAsync } from '../model/kit';
 import {
   CEJIAO, COLUMNS, Db, F, FRAME_X, LANE, MODEL, PINGQI, PUPAI, R, RAFTER_R, ROOF, RUFU, SICHUAN, SIZES, T, TUAN, Wb, X_XIA, XG, XS,
   Y, YR, ZS, col, type Column,
@@ -328,7 +327,15 @@ function lean(k: Column): [number, number] {
   return [on(k.x, Wb) ? Math.sign(k.x) * CEJIAO : 0, on(k.z, Db) ? Math.sign(k.z) * CEJIAO : 0];
 }
 
+/** 一口气建完（同比例对比页用） */
 export function buildBojia(): BuiltModel {
+  return runSteps(bojiaSteps());
+}
+/** 分段建，台基、柱、铺作、梁架、屋面、合成等各段之间让出主线程，免得慢处理器上页面卡一秒左右（模型页用；2026-12-15，外部评估 8.4） */
+export function buildBojiaAsync(): Promise<BuiltModel> {
+  return runStepsAsync(bojiaSteps());
+}
+function* bojiaSteps(): Generator<void, BuiltModel, void> {
   const mats = makeMaterials();
   const c: C = new Collector<MatKey>(MODEL);
   const group = new THREE.Group();
@@ -359,6 +366,7 @@ export function buildBojia(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 柱、柱础 ----
   const columnMeshes: THREE.Mesh[] = [];
   for (const k of COLUMNS) {
@@ -386,6 +394,7 @@ export function buildBojia(): BuiltModel {
     box(c, 'zhuchu', 'stone', s, 0.08, s, k.x + lx * h, 0.04, k.z + lz * h);
   }
 
+  yield;
   // ---- 阑额、普拍枋 ----
   const [laneH, laneT] = LANE;
   const [puW, puH] = PUPAI;
@@ -402,6 +411,7 @@ export function buildBojia(): BuiltModel {
   ].map((ids) => ids.map(col));
   for (const r of ring) for (let i = 0; i < r.length - 1; i++) tie(r[i], r[i + 1]);
 
+  yield;
   // ---- 铺作 ----
   const mid = (a: Column, b: Column) => puTop(a).lerp(puTop(b), 0.5);
   for (const s of sides) {
@@ -450,6 +460,7 @@ export function buildBojia(): BuiltModel {
   const tr = TUAN / 2;
   for (const s of sides) run(line(s, mm(T(3) + F.timuH) + tr, mm(J2), 0.3), (a, b) => cylBetween(c, 'liaofeng', 'beam', a, b, tr));
 
+  yield;
   // ---- 梁架 ----
   const beamZ = (part: string, x: number, z0: number, z1: number, bot: number, h: number, t: number) =>
     boxBetween(c, part, 'beam', v3(x, bot + h / 2, z0), v3(x, bot + h / 2, z1), t, h);
@@ -497,6 +508,7 @@ export function buildBojia(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 平棋：外槽在乳栿上，内槽高一材一栔 ----
   {
     const th = 0.04;
@@ -515,6 +527,7 @@ export function buildBojia(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 槫 ----
   {
     const bar = (x0: number, x1: number, y: number, z: number) => cylBetween(c, 'tuan', 'beam', v3(x0, y - tr, z), v3(x1, y - tr, z), tr);
@@ -527,6 +540,7 @@ export function buildBojia(): BuiltModel {
     bar(-XG + 0.05, XG - 0.05, Y.ji, 0);
   }
 
+  yield;
   // ---- 墙、门窗、栱眼壁 ----
   {
     const wt = SIZES.wall;
@@ -585,6 +599,7 @@ export function buildBojia(): BuiltModel {
       }
   }
 
+  yield;
   // ---- 壁藏、天宫楼阁（示意） ----
   {
     const [baseH, lowH, upH, dep] = SIZES.bizangH;
@@ -638,6 +653,7 @@ export function buildBojia(): BuiltModel {
     }
   }
 
+  yield;
   // ---- 屋面、椽 ----
   const rafters: THREE.Matrix4[] = [];
   const flies: THREE.Matrix4[] = [];
@@ -759,6 +775,7 @@ export function buildBojia(): BuiltModel {
         c.add('chiwei', 'chiwei', g, new THREE.Matrix4().compose(v3(sx * (xg + 0.1), ridgeY - 0.1, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
   }
 
+  yield;
   // ---- 合成 ----
   const meshes: (THREE.Mesh | THREE.InstancedMesh)[] = [...columnMeshes];
   for (const mesh of c.build(mats)) {

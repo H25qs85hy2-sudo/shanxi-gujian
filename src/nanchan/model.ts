@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildRoof } from '../roof/geometry';
 import { chiweiFin, earlyFinial, fishGeometry, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { photo } from '../roof/textures';
-import { stagger } from '../model/kit';
+import { stagger, runSteps, runStepsAsync } from '../model/kit';
 import {
   COLUMNS, Db, F, FEN, JI_TOP, LAYERS, MODEL, NIU_TOP, PING_IN, PING_TOP, RAFTER_R, REACH,
   ROOF, ROOF_Y, SIZES, Wb, col, tilt, type Column, type Layer,
@@ -329,7 +329,15 @@ export interface NanchanModel {
   height: number;
 }
 
+/** 一口气建完（同比例对比页用） */
 export function buildNanchan(): NanchanModel {
+  return runSteps(nanchanSteps());
+}
+/** 分段建，台基、柱、铺作、梁架、屋面、合成等各段之间让出主线程，免得慢处理器上页面卡一秒左右（模型页用；2026-12-15，外部评估 8.4） */
+export function buildNanchanAsync(): Promise<NanchanModel> {
+  return runStepsAsync(nanchanSteps());
+}
+function* nanchanSteps(): Generator<void, NanchanModel, void> {
   const mats = makeMaterials();
   const c = new Collector();
   const group = new THREE.Group();
@@ -365,6 +373,7 @@ export function buildNanchan(): NanchanModel {
     }
   }
 
+  yield;
   // ---- 柱、柱础 ----
   const columnMeshes: THREE.Mesh[] = [];
   for (const k of COLUMNS) {
@@ -389,6 +398,7 @@ export function buildNanchan(): NanchanModel {
     box(c, 'zhuchu', 'stone', size * 1.9, 0.1, size * 1.9, k.x, -0.03, k.z);
   }
 
+  yield;
   // ---- 柱子连成一圈：四边的柱序（逆时针） ----
   const sides: { cols: Column[]; out: [number, number] }[] = [
     { cols: ['2-B', '3-B', '4-B', '5-B'].map(col), out: [0, 1] },
@@ -407,6 +417,7 @@ export function buildNanchan(): NanchanModel {
     }
   }
 
+  yield;
   // ---- 铺作 ----
   for (const k of COLUMNS) {
     ludou(c, k);
@@ -461,6 +472,7 @@ export function buildNanchan(): NanchanModel {
     }
   }
 
+  yield;
   // ---- 梁架 ----
   const [sfH, sfT] = SIZES.sichuanfu;
   const zPing = Db - PING_IN;
@@ -520,6 +532,7 @@ export function buildNanchan(): NanchanModel {
     }
   }
 
+  yield;
   // ---- 槫 ----
   {
     const xg = ROOF.W - ROOF.uc * ROOF.D;
@@ -537,6 +550,7 @@ export function buildNanchan(): NanchanModel {
     }
   }
 
+  yield;
   // ---- 墙、门窗 ----
   {
     const [wt, dado] = SIZES.wall;
@@ -711,6 +725,7 @@ export function buildNanchan(): NanchanModel {
     }
   }
 
+  yield;
   // ---- 屋面、椽 ----
   const roof = buildRoof(ROOF);
   const s = roof.surface;
@@ -826,6 +841,7 @@ export function buildNanchan(): NanchanModel {
     }
   }
 
+  yield;
   // ---- 合成网格 ----
   const meshes: (THREE.Mesh | THREE.InstancedMesh)[] = [...columnMeshes];
   for (const b of c.buckets.values()) {
