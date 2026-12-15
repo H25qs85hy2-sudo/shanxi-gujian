@@ -161,7 +161,8 @@ const T = intro.tryit;
 const trySec = add(
   'try',
   '试一试',
-  `${fact(T)}<p><a class="bp-go" href="./building.html?id=nanchan">到南禅寺大殿的建筑页看三把钥匙怎么用&nbsp;→</a>　<a class="bp-go" href="./building.html?id=foguang">佛光寺东大殿&nbsp;→</a></p>`,
+  `${fact(T)}<p><a class="bp-go" href="./building.html?id=nanchan">到南禅寺大殿的建筑页看三把钥匙怎么用&nbsp;→</a>　<a class="bp-go" href="./building.html?id=foguang">佛光寺东大殿&nbsp;→</a></p>
+  <a class="in-next" href="./topic.html"><small>专题</small><b>从唐到清：殿顶怎么变</b><span>屋顶、出檐、斗拱怎么随时代变；同是唐代的南禅寺和佛光寺差在哪；斗拱怎么一跳一跳往外出</span></a>`,
 );
 
 // ---------- 出处、勘误 ----------

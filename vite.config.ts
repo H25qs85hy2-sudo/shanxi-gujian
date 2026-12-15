@@ -91,7 +91,7 @@ export default defineConfig({
         buildings: 'buildings.html',
         compare: 'compare.html',
         intro: 'intro.html',
-        topic: 'topic.html', // 专题样片（2026-12-15）
+        topic: 'topic.html', // 专题“从唐到清”（2026-12-15）
       },
     },
   },

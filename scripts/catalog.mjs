@@ -137,7 +137,7 @@ export function siteHeader(page, list = catalog()) {
             <a class="nav-compare" href="./compare.html">同比例对比 →</a>
           </div>
         </div>
-        <a href="./intro.html"${cur(page === 'intro')}>古建入门</a>
+        <a href="./intro.html"${cur(page === 'intro' || page === 'topic')}>古建入门</a>
         <a href="./roof.html"${cur(page === 'roof')}>屋顶变形器</a>
       </nav>
       <script>${NAV_TOUCH}</script>

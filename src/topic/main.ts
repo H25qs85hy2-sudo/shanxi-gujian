@@ -1,4 +1,4 @@
-// 专题样片：时代演变（2026-12-15，外部评估 11.3）。
+// 专题：时代演变（2026-12-15，外部评估 11.3；作者看过样片定下，从古建入门末尾链过来）。
 // 不另写新事实：每一节的说法都取自站里已有、带出处的数据（古建入门 data/intro.json、两座建筑页、屋顶变形器的时代参照点
 // src/roof/references.ts），交互也都复用现成的（示意小图、屋顶变形器、同比例对比、佛光寺模型的逐跳点亮）。
 // 本页只负责按四个问题把它们串起来；问题和过渡的话不是事实，不标出处。
@@ -115,7 +115,7 @@ const q4 = add(
 
 const biblio = add('sources', '出处', cite.list());
 const hero = `<header class="in-hero" id="top">
-  <p class="tp-badge"><span class="tag">样片</span>专题</p>
+  <p class="tp-badge"><a href="./intro.html">古建入门</a> · 专题</p>
   <h1>从唐到清：殿顶怎么变</h1>
   <p class="bp-lead">四个问题，用站里已有的示意殿堂、同比例对比和佛光寺模型来回答。每一节的说法都取自建筑页、古建入门里已有出处的条目；示意的地方都标出来。</p>
   <ol class="in-keys tp-keys">${sections
