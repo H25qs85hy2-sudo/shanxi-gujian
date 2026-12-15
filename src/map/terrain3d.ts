@@ -217,11 +217,10 @@ const NEIGHBORS: [string, number, number][] = [
 ];
 
 /**
- * 封面细节样片 ?detail=b（外部评估 3.2，2026-12-15）：封面上在 23 处旗舰、标准脚下各罩一团淡纸色，
+ * 封面上密集处地形降反差（外部评估 3.2，2026-12-15 作者看过样片定为默认）：封面上在 23 处旗舰、标准脚下各罩一团淡纸色，
  * 晋北、晋中这些点挨得密的地方几团叠起来更厚，山体明暗压下去，小图和小印更显；进地图照旧。
  * 只罩在底图上压不住立体地形的光影，所以画成一张透明度图，在地形着色器里打完光以后再往纸色收
  */
-const DETAIL_B = new URLSearchParams(location.search).get('detail') === 'b';
 const SOFT_KM = 80;
 function softenSites(sites: [number, number][]) {
   const off = document.createElement('canvas');
@@ -473,12 +472,10 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   let pickedNow: Set<Region> = new Set();
   let routesNow: [number, number][][] = [];
   let sampleCover = !!wrap.closest('.cover-on');
-  const coverSites: [number, number][] = DETAIL_B
-    ? (routesJson as unknown as { routes: { stops: string[] }[] }).routes.flatMap((r) => r.stops)
+  const coverSites: [number, number][] = (routesJson as unknown as { routes: { stops: string[] }[] }).routes.flatMap((r) => r.stops)
       .map((id) => units.find((u) => u.id === id)?.location)
       .filter((l): l is NonNullable<typeof l> => !!l)
-      .map((l) => [l.lng, l.lat])
-    : [];
+      .map((l) => [l.lng, l.lat]);
   paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
   const tex = new THREE.CanvasTexture(texCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -487,7 +484,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     map: tex, alphaMap: fadeTexture(DW, DH, (k) => fade[k]), transparent: true, alphaTest: 1 / 255,
   });
   const softU = { value: 0 };
-  if (DETAIL_B && coverSites.length) {
+  if (coverSites.length) {
     const softTex = new THREE.CanvasTexture(softenSites(coverSites));
     groundMat.onBeforeCompile = (sh) => {
       sh.uniforms.uSoft = { value: softTex };
@@ -1162,7 +1159,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     heads.instanceColor!.needsUpdate = true;
     rims.instanceColor!.needsUpdate = true;
     lines.instanceColor!.needsUpdate = true;
-    softU.value = DETAIL_B ? spot : 0;
+    softU.value = spot;
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(frame);

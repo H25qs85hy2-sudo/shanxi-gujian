@@ -26,7 +26,7 @@ export function wantCover() {
   const keys = [...q.keys()];
   // ?pace=b 是开场节奏样片的旧地址（2026-12-14 起已是默认），照样认
   if (q.get('pace') === 'b' && keys.every((k) => k === 'pace')) return true;
-  // ?detail=b 是封面细节样片（外部评估 3.2，2026-12-15）
+  // ?detail=b 是封面细节样片的旧地址（引线退淡、地形降反差 2026-12-15 已是默认），照样认
   if (q.get('detail') === 'b' && keys.every((k) => k === 'detail')) return true;
   return !keys.length || (q.get('cover') === 'a' && keys.every((k) => k === 'cover' || k === 'idle'));
 }
@@ -163,10 +163,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   }
   const narrow = matchMedia('(max-width: 760px)');
   const ART_AREA = 120 * 168;
-  // 封面细节样片 ?detail=b（外部评估 3.2）：A 级小图从约 52 像素缩到约 46（桌面上实测各张 35–58，中位约 42）；定格待机时引线退淡，点名、悬停的那根照常
-  const DETAIL_B = new URLSearchParams(location.search).get('detail') === 'b';
   const REST_S = 0.6;
-  const REST_A = DETAIL_B ? 0.385 : 0.433;
+  const REST_A = 0.433; // 外部评估 3.2 建议缩到 40–46 像素，作者看过样片不改（2026-12-15）
   const ACTIVE_MS = 2300;
   const GROW_MS = 700;
   // 定格后的待机放慢（2026-12-13 作者定，按外部评估 3.4）：先静止 2.5 秒；点名间隔 7 秒；
@@ -675,8 +673,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       p.line.setAttribute('y1', y1.toFixed(1));
       p.line.setAttribute('x2', endX.toFixed(1));
       p.line.setAttribute('y2', endY.toFixed(1));
-      // 样片：定格静下来（CALM_STILL 之后）引线退到三成五，用 0.8 秒淡下去；点名、悬停、聚焦的那根不退
-      const quiet = DETAIL_B && !detail && !!floatSince ? 1 - 0.65 * Math.min(1, Math.max(0, now - floatSince - CALM_STILL) / 800) : 1;
+      // 定格静下来（CALM_STILL 之后）引线用 0.8 秒退到三成五；点名、悬停、聚焦的那根不退（外部评估 3.2，2026-12-15 作者定）
+      const quiet = !detail && !!floatSince ? 1 - 0.65 * Math.min(1, Math.max(0, now - floatSince - CALM_STILL) / 800) : 1;
       p.leader.style.opacity = p !== picked && Math.hypot(endX - x1, endY - y1) < 6 ? '0' : veiled ? '0' : dim ? String(0.3 * quiet) : quiet < 1 ? quiet.toFixed(3) : '';
     }
   }
