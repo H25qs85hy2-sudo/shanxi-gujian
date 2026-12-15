@@ -21,7 +21,8 @@ export interface Pose {
 export interface ViewerConfig {
   /** 控制台里调试用的名字 */
   name: string;
-  build: () => BuiltModel;
+  /** 建模型；可以给 Promise（木塔分段建，段间让出主线程） */
+  build: () => BuiltModel | Promise<BuiltModel>;
   table: ModelTable;
   /** 1 分° 合多少米 */
   fen: number;
@@ -68,6 +69,18 @@ export interface GuideSet {
 }
 
 export function startViewer(cfg: ViewerConfig) {
+  // 返回给模型页的接口；模型异步建好之前先是空的，建好后补上
+  const handle = { refreshCutBounds: () => {} };
+  const built = cfg.build();
+  if (built instanceof Promise) {
+    // 建模型这段时间先铺读入中的占位
+    document.querySelector('.stage-wrap')?.classList.add('stage-loading', 'skeleton');
+    built.then((m) => Object.assign(handle, runViewer(cfg, m)));
+  } else Object.assign(handle, runViewer(cfg, built));
+  return handle;
+}
+
+function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const MODEL = cfg.table;
 
   const sources = sourcesJson as Record<string, { title: string; author?: string; publisher?: string; date?: string }>;
@@ -98,7 +111,6 @@ export function startViewer(cfg: ViewerConfig) {
   const canvas = $<HTMLCanvasElement>('#stage');
   const stage = createStage(canvas);
   const { camera, controls, scene } = stage;
-  const model = cfg.build();
   scene.add(model.group);
 
   if (cfg.shadowSpan) {

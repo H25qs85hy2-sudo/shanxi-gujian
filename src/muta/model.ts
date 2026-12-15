@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { plastered } from '../roof/hall';
 import { photo } from '../roof/textures';
-import { Collector, LAYERS, UP, stagger, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
+import { Collector, LAYERS, UP, stagger, yieldToMain, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
 import { F, FUJIE, INNER, LANE, MODEL, PUPAI, PZ, RIDGE, SHA_IRON, SHA_SEAT, SIZES, T, T8, TIERS, TOP_TUAN, apo, drift, type Tier } from './params';
 
 function board(text: string) {
@@ -418,7 +418,27 @@ export interface MutaModel extends BuiltModel {
   setLean(k: number): void;
 }
 
+/**
+ * 木塔要收上万块构件，一口气建完在慢处理器上要一秒多，这期间页面点不动（建筑页里嵌着时连外面的页面也卡）。
+ * 所以写成生成器：台基、一层、每个平坐和明层、塔顶、合成各是一段，段与段之间可以让出主线程（2026-12-15，外部评估 8.4）。
+ * buildMuta 一口气跑完（同比例对比页用），buildMutaAsync 段间让一下（模型页用）。两者建出来的东西完全一样
+ */
 export function buildMuta(): MutaModel {
+  const g = buildMutaSteps();
+  let r = g.next();
+  while (!r.done) r = g.next();
+  return r.value;
+}
+export async function buildMutaAsync(): Promise<MutaModel> {
+  const g = buildMutaSteps();
+  let r = g.next();
+  while (!r.done) {
+    await yieldToMain();
+    r = g.next();
+  }
+  return r.value;
+}
+function* buildMutaSteps(): Generator<void, MutaModel, void> {
   const mats = makeMaterials();
   // 拆开的段：0 台基，1 一层（连副阶），2 二层平坐，3 二层，… 9 五层，10 塔顶
   const parts: C[] = Array.from({ length: 11 }, () => new Collector<MatKey>(MODEL));
@@ -465,6 +485,7 @@ export function buildMuta(): MutaModel {
     ring(c, 'taiji', 'brick', 0, oct / 2, ym, 0);
     ring(c, 'taiji', 'pave', 0, oct / 2 - 0.01, -0.02, 0.005);
   }
+  yield;
 
   // ---- 柱圈 ----
   const ts = (side: number, ming: number) => [-ming / 2, ming / 2, side / 2];
@@ -592,6 +613,7 @@ export function buildMuta(): MutaModel {
     const prof: [number, number][] = [[0, 0], [2.6, 0], [2.6, 0.5], [2.2, 0.8], [2.4, 1.5], [2.7, 2.2], [2.5, 2.5], [2.6, 3.0], [2.5, 3.6], [1.6, 4.3], [1.35, 5.2], [1.55, 6.4], [1.45, 7.1], [0.6, 7.7], [0.6, 8.0], [0.95, 8.5], [1.0, 9.1], [0.8, 9.7], [0.4, 10.1], [0, 10.32]];
     c.add('fo', 'gold', new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(x, (y * H) / 10.32)), 20), new THREE.Matrix4().makeTranslation(0, 0, -0.4));
   }
+  yield;
 
   // ---- 平坐（暗层）和二至五层 ----
   const railAround = (c: C, edge: number, y: number, side: number, ming: number) => {
@@ -643,7 +665,7 @@ export function buildMuta(): MutaModel {
       }
     }
   };
-  PZ.forEach((pz, idx) => {
+  for (const [idx, pz] of PZ.entries()) {
     const i = pz.i;
     const c = parts[i * 2];
     const below = TIERS[i - 1], t = TIERS[i];
@@ -680,7 +702,8 @@ export function buildMuta(): MutaModel {
     rufu(d, t.head, t.ming, INNER[i].head, t.top + PUPAI[1] + T(1) * MM + 0.2, 0.4);
     windows(d, t);
     if (i < 4) eaveRoof(i * 2 + 1, t, apo(PZ[i].foot) + 0.2);
-  });
+    yield;
+  }
   // 释迦塔匾：南面第三层檐下
   {
     const t = TIERS[2];
@@ -732,6 +755,7 @@ export function buildMuta(): MutaModel {
     ball(0.17, 8.85);
     lathe('tasha', 'iron', [[0.12, h - 0.6], [0.1, h - 0.3], [0, h]], RIDGE + s, 10);
   }
+  yield;
 
   // ---- 合成 ----
   const group = new THREE.Group();
@@ -743,7 +767,7 @@ export function buildMuta(): MutaModel {
   const bentInst: { im: THREE.InstancedMesh; list: THREE.Matrix4[] }[] = [];
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 6).rotateX(Math.PI / 2);
   const cube = new THREE.BoxGeometry(1, 1, 1);
-  parts.forEach((c, tierNo) => {
+  for (const [tierNo, c] of parts.entries()) {
     for (const mesh of c.build(mats)) {
       mesh.userData.tier = tierNo;
       layers[MODEL.parts[mesh.userData.part].layer].add(mesh);
@@ -760,7 +784,9 @@ export function buildMuta(): MutaModel {
       meshes.push(im);
       bentInst.push({ im, list });
     }
-  });
+    // 一段合成完让一下主线程
+    yield;
+  }
   const ctl = controls(MODEL, layers, meshes, { up: 0, out: 0 });
   for (const mesh of layers['屋面'].children as THREE.Mesh[]) if ((mesh.material as THREE.MeshStandardMaterial).map) mesh.castShadow = false;
 

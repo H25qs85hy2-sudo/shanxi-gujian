@@ -68,7 +68,29 @@ export interface Bucket<M extends string> {
   mat: M;
   /** 拆开时往哪个方向移（墙门窗向外，其余向上） */
   out?: [number, number];
-  geos: THREE.BufferGeometry[];
+  geos: Piece[];
+}
+/** 收进来的一块：只留合成时用得到的数（已经按矩阵摆好、展开成不带索引的三角形） */
+interface Piece {
+  pos: Float32Array;
+  uv: Float32Array;
+  color: { array: Float32Array; size: number } | null;
+  /** 原几何体带不带法线：法线合成后整批重算，这里只为照原来的规矩判断能不能合 */
+  normal: boolean;
+}
+
+/** 读一个属性展开成不带索引的数组（照 BufferGeometry.toNonIndexed 的取法） */
+function flat(attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, index: THREE.BufferAttribute | null) {
+  const size = attr.itemSize;
+  const n = index ? index.count : attr.count;
+  const out = new Float32Array(n * size);
+  const plain = !(attr as THREE.InterleavedBufferAttribute).isInterleavedBufferAttribute && !attr.normalized;
+  const src = attr.array as ArrayLike<number>;
+  for (let i = 0; i < n; i++) {
+    const j = index ? index.getX(i) : i;
+    for (let k = 0; k < size; k++) out[i * size + k] = plain ? src[j * size + k] : attr.getComponent(j, k);
+  }
+  return out;
 }
 
 export class Collector<M extends string> {
@@ -79,25 +101,35 @@ export class Collector<M extends string> {
     const key = `${part}|${mat}|${out?.join(',') ?? ''}`;
     let b = this.buckets.get(key);
     if (!b) this.buckets.set(key, (b = { part, mat, out, geos: [] }));
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
-    if (!g.getAttribute('uv')) {
-      const n = g.getAttribute('position').count;
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(n * 2), 2));
+    // 2026-12-15（外部评估 8.4）：原来每块先整个复制成 BufferGeometry、连法线一起按矩阵转，合成后法线又整批重算，
+    // 木塔要收上万块，慢处理器上光这一步就近 0.7 秒。现在只取位置、贴图坐标、顶点色三样，位置照
+    // Vector3.applyMatrix4 的算法一个个转（结果逐位一样），合成时拼起来
+    const index = geo.index;
+    const pos = flat(geo.getAttribute('position'), index);
+    if (matrix) {
+      const e = matrix.elements;
+      for (let i = 0; i < pos.length; i += 3) {
+        const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+        const w = 1 / (e[3] * x + e[7] * y + e[11] * z + e[15]);
+        pos[i] = (e[0] * x + e[4] * y + e[8] * z + e[12]) * w;
+        pos[i + 1] = (e[1] * x + e[5] * y + e[9] * z + e[13]) * w;
+        pos[i + 2] = (e[2] * x + e[6] * y + e[10] * z + e[14]) * w;
+      }
     }
-    for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name);
-    if (matrix) g = g.applyMatrix4(matrix);
-    b.geos.push(g);
+    const uvAttr = geo.getAttribute('uv');
+    const colorAttr = geo.getAttribute('color');
+    b.geos.push({
+      pos,
+      uv: uvAttr ? flat(uvAttr, index) : new Float32Array((pos.length / 3) * 2),
+      color: colorAttr ? { array: flat(colorAttr, index), size: colorAttr.itemSize } : null,
+      normal: !!geo.getAttribute('normal'),
+    });
   }
   /** 合成网格：有的带顶点色、有的不带，合并前补齐成白色 */
   build(mats: Record<M, THREE.Material>): THREE.Mesh[] {
     const out: THREE.Mesh[] = [];
     for (const b of this.buckets.values()) {
-      if (b.geos.some((g) => g.getAttribute('color'))) {
-        for (const g of b.geos) {
-          if (!g.getAttribute('color')) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.getAttribute('position').count * 3).fill(1), 3));
-        }
-      }
-      const geo = mergeGeometries(b.geos, false);
+      const geo = merge(b.geos);
       if (!geo) continue;
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, mats[b.mat]);
@@ -106,6 +138,38 @@ export class Collector<M extends string> {
     }
     return out;
   }
+}
+
+/**
+ * 把一类构件的各块拼成一个几何体。照原来 mergeGeometries 的规矩：有的带顶点色、有的不带，不带的补白色；
+ * 带不带法线、顶点色分量数不一致就合不了（原来这样的一类会被跳过，这里也跳过）
+ */
+function merge(pieces: Piece[]): THREE.BufferGeometry | null {
+  if (!pieces.length) return null;
+  const anyColor = pieces.some((p) => p.color);
+  const colorSize = anyColor ? pieces.find((p) => p.color)!.color!.size : 0;
+  if (pieces.some((p) => p.normal !== pieces[0].normal || (p.color && p.color.size !== colorSize))) return null;
+  if (anyColor && colorSize !== 3 && pieces.some((p) => !p.color)) return null;
+  const count = pieces.reduce((s, p) => s + p.pos.length / 3, 0);
+  const pos = new Float32Array(count * 3);
+  const uv = new Float32Array(count * 2);
+  const color = anyColor ? new Float32Array(count * colorSize) : null;
+  let v = 0;
+  for (const p of pieces) {
+    pos.set(p.pos, v * 3);
+    uv.set(p.uv, v * 2);
+    if (color) {
+      if (p.color) color.set(p.color.array, v * colorSize);
+      else color.fill(1, v * 3, (v + p.pos.length / 3) * 3);
+    }
+    v += p.pos.length / 3;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (pieces[0].normal) geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (color) geo.setAttribute('color', new THREE.BufferAttribute(color, colorSize));
+  return geo;
 }
 
 /** 一根直的方木：从 a 到 b；横向取水平方向，竖向和它垂直 */
@@ -237,6 +301,12 @@ export function controls(
 export function stagger(k: number, i: number, n: number, lag = 0.1) {
   const t = Math.min(1, Math.max(0, k * (1 + lag * (n - 1)) - lag * (n - 1 - i)));
   return t * t * (3 - 2 * t);
+}
+
+/** 让出主线程一下：有 scheduler.yield 用它（排在别的任务前面接着做），没有就退回 setTimeout */
+export function yieldToMain(): Promise<void> {
+  const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
+  return s?.yield ? s.yield() : new Promise((r) => setTimeout(r, 0));
 }
 
 /** 模型对查看器公开的接口（南禅寺、佛光寺共用） */

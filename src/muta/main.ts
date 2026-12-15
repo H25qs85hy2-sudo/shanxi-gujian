@@ -2,12 +2,12 @@
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
 import { octagon } from '../model/guides';
-import { buildMuta, type MutaModel } from './model';
+import { buildMutaAsync, type MutaModel } from './model';
 import { FLOOR, FUJIE, INNER, MODEL, NAMES, SIZES, TIERS, TOTAL, apo } from './params';
 
 const H = SIZES.plat[2];
 const mid = H + TOTAL / 2;
-let model: MutaModel;
+let model: MutaModel | undefined;
 
 // ---------- 讲解标注（2026-12-14，外部评估 6.6）：数字照参数表 ----------
 const G = H + 0.02;
@@ -38,9 +38,9 @@ const guides = {
   },
 };
 
-const { refreshCutBounds } = startViewer({
+const viewer = startViewer({
   name: 'muta',
-  build: () => (model = buildMuta()),
+  build: () => buildMutaAsync().then((m) => (model = m)),
   table: MODEL,
   fen: 0.2593 / 15,
   basisDesc: {
@@ -78,6 +78,7 @@ const { refreshCutBounds } = startViewer({
 // 倾斜：现状（示意）、不倾斜、夸大十倍
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-lean]'))
   b.addEventListener('click', () => {
+    if (!model) return; // 模型分段建，建好之前点了不理
     for (const o of document.querySelectorAll('[data-lean]')) o.setAttribute('aria-checked', String(o === b));
     model.setLean(Number(b.dataset.lean));
     // 倾斜改了顶点和实例位置，剖切要用新的包围盒。
@@ -85,5 +86,5 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-lean]'))
       if (mesh instanceof THREE.InstancedMesh) mesh.boundingBox = null;
       else mesh.geometry.boundingBox = null;
     }
-    refreshCutBounds();
+    viewer.refreshCutBounds();
   });
