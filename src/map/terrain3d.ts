@@ -216,6 +216,36 @@ const NEIGHBORS: [string, number, number][] = [
   ['河 南', 112.74, 34.98],
 ];
 
+/**
+ * 封面细节样片 ?detail=b（外部评估 3.2，2026-12-15）：封面上在 23 处旗舰、标准脚下各罩一团淡纸色，
+ * 晋北、晋中这些点挨得密的地方几团叠起来更厚，山体明暗压下去，小图和小印更显；进地图照旧。
+ * 只罩在底图上压不住立体地形的光影，所以画成一张透明度图，在地形着色器里打完光以后再往纸色收
+ */
+const DETAIL_B = new URLSearchParams(location.search).get('detail') === 'b';
+const SOFT_KM = 80;
+function softenSites(sites: [number, number][]) {
+  const off = document.createElement('canvas');
+  off.width = TW >> 2;
+  off.height = TH >> 2;
+  const o = off.getContext('2d')!;
+  o.scale(0.25, 0.25);
+  const r = (SOFT_KM / ((meta.lng1 - meta.lng0) * 111 * Math.cos((37.5 * Math.PI) / 180))) * TW;
+  for (const [lng, lat] of sites) {
+    const x = px(lng);
+    const y = py(lat);
+    const g = o.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, 'rgba(239, 232, 219, 0.3)');
+    g.addColorStop(0.5, 'rgba(239, 232, 219, 0.18)');
+    g.addColorStop(1, 'rgba(239, 232, 219, 0)');
+    o.fillStyle = g;
+    o.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  o.globalCompositeOperation = 'destination-in';
+  o.fillStyle = '#000';
+  o.fill(ringsPath(boundaries.province.rings));
+  return off;
+}
+
 function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>, routes: [number, number][][], wash: HTMLCanvasElement | undefined, cityBorders: boolean) {
   const ctx = canvas.getContext('2d')!;
   const province = ringsPath(boundaries.province.rings);
@@ -443,13 +473,32 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   let pickedNow: Set<Region> = new Set();
   let routesNow: [number, number][][] = [];
   let sampleCover = !!wrap.closest('.cover-on');
+  const coverSites: [number, number][] = DETAIL_B
+    ? (routesJson as unknown as { routes: { stops: string[] }[] }).routes.flatMap((r) => r.stops)
+      .map((id) => units.find((u) => u.id === id)?.location)
+      .filter((l): l is NonNullable<typeof l> => !!l)
+      .map((l) => [l.lng, l.lat])
+    : [];
   paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
   const tex = new THREE.CanvasTexture(texCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+  const groundMat = new THREE.MeshLambertMaterial({
     map: tex, alphaMap: fadeTexture(DW, DH, (k) => fade[k]), transparent: true, alphaTest: 1 / 255,
-  }));
+  });
+  const softU = { value: 0 };
+  if (DETAIL_B && coverSites.length) {
+    const softTex = new THREE.CanvasTexture(softenSites(coverSites));
+    groundMat.onBeforeCompile = (sh) => {
+      sh.uniforms.uSoft = { value: softTex };
+      sh.uniforms.uSoftK = softU;
+      sh.uniforms.uPaper = { value: new THREE.Color(BG) };
+      sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', 'uniform sampler2D uSoft;\nuniform float uSoftK;\nuniform vec3 uPaper;\nvoid main() {')
+        .replace('#include <tonemapping_fragment>', 'gl_FragColor.rgb = mix(gl_FragColor.rgb, uPaper, texture2D(uSoft, vMapUv).a * uSoftK);\n#include <tonemapping_fragment>');
+    };
+  }
+  const ground = new THREE.Mesh(geo, groundMat);
   scene.add(ground);
 
   // 宣纸上的投影沿用同一份距离场，边缘更软，向东南略偏。
@@ -1113,6 +1162,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     heads.instanceColor!.needsUpdate = true;
     rims.instanceColor!.needsUpdate = true;
     lines.instanceColor!.needsUpdate = true;
+    softU.value = DETAIL_B ? spot : 0;
     renderer.render(scene, camera);
   }
   renderer.setAnimationLoop(frame);
