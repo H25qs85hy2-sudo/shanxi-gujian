@@ -150,13 +150,13 @@ class Frame {
     return p;
   }
   /** 把以分°为单位、长向沿局部 z 的几何体放到 (t, y, n)；alongT 时长向顺着墙 */
-  put(c: C, part: string, mat: MatKey, geo: THREE.BufferGeometry, t: number, y: number, n: number, alongT = false) {
+  put(c: C, part: string, mat: MatKey, geo: THREE.BufferGeometry, t: number, y: number, n: number, alongT = false, jump?: number) {
     const local = new THREE.Matrix4().makeTranslation(t, y, n);
     if (alongT) local.multiply(new THREE.Matrix4().makeBasis(v3(0, 0, -1), UP, v3(1, 0, 0)));
     const g = (geo.index ? geo.toNonIndexed() : geo.clone()).applyMatrix4(local);
     const pos = g.getAttribute('position');
     for (let i = 0; i < pos.count; i++) pos.setY(i, pos.getY(i) * KY - this.droop * Math.max(0, pos.getZ(i)));
-    c.add(part, mat, g, this.base);
+    c.add(part, mat, g, this.base, undefined, jump);
   }
 }
 
@@ -190,10 +190,10 @@ function outerSet(c: C, k: Column) {
   f.put(c, 'nidaogong', 'bracket', gongGeo(-F.nidao / 2, F.nidao / 2, cai, caiT), 0, T(0), 0, true);
   for (const t of [-(F.nidao / 2 - HALF), F.nidao / 2 - HALF]) sandou(c, f, t, T(0) + cai, 0);
   // 两跳华栱，里转也出两跳
-  f.put(c, 'huagong', 'bracket', gongGeo(-(o1 + HALF), o1 + HALF, zu, caiT, { head0: HALF * 2, head1: HALF * 2 }), 0, T(0), 0);
+  f.put(c, 'huagong', 'bracket', gongGeo(-(o1 + HALF), o1 + HALF, zu, caiT, { head0: HALF * 2, head1: HALF * 2 }), 0, T(0), 0, false, 1);
   sandou(c, f, 0, T(0) + cai, o1);
   sandou(c, f, 0, T(0) + cai, -o1);
-  f.put(c, 'huagong', 'bracket', gongGeo(-(o2 + HALF), o2 + HALF, zu, caiT, { head0: HALF * 2, head1: HALF * 2 }), 0, T(1), 0);
+  f.put(c, 'huagong', 'bracket', gongGeo(-(o2 + HALF), o2 + HALF, zu, caiT, { head0: HALF * 2, head1: HALF * 2 }), 0, T(1), 0, false, 2);
   sandou(c, f, 0, T(1) + cai, o2);
   sandou(c, f, 0, T(1) + cai, -o2);
   // 第二跳上重栱
@@ -201,10 +201,10 @@ function outerSet(c: C, k: Column) {
   for (const t of [-(F.guazi / 2 - HALF), F.guazi / 2 - HALF]) sandou(c, f, t, T(2) + cai, o2);
   f.put(c, 'chonggong', 'bracket', gongGeo(-F.man / 2, F.man / 2, cai, caiT), 0, T(3), o2, true);
   for (const t of [-(F.man / 2 - HALF), F.man / 2 - HALF]) sandou(c, f, t, T(3) + cai, o2);
-  // 两层下昂：昂尾收在柱头枋里
+  // 两层下昂：昂尾收在柱头枋里。逐跳点亮时下层昂算第三跳、上层昂算第四跳
   for (const layer of [0, 1] as const) {
     const b = angBottom(layer);
-    f.put(c, 'ang', 'bracket', angGeo(-5, o4 + F.angTip, b), 0, 0, 0);
+    f.put(c, 'ang', 'bracket', angGeo(-5, o4 + F.angTip, b), 0, 0, 0, false, 3 + layer);
     sandou(c, f, 0, b(o4) + cai, o4);
   }
   // 令栱、耍头、替木
@@ -225,9 +225,9 @@ function cornerSet(c: C, k: Column) {
     const toCorner = Math.sign(f.t.x * sx + f.t.z * sz);
     const span = (a: number, b: number): [number, number] => (toCorner > 0 ? [a, b] : [-b, -a]);
     // 第一跳：本面的华栱，向里伸就是另一面的泥道栱
-    f.put(c, 'huagong', 'bracket', gongGeo(-F.nidao / 2, o1 + HALF, zu, caiT, { head1: HALF * 2 }), 0, T(0), 0);
+    f.put(c, 'huagong', 'bracket', gongGeo(-F.nidao / 2, o1 + HALF, zu, caiT, { head1: HALF * 2 }), 0, T(0), 0, false, 1);
     sandou(c, f, 0, T(0) + cai, o1);
-    f.put(c, 'huagong', 'bracket', gongGeo(-(o2 + HALF), o2 + HALF, zu, caiT, { head0: HALF * 2, head1: HALF * 2 }), 0, T(1), 0);
+    f.put(c, 'huagong', 'bracket', gongGeo(-(o2 + HALF), o2 + HALF, zu, caiT, { head0: HALF * 2, head1: HALF * 2 }), 0, T(1), 0, false, 2);
     sandou(c, f, 0, T(1) + cai, o2);
     // 第二跳上的瓜子栱、慢栱伸到角线
     const [g0, g1] = span(-F.guazi / 2, o2);
@@ -236,7 +236,7 @@ function cornerSet(c: C, k: Column) {
     f.put(c, 'chonggong', 'bracket', gongGeo(m0, m1, cai, caiT), 0, T(3), o2, true);
     for (const layer of [0, 1] as const) {
       const b = angBottom(layer);
-      f.put(c, 'ang', 'bracket', angGeo(-5, o4 + F.angTip, b), 0, 0, 0);
+      f.put(c, 'ang', 'bracket', angGeo(-5, o4 + F.angTip, b), 0, 0, 0, false, 3 + layer);
       sandou(c, f, 0, b(o4) + cai, o4);
     }
     // 令栱、替木伸过角线，和另一面的相交
@@ -251,13 +251,13 @@ function cornerSet(c: C, k: Column) {
   // 角华栱、角昂、角耍头：沿 45°，出跳按斜长；下沉按到两面的距离
   const fd = Frame.at(k, [sx, sz], DROOP / Math.SQRT2);
   const r2 = Math.SQRT2;
-  fd.put(c, 'huagong', 'bracket', gongGeo(-30, o1 * r2 + HALF, zu, caiT, { head1: HALF * 2 }), 0, T(0), 0);
+  fd.put(c, 'huagong', 'bracket', gongGeo(-30, o1 * r2 + HALF, zu, caiT, { head1: HALF * 2 }), 0, T(0), 0, false, 1);
   sandou(c, fd, 0, T(0) + cai, o1 * r2);
-  fd.put(c, 'huagong', 'bracket', gongGeo(0, o2 * r2 + HALF, zu, caiT, { head1: HALF * 2, cut0: false }), 0, T(1), 0);
+  fd.put(c, 'huagong', 'bracket', gongGeo(0, o2 * r2 + HALF, zu, caiT, { head1: HALF * 2, cut0: false }), 0, T(1), 0, false, 2);
   sandou(c, fd, 0, T(1) + cai, o2 * r2);
   for (const layer of [0, 1] as const) {
     const b = angBottom(layer, r2);
-    fd.put(c, 'ang', 'bracket', angGeo(-5, o4 * r2 + F.angTip * 1.3, b, 34), 0, 0, 0);
+    fd.put(c, 'ang', 'bracket', angGeo(-5, o4 * r2 + F.angTip * 1.3, b, 34), 0, 0, 0, false, 3 + layer);
     sandou(c, fd, 0, b(o4 * r2) + cai, o4 * r2);
   }
   fd.put(c, 'shuatou', 'bracket', shuatouGeo(o4 * r2 - 14, o4 * r2 + F.shuatou * 1.2), 0, T(3), 0);

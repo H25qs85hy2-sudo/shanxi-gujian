@@ -1198,3 +1198,35 @@ body:not(.bare) .nc-split-tag {
 .nc-draw.compact .nc-draw-tag.on {
   font-weight: 700;
 }
+
+/* 斗拱逐跳点亮的说明（2026-12-15）：压在木构上也要读得清，衬一块纸色底 */
+.nc-jump-note {
+  left: 50%;
+  right: auto;
+  translate: -50% 0;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 4px 12px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  color: var(--ink);
+  text-shadow: none;
+  box-shadow: var(--shadow-1);
+}
+
+.nc-jump-note b {
+  color: var(--accent);
+}
+
+.nc-jump-note[hidden] {
+  display: none;
+}
+
+/* 窄框里讲解说明不放（见上），逐跳的这一行要留：它就是这一条在讲的东西 */
+@media (max-width: 520px) {
+  .nc-jump-note:not([hidden]) {
+    display: block;
+    bottom: 46px; /* 让开建筑页压在框底的“全屏打开” */
+    font-size: var(--fs-2xs);
+  }
+}

@@ -46,6 +46,10 @@ const guides = {
 
 startViewer({
   name: 'foguang',
+  // 外檐柱头铺作：两跳华栱、两跳下昂（参数表 huagong、ang 的说明；建筑页拆结构“斗拱”那条逐跳点亮）
+  jumps: ['华栱', '华栱', '下昂', '下昂'],
+  // 从南边（+x）正对前檐明间南侧那根檐柱的柱头铺作看侧面；建筑页配横剖，剖切面在这朵斗拱南边一点，整朵留在剖面前
+  jumpsPose: () => ({ p: new THREE.Vector3(XS[4] + 13, H + 5.4, Db + 0.9), t: new THREE.Vector3(XS[4], H + 5.9, Db + 0.9) }),
   build: buildFoguangAsync,
   table: MODEL,
   fen: FEN,

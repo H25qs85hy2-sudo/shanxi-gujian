@@ -68,6 +68,8 @@ export interface Bucket<M extends string> {
   mat: M;
   /** 拆开时往哪个方向移（墙门窗向外，其余向上） */
   out?: [number, number];
+  /** 斗拱的第几跳（1 起），逐跳点亮用（佛光寺外檐柱头铺作，2026-12-15） */
+  jump?: number;
   geos: Piece[];
 }
 /** 收进来的一块：只留合成时用得到的数（已经按矩阵摆好、展开成不带索引的三角形） */
@@ -96,11 +98,11 @@ function flat(attr: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, in
 export class Collector<M extends string> {
   buckets = new Map<string, Bucket<M>>();
   constructor(readonly table: ModelTable) {}
-  add(part: string, mat: M, geo: THREE.BufferGeometry, matrix?: THREE.Matrix4, out?: [number, number]) {
+  add(part: string, mat: M, geo: THREE.BufferGeometry, matrix?: THREE.Matrix4, out?: [number, number], jump?: number) {
     if (!this.table.parts[part]) throw new Error(`参数表里没有构件 ${part}`);
-    const key = `${part}|${mat}|${out?.join(',') ?? ''}`;
+    const key = `${part}|${mat}|${out?.join(',') ?? ''}|${jump ?? ''}`;
     let b = this.buckets.get(key);
-    if (!b) this.buckets.set(key, (b = { part, mat, out, geos: [] }));
+    if (!b) this.buckets.set(key, (b = { part, mat, out, jump, geos: [] }));
     // 2026-12-15（外部评估 8.4）：原来每块先整个复制成 BufferGeometry、连法线一起按矩阵转，合成后法线又整批重算，
     // 木塔要收上万块，慢处理器上光这一步就近 0.7 秒。现在只取位置、贴图坐标、顶点色三样，位置照
     // Vector3.applyMatrix4 的算法一个个转（结果逐位一样），合成时拼起来
@@ -133,7 +135,7 @@ export class Collector<M extends string> {
       if (!geo) continue;
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, mats[b.mat]);
-      mesh.userData = { part: b.part, out: b.out };
+      mesh.userData = b.jump ? { part: b.part, out: b.out, jump: b.jump } : { part: b.part, out: b.out };
       out.push(mesh);
     }
     return out;
@@ -290,6 +292,18 @@ export function controls(
         }
       }
     },
+    /** 逐跳点亮：第 1 到 k 跳亮起，第 k 跳最亮，之前的淡一些；k = 0 全灭（只动带跳号的构件） */
+    lightJumps(k: number) {
+      for (const mesh of meshes) {
+        const j = mesh.userData.jump as number | undefined;
+        if (!j) continue;
+        const on = j <= k;
+        for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as THREE.MeshStandardMaterial[]) {
+          mat.emissive.set(on ? 0xffb347 : 0x000000);
+          mat.emissiveIntensity = on ? (j === k ? 0.6 : 0.22) : 0;
+        }
+      }
+    },
   };
 }
 
@@ -333,5 +347,7 @@ export interface BuiltModel {
   explode(k: number): void;
   colorBy(mode: 'material' | 'basis'): void;
   highlight(part: string | null, colId?: string | null): void;
+  /** 逐跳点亮（只有给斗拱标了跳号的模型有） */
+  lightJumps?(k: number): void;
   height: number;
 }

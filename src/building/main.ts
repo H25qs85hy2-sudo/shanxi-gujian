@@ -82,6 +82,8 @@ interface Scene {
   tags?: { part: string; col?: string }[];
   /** 讲解标注（模型参数表 guides 里登记的名字）：地上的区块、尺寸线、编号 */
   guides?: string[];
+  /** 斗拱逐跳点亮（模型参数表要登记 jumpSeq） */
+  jumps?: boolean;
   /** 剖开看：axis 是 x 横剖、z 纵剖、y 平剖，k 是位置 0–1；写了就不另写 view，镜头自己飞到正对剖面处 */
   cut?: { axis: 'x' | 'z' | 'y'; k: number };
 }
@@ -898,6 +900,7 @@ function wireScrolly() {
     else send(id, { cmd: 'layer', layer: sc.layer ?? null });
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
+    send(id, { cmd: 'jumps', on: !!sc.jumps });
   };
   const activate = (el: HTMLElement) => {
     if (el.classList.contains('on')) return;

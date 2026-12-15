@@ -50,6 +50,13 @@ export interface ViewerConfig {
   guides?: Record<string, GuideSet>;
   /** 剖切取景时不算进去的构件 key（圣母殿的飞梁） */
   cutFrameSkip?: string[];
+  /**
+   * 逐跳点亮（2026-12-15，外部评估 6.6）：柱头铺作从里往外每一跳是什么，按跳的顺序写（佛光寺：华栱、华栱、下昂、下昂）。
+   * 模型里要给这些构件标跳号（Collector.add 的 jump）。外面的页面发 { cmd: 'jumps', on: true } 开始轮播
+   */
+  jumps?: string[];
+  /** 逐跳点亮时镜头摆到哪（一朵柱头铺作的侧面；配横剖过这根柱子的中线看轮廓） */
+  jumpsPose?: () => Pose;
 }
 
 type V3 = [number, number, number];
@@ -686,6 +693,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   });
   /** 屏幕上这一点是哪个构件：亮起来、拉引线写名字、面板写说明。照片对照时点照片也走这里（机位和照片一样，点到的就是照片里那一块） */
   function pickAt(cx: number, cy: number) {
+    setJumps(false); // 读者自己点构件，逐跳点亮停下
     const r = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1), camera);
     const visible = model.meshes.filter((m) => m.parent?.visible);
@@ -842,6 +850,50 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   type Drawn = { item: GuideItem; path?: SVGPathElement; tick?: SVGPathElement; text?: HTMLElement };
   let drawn: Drawn[] = [];
   const NS = 'http://www.w3.org/2000/svg';
+  // ---------- 逐跳点亮：一跳一跳亮起来，底下写“出几跳、几铺作”（2026-12-15，外部评估 6.6） ----------
+  const jumpNote = document.createElement('p');
+  jumpNote.className = 'nc-guide-note nc-jump-note';
+  jumpNote.hidden = true;
+  wrapEl.append(jumpNote);
+  const CN = ['一', '两', '三', '四', '五', '六', '七', '八'];
+  let jumpTimer = 0;
+  function setJumps(on: boolean) {
+    clearTimeout(jumpTimer);
+    const seq = cfg.jumps ?? [];
+    if (!on || !seq.length || !model.lightJumps) {
+      if (jumpNote.hidden) return;
+      jumpNote.hidden = true;
+      model.lightJumps?.(0);
+      return;
+    }
+    lightLayer(null);
+    showPart(null, null);
+    if (jumpNote.hidden && cfg.jumpsPose) {
+      const ps = cfg.jumpsPose();
+      flyTo(ps.p, ps.t, ps.fov ?? camera.fov, true);
+    }
+    jumpNote.hidden = false;
+    // 第 1 到 n 跳各亮 1.6 秒，出全以后停 3 秒，再从头来；减少动效时直接全亮
+    let k = STILL ? seq.length : 1;
+    const step = () => {
+      model.lightJumps!(k);
+      // 按顺序数成几段：两跳华栱、两跳下昂；铺作数 = 跳数 + 3（《营造法式》总铺作次序，古建入门“读等级”讲过）
+      const runs: [string, number][] = [];
+      for (const s of seq.slice(0, k)) {
+        const last = runs.at(-1);
+        if (last && last[0] === s) last[1]++;
+        else runs.push([s, 1]);
+      }
+      const told = runs.map(([s, n]) => `${CN[n - 1]}跳${s}`).join('、');
+      const nth = k === 2 ? '二' : CN[k - 1];
+      jumpNote.innerHTML = `第${nth}跳：<b>${esc(seq[k - 1])}</b> · 出${CN[k - 1]}跳${runs.length > 1 ? `（${told}）` : k > 1 ? seq[0] : ''} = ${CN[k + 2]}铺作`;
+      if (STILL) return;
+      const full = k === seq.length;
+      k = full ? 1 : k + 1;
+      jumpTimer = window.setTimeout(step, full ? 3000 : 1600);
+    };
+    step();
+  }
   function setGuides(names: string[]) {
     guideSvg.replaceChildren();
     for (const d of drawn) d.text?.remove();
@@ -1279,6 +1331,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       setCut(d.axis, k);
     } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
     else if (d.cmd === 'tags') setTags(Array.isArray(d.tags) ? d.tags : []);
+    else if (d.cmd === 'jumps') setJumps(!!d.on);
     else if (d.cmd === 'guides') setGuides(Array.isArray(d.names) ? d.names.filter((n): n is string => typeof n === 'string') : []);
   });
   // 贴图没读到之前，材质从贴图取到的颜色是黑的，建筑和地面成了一块黑剪影（网慢、第一次打开时看得见几秒）。
