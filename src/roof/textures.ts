@@ -120,11 +120,11 @@ export function photo(name: string, repeatX: number, repeatY: number, rotate = f
  * 同一张照片、同一组加工参数只读一次、只加工一次，显卡上也只放一份（2026-12-14 按外部评估 8.5）。
  * 一座殿里木构件几十处都用 rough_wood，原来每处各读、各降饱和、各上传一张 1024×1024 的贴图：
  * 佛光寺模型页显卡上 70 张贴图，降饱和在主线程上跑 10 次。现在各处的纹理对象只是各自的重复次数、方向，
- * 底下共用一份图像（THREE.Source；three.js 按 Source 和采样参数共用显卡上的同一张贴图）。
+ * 底下共用一份图像（THREE.TextureSource，原名 Source；three.js 按它 和采样参数共用显卡上的同一张贴图）。
  * 读入仍走 DefaultLoadingManager，模型页“贴图都读好再露出来”照旧（src/model/viewer.ts）。
  */
 interface SharedImage {
-  source: THREE.Source<HTMLImageElement | HTMLCanvasElement | ImageData | null>;
+  source: THREE.TextureSource<HTMLImageElement | HTMLCanvasElement | ImageData | null>;
   ready: boolean;
   users: THREE.Texture[];
 }
@@ -133,7 +133,7 @@ function shared(url: string, saturation: number, contrast: number) {
   const key = `${url}|${saturation}|${contrast}`;
   let s = sharedImages.get(key);
   if (!s) {
-    const entry: SharedImage = { source: new THREE.Source(null), ready: false, users: [] };
+    const entry: SharedImage = { source: new THREE.TextureSource(null), ready: false, users: [] };
     sharedImages.set(key, entry);
     const done = (data: HTMLImageElement | HTMLCanvasElement | ImageData) => {
       entry.source.data = data;

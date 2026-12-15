@@ -137,6 +137,15 @@ export function createStage(canvas: HTMLCanvasElement) {
     exposure: renderer.toneMappingExposure, env: scene.environmentIntensity, bg: scene.backgroundIntensity, fog: (scene.fog as THREE.Fog).color.clone(),
     rimI: rim.intensity, museum: museumFloor.visible,
   });
+  // 雾的远近按普通大殿定（镜头离看的中心几十米）；镜头退得更远时（木塔拆开、看全塔）雾跟着往后推同样的距离，
+  // 不然整座塔落进雾里只剩淡影（2026-12-15）
+  const fogBase = { near: 140, far: 420 };
+  beforeRender.push(() => {
+    const fog = scene.fog as THREE.Fog;
+    const off = Math.max(0, camera.position.distanceTo(controls.target) - 60);
+    fog.near = fogBase.near + off;
+    fog.far = fogBase.far + off;
+  });
   let fade: { from: LightState; to: LightState; t0: number; sky: { bg: THREE.Texture; env: THREE.Texture }; swapped: boolean } | null = null;
   beforeRender.push(() => {
     if (!fade) return;
@@ -160,9 +169,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       // 陈列和自然场景之间：天、山、树、院子和展台的地在这一刻互换；陈列时雾收近一些，地的远处融进底色
       scenery.visible = !b.museum;
       museumFloor.visible = b.museum;
-      const fog = scene.fog as THREE.Fog;
-      fog.near = b.museum ? 70 : 140;
-      fog.far = b.museum ? 190 : 420;
+      fogBase.near = b.museum ? 70 : 140;
+      fogBase.far = b.museum ? 190 : 420;
       fade.swapped = true;
     }
     scene.backgroundIntensity = (a.bg + (b.bg - a.bg) * e) * (1 - 0.35 * Math.sin(Math.PI * k));
