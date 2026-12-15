@@ -1032,6 +1032,8 @@ A 级。
 
 都来自 Poly Haven（https://polyhaven.com），CC0 授权，1K 分辨率，每套三张（颜色、法线、粗糙度），放在 `public/textures/`。
 仓库里的 JPEG 贴图从源文件重压过（`scripts/compress-textures.sh`），颜色图质量 72、法线图 85、ARM 图 70，尺寸仍是 1024×1024；重压后反而变大的 9 张（`brick_floor_003` 三张、`dry_ground_01` 的 arm 和 nor、`grey_roof_tiles` 的 arm 和 nor、`rough_wood` 的 arm 和 nor）保留原文件。2026-12-10 重压后 21 张合计约 9.9 MB → 5.8 MB。
+
+2026-12-15 再减重（外部评估 8.4）：法线图、ARM 图和两张地面颜色图（`dry_ground_01_diff`、`brick_floor_003_diff`）从原图缩到 512×512 再压，其余颜色图仍 1024。贴图合计约 5.8 MB → 2.7 MB。四座模型（佛光寺、南禅寺、木塔、三清殿）正面、斜看、檐下各截一张，换图前后逐像素比，平均差 0.05–0.50/255，差 20 以上的像素不到 0.02%。原图取自仓库历史（`git show d1f12ef^:public/textures/<文件名>`），重压脚本按新尺寸能逐字节复现。
 它们是通用素材，不是山西古建筑的实物照片；颜色在程序里另外调过。
 
 | 素材名 | 用在哪里 |
