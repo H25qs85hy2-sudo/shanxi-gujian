@@ -2565,6 +2565,7 @@ html.bp-modal-on {
   .bp .bp-kicker-details,
   .bp .bp-toc,
   .bp-main > :not(#onsite, #practical),
+  .bp-onsite-tools,
   .bp button,
   .bp-sec > h2 .sec-no,
   .bp .cite-ref,
@@ -2832,5 +2833,473 @@ html.bp-modal-on {
     border-top: 1px solid var(--line);
     overflow-wrap: anywhere;
     break-inside: avoid;
+  }
+}
+
+/* ---------- 现场模式（2026-12-15，外部评估 10.2，src/building/field.ts） ---------- */
+.bp-onsite-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  margin-bottom: 14px;
+}
+
+.bp-onsite-tools .bp-print-trigger {
+  margin-bottom: 0;
+}
+
+.bp-field-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 16px 9px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-btn);
+  background: var(--accent);
+  color: var(--surface);
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease);
+}
+
+.bp-field-trigger:hover {
+  background: var(--accent-deep);
+}
+
+.bp-field-trigger:active {
+  scale: 0.98;
+}
+
+.bp-field-trigger svg {
+  width: 22px;
+  height: 22px;
+  stroke: currentColor;
+}
+
+.bp-field-trigger svg .a {
+  stroke: var(--accent-tint);
+}
+
+.bp-field-trigger span {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+}
+
+.bp-field-trigger small {
+  font-weight: 400;
+  font-size: var(--fs-xs);
+  opacity: 0.85;
+}
+
+:root.fd-open,
+:root.fd-open body {
+  overflow: hidden;
+}
+
+.bp-field {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  justify-content: center;
+  background: rgb(20 17 14 / 0.55);
+  animation: fd-in var(--motion-panel) var(--ease-enter);
+}
+
+@keyframes fd-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.fd-box {
+  display: flex;
+  flex-direction: column;
+  width: min(1180px, 100%);
+  height: 100%;
+  background: var(--paper);
+  background-image: var(--paper-grain);
+  box-shadow: var(--shadow-3);
+}
+
+.fd-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 14px 6px 20px;
+}
+
+.fd-title {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.fd-title b {
+  font-size: var(--fs-lg);
+}
+
+.fd-title small {
+  margin-left: 10px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  color: var(--accent);
+}
+
+.fd-count {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.fd-count b {
+  color: var(--ink);
+}
+
+.fd-close {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: none;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.fd-close:hover {
+  background: var(--line-soft);
+}
+
+/* 一排小圆：看过的填墨，当前的朱砂描边 */
+.fd-dots {
+  display: flex;
+  gap: 6px;
+  margin: 0;
+  padding: 2px 20px 10px;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+
+.fd-dots button {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.fd-dots button.seen {
+  border-color: var(--ink-2);
+  background: var(--ink-2);
+  color: var(--surface);
+}
+
+.fd-dots button[aria-current] {
+  border: 2px solid var(--accent);
+  background: var(--accent);
+  color: var(--surface);
+}
+
+.fd-body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 20px;
+  padding: 0 20px;
+}
+
+.fd-photo {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  margin: 0;
+  touch-action: pan-y;
+}
+
+.fd-photo-open {
+  flex: 1;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: var(--line-soft);
+  border-radius: var(--r);
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.fd-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  filter: var(--photo-filter);
+}
+
+.fd-photo figcaption {
+  padding: 6px 2px 0;
+  font-size: var(--fs-sm);
+}
+
+.fd-photo figcaption span {
+  display: block;
+  font-family: var(--font-ui);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+.fd-photo figcaption a {
+  color: inherit;
+}
+
+.fd-photo.fd-empty > p {
+  margin: 0;
+  padding: 14px 16px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--r);
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.fd-photo.fd-has-map {
+  gap: 12px;
+}
+
+.fd-photo.fd-has-map .plan {
+  max-height: 58vh;
+}
+
+/* 既没照片也没方位图：一栏居中 */
+.fd-body.fd-single {
+  grid-template-columns: minmax(0, 720px);
+  grid-template-rows: auto minmax(0, 1fr);
+  justify-content: center;
+  gap: 14px;
+}
+
+.fd-photo a,
+.fd-text a.bp-go {
+  color: var(--accent);
+}
+
+/* 出处沿用手卡的短式；手卡那一段平时藏着，这里放出来 */
+.fd-cite .bp-print-cite {
+  display: inline;
+}
+
+.fd-side {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+}
+
+.fd-map {
+  padding: 10px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.fd-map .plan {
+  display: block;
+  width: 100%;
+  max-height: 34vh;
+}
+
+.fd-sheet-t {
+  margin: 0 0 4px;
+  font-size: var(--fs-sm);
+  font-weight: 700;
+}
+
+.fd-map .plan .mk.seen circle {
+  fill: var(--muted);
+}
+
+.fd-map .plan .mk.on circle {
+  r: 1;
+}
+
+.fd-dir {
+  margin: 6px 0 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.fd-text h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: var(--fs-xl);
+}
+
+.fd-text h3 .n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  color: var(--surface);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  translate: 0 -3px;
+}
+
+.fd-text p {
+  margin: 0 0 10px;
+  font-size: var(--fs-read);
+  line-height: 1.8;
+}
+
+.fd-text .fd-cite {
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.fd-text .fd-cite .cite-kind {
+  margin-right: 4px;
+}
+
+.fd-foot {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr 1fr;
+  gap: 10px;
+  padding: 10px 20px 14px;
+  border-top: 1px solid var(--line);
+}
+
+.fd-foot button {
+  min-height: 48px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-btn);
+  background: var(--surface);
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-read);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.fd-foot button:hover {
+  border-color: var(--accent);
+}
+
+.fd-foot button:active {
+  scale: 0.98;
+}
+
+.fd-foot .fd-seen[aria-pressed='true'] {
+  border-color: var(--ink-2);
+  background: var(--ink-2);
+  color: var(--surface);
+}
+
+.fd-offline {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.fd-offline button {
+  margin-left: 8px;
+  padding: 2px 10px;
+  border: 1px solid var(--accent);
+  border-radius: var(--r-pill);
+  background: none;
+  font: inherit;
+  color: var(--accent);
+  cursor: pointer;
+}
+
+.fd-offline small {
+  display: block;
+  font-size: var(--fs-2xs);
+}
+
+@media (max-width: 760px) {
+  .fd-head {
+    padding: 8px 6px 4px 14px;
+    gap: 8px;
+  }
+  .fd-title b {
+    font-size: var(--fs-md);
+  }
+  .fd-title small {
+    display: block;
+    margin: 0;
+  }
+  .fd-count span {
+    display: none;
+  }
+  .fd-dots {
+    padding: 2px 14px 8px;
+  }
+  /* 手机：照片、方位图、文字从上往下一列滚动，底下三个按钮固定 */
+  .fd-body {
+    display: block;
+    overflow-y: auto;
+    padding: 0 14px;
+  }
+  .fd-photo-open {
+    aspect-ratio: 4 / 3;
+  }
+  .fd-side {
+    overflow: visible;
+    padding-top: 12px;
+  }
+  .fd-map {
+    order: 1;
+  }
+  .fd-offline {
+    order: 2;
+  }
+  .fd-map .plan {
+    max-height: 28vh;
+  }
+  .fd-text h3 {
+    font-size: var(--fs-lg);
+  }
+  .fd-foot {
+    padding: 8px 14px 2px;
+    gap: 8px;
+  }
+  .fd-foot {
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .fd-photo.fd-has-map .plan {
+    max-height: 32vh;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bp-field {
+    animation: none;
   }
 }

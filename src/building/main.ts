@@ -20,6 +20,7 @@ import { COMPARE_MODEL_IDS } from '../compare/ids';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 import { timelineBlock, wireTimeline } from './timeline';
 import { icon } from '../icons';
+import { fieldProgress, openField, type FieldItem } from './field';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item extends Citation {
@@ -378,7 +379,7 @@ function render(p: Page) {
     ? add(
         'onsite',
         '到现场必看',
-        `<button type="button" class="chip bp-print-trigger">打印现场手卡</button>
+        `<div class="bp-onsite-tools"><button type="button" class="bp-field-trigger">${icon('pin')}<span>我在现场<small>一处一处看，记下看过哪些</small></span></button><button type="button" class="chip bp-print-trigger">打印现场手卡</button></div>
         ${matchBlock()}
         <div class="bp-onsite"${planned ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}>
         ${planned ? `<figure class="bp-plan">${planHtml()}<figcaption><span class="tag">示意</span>${p.plan ? citationKind(p.plan) : ''}${esc(os.note)}${p.plan ? cite.ref(p.plan) + printCitation(p.plan) : ''}</figcaption></figure>` : ''}
@@ -507,6 +508,38 @@ function render(p: Page) {
   });
   wireGallery(root);
   wire(unit, thumb?.state);
+
+  // 现场模式（2026-12-15，外部评估 10.2）：按钮在“到现场必看”开头；网址带 ?field=看点号 时直接打开
+  if (os) {
+    const model = p.model ?? p.models?.[0].id;
+    const matchIds = new Set(os.match?.photos ?? []);
+    const fieldBtn = root.querySelector<HTMLButtonElement>('.bp-field-trigger')!;
+    const label = () => {
+      const k = fieldProgress(p.id);
+      fieldBtn.querySelector('small')!.textContent = k ? `已看 ${k} / ${os.items.length} 处，接着看` : '一处一处看，记下看过哪些';
+    };
+    label();
+    const open = (start?: number) =>
+      openField({
+        pageId: p.id,
+        unitId: unit.id,
+        name: p.name,
+        items: os.items as FieldItem[],
+        photos: unitPhotos,
+        plan: (hall) =>
+          !planned ? '' : p.plans ? planSvg(undefined, markersOf(hall ?? 0), p.plans[hall ?? 0]) : planSvg(p.model, markersOf(), p.plan),
+        planTitles: p.plans?.map((s) => s.title),
+        origin: p.plan && 'outline' in p.plan ? '城中心' : p.model === 'muta' ? '塔身中心' : '殿身中心',
+        cite: (it) => printCitation(it as unknown as Citation),
+        kindTag: (it) => citationKind(it as unknown as Citation),
+        matchHref: (file) => (model && matchIds.has(file) ? `./${model}.html?photo=${file.replace(/^.*\/|\.jpg$/g, '')}` : undefined),
+        start,
+        onClose: label,
+      });
+    fieldBtn.addEventListener('click', () => open());
+    const q = new URLSearchParams(location.search).get('field');
+    if (q !== null) open(Number(q) || undefined);
+  }
 }
 
 // 手卡沿用原来的短式出处、位置和待核说明，留在各看点旁。
