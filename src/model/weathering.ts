@@ -1,4 +1,4 @@
-// 自然场景的屋面和木构质感（2026-12-16 样片，外部评估 6.1“屋面重复纹理偏强，木构明暗关系偏平”）。
+// 自然场景的屋面和木构质感（2026-12-16，作者看过样片定为默认；外部评估 6.1“屋面重复纹理偏强，木构明暗关系偏平”）。
 // 不改模型尺寸、构件和贴图文件，只在着色器里加两样：
 //   瓦面：几层低频的深浅、冷暖斑驳和顺坡往下的雨痕，盖住照片 16 列一组的重复；粗糙度跟着深浅略变。
 //   木构：殿里的木构件几乎都在屋檐底下，天光（半球光、环境光）朝上的那一半被屋面挡住，
@@ -11,7 +11,7 @@ import * as THREE from 'three';
 /** 0 关、1 开；viewer.ts 按光线（陈列模式为 0）设 */
 export const weatherStrength = { value: 1 };
 
-const NOISE = /* glsl */ `
+export const NOISE = /* glsl */ `
   float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   float wNoise(vec2 p) {
     vec2 i = floor(p), f = fract(p);
@@ -114,8 +114,9 @@ export function weather(root: THREE.Object3D) {
     if (!mesh.isMesh) return;
     for (const m of [mesh.material, mesh.userData.material].flat()) {
       const mat = m as THREE.MeshStandardMaterial | undefined;
-      if (!mat || done.has(mat) || !(mat as THREE.MeshStandardMaterial).isMeshStandardMaterial) continue;
+      if (!mat || done.has(mat) || !mat.isMeshStandardMaterial || mat.userData.weathered) continue;
       done.add(mat);
+      mat.userData.weathered = true;
       const name = mat.map?.userData?.photo;
       if (name === 'grey_roof_tiles') patch(mat, 'roof');
       else if (name === 'rough_wood') patch(mat, 'wood');

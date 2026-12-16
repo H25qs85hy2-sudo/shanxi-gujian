@@ -8,6 +8,7 @@ import catalog from 'virtual:catalog';
 import { units } from '../map/data';
 import type { ModelTable } from '../model/kit';
 import { wireImageDialog } from '../share/ui';
+import { weather } from '../model/weathering';
 import { COMPARE_MODEL_IDS } from './ids';
 import { ENTRIES, type Entry, type ModelId } from './entries';
 import { dimensionsOf, renderSilhouette } from './silhouette';
@@ -341,6 +342,7 @@ function make3d(createStage: typeof import('../stage').createStage) {
         const b = boxes[n];
         const anchor = new THREE.Group();
         anchor.position.set(x - b.min.x, 0, -(b.min.z + b.max.z) / 2);
+        weather(m.group);
         anchor.add(m.group);
         holder.add(anchor);
         const el = document.createElement('span');

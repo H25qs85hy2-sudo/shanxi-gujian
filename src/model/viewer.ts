@@ -239,7 +239,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     extremeCache.set(g, hit);
     return hit;
   }
-  function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number): THREE.Vector3 {
+  function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number, lift = false): { p: THREE.Vector3; t: THREE.Vector3 } {
     // 从看得见的那几层的构件顶点里均匀抽样（最多约 2 万个点）；用外接长方体的角会把庑殿顶上角算宽，退得过远
     const k0 = exNow;
     if (exTo !== exNow) model.explode(exTo);
@@ -276,7 +276,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       if (step > 1) for (const i of extremes(mesh.geometry)) corners.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
     }
     if (exTo !== k0) model.explode(k0);
-    if (!corners.length) return p;
+    if (!corners.length) return { p, t };
     probe.fov = fov;
     probe.aspect = camera.aspect;
     probe.near = camera.near;
@@ -287,35 +287,103 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     dir.normalize();
     const m = safeEdges();
     const v = new THREE.Vector3();
-    const fits = (d: number) => {
-      probe.position.copy(t).addScaledVector(dir, d);
-      probe.lookAt(t);
+    const fitsAt = (pos: THREE.Vector3, look: THREE.Vector3) => {
+      probe.position.copy(pos);
+      probe.lookAt(look);
       probe.updateMatrixWorld();
       return corners.every((c) => {
         v.copy(c).project(probe);
         return v.z < 1 && v.x > -1 + m.x && v.x < 1 - m.x && v.y > -1 + m.bottom && v.y < 1 - m.top;
       });
     };
-    if (fits(d0)) return p;
-    let lo = d0;
-    let hi = d0 * 1.4;
-    while (!fits(hi) && hi < d0 * 6) [lo, hi] = [hi, hi * 1.4];
-    for (let i = 0; i < 14; i++) {
+    const at = (d: number) => t.clone().addScaledVector(dir, d);
+    let d = d0;
+    if (!fitsAt(at(d0), t)) {
+      let lo = d0;
+      let hi = d0 * 1.4;
+      while (!fitsAt(at(hi), t) && hi < d0 * 6) [lo, hi] = [hi, hi * 1.4];
+      for (let i = 0; i < 14; i++) {
+        const mid = (lo + hi) / 2;
+        if (fitsAt(at(mid), t)) hi = mid;
+        else lo = mid;
+      }
+      d = hi;
+    }
+    const pos = at(d);
+    if (!lift) return { p: pos, t };
+    // 地面占画面太多（窄框里镜头退到院子外，下半截全是地）：镜头不动，看的中心往上抬，
+    // 让地平线以下不超过画面的 30%，整座仍在安全框里（2026-12-16，外部评估 6.1）
+    const ground = (look: THREE.Vector3) => {
+      probe.position.copy(pos);
+      probe.lookAt(look);
+      probe.updateMatrixWorld();
+      const flat = look.clone().sub(pos).setY(0);
+      if (flat.lengthSq() < 1e-6) return 0;
+      v.copy(pos).addScaledVector(flat.normalize(), 5000).project(probe);
+      return (Math.min(1, Math.max(-1, v.y)) + 1) / 2;
+    };
+    const up = (k: number) => t.clone().setY(t.y + k);
+    if (ground(t) <= 0.34) return { p: pos, t };
+    // 抬头以后画面下方的台基左右会撑开一点（透视），原来刚好装下宽度的就要再往后退；最多退两成
+    const D = pos.distanceTo(t);
+    const placed = (k: number) => {
+      const look = up(k);
+      const back = pos.clone().sub(look).normalize();
+      const atK = (dd: number) => look.clone().addScaledVector(back, dd);
+      const d1 = pos.distanceTo(look);
+      if (fitsAt(atK(d1), look)) return atK(d1);
+      if (!fitsAt(atK(D * 1.2), look)) return null;
+      let a = d1;
+      let b = D * 1.2;
+      for (let i = 0; i < 9; i++) {
+        const mid = (a + b) / 2;
+        if (fitsAt(atK(mid), look)) b = mid;
+        else a = mid;
+      }
+      return atK(b);
+    };
+    // 整座也不能压到画面太靠下：中心最多在画面高度的 62% 处，不然天空占了大半，比地多还空
+    const lowCenter = (q: THREE.Vector3, look: THREE.Vector3) => {
+      probe.position.copy(q);
+      probe.lookAt(look);
+      probe.updateMatrixWorld();
+      let y0 = Infinity;
+      let y1 = -Infinity;
+      for (const c of corners) {
+        v.copy(c).project(probe);
+        y0 = Math.min(y0, v.y);
+        y1 = Math.max(y1, v.y);
+      }
+      return (y0 + y1) / 2 < -0.24;
+    };
+    const span = D * Math.tan(((fov / 2) * Math.PI) / 180) * 2;
+    let lo = 0;
+    let hi = span;
+    let best = { p: pos, t };
+    // 找地面刚好降到 30% 的抬法；做不到就取还装得下的最高处
+    for (let i = 0; i < 11; i++) {
       const mid = (lo + hi) / 2;
-      if (fits(mid)) hi = mid;
+      const q = placed(mid);
+      if (!q || lowCenter(q, up(mid))) {
+        hi = mid;
+        continue;
+      }
+      best = { p: q, t: up(mid) };
+      if (ground(up(mid)) <= 0.3) hi = mid;
       else lo = mid;
     }
-    return t.clone().addScaledVector(dir, hi);
+    return best;
   }
   let lastView: View | null = null;
   let userMoved = false;
   controls.addEventListener('start', () => (userMoved = true));
   function goTo(v: View, animate = true) {
-    const { p: p0, t, fov = 32 } = pose(v);
+    const { p: p0, t: t0, fov = 32 } = pose(v);
     let p = p0;
+    let t = t0;
     // 名片里的小窗比完整页面窄，室外几个视角往后退，台基、月台才框得全
     if (MINI && v !== 'inside' && v !== 'eave') p.sub(t).multiplyScalar(cfg.miniBack ?? 1.45).add(t);
-    if (OUTDOOR.includes(v)) p = framed(p, t, fov);
+    if (OUTDOOR.includes(v)) ({ p, t } = framed(p, t, fov, v !== 'top'));
     // 窄框里要装下整座得退得比参数表的最远距离还远（圣母殿斜看连着殿前飞梁）：放宽到刚好装下，不然轨道控制会把镜头拽回来、切掉一截
     controls.maxDistance = Math.max(cfg.maxDistance, p.distanceTo(t) * 1.02);
     lastView = v;
@@ -530,8 +598,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // ?look=museum：一打开就是陈列模式（2026-12-13 样片：建筑页拆结构、独立模型页都可以加这个参数对照）
   const MUSEUM = query.get('look') === 'museum';
   if (MUSEUM) stage.setLight('museum', true);
-  // 屋面和木构质感样片（2026-12-16，外部评估 6.1，src/model/weathering.ts）：?mat=b 打开，只在自然场景起作用
-  if (query.get('mat') === 'b') weather(model.group);
+  // 屋面和木构质感（2026-12-16，外部评估 6.1，src/model/weathering.ts）：只在自然场景起作用
+  weather(model.group);
   weatherStrength.value = MUSEUM ? 0 : 1;
   if (!MINI && !BARE) {
     const sec = document.createElement('section');

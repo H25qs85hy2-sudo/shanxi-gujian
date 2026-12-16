@@ -1,9 +1,13 @@
 import * as THREE from 'three';
+import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { photo } from './roof/textures';
+import { NOISE } from './model/weathering';
 
 /**
- * 环境：天空、院子、柏树和远山。
+ * 环境：天空、院子、柏树和槐树、远处一圈树带和几层远山。
  * 只是为了让建筑不孤零零地立在空地上，不对应任何真实的寺院布局。
+ * 2026-12-16（外部评估 6.1“远山和树木过于简化”）：树冠从一团团平面多面体改成合并的软团、自带明暗；
+ * 远山从三条纯色剪影改成四层，底部融进地平线的雾气、坡面有一点明暗；院子和土地加了成片深浅，院子边缘渐渐变成土。
  */
 
 function seeded(seed: number) {
@@ -74,75 +78,237 @@ export function skyTexture(tone: keyof typeof SKIES = 'morning'): THREE.Texture 
   return texture;
 }
 
+/** 一团树冠：细分的二十面体按位置起伏，法线平滑；顶点色下暗上亮（树冠里面和底下见不到天） */
+function lump(r: number, rand: () => number, color: THREE.Color): THREE.BufferGeometry {
+  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(r, 2);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  const ph = [rand() * 9, rand() * 9, rand() * 9];
+  const cols: number[] = [];
+  const v = new THREE.Vector3();
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    v.fromBufferAttribute(pos, i);
+    const n = v.clone().normalize();
+    const bump = 1 + 0.16 * Math.sin(n.x * 5 + ph[0]) * Math.sin(n.y * 4 + ph[1]) + 0.1 * Math.sin(n.z * 7 + ph[2]) * Math.sin(n.x * 6);
+    v.multiplyScalar(bump);
+    pos.setXYZ(i, v.x, v.y, v.z);
+    const up = THREE.MathUtils.smoothstep(n.y, -0.9, 0.9);
+    c.copy(color).multiplyScalar(0.55 + 0.55 * up + (rand() - 0.5) * 0.08);
+    cols.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
+const crownMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+const barkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2e, roughness: 1 });
+
+/** 柏树：细高，树冠由许多小团叠成，下宽上窄 */
 function cypress(rand: () => number): THREE.Group {
   const tree = new THREE.Group();
   const height = 9 + rand() * 6;
   const trunkH = height * 0.4;
-
-  const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.32, trunkH * 1.5, 8),
-    new THREE.MeshStandardMaterial({ color: 0x4f3d30, roughness: 1 }),
-  );
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.32, trunkH * 1.5, 8), barkMat);
   trunk.position.y = (trunkH * 1.5) / 2;
   trunk.rotation.z = (rand() - 0.5) * 0.1;
   trunk.castShadow = true;
   tree.add(trunk);
-
-  // 树冠由许多小团叠成，下宽上窄，每团颜色略有不同
-  const clumps = 16;
+  const parts: THREE.BufferGeometry[] = [];
+  const clumps = 14;
+  const m = new THREE.Matrix4();
   for (let i = 0; i < clumps; i++) {
     const k = i / (clumps - 1);
-    const spread = (1 - k) * 1.5 + 0.2;
-    const r = (1.25 - k * 0.6) * (0.8 + rand() * 0.4);
-    const green = new THREE.Color(0x3f5438).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.07);
-    const clump = new THREE.Mesh(
-      new THREE.IcosahedronGeometry(r, 1),
-      new THREE.MeshStandardMaterial({ color: green, roughness: 1, flatShading: true }),
+    const spread = (1 - k) * 1.3 + 0.2;
+    const r = (1.3 - k * 0.65) * (0.8 + rand() * 0.4);
+    const green = new THREE.Color(0x40563a).offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.06);
+    const g = lump(r, rand, green);
+    const a = rand() * Math.PI * 2;
+    m.compose(
+      new THREE.Vector3(Math.cos(a) * spread * rand(), trunkH * 0.75 + k * (height - trunkH * 0.75), Math.sin(a) * spread * rand()),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 0.4, rand() * Math.PI, rand() * 0.4)),
+      new THREE.Vector3(1, 0.75 + rand() * 0.35, 1),
     );
-    const angle = rand() * Math.PI * 2;
-    clump.position.set(
-      Math.cos(angle) * spread * rand(),
-      trunkH * 0.75 + k * (height - trunkH * 0.75),
-      Math.sin(angle) * spread * rand(),
-    );
-    clump.scale.y = 0.7 + rand() * 0.4;
-    clump.rotation.set(rand(), rand() * Math.PI, rand());
-    clump.castShadow = true;
-    clump.receiveShadow = true;
-    tree.add(clump);
+    g.applyMatrix4(m);
+    parts.push(g);
   }
+  const crown = new THREE.Mesh(mergeGeometries(parts), crownMat);
+  crown.castShadow = true;
+  crown.receiveShadow = true;
+  tree.add(crown);
   return tree;
 }
 
-/** 一圈起伏的山影。越远的山越淡、越偏蓝 */
-function hills(radius: number, base: number, amplitude: number, color: number, seed: number): THREE.Mesh {
+/** 槐树：树干分两三股，树冠宽、圆，比柏树黄绿一些 */
+function scholarTree(rand: () => number): THREE.Group {
+  const tree = new THREE.Group();
+  const height = 8 + rand() * 4;
+  const trunkH = height * 0.42;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.42, trunkH, 8), barkMat);
+  trunk.position.y = trunkH / 2;
+  trunk.castShadow = true;
+  tree.add(trunk);
+  const parts: THREE.BufferGeometry[] = [];
+  const m = new THREE.Matrix4();
+  const branches = 2 + Math.floor(rand() * 2);
+  for (let b = 0; b < branches; b++) {
+    const a = (b / branches) * Math.PI * 2 + rand();
+    const len = height * 0.32;
+    const br = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.2, len, 6), barkMat);
+    br.position.set(Math.cos(a) * len * 0.3, trunkH + len * 0.35, Math.sin(a) * len * 0.3);
+    br.rotation.set(Math.sin(a) * 0.55, 0, -Math.cos(a) * 0.55);
+    br.castShadow = true;
+    tree.add(br);
+  }
+  const R = height * 0.36;
+  const clumps = 9;
+  for (let i = 0; i < clumps; i++) {
+    const a = rand() * Math.PI * 2;
+    const rr = i === 0 ? 0 : R * (0.45 + rand() * 0.45);
+    const y = trunkH + R * 0.75 + (i === 0 ? R * 0.25 : (rand() - 0.3) * R * 0.6);
+    const green = new THREE.Color(0x56683c).offsetHSL((rand() - 0.5) * 0.04, (rand() - 0.5) * 0.1, (rand() - 0.5) * 0.06);
+    const g = lump(R * (0.5 + rand() * 0.25), rand, green);
+    m.compose(new THREE.Vector3(Math.cos(a) * rr, y, Math.sin(a) * rr), new THREE.Quaternion(), new THREE.Vector3(1, 0.7 + rand() * 0.2, 1));
+    g.applyMatrix4(m);
+    parts.push(g);
+  }
+  const crown = new THREE.Mesh(mergeGeometries(parts), crownMat);
+  crown.castShadow = true;
+  crown.receiveShadow = true;
+  tree.add(crown);
+  return tree;
+}
+
+/** 远处一圈树带（村边、田埂上成排的杨树），一百多米外，一次画完、不投影；雾会把它们推远 */
+function treeBelt(rand: () => number): THREE.InstancedMesh {
+  const geo = lump(1, rand, new THREE.Color(0x3c4a33));
+  const spots: { x: number; z: number; s: number; c: THREE.Color }[] = [];
+  for (let cl = 0; cl < 34; cl++) {
+    const a = rand() * Math.PI * 2;
+    const r = 135 + rand() * 75;
+    const n = 6 + Math.floor(rand() * 12);
+    const len = 8 + rand() * 26;
+    for (let i = 0; i < n; i++) {
+      const t = (rand() - 0.5) * len;
+      const rr = r + (rand() - 0.5) * 6;
+      const aa = a + t / rr;
+      spots.push({
+        x: Math.cos(aa) * rr,
+        z: Math.sin(aa) * rr,
+        s: 1.8 + rand() * 1.8,
+        c: new THREE.Color(1, 1, 1).offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.12),
+      });
+    }
+  }
+  const mesh = new THREE.InstancedMesh(geo, crownMat, spots.length);
+  const m = new THREE.Matrix4();
+  spots.forEach((p, i) => {
+    // 杨树：树冠细高，离地一截（树干远了看不见）
+    const tall = 2.6 + rand() * 1.4;
+    m.compose(new THREE.Vector3(p.x, p.s * (tall + 0.6), p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6), new THREE.Vector3(p.s * 0.7, p.s * tall, p.s * 0.7));
+    mesh.setMatrixAt(i, m);
+    mesh.setColorAt(i, p.c);
+  });
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+/** 绕一圈的一维噪声（首尾接得上）：几层随机数平滑插值叠起来，高处几层取尖顶 */
+function ridgeNoise(rand: () => number) {
+  const octaves = [5, 11, 23, 47, 97, 190].map((n, o) => ({ n, amp: 0.5 / 2 ** (o * 0.85), v: Array.from({ length: n }, () => rand()), ridged: o >= 2 }));
+  return (t: number) => {
+    let h = 0;
+    for (const { n, amp, v, ridged } of octaves) {
+      const x = t * n;
+      const i = Math.floor(x);
+      const f = x - i;
+      const e = f * f * (3 - 2 * f);
+      let y = v[((i % n) + n) % n] * (1 - e) + v[(i + 1) % n] * e;
+      if (ridged) y = 1 - Math.abs(y * 2 - 1);
+      h += y * amp;
+    }
+    return h;
+  };
+}
+
+/** 一圈远山：山脚融进地平线的雾气，坡面迎着太阳的一侧亮一点。越远越淡、越偏蓝 */
+function hills(radius: number, base: number, amplitude: number, color: number, haze: number, seed: number): THREE.Mesh {
   const rand = seeded(seed);
-  const n = 240;
-  const phase = [rand() * 6, rand() * 6, rand() * 6, rand() * 6];
+  const noise = ridgeNoise(rand);
+  const n = 720;
+  const top = new THREE.Color(color);
+  const fog = new THREE.Color(haze);
+  const hAt = (i: number) => base + amplitude * noise(i / n);
   const pos: number[] = [];
+  const col: number[] = [];
   const idx: number[] = [];
+  const c = new THREE.Color();
   for (let i = 0; i <= n; i++) {
     const a = (i / n) * Math.PI * 2;
-    const h =
-      base +
-      amplitude *
-        (0.5 +
-          0.26 * Math.sin(a * 3 + phase[0]) +
-          0.15 * Math.sin(a * 7 + phase[1]) +
-          0.07 * Math.sin(a * 17 + phase[2]) +
-          0.03 * Math.sin(a * 41 + phase[3]));
+    const h = hAt(i);
+    const slope = (hAt(i + 1) - hAt(i - 1)) / ((4 * Math.PI * radius) / n);
+    // 太阳在东南上方：顺时针一侧的坡亮、另一侧暗
+    const lit = 1 + 0.14 * Math.tanh(slope * 3) * Math.sin(a + 0.8);
     const x = Math.cos(a) * radius;
     const z = Math.sin(a) * radius;
-    pos.push(x, -1, z, x, h, z);
+    pos.push(x, -1, z, x, h * 0.3, z, x, h, z);
+    c.copy(fog);
+    col.push(c.r, c.g, c.b);
+    c.copy(top).multiplyScalar(lit).lerp(fog, 0.22);
+    col.push(c.r, c.g, c.b);
+    c.copy(top).multiplyScalar(lit);
+    col.push(c.r, c.g, c.b);
     if (i < n) {
-      const p = i * 2;
-      idx.push(p, p + 1, p + 2, p + 1, p + 3, p + 2);
+      const p = i * 3;
+      idx.push(p, p + 1, p + 3, p + 1, p + 4, p + 3, p + 1, p + 2, p + 4, p + 2, p + 5, p + 4);
     }
   }
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geometry.setIndex(idx);
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, fog: false }));
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+}
+
+/** 地面成片的深浅：院子的砖地有旧有新、边上渐渐变成土；土地有几块偏绿的草 */
+function groundPatch(mat: THREE.MeshStandardMaterial, kind: 'yard' | 'earth', yard?: { x: number; z0: number; z1: number }) {
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vGroundP;')
+      .replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvGroundP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    const body =
+      kind === 'yard'
+        ? `{
+          vec2 p = vGroundP.xz;
+          float patchy = wNoise(p / 7.0) * 0.6 + wNoise(p / 2.2 + 3.7) * 0.4;
+          diffuseColor.rgb *= mix(0.74, 1.06, smoothstep(0.3, 0.7, patchy));
+          // 院子边上：砖缝里积土、长苔，渐渐变成土地的颜色
+          float d = min(${yard!.x.toFixed(1)} - abs(p.x), min(p.y - (${yard!.z0.toFixed(1)}), ${yard!.z1.toFixed(1)} - p.y));
+          float e = 1.0 - smoothstep(0.0, 8.0, d + (wNoise(p / 3.0) - 0.5) * 6.0);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.58, 0.47), e);
+          float moss = smoothstep(0.55, 0.8, wNoise(p / 4.0 + 11.0)) * smoothstep(0.1, 0.5, e);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.86, 0.94, 0.76), moss);
+        }`
+        : `{
+          vec2 p = vGroundP.xz;
+          // 龟裂纹压平一大半：和同一张图的模糊版（低一级的贴图细节）混一混，只留颜色的起伏
+          #ifdef USE_MAP
+            vec3 blurC = texture2D(map, vMapUv, 7.0).rgb;
+            diffuseColor.rgb = diffuse * mix(blurC, sampledDiffuseColor.rgb, 0.35);
+          #endif
+          float patchy = wNoise(p / 22.0) * 0.6 + wNoise(p / 7.0 + 5.1) * 0.4;
+          diffuseColor.rgb *= mix(0.78, 1.06, smoothstep(0.3, 0.7, patchy));
+          float grass = smoothstep(0.38, 0.7, wNoise(p / 35.0 + 9.0) * 0.7 + wNoise(p / 9.0 + 2.0) * 0.3);
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.8, 0.92, 0.66), grass);
+        }`;
+    shader.fragmentShader = shader.fragmentShader
+      .replace('#include <common>', `#include <common>\nvarying vec3 vGroundP;\n${NOISE}`)
+      .replace('#include <map_fragment>', `#include <map_fragment>\n${body}`);
+  };
+  mat.customProgramCacheKey = () => `ground-${kind}`;
 }
 
 export function createScenery(): THREE.Group {
@@ -150,10 +316,10 @@ export function createScenery(): THREE.Group {
   const rand = seeded(42);
 
   // 远处是土地和草，近处是铺了方砖的院子
-  const earth = new THREE.Mesh(
-    new THREE.CircleGeometry(330, 96),
-    new THREE.MeshStandardMaterial({ ...photo('dry_ground_01', 110, 110), color: new THREE.Color(1.15, 1.12, 0.9) }),
-  );
+  // 裂纹缩小一半、压淡（原来窄框里镜头退到院子外，前景是一大片龟裂的土，像旱地）
+  const earthMat = new THREE.MeshStandardMaterial({ ...photo('dry_ground_01', 200, 200, false, 0.85, 0.5), color: new THREE.Color(1.2, 1.16, 0.94), normalScale: new THREE.Vector2(0.3, 0.3) });
+  groundPatch(earthMat, 'earth');
+  const earth = new THREE.Mesh(new THREE.CircleGeometry(330, 96), earthMat);
   earth.rotation.x = -Math.PI / 2;
   earth.position.y = -0.03;
   earth.receiveShadow = true;
@@ -161,28 +327,33 @@ export function createScenery(): THREE.Group {
 
   const yardW = 96;
   const yardD = 84;
-  const yard = new THREE.Mesh(
-    new THREE.PlaneGeometry(yardW, yardD),
-    new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', yardW / 5, yardD / 5), color: new THREE.Color(1.75, 1.9, 2.0) }),
-  );
+  const yardZ = 6;
+  const yardMat = new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', yardW / 5, yardD / 5), color: new THREE.Color(1.75, 1.9, 2.0) });
+  groundPatch(yardMat, 'yard', { x: yardW / 2, z0: yardZ - yardD / 2, z1: yardZ + yardD / 2 });
+  const yard = new THREE.Mesh(new THREE.PlaneGeometry(yardW, yardD), yardMat);
   yard.rotation.x = -Math.PI / 2;
-  yard.position.z = 6;
+  yard.position.z = yardZ;
   yard.receiveShadow = true;
   group.add(yard);
 
-  // 树种在院子外面的后方和两侧，不挡正面
+  // 树种在院子外面的后方和两侧，不挡正面；柏树为主，夹几棵槐树
   const spots: [number, number][] = [
     [-54, -30], [-60, -8], [-52, -44], [-66, -38], [54, -40], [60, -18], [56, 2],
     [30, -44], [-18, -46], [70, -46], [-74, -14], [8, -50], [-58, 14], [-36, -50], [44, -52],
   ];
-  for (const [x, z] of spots) {
-    const tree = cypress(rand);
+  const broad = new Set([2, 5, 9, 12]);
+  spots.forEach(([x, z], i) => {
+    const tree = broad.has(i) ? scholarTree(rand) : cypress(rand);
     tree.position.set(x + (rand() - 0.5) * 4, 0, z + (rand() - 0.5) * 4);
+    tree.rotation.y = rand() * Math.PI * 2;
     group.add(tree);
-  }
+  });
+  group.add(treeBelt(rand));
 
-  group.add(hills(300, 10, 26, 0xa9bccb, 3));
-  group.add(hills(265, 5, 18, 0x8fa5ad, 9));
-  group.add(hills(235, 2, 11, 0x74897f, 17));
+  // 四层远山，最远的最淡；山脚的雾色和天空近地平线的颜色接上
+  group.add(hills(330, 14, 34, 0xa8b9c6, 0xd6dde0, 3));
+  group.add(hills(295, 8, 24, 0x8fa4b0, 0xd2d9da, 9));
+  group.add(hills(260, 4, 15, 0x788d86, 0xccd2cb, 17));
+  group.add(hills(225, 1, 8, 0x5f735c, 0xc4c9b8, 23));
   return group;
 }
