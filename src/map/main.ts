@@ -1249,7 +1249,10 @@ function fitInsets(animate = 0) {
     return view.setInsets(0, 0, right, animate);
   }
   const box = wrap.getBoundingClientRect();
-  const top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;
+  let top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;
+  // 手机封面（2026-12-16）：顶上一行横排标题，全省摆在它下面
+  const coverTitle = $<HTMLElement>('#map-main').classList.contains('cover-on') ? document.querySelector<HTMLElement>('.cover-title') : null;
+  if (coverTitle) top = Math.max(top, coverTitle.getBoundingClientRect().bottom - box.top + 10);
   // 图例展开时会往上长一大截，那是读者自己点开的，不跟着它让
   const legend = $<HTMLDetailsElement>('#legend');
   // 封面上底下压着一句话和按钮，全省摆在它们上面

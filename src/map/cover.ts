@@ -214,12 +214,17 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       CANDS.push({ dx: r * Math.sin(a), dy: -r * Math.cos(a), ring, turn: Math.abs(deg) });
     }
   });
+  // 手机上图缩到 0.7；矮屏（320 × 568、375 × 667 这类）留给全省的那段更短，再按屏高缩，最小到 0.6 倍（2026-12-16）
+  const phoneK = () => (narrow.matches ? 0.7 * Math.min(1, Math.max(0.6, (innerHeight - 260) / 520)) : 1);
+  const fitPhoneK = () => el.style.setProperty('--phone-k', phoneK().toFixed(3));
+  fitPhoneK();
+  addEventListener('resize', fitPhoneK);
   const smallK = (p: Pin) => p.s ? REST_S : REST_A;
   const kOf = (p: Pin) => p.rest ? smallK(p) : 1;
   const lhOf = (p: Pin, detail = false) => p.rest && !detail ? 17 : (p.s ? 22 : 21) + (detail ? 16 : 0);
   /** 图在偏移 (dx, dy)、大小 k、名字签高 lh 时：落点、外框、引线 */
   function geom(p: Pin, dx: number, dy: number, k: number, lh: number, detail = false) {
-    const ah = p.height * (narrow.matches ? 0.7 : 1) * k;
+    const ah = p.height * phoneK() * k;
     const aw = ah * p.aspect;
     // A 级小图收起名字时仍留高度，图才不会往下掉。
     const show = detail || !p.rest || p.s;

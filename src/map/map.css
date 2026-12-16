@@ -2911,7 +2911,7 @@
 
 @media (max-width: 760px) {
   .pin-art img {
-    height: calc(var(--art-h) * 0.7);
+    height: calc(var(--art-h) * var(--phone-k, 0.7)); /* cover.ts 的 phoneK：0.7，矮屏再缩 */
   }
 }
 
@@ -3060,5 +3060,112 @@
   }
   .card.sheet.card-in {
     animation: none;
+  }
+}
+
+/* ---------- 手机专属的封面构图（2026-12-16，外部评估 3.5、P3） ----------
+ * 竖屏上山西是一条竖长的省，左边再竖排一列“观晋”和副题，航线、建筑总要压到标题上；页头隐去印章字标又空出一截。
+ * 手机上改成：页头照常露出印章和“观晋”（不空一截，也不再飞印章），封面顶上一行横排“看懂山西古建筑”，
+ * 中间整段让给全省和航线（main.ts 的 fitInsets 把标题、底部按钮都算进让位），底下一句话和按钮收紧。 */
+@media (max-width: 760px) {
+  :is(.cover-boot, .cover-mode) .site-header > h1 {
+    opacity: 1;
+    visibility: visible;
+  }
+
+  .cover {
+    background: linear-gradient(180deg, rgb(244 239 230 / 0.92), rgb(244 239 230 / 0) 16%, rgb(244 239 230 / 0) 62%, rgb(244 239 230 / 0.94) 82%);
+  }
+
+  .cover-title {
+    top: 14px;
+    left: 6%;
+    right: calc(6% + 96px);
+    display: block;
+  }
+
+  /* 竖排大字“观晋”页头已经有了，手机上只留给读屏 */
+  .cover-title h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .cover-sub {
+    margin: 0;
+    font-size: var(--fs-xl);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    line-height: 1.3;
+    color: var(--ink);
+    writing-mode: horizontal-tb;
+  }
+
+  .cover-skip {
+    top: 12px;
+    right: 4%;
+    padding: 5px 12px;
+  }
+
+  .cover-lead {
+    margin-bottom: 12px;
+    font-size: var(--fs-ui);
+    line-height: 1.7;
+  }
+
+  .cover-pick-hint {
+    margin: -6px 0 10px;
+  }
+
+  .cover-actions {
+    flex-wrap: nowrap;
+    gap: 8px 16px;
+  }
+
+  .cover-enter {
+    flex: none;
+    padding: 10px 20px;
+    font-size: var(--fs-body);
+  }
+
+  .cover-actions a {
+    flex: none;
+  }
+}
+
+/* 矮屏（320 × 568 这类）：一句话合成一行小字，按钮再紧一点 */
+@media (max-width: 760px) and (max-height: 700px) {
+  .cover-sub {
+    font-size: var(--fs-lg);
+  }
+
+  .cover-lead {
+    margin-bottom: 8px;
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+  }
+
+  .cover-lead br {
+    display: none;
+  }
+
+  .cover-pick-hint {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .cover-actions {
+    gap: 6px 12px;
+  }
+
+  .cover-enter {
+    padding: 9px 16px;
+  }
+
+  .cover-actions a {
+    font-size: var(--fs-sm);
   }
 }
