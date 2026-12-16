@@ -2945,3 +2945,120 @@
 .cover-leaders g.flown {
   opacity: 0;
 }
+
+/* ---------- 手机上名片贴底（2026-12-16，外部评估 10.1，src/map/sheet.ts） ---------- */
+.sheet-grip {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .card.sheet {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 40;
+    margin: 0;
+    padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-width: 1px 0 0;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    box-shadow: var(--shadow-3);
+    transition: height var(--motion-panel) var(--ease);
+  }
+
+  .card.sheet[data-sheet='peek'] {
+    overflow: hidden;
+  }
+
+  .card.sheet.card-in {
+    animation: sheet-in var(--motion-panel) var(--ease-enter) both;
+  }
+
+  /* 握把这一条吸在面板顶上，内容往下滚时它不走 */
+  .card.sheet .sheet-grip {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 -16px 2px;
+    padding: 14px 8px 6px 16px;
+    background: var(--surface);
+    touch-action: none;
+    cursor: grab;
+  }
+
+  .sheet-bar {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 40px;
+    height: 4px;
+    margin-left: -20px;
+    border-radius: var(--r-pill);
+    background: var(--line-strong);
+  }
+
+  .sheet-steps {
+    display: flex;
+    gap: 6px;
+    margin-right: auto;
+  }
+
+  .sheet-step {
+    padding: 3px 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    font: inherit;
+    font-family: var(--font-ui);
+    font-size: var(--fs-xs);
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .sheet-step:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .sheet-close {
+    width: 36px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-size: var(--fs-xl);
+    line-height: 1;
+    color: var(--muted);
+    cursor: pointer;
+  }
+
+  .map-main {
+    padding-bottom: var(--sheet-h, 0px);
+  }
+
+  /* 面板里的关闭挪进握把那一条，原来的那个不放 */
+  .card.sheet > .close {
+    display: none;
+  }
+}
+
+@keyframes sheet-in {
+  from {
+    translate: 0 40px;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .card.sheet {
+    transition: none;
+  }
+  .card.sheet.card-in {
+    animation: none;
+  }
+}

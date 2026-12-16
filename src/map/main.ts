@@ -11,6 +11,7 @@ import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks
 import { icon, type IconName } from '../icons';
 import { createCover, wantCover } from './cover';
 import { setupSplitter } from './splitter';
+import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
 import { morphHref, thumbFor } from './thumbs';
@@ -473,6 +474,26 @@ let refreshTabs: (() => void) | null = null;
 const card = $<HTMLElement>('#card');
 let selected: string | null = null;
 let refreshCardMarks: (() => void) | undefined;
+// 手机上名片是贴底面板（2026-12-16，外部评估 10.1，src/map/sheet.ts）；换档时地图让出被盖住的那一截
+const sheet = createSheet(card, (ms) => fitInsets(ms), () => select(null));
+SHEET_MQ.addEventListener('change', () => {
+  if (!selected) return;
+  if (SHEET_MQ.matches) {
+    sheet.attach();
+    sheet.open();
+  } else sheet.close();
+});
+// 面板开着时页面滚动，地图露出来的那一段跟着变：停下来再让一次
+let sheetScroll = 0;
+window.addEventListener(
+  'scroll',
+  () => {
+    if (!sheet.state()) return;
+    clearTimeout(sheetScroll);
+    sheetScroll = window.setTimeout(() => fitInsets(300), 160);
+  },
+  { passive: true },
+);
 
 // 名片里的出处：正文只放角标，名片底部“出处”里列全。
 // 类型只标例外（民间传说等），史料记载是常态，不打标签。
@@ -649,6 +670,7 @@ function select(id: string | null) {
   labelsVersion = -1;
   if (!id) {
     card.hidden = true;
+    sheet.close();
     refreshCardMarks = undefined;
     unmountTurntable();
     return;
@@ -738,7 +760,7 @@ function select(id: string | null) {
         u.location.wikidata,
       )}</a>，${esc(u.location.precision)}${u.location.note ? `；${esc(u.location.note)}` : ''}）`
     : '暂无坐标，图上没有标出';
-  card.innerHTML = `
+  card.innerHTML = `${GRIP_HTML}
     <button type="button" class="close" aria-label="关闭">×</button>
     <button type="button" class="widen" aria-pressed="${splitter.isWide()}" title="把详情栏放大到约半屏，再点一次还原">${splitter.isWide() ? '还原' : '放大'}</button>
     <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
@@ -826,9 +848,15 @@ function select(id: string | null) {
     splitter.toggleWide();
   });
   card.scrollTop = 0;
-  // 名片顶（单位名）要露出来，别被贴顶的搜索框盖住；手机上名片在地图下面，滚到眼前
-  if (matchMedia('(max-width: 760px)').matches) card.scrollIntoView({ block: 'nearest' });
-  else {
+  // 名片顶（单位名）要露出来，别被贴顶的搜索框盖住。
+  // 手机上名片贴在屏幕底部（半开）；地图露出来的那段太矮（比如是从下面的列表点进来的），把页面滚到地图顶
+  if (SHEET_MQ.matches) {
+    sheet.attach();
+    sheet.open();
+    const top = wrap.getBoundingClientRect().top;
+    const cut = sheet.coverTop() ?? innerHeight;
+    if (top < -40 || cut - Math.max(top, 0) < 280) window.scrollBy({ top, behavior: STILL_MOTION ? 'auto' : 'smooth' });
+  } else {
     const panel = $<HTMLElement>('#panel');
     const gap = card.getBoundingClientRect().top - $<HTMLElement>('.map-search').getBoundingClientRect().bottom - 12;
     if (gap < 0 || gap > panel.clientHeight * 0.5) panel.scrollTop += gap;
@@ -1230,8 +1258,11 @@ function fitInsets(animate = 0) {
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.height > 0)
     .map((r) => r.top);
+  // 贴底面板盖住的（全开时不让：地图几乎全被盖住，让了也看不见）；至少给地图留 160 像素
+  const sheetTop = sheet.coverTop();
+  if (sheetTop !== null) tops.push(Math.max(sheetTop, box.top + top + 160));
   const bottom = box.bottom - Math.min(box.bottom, ...tops) + 6;
-  view.setInsets(Math.round(top), Math.round(bottom));
+  view.setInsets(Math.round(top), Math.round(bottom), undefined, animate);
 }
 
 // ---------- 从别的页面带“#单位 id”进来（如建筑页的“附近”），直接打开它的名片 ----------
