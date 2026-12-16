@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "fonts": "node scripts/subset-font.mjs",
     "check:links": "node scripts/check-links.mjs",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "visual": "node scripts/visual.mjs"
   },
   "dependencies": {
     "@fontsource/noto-serif-sc": "^5.3.1",

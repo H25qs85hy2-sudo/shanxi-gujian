@@ -8,3 +8,5 @@ refs/
 src/fonts/
 # 本机生成的分享图预览
 /.share-preview/
+# 画面检查的截图和报告，由 scripts/visual.mjs 生成
+/.visual/

@@ -262,6 +262,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const pin = document.createElement('figure');
     pin.className = `cover-pin ${s ? 'is-s' : 'is-a'}${a ? '' : ' no-art'}`;
     pin.inert = true;
+    pin.dataset.id = id; // 自动检查（scripts/visual.mjs）按它认出晋祠那一帧
     pin.innerHTML = `${a ? '<div class="pin-art" role="button" tabindex="0"><img alt="" /></div>' : ''}
       <figcaption class="pin-name">
         <span class="pin-name-row">${s ? '<i class="pin-seal" aria-hidden="true"></i>' : ''}<b></b>${a?.sketch ? '<small>示意</small>' : ''}</span>
@@ -411,7 +412,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const { box, seg } = geom(p, c.dx, c.dy, kOf(p), lhOf(p));
     let v = c.ring * 120 + c.turn * 0.6;
     for (const o of others) {
-      v += overlap(box, o.box);
+      // 图签互压按面积的三倍算（2026-12-16，npm run visual 查出定格时名字签被旁边的图压住一两百平方像素：一倍时比挪远一圈还便宜）
+      v += 3 * overlap(box, o.box);
       if (inBox(box, o.p.gx, o.p.gy, 7)) v += 900;
       if (cross(seg, o.seg)) v += 9000;
       if (segHits(seg, o.box)) v += 700;
@@ -596,6 +598,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const lift = easeIO(Math.min(1, age / CALL_RAMP, Math.max(0, (CALL_END - age) / CALL_RAMP)));
     const f = STILL ? 1 : Math.min(1, dt * 9);
     adjusting = false;
+    // 退淡按眼前还看得见的字和按钮算：航线走完、镜头拉高那一阵，排布已经不让“跳过动画”（马上藏起），它却还在（2026-12-16）
+    let liveBlocks = blocks;
+    if (!skipBtn.hidden) {
+      const s = skipBtn.getBoundingClientRect();
+      const b0 = pinLayer.getBoundingClientRect();
+      if (s.width) liveBlocks = [...blocks, [s.left - b0.left - 8, s.top - b0.top - 8, s.right - b0.left + 8, s.bottom - b0.top + 8]];
+    }
     for (const p of pins) {
       const placed = p.vis && p.ready && p.cand >= 0;
       p.el.classList.toggle('on', placed);
@@ -653,7 +662,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const g = geom(p, p.ox + p.hx, p.oy + p.hy, p.k, p.lh, detail);
       // 标题、印章、按钮、跳过是硬避让区（2026-12-13）：放大的那张（悬停、聚焦、点名）在上面挪出去；
       // 其余跟着地图漂进去的（手机上航线途中常见）退到几乎看不见、点不着，字和按钮始终清楚
-      const veiled = !detail && blocks.some((bk) => overlap(bk, g.box) > 0.04 * area(g.box));
+      const veiled = !detail && liveBlocks.some((bk) => overlap(bk, g.box) > 0.04 * area(g.box));
       const dim = p.rest && !detail && (activeBoxes.some((b) => overlap(b, g.box) > 0.15 * area(g.box)) || ahead.some((a, j) => inBox(g.box, a.x, a.y, j ? 4 : 20)));
       // 浮动只加给图签和引线上端，碰撞和小印仍按原来的落点。
       const floatY = !STILL && floatSince && !held && !p.move

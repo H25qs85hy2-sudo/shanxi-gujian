@@ -219,6 +219,25 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     }
     return { x: edge, top, bottom };
   }
+  /** 几何体在 ±x、±y、±z 和水平四个斜向上最靠外的顶点序号（按构件自己的坐标，算一次存着） */
+  const extremeCache = new WeakMap<THREE.BufferGeometry, number[]>();
+  function extremes(g: THREE.BufferGeometry) {
+    let hit = extremeCache.get(g);
+    if (hit) return hit;
+    const pos = g.getAttribute('position');
+    const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1], [1, 0, -1], [-1, 0, 1], [-1, 0, -1]];
+    const best = dirs.map(() => -Infinity);
+    hit = dirs.map(() => 0);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      for (let k = 0; k < dirs.length; k++) {
+        const d = dirs[k][0] * x + dirs[k][1] * y + dirs[k][2] * z;
+        if (d > best[k]) [best[k], hit[k]] = [d, i];
+      }
+    }
+    extremeCache.set(g, hit);
+    return hit;
+  }
   function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number): THREE.Vector3 {
     // 从看得见的那几层的构件顶点里均匀抽样（最多约 2 万个点）；用外接长方体的角会把庑殿顶上角算宽，退得过远
     const k0 = exNow;
@@ -248,7 +267,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         continue;
       }
       const pos = mesh.geometry.getAttribute('position');
-      for (let i = 0; i < pos.count; i += stride) corners.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
+      // 顶点少的构件（台基、踏步、栏杆这类盒子）一个不落：按总数均匀跳着取会正好跳过它们的角，
+      // 台基前角、栏杆头就出了画（2026-12-16，npm run visual 查出来的：华严寺俯瞰、木塔和圣母殿窄框）
+      const step = pos.count <= 256 ? 1 : stride;
+      for (let i = 0; i < pos.count; i += step) corners.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
+      // 大构件另外加上各方向最靠外的几个顶点（合并过的飞梁、台基，跳着取会漏掉最外头，窄框里就切掉一截）
+      if (step > 1) for (const i of extremes(mesh.geometry)) corners.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
     }
     if (exTo !== k0) model.explode(k0);
     if (!corners.length) return p;
@@ -291,6 +315,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     // 名片里的小窗比完整页面窄，室外几个视角往后退，台基、月台才框得全
     if (MINI && v !== 'inside' && v !== 'eave') p.sub(t).multiplyScalar(cfg.miniBack ?? 1.45).add(t);
     if (OUTDOOR.includes(v)) p = framed(p, t, fov);
+    // 窄框里要装下整座得退得比参数表的最远距离还远（圣母殿斜看连着殿前飞梁）：放宽到刚好装下，不然轨道控制会把镜头拽回来、切掉一截
+    controls.maxDistance = Math.max(cfg.maxDistance, p.distanceTo(t) * 1.02);
     lastView = v;
     userMoved = false;
     if (animate) flyTo(p, t, fov);
@@ -1385,6 +1411,52 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         setSplit(true);
       }
       tell('model-ready', MINI ? {} : { precision: MODEL.precision, building: MODEL.building });
+      // 给自动检查用（scripts/visual.mjs，2026-12-16）：用眼前这台相机（不是自动取景自己的算法）把看得见的构件顶点投到画面上，
+      // 量出模型占到画面的哪一段（-1 到 1，左下到右上）。页面自己不用它
+      (window as unknown as { __guanjinFrame?: () => unknown }).__guanjinFrame = () => {
+        model.group.updateMatrixWorld(true);
+        camera.updateMatrixWorld();
+        const v = new THREE.Vector3();
+        let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
+        // 四边最靠外的是哪个构件（报告里写出来，好查）
+        const who = { left: '', right: '', bottom: '', top: '' };
+        let part = '';
+        const add = (x: number, y: number, z: number, m: THREE.Matrix4) => {
+          v.set(x, y, z).applyMatrix4(m).project(camera);
+          if (v.z > 1) return; // 相机背后
+          if (v.x < x0) [x0, who.left] = [v.x, part];
+          if (v.x > x1) [x1, who.right] = [v.x, part];
+          if (v.y < y0) [y0, who.bottom] = [v.y, part];
+          if (v.y > y1) [y1, who.top] = [v.y, part];
+          n++;
+        };
+        for (const l of LAYERS) {
+          if (!model.layers[l].visible) continue;
+          model.layers[l].traverseVisible((o) => {
+            const mesh = o as THREE.Mesh;
+            const pos = mesh.isMesh ? mesh.geometry.getAttribute('position') : null;
+            if (!pos) return;
+            part = MODEL.parts[mesh.userData.part]?.name ?? mesh.userData.part ?? l;
+            if ((mesh as THREE.InstancedMesh).isInstancedMesh) {
+              const im = mesh as THREE.InstancedMesh;
+              im.computeBoundingBox();
+              const bb = im.boundingBox!;
+              for (let i = 0; i < 8; i++) add(i & 1 ? bb.max.x : bb.min.x, i & 2 ? bb.max.y : bb.min.y, i & 4 ? bb.max.z : bb.min.z, im.matrixWorld);
+              return;
+            }
+            const step = Math.max(1, Math.ceil(pos.count / 400));
+            for (let i = 0; i < pos.count; i += step) add(pos.getX(i), pos.getY(i), pos.getZ(i), mesh.matrixWorld);
+          });
+        }
+        const bar = document.querySelector('.nc-views')?.getBoundingClientRect();
+        const r = stage.renderer.domElement.getBoundingClientRect();
+        // 视角条盖住的那一段（比例，从上往下量）：盖在上沿的、盖在下沿的（名片小窗），和 safeEdges 同一个判断
+        const barTop = bar && bar.height && bar.bottom > r.top && bar.top < r.top + r.height / 3 ? (bar.bottom - r.top) / r.height : 0;
+        const barBottom = bar && bar.height && !barTop && bar.top < r.bottom && bar.bottom > r.bottom - r.height / 3 ? (r.bottom - bar.top) / r.height : 0;
+        const barLeft = bar && bar.width ? (bar.left - r.left) / r.width : 0;
+        const barRight = bar && bar.width ? (bar.right - r.left) / r.width : 0;
+        return { x0, x1, y0, y1, who, n, dist: camera.position.distanceTo(controls.target), maxDist: controls.maxDistance, w: r.width, h: r.height, barTop, barBottom, barLeft, barRight, moving: !!flight };
+      };
       // 自动画质：模型露出来以后量一阵帧率，偏低就降一档（src/quality.ts）
       stage.startAdaptive(() => refreshQuality?.());
       // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
