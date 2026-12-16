@@ -386,3 +386,450 @@ main.bl {
     padding: 10px;
   }
 }
+
+/* ---------- 图鉴：几种看法（2026-12-16，外部评估 11.4，src/buildings/atlas.ts） ---------- */
+.bl-views {
+  display: flex;
+  flex-basis: 100%;
+  gap: 0;
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.bl-views button {
+  flex: 1;
+  display: grid;
+  gap: 1px;
+  padding: 8px 6px;
+  font: inherit;
+  font-family: var(--font-ui);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-left: 1px solid var(--line);
+  cursor: pointer;
+  transition: background var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+}
+
+.bl-views button:first-child {
+  border-left: 0;
+}
+
+.bl-views b {
+  font-size: var(--fs-ui);
+  font-weight: 600;
+}
+
+.bl-views small {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+.bl-views button:hover {
+  color: var(--accent);
+}
+
+.bl-views button[aria-pressed='true'] {
+  color: var(--on-dark);
+  background: var(--accent);
+}
+
+.bl-views button[aria-pressed='true'] small {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.bl-atlas {
+  margin-top: 32px;
+}
+
+.ba-lead,
+.ba-none {
+  max-width: 46em;
+  margin: 0 0 20px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-wrap: pretty;
+}
+
+.ba-none {
+  margin-top: 24px;
+}
+
+.ba-wait {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+/* 线稿 */
+.ba-lines {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ba-lines a {
+  display: grid;
+  height: 100%;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  overflow: hidden;
+  transition: box-shadow var(--motion-fast) var(--ease);
+}
+
+.ba-lines a:hover {
+  box-shadow: var(--shadow-2);
+}
+
+.ba-art {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 4 / 3;
+  padding: 14px;
+  background: var(--paper);
+}
+
+.ba-art {
+  overflow: hidden;
+}
+
+.ba-art {
+  position: relative;
+}
+
+.ba-art img {
+  position: absolute;
+  inset: 14px;
+  width: calc(100% - 28px);
+  height: calc(100% - 28px);
+  object-fit: contain;
+}
+
+.ba-tag {
+  padding: 0 6px;
+  font-size: var(--fs-2xs);
+  color: var(--ochre);
+  border: 1px solid var(--ochre-line);
+  border-radius: var(--r-pill);
+}
+
+.ba-tag-model {
+  color: var(--qing);
+  border-color: var(--qing-line);
+}
+
+.ba-lead a,
+.ba-none a {
+  color: var(--accent);
+}
+
+.ba-cap {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px 12px;
+}
+
+.ba-cap b {
+  font-size: var(--fs-md);
+}
+
+.ba-hall {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.ba-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+/* 剪影 */
+.ba-row {
+  margin-bottom: calc(var(--lanes, 1) * 34px + 26px);
+}
+
+.ba-canvas {
+  position: relative;
+  border-bottom: 2px solid var(--ink);
+}
+
+.ba-person {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  fill: var(--muted);
+}
+
+.ba-shape {
+  position: absolute;
+  bottom: 0;
+  background: var(--ink);
+  mask-size: 100% 100%;
+  -webkit-mask-size: 100% 100%;
+  transition: background var(--motion-fast) var(--ease);
+}
+
+.ba-shape:hover,
+.ba-shape:focus-visible {
+  background: var(--accent);
+}
+
+.ba-shape-tag {
+  position: absolute;
+  top: calc(100% + 6px + var(--lane, 0) * 34px);
+  display: grid;
+  translate: -50% 0;
+  font-size: var(--fs-xs);
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.ba-shape-tag small {
+  color: var(--muted);
+}
+
+.ba-scale {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.ba-scale i {
+  display: inline-block;
+  height: 6px;
+  border: 1px solid var(--muted);
+  border-top: 0;
+}
+
+/* 地图 */
+.ba-map {
+  max-width: 560px;
+  min-height: 300px;
+  margin: 0 auto;
+}
+
+.ba-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.ba-map .prov {
+  fill: var(--surface);
+  stroke: var(--ochre-line);
+  stroke-width: 3;
+}
+
+.ba-map .off {
+  fill: var(--line-strong);
+}
+
+.ba-map .s {
+  fill: var(--accent);
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+
+.ba-map .a {
+  fill: var(--ochre);
+  stroke: var(--surface);
+  stroke-width: 3;
+}
+
+.ba-map a:hover .s,
+.ba-map a:hover .a,
+.ba-map a:focus-visible .s,
+.ba-map a:focus-visible .a {
+  fill: var(--accent-deep);
+}
+
+.ba-map .names {
+  font-family: var(--font-serif);
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 6;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* 年代 */
+.ba-axis-scroll {
+  overflow-x: auto;
+  padding-bottom: 6px;
+}
+
+.ba-axis {
+  position: relative;
+  min-width: 640px;
+}
+
+.ba-ribbon {
+  position: relative;
+  height: 26px;
+}
+
+.ba-band {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  padding-left: 4px;
+  overflow: hidden;
+  font-size: var(--fs-2xs);
+  color: var(--surface);
+  white-space: nowrap;
+  background: var(--c);
+  border-right: 1px solid var(--surface);
+}
+
+.ba-ticks {
+  position: relative;
+  height: calc(var(--lanes) * 18px + 12px);
+  border-bottom: 1px solid var(--line);
+}
+
+.ba-tick {
+  position: absolute;
+  top: calc(var(--lane) * 18px + 6px);
+  width: 12px;
+  height: 12px;
+  margin-left: -6px;
+  border-radius: 50%;
+  background: var(--ochre);
+  border: 2px solid var(--ochre);
+}
+
+.ba-tick.s {
+  border-radius: var(--r-xs);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.ba-tick.unsure {
+  background: var(--surface);
+}
+
+.ba-tick:hover,
+.ba-tick:focus-visible {
+  scale: 1.35;
+}
+
+.ba-years {
+  position: relative;
+  height: 22px;
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+.ba-years span {
+  position: absolute;
+  top: 4px;
+  translate: -50% 0;
+}
+
+.ba-era {
+  margin-top: 32px;
+}
+
+.ba-era h3 {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0 0 12px;
+  font-size: var(--fs-lg);
+}
+
+.ba-era h3 span {
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.ba-era ol {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ba-era a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.ba-era a:hover {
+  border-color: var(--accent);
+}
+
+.ba-era a > span:last-child {
+  display: grid;
+  min-width: 0;
+}
+
+.ba-era small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.ba-thumb {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: var(--r-sm);
+  background: var(--ink);
+}
+
+.ba-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: var(--photo-filter);
+}
+
+@media (max-width: 560px) {
+  .bl-views small {
+    display: none;
+  }
+
+  .ba-lines {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .ba-cap {
+    padding: 8px 10px 10px;
+  }
+
+  .ba-cap b {
+    font-size: var(--fs-body);
+  }
+
+}

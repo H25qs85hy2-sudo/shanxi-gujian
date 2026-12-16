@@ -1,0 +1,42 @@
+// 剪影：用正投影相机从正面（或侧面）照一遍模型、涂成一色，出一张透明底的 PNG。
+// 同比例对比页和建筑总目录的“剪影”共用，所以两处的形状永远一样。
+import * as THREE from 'three';
+import type { Shape, Side } from './layout';
+
+/** 剪影的分辨率：每米多少像素 */
+const PPM = 36;
+const MAX_SHAPE_PX = 2048;
+
+/** 从地面到模型顶，宽度取观察方向对应的水平轴。单位为米。 */
+export function dimensionsOf(box: THREE.Box3, side: Side) {
+  return { w: side === 'front' ? box.max.x - box.min.x : box.max.z - box.min.z, h: box.max.y };
+}
+
+export function renderSilhouette(renderer: THREE.WebGLRenderer, group: THREE.Object3D, box: THREE.Box3, side: Side, ppmMax = PPM): Shape {
+  const scene = new THREE.Scene();
+  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+  scene.overrideMaterial = material;
+  // 地面是 y = 0（模型把台明抬到地面以上）；正面朝 +z，侧面从 +x 看
+  const { w, h } = dimensionsOf(box, side);
+  const left = side === 'front' ? box.min.x : -box.max.z;
+  const cam = new THREE.OrthographicCamera(left, left + w, h, 0, 0.1, 1000);
+  if (side === 'front') cam.position.set(0, 0, box.max.z + 50);
+  else cam.position.set(box.max.x + 50, 0, 0);
+  cam.lookAt(side === 'front' ? new THREE.Vector3(0, 0, -1e3) : new THREE.Vector3(-1e3, 0, 0));
+  cam.updateProjectionMatrix();
+  const ppm = Math.min(ppmMax, MAX_SHAPE_PX / Math.max(w, h));
+  const pixels = (m: number) => Math.min(MAX_SHAPE_PX, Math.ceil(m * ppm));
+  renderer.setSize(pixels(w), pixels(h), false);
+  renderer.setClearAlpha(0);
+  // 3D 的平移加在外层组上，模型自身始终留在原位。离屏渲染同步完成，在下一帧前将模型放回原父组。
+  const parent = group.parent;
+  try {
+    scene.add(group);
+    renderer.render(scene, cam);
+    return { url: renderer.domElement.toDataURL('image/png'), w, h };
+  } finally {
+    scene.remove(group);
+    parent?.add(group);
+    material.dispose();
+  }
+}

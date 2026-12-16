@@ -38,6 +38,10 @@ export function catalog() {
       // 页面上写的年代：单体有确切年份写年份，没有就照录名录
       era: bd?.year?.label ?? (u ? `名录作“${u.record.era}”` : ''),
       model: !!(b.model || b.models?.length),
+      models: b.model ? [b.model] : (b.models ?? []).map((m) => m.id),
+      lat: u?.location?.lat ?? null,
+      lng: u?.location?.lng ?? null,
+      recordEra: u?.record?.era ?? '',
       cover: cover ? cover.file.replace(/\.jpg$/, '-m.jpg') : null,
       // 4:5 卡片的裁切焦点（photos.json 的 focus.card），写成 object-position；没写是空串
       coverPos: cover?.focus?.card ? `${Math.round(cover.focus.card[0] * 100)}% ${Math.round(cover.focus.card[1] * 100)}%` : '',

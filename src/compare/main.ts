@@ -6,44 +6,14 @@ import '../style.css';
 import './compare.css';
 import catalog from 'virtual:catalog';
 import { units } from '../map/data';
-import type { BuiltModel, ModelTable } from '../model/kit';
+import type { ModelTable } from '../model/kit';
 import { wireImageDialog } from '../share/ui';
 import { COMPARE_MODEL_IDS } from './ids';
+import { ENTRIES, type Entry, type ModelId } from './entries';
+import { dimensionsOf, renderSilhouette } from './silhouette';
 import { arrange, formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
 
-type ModelId = (typeof COMPARE_MODEL_IDS)[number];
-
-interface Entry {
-  /** 模型名（同名的 html 是模型页） */
-  id: ModelId;
-  /** curated.json 里这个单位的单体 id，年代从那里取 */
-  buildingId: string;
-  table: () => Promise<ModelTable>;
-  build: () => Promise<BuiltModel>;
-}
-
-const wudian = (json: () => Promise<{ default: unknown }>) => async () => {
-  const [{ derive, buildHall }, t] = await Promise.all([import('../wudian/hall'), json()]);
-  return buildHall(derive(t.default as ModelTable));
-};
-const table = (json: () => Promise<{ default: unknown }>) => async () => (await json()).default as ModelTable;
-
-const ENTRIES: Record<ModelId, Omit<Entry, 'id'>> = {
-  nanchan: { buildingId: 'dadian', table: table(() => import('../../data/models/nanchan.json')), build: async () => (await import('../nanchan/model')).buildNanchan() as BuiltModel },
-  foguang: { buildingId: 'dongdadian', table: table(() => import('../../data/models/foguang.json')), build: async () => (await import('../foguang/model')).buildFoguang() },
-  shengmudian: { buildingId: 'shengmudian', table: table(() => import('../../data/models/shengmudian.json')), build: async () => (await import('../shengmudian/model')).buildShengmudian() },
-  jiwang: { buildingId: 'zhengdian', table: table(() => import('../../data/models/jiwang.json')), build: wudian(() => import('../../data/models/jiwang.json')) },
-  bojia: { buildingId: 'bojiajiaozangdian', table: table(() => import('../../data/models/bojia.json')), build: async () => (await import('../bojia/model')).buildBojia() },
-  muta: { buildingId: 'shijiata', table: table(() => import('../../data/models/muta.json')), build: async () => (await import('../muta/model')).buildMuta() },
-  shanhuadian: { buildingId: 'daxiongbaodian', table: table(() => import('../../data/models/shanhuadian.json')), build: wudian(() => import('../../data/models/shanhuadian.json')) },
-  huayandian: { buildingId: 'daxiongbaodian', table: table(() => import('../../data/models/huayandian.json')), build: wudian(() => import('../../data/models/huayandian.json')) },
-  sanqing: { buildingId: 'sanqingdian', table: table(() => import('../../data/models/sanqing.json')), build: wudian(() => import('../../data/models/sanqing.json')) },
-};
 const DEFAULT: ModelId[] = ['nanchan', 'foguang', 'shengmudian', 'muta'];
-/** 剪影的分辨率：每米多少像素 */
-const PPM = 36;
-const MAX_SHAPE_PX = 2048;
-
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.getElementById('page')!;
 
@@ -90,12 +60,8 @@ function model(e: Entry) {
   return built.get(e.id)!;
 }
 
-/** 从地面到模型顶，宽度取观察方向对应的水平轴。单位为米。 */
-function dimensions(box: THREE.Box3, side: Side): Dimensions {
-  return { w: side === 'front' ? box.max.x - box.min.x : box.max.z - box.min.z, h: box.max.y };
-}
 
-// ---------- 剪影：正投影照一遍，涂成一色 ----------
+// ---------- 剪影：正投影照一遍，涂成一色（照法在 silhouette.ts，建筑总目录也用） ----------
 let renderer: THREE.WebGLRenderer | null = null;
 const shapes = new Map<string, Shape>();
 
@@ -104,34 +70,9 @@ function shapeOf(e: Entry, { group, box }: Model, side: Side): Shape {
   const cached = shapes.get(key);
   if (cached) return cached;
   renderer ??= new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-  const scene = new THREE.Scene();
-  const material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
-  scene.overrideMaterial = material;
-  // 地面是 y = 0（模型把台明抬到地面以上）；正面朝 +z，侧面从 +x 看
-  const { w, h } = dimensions(box, side);
-  const left = side === 'front' ? box.min.x : -box.max.z;
-  const cam = new THREE.OrthographicCamera(left, left + w, h, 0, 0.1, 1000);
-  if (side === 'front') cam.position.set(0, 0, box.max.z + 50);
-  else cam.position.set(box.max.x + 50, 0, 0);
-  cam.lookAt(side === 'front' ? new THREE.Vector3(0, 0, -1e3) : new THREE.Vector3(-1e3, 0, 0));
-  cam.updateProjectionMatrix();
-  const ppm = Math.min(PPM, MAX_SHAPE_PX / Math.max(w, h));
-  const pixels = (m: number) => Math.min(MAX_SHAPE_PX, Math.ceil(m * ppm));
-  renderer.setSize(pixels(w), pixels(h), false);
-  renderer.setClearAlpha(0);
-  // 3D 的平移加在外层组上，模型自身始终留在原位。离屏渲染同步完成，在下一帧前将模型放回原父组。
-  const parent = group.parent;
-  try {
-    scene.add(group);
-    renderer.render(scene, cam);
-    const shape = { url: renderer.domElement.toDataURL('image/png'), w, h };
-    shapes.set(key, shape);
-    return shape;
-  } finally {
-    scene.remove(group);
-    parent?.add(group);
-    material.dispose();
-  }
+  const shape = renderSilhouette(renderer, group, box, side);
+  shapes.set(key, shape);
+  return shape;
 }
 
 // ---------- 页面 ----------
@@ -296,7 +237,7 @@ async function draw() {
       stage3d.box.hidden = false;
       stage3d.st.setRunning(true);
       stage3d.place(loaded, side);
-      fillLegend(loaded.map(({ i, m }) => ({ i, s: dimensions(m.box, side) })), false);
+      fillLegend(loaded.map(({ i, m }) => ({ i, s: dimensionsOf(m.box, side) })), false);
     } else {
       hide3d();
       flat.hidden = false;

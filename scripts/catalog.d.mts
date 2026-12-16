@@ -12,6 +12,13 @@ export interface CatalogEntry {
   era: string;
   /** 有按测绘尺寸（或示意）的 3D 模型 */
   model: boolean;
+  /** 模型页的 id（一页讲几座殿时有几个），没有模型是空数组 */
+  models: string[];
+  /** 坐标（Wikidata，units.json 的 location）；没有是 null */
+  lat: number | null;
+  lng: number | null;
+  /** 名录里的年代原文 */
+  recordEra: string;
   /** public/photos/ 下中图的路径；没有照片是 null */
   cover: string | null;
   /** 卡片照片的 object-position（photos.json 的 focus.card）；没写是空串 */

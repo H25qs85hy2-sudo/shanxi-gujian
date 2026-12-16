@@ -14,6 +14,15 @@ const tierNames: Record<string, string> = { S: '旗舰', A: '标准' };
 const BASE = import.meta.env.BASE_URL + 'photos/';
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.getElementById('page')!;
+// 图鉴的几种看法（2026-12-16，外部评估 11.4）：照片之外的四种在 atlas.ts，点了才读入
+type View = 'photo' | 'line' | 'shape' | 'map' | 'era';
+const VIEWS: [View, string, string][] = [
+  ['photo', '图录', '实拍照片'],
+  ['line', '线稿', '按模型描的'],
+  ['shape', '剪影', '同一比例'],
+  ['map', '地图', '在哪里'],
+  ['era', '年代', '从早到晚'],
+];
 
 const count = (t: string) => list.filter((b) => b.tier === t).length;
 const markOptions = ['want', 'been'] as const;
@@ -46,9 +55,10 @@ root.innerHTML = `
       <nav class="bl-jump" aria-label="片区">${REGIONS.map((r) => `<a href="#${r}">${r}<span>${list.filter((b) => b.region === r).length}</span></a>`).join('')}</nav>
       <div class="bl-marks" role="group" aria-label="按参观标记筛选" hidden>${markOptions.map((m) => `<button type="button" data-mark="${m}" aria-pressed="false">${MARK_LABELS[m]} 0</button>`).join('')}</div>
     </div>
+    <div class="bl-views" role="group" aria-label="怎么看这一组">${VIEWS.map(([v, label, sub]) => `<button type="button" data-view="${v}" aria-pressed="false"><b>${label}</b><small>${sub}</small></button>`).join('')}</div>
     <p class="bl-none" id="bl-none" hidden>没有对上的建筑页。其余国保在<a href="./">地图</a>上能搜到。</p>
   </header>
-  ${REGIONS.map((r, i) => {
+  <div class="bl-photo" id="bl-photo">${REGIONS.map((r, i) => {
     const items = list.filter((b) => b.region === r);
     if (!items.length) return '';
     const route = routesJson.routes.find((route) => route.region === r);
@@ -63,7 +73,8 @@ root.innerHTML = `
       </header>
       <ul class="bl-grid">${items.map((b) => card(b, stops.get(b.unitId))).join('')}</ul>
     </section>`;
-  }).join('')}`;
+  }).join('')}</div>
+  <div class="bl-atlas" id="bl-atlas" hidden></div>`;
 
 reveal(root, '.bl-grid > li');
 
@@ -73,6 +84,41 @@ const markButtons = markGroup.querySelectorAll<HTMLButtonElement>('[data-mark]')
 const unitIds = new Set(list.map((b) => b.unitId));
 const pickedMarks = new Set<Mark>();
 let marked: ReturnType<typeof allMarks> = {};
+
+let view: View = 'photo';
+const atlasBox = document.getElementById('bl-atlas')!;
+const photoBox = document.getElementById('bl-photo')!;
+const jumpNav = root.querySelector<HTMLElement>('.bl-jump')!;
+/** 筛出来的这一组（搜索词、想去 / 去过），几种看法共用 */
+const inGroup = (b: (typeof list)[number]) => {
+  const k = norm(q.value);
+  const m = marked[b.unitId];
+  return (!k || keyOf(b).includes(k)) && (!pickedMarks.size || (!!m && pickedMarks.has(m)));
+};
+let atlasKey = '';
+function renderView() {
+  for (const b of root.querySelectorAll<HTMLButtonElement>('.bl-views [data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  photoBox.hidden = view !== 'photo';
+  atlasBox.hidden = view === 'photo';
+  jumpNav.hidden = view !== 'photo';
+  // 网址跟着写：看法和搜索词（想去、去过是个人标记，不写）
+  const url = new URL(location.href);
+  if (view === 'photo') url.searchParams.delete('view');
+  else url.searchParams.set('view', view);
+  if (q.value.trim()) url.searchParams.set('q', q.value.trim());
+  else url.searchParams.delete('q');
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+  if (view === 'photo') return;
+  const items = list.filter(inGroup);
+  const key = view + '|' + items.map((b) => b.id).join(',');
+  if (key === atlasKey) return;
+  atlasKey = key;
+  if (!items.length) {
+    atlasBox.innerHTML = '';
+    return;
+  }
+  void import('./atlas').then(({ renderAtlas }) => renderAtlas(atlasBox, view as Exclude<View, 'photo'>, items, list));
+}
 
 function filterCards() {
   const k = norm(q.value);
@@ -89,6 +135,7 @@ function filterCards() {
     any ||= n > 0;
   }
   document.getElementById('bl-none')!.hidden = any;
+  renderView();
 }
 
 function refreshMarks() {
@@ -115,6 +162,18 @@ function refreshMarks() {
 }
 
 q.addEventListener('input', filterCards);
+for (const b of root.querySelectorAll<HTMLButtonElement>('.bl-views [data-view]')) {
+  b.addEventListener('click', () => {
+    view = b.dataset.view as View;
+    renderView();
+  });
+}
+{
+  const qs = new URLSearchParams(location.search);
+  const v = qs.get('view');
+  if (VIEWS.some(([x]) => x === v)) view = v as View;
+  if (qs.get('q')) q.value = qs.get('q')!;
+}
 for (const button of markButtons) {
   button.addEventListener('click', () => {
     const m = button.dataset.mark as Mark;
