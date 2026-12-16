@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createScenery, skyTexture } from './scenery';
+import { chosen, currentTier, stepDown, TIER_SETTINGS, type Tier } from './quality';
 
 /**
  * 基础三维舞台：渲染器、相机、灯光、地面、轨道控制。
@@ -9,7 +10,10 @@ import { createScenery, skyTexture } from './scenery';
  */
 export function createStage(canvas: HTMLCanvasElement) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  // 画质分档（src/quality.ts）：像素密度、阴影贴图分辨率按档定
+  let tier: Tier = currentTier();
+  let shadowCap = Infinity;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, TIER_SETTINGS[tier].dpr));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // three 0.18x 起 PCFSoftShadowMap 已弃用，会报警告并自动退回这个
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -47,7 +51,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   bounce.position.set(10, -6, 40);
   scene.add(bounce);
 
-  sun.shadow.mapSize.set(4096, 4096);
+  sun.shadow.mapSize.setScalar(TIER_SETTINGS[tier].shadow);
   sun.shadow.camera.left = -44;
   sun.shadow.camera.right = 44;
   sun.shadow.camera.top = 44;
@@ -178,10 +182,47 @@ export function createStage(canvas: HTMLCanvasElement) {
     rim.intensity = a.rimI + (b.rimI - a.rimI) * e;
     if (k >= 1) fade = null;
   });
+  // 换档：像素密度、阴影贴图（旧的阴影贴图扔掉，下一帧按新尺寸重建）
+  function applyQuality(t: Tier) {
+    tier = t;
+    const s = TIER_SETTINGS[t];
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, s.dpr));
+    const size = Math.min(s.shadow, shadowCap);
+    if (sun.shadow.mapSize.x !== size) {
+      sun.shadow.mapSize.setScalar(size);
+      sun.shadow.map?.dispose();
+      sun.shadow.map = null;
+    }
+    resize();
+  }
+
+  // 自动档：模型露出来以后量一阵帧间隔，中位数一直超过 30 毫秒（不到每秒 33 帧）就降一档，这次会话里记住
+  let watch: { start: number; last: number; dts: number[]; until: number; onChange: (t: Tier) => void } | null = null;
+  function measure(now: number) {
+    if (!watch) return;
+    const dt = now - watch.last;
+    watch.last = now;
+    if (now < watch.start || document.hidden || dt > 250) return;
+    watch.dts.push(dt);
+    if (watch.dts.length < 90) return;
+    const sorted = [...watch.dts].sort((a, b) => a - b);
+    watch.dts.length = 0;
+    if (sorted[sorted.length >> 1] > 30) {
+      const next = stepDown(tier);
+      if (next) {
+        applyQuality(next);
+        watch.onChange(next);
+        watch.start = now + 1500; // 换完等一会儿再量
+      } else watch = null;
+    }
+    if (watch && now > watch.until) watch = null;
+  }
+
   const loop = () => {
     for (const f of beforeRender) f();
     controls.update();
     renderer.render(scene, camera);
+    if (watch) measure(performance.now());
   };
   renderer.setAnimationLoop(loop);
 
@@ -194,6 +235,24 @@ export function createStage(canvas: HTMLCanvasElement) {
     /** 换光线；instant 时不渐变 */
     setLight(name: keyof typeof LIGHTS, instant = false) {
       fade = { from: read(), to: LIGHTS[name], t0: instant ? -1e9 : performance.now(), sky: skyOf(name), swapped: false };
+    },
+    /** 现在用的画质档 */
+    quality: () => tier,
+    /** 读者换档 */
+    setQuality(t: Tier) {
+      watch = null;
+      applyQuality(t);
+    },
+    /** 阴影贴图最大边长（地图名片里的小窗减半） */
+    setShadowCap(n: number) {
+      shadowCap = n;
+      applyQuality(tier);
+    },
+    /** 自动档时开始量帧率，偏低就降档（只在“自动”时量，量 20 秒） */
+    startAdaptive(onChange: (t: Tier) => void = () => {}) {
+      if (chosen() !== 'auto') return;
+      const now = performance.now();
+      watch = { start: now + 1500, last: now, dts: [], until: now + 20000, onChange };
     },
     /** 看不见的时候停下渲染，省电 */
     setRunning(on: boolean) {

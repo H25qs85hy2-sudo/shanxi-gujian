@@ -7,6 +7,7 @@ import { drawLayers, type LayerDrawing } from './layerdraw';
 import sourcesJson from '../../data/sources.json';
 import { icon, type IconName } from '../icons';
 import { openPhoto, photosOf, sourceName } from '../map/photos';
+import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quality';
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
@@ -520,6 +521,34 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         for (const o of sec.querySelectorAll('[data-light]')) o.setAttribute('aria-checked', String(o === b));
         stage.setLight(b.dataset.light as 'morning' | 'dawn' | 'dusk' | 'museum', STILL);
       });
+  }
+
+  // ---------- 画质（2026-12-16，src/quality.ts） ----------
+  let refreshQuality: (() => void) | undefined;
+  if (!MINI && !BARE) {
+    const sec = document.createElement('section');
+    sec.dataset.tool = 'quality';
+    const opts: ('auto' | Tier)[] = ['auto', ...TIERS];
+    sec.innerHTML = `<h3>画质</h3>
+      <div class="nc-seg" role="radiogroup" aria-label="画质">${opts
+        .map((o) => `<button type="button" role="radio" aria-checked="false" data-quality="${o}">${o === 'auto' ? '自动' : TIER_NAMES[o]}</button>`)
+        .join('')}</div>
+      <p class="desc nc-small" data-quality-note></p>`;
+    colorSec.before(sec);
+    const note = sec.querySelector<HTMLElement>('[data-quality-note]')!;
+    refreshQuality = () => {
+      const c = chosen();
+      for (const b of sec.querySelectorAll('[data-quality]')) b.setAttribute('aria-checked', String(b.getAttribute('data-quality') === c));
+      note.textContent = `${c === 'auto' ? `现在用“${TIER_NAMES[stage.quality()]}”：按这台设备定，转着看卡就自动降一档。` : ''}只改画面细腻程度（像素密度、阴影），模型尺寸和构件不变；手机上默认“中”，转动更顺、更省电。`;
+    };
+    for (const b of sec.querySelectorAll<HTMLButtonElement>('[data-quality]'))
+      b.addEventListener('click', () => {
+        const v = b.dataset.quality as 'auto' | Tier;
+        choose(v);
+        stage.setQuality(v === 'auto' ? autoTier() : v);
+        refreshQuality!();
+      });
+    refreshQuality();
   }
 
   // ---------- 点构件看说明 ----------
@@ -1110,6 +1139,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     const tools = [
       document.querySelector<HTMLElement>('[data-tool="cut"]'),
       document.querySelector<HTMLElement>('[data-tool="light"]'),
+      document.querySelector<HTMLElement>('[data-tool="quality"]'),
       colorSec,
       photoCtl.closest<HTMLElement>('section'),
     ].filter((x): x is HTMLElement => !!x);
@@ -1355,6 +1385,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         setSplit(true);
       }
       tell('model-ready', MINI ? {} : { precision: MODEL.precision, building: MODEL.building });
+      // 自动画质：模型露出来以后量一阵帧率，偏低就降一档（src/quality.ts）
+      stage.startAdaptive(() => refreshQuality?.());
       // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
       // ?bare&layermap（建筑页滚动讲解）：小图压在画面左上角，标出讲到哪一层，不能点（2026-12-14，外部评估 6.3）
       // 画面太小（手机上讲解的模型框只有半屏）时不放，免得挡住模型
@@ -1390,9 +1422,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     if (ms && !tour.active) miniIdle = window.setTimeout(() => stage.setRunning(false), ms);
   }
   if (MINI) {
-    scene.traverse((o) => {
-      if (o instanceof THREE.DirectionalLight && o.castShadow) o.shadow.mapSize.set(2048, 2048);
-    });
+    stage.setShadowCap(2048);
     controls.enablePan = false;
     // 普通滚轮留给名片滚动；触控板捏合（浏览器里是按着 Ctrl 的滚轮）才缩放
     controls.enableZoom = false;

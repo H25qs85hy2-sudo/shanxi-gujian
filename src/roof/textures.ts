@@ -1,4 +1,8 @@
 import * as THREE from 'three';
+import { currentTier, TIER_SETTINGS } from '../quality';
+
+// 贴图斜看时的清晰度按画质档定（src/quality.ts）；换档要重新打开页面才生效
+const ANISO = TIER_SETTINGS[currentTier()].aniso;
 
 /** 门窗的示意贴图，用画布现画，不用照片。 */
 
@@ -9,7 +13,7 @@ function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2
   draw(canvas.getContext('2d')!);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = ANISO;
   return texture;
 }
 
@@ -107,7 +111,7 @@ export function photo(name: string, repeatX: number, repeatY: number, rotate = f
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeatX, repeatY);
     if (rotate) texture.rotation = Math.PI / 2;
-    texture.anisotropy = 8;
+    texture.anisotropy = ANISO;
     if (kind === 'diff') texture.colorSpace = THREE.SRGBColorSpace;
     return texture;
   };
@@ -379,7 +383,7 @@ export function chiweiGlaze(mouth: [number, number][]) {
     if (srgb) texture.colorSpace = THREE.SRGBColorSpace;
     texture.repeat.set(1 / RANGE, 1 / RANGE);
     texture.offset.set(-X0 / RANGE, 0);
-    texture.anisotropy = 8;
+    texture.anisotropy = ANISO;
     return texture;
   };
   return { map: wrap(color, true), bumpMap: wrap(bump, false) };
