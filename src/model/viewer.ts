@@ -324,17 +324,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     };
     const up = (k: number) => t.clone().setY(t.y + k);
     if (ground(t) <= 0.34) return { p: pos, t };
-    // 抬头以后画面下方的台基左右会撑开一点（透视），原来刚好装下宽度的就要再往后退；最多退两成
+    // 抬头以后画面下方的台基左右会撑开一点（透视），原来刚好装下宽度的就要再往后退。
+    // 只在竖窄的框里（手机讲解）退，最多两成；横的框里退了整座就变小，宁可少抬一点（2026-12-16 整条路径对比时看出来的）
     const D = pos.distanceTo(t);
+    const room = camera.aspect < 0.75 ? 1.2 : 1;
     const placed = (k: number) => {
       const look = up(k);
       const back = pos.clone().sub(look).normalize();
       const atK = (dd: number) => look.clone().addScaledVector(back, dd);
       const d1 = pos.distanceTo(look);
       if (fitsAt(atK(d1), look)) return atK(d1);
-      if (!fitsAt(atK(D * 1.2), look)) return null;
+      if (room <= 1 || !fitsAt(atK(D * room), look)) return null;
       let a = d1;
-      let b = D * 1.2;
+      let b = D * room;
       for (let i = 0; i < 9; i++) {
         const mid = (a + b) / 2;
         if (fitsAt(atK(mid), look)) b = mid;
@@ -992,6 +994,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       if (jumpNote.hidden) return;
       jumpNote.hidden = true;
       model.lightJumps?.(0);
+      // 逐跳的镜头凑在一朵斗拱跟前；关掉时还剖着（佛光寺讲解下一条接着横剖看梁架），剖切方向没变不会自己挪镜头，
+      // 这里飞回正对剖面的位置（2026-12-16 整条路径对比时看出来的：读到梁架那条，画面还停在斗拱特写）
+      if (cut?.axis && cfg.jumpsPose) {
+        const { p, t, fov } = cut.pose(cut.axis);
+        flyTo(p, t, fov, true);
+      }
       return;
     }
     lightLayer(null);

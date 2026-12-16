@@ -1181,9 +1181,15 @@ function layoutLabels() {
       [p.x - w / 2, p.y + gap],
     ];
     const box = ([sx, sy]: [number, number]): Box => [sx - 2, sy - 4, sx + w + 2, sy + h + 4];
-    let candidates = spots.map((spot, k) => ({ spot, k, bounds: box(spot) })).filter(({ bounds }) =>
-      !overlaps(bounds, creditBox) && !blocks.some((o) => overlaps(bounds, o)) && (pr <= 1 || !placed.some((o) => overlaps(bounds, o))),
-    );
+    // 也不出画面边（手机上靠边的点，名字签原来会被切掉半截；2026-12-16 整条路径对比时看出来的）。
+    // 四个方位都出边时，把名字签往里挪到贴边
+    const inFrame = (b: Box) => b[0] >= 0 && b[2] <= W && b[1] >= 0 && b[3] <= H;
+    const clampSpot = ([sx, sy]: [number, number]): [number, number] => [Math.min(Math.max(sx, 4), W - w - 4), sy];
+    const pool = spots.map((spot, k) => ({ spot, k, bounds: box(spot) }));
+    const pick = (list: typeof pool) =>
+      list.filter(({ bounds }) => !overlaps(bounds, creditBox) && !blocks.some((o) => overlaps(bounds, o)) && (pr <= 1 || !placed.some((o) => overlaps(bounds, o))));
+    let candidates = pick(pool.filter(({ bounds }) => inFrame(bounds)));
+    if (!candidates.length) candidates = pick(pool.map(({ spot, k }) => ({ spot: clampSpot(spot), k, bounds: box(clampSpot(spot)) })));
     // 上一帧的方位排在最前（不碰别的大点时就用它）
     const prev = lastSpot.get(u.id);
     if (prev !== undefined) candidates = [...candidates.filter((c) => c.k === prev), ...candidates.filter((c) => c.k !== prev)];

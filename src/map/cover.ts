@@ -367,11 +367,26 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     for (const k of blocks) {
       const x0 = b[0] + dx, y0 = b[1] + dy, x1 = b[2] + dx, y1 = b[3] + dy;
       if (x1 <= k[0] || x0 >= k[2] || y1 <= k[1] || y0 >= k[3]) continue;
-      const opts = ([[k[0] - x1, 0], [k[2] - x0, 0], [0, k[1] - y1], [0, k[3] - y0]] as const).filter(
+      const all = [[k[0] - x1, 0], [k[2] - x0, 0], [0, k[1] - y1], [0, k[3] - y0]] as const;
+      const opts = all.filter(
         ([ox, oy]) => x0 + ox >= bounds[0] && x1 + ox <= bounds[2] && y0 + oy >= bounds[1] && y1 + oy <= bounds[3],
       );
-      if (!opts.length) continue;
-      const [ox, oy] = [...opts].sort((m, n) => Math.abs(m[0]) + Math.abs(m[1]) - Math.abs(n[0]) - Math.abs(n[1]))[0];
+      let ox: number, oy: number;
+      if (opts.length) [ox, oy] = [...opts].sort((m, n) => Math.abs(m[0]) + Math.abs(m[1]) - Math.abs(n[0]) - Math.abs(n[1]))[0];
+      else {
+        // 小屏上放大的图往哪边躲都出画面（320 宽、聚焦木塔压到副题，2026-12-16 画面检查）：
+        // 每个方向都收在画面里，取和这块字压得最少的
+        const clampMove = ([mx, my]: readonly [number, number]): [number, number] => [
+          Math.min(Math.max(mx, bounds[0] - x0), bounds[2] - x1),
+          Math.min(Math.max(my, bounds[1] - y0), bounds[3] - y1),
+        ];
+        const left = (m: [number, number]) => {
+          const w = Math.min(x1 + m[0], k[2]) - Math.max(x0 + m[0], k[0]);
+          const h = Math.min(y1 + m[1], k[3]) - Math.max(y0 + m[1], k[1]);
+          return Math.max(0, w) * Math.max(0, h);
+        };
+        [ox, oy] = all.map(clampMove).sort((m, n) => left(m) - left(n))[0];
+      }
       dx += ox;
       dy += oy;
     }
