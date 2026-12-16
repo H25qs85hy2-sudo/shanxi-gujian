@@ -113,6 +113,7 @@ export function photo(name: string, repeatX: number, repeatY: number, rotate = f
     if (rotate) texture.rotation = Math.PI / 2;
     texture.anisotropy = ANISO;
     if (kind === 'diff') texture.colorSpace = THREE.SRGBColorSpace;
+    texture.userData.photo = name; // src/model/weathering.ts 按它认出瓦面、木纹
     return texture;
   };
   const arm = load('arm');

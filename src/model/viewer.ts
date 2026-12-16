@@ -10,6 +10,7 @@ import { openPhoto, photosOf, sourceName } from '../map/photos';
 import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quality';
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
+import { weather, weatherStrength } from './weathering';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
 
@@ -529,6 +530,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // ?look=museum：一打开就是陈列模式（2026-12-13 样片：建筑页拆结构、独立模型页都可以加这个参数对照）
   const MUSEUM = query.get('look') === 'museum';
   if (MUSEUM) stage.setLight('museum', true);
+  // 屋面和木构质感样片（2026-12-16，外部评估 6.1，src/model/weathering.ts）：?mat=b 打开，只在自然场景起作用
+  if (query.get('mat') === 'b') weather(model.group);
+  weatherStrength.value = MUSEUM ? 0 : 1;
   if (!MINI && !BARE) {
     const sec = document.createElement('section');
     sec.innerHTML = `<h3>光线</h3>
@@ -546,6 +550,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       b.addEventListener('click', () => {
         for (const o of sec.querySelectorAll('[data-light]')) o.setAttribute('aria-checked', String(o === b));
         stage.setLight(b.dataset.light as 'morning' | 'dawn' | 'dusk' | 'museum', STILL);
+        weatherStrength.value = b.dataset.light === 'museum' ? 0 : 1;
       });
   }
 

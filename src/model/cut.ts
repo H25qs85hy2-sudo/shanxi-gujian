@@ -82,9 +82,15 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
       // 两套材质都挂同一张剖切面，切换依据颜色和高亮时自然沿用。
       const materials = new Set<THREE.Material>(model.meshes.flatMap((m) => [m.userData.material, m.userData.basisMaterial]));
       const restore = Array.from(materials, (mat) => {
-        const { side, clippingPlanes, clipShadows, onBeforeCompile } = mat;
-        Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: planes, clipShadows: true, onBeforeCompile: shadeBack, needsUpdate: true });
-        return () => Object.assign(mat, { side, clippingPlanes, clipShadows, onBeforeCompile, needsUpdate: true });
+        const { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey } = mat;
+        // 接着材质原有的补丁（屋面、木构质感 weathering.ts）再填断面，不把它冲掉
+        const both: THREE.Material['onBeforeCompile'] = (sh, r) => {
+          onBeforeCompile.call(mat, sh, r);
+          shadeBack(sh, r);
+        };
+        const key = () => `${customProgramCacheKey.call(mat)}|cut`;
+        Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: planes, clipShadows: true, onBeforeCompile: both, customProgramCacheKey: key, needsUpdate: true });
+        return () => Object.assign(mat, { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey, needsUpdate: true });
       });
       restoreMaterials = () => restore.forEach((undo) => undo());
       renderer.localClippingEnabled = true;
