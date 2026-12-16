@@ -9,6 +9,10 @@ const PHOTO_LIMIT = 400;
 const PERSIST = ['photos', 'media'];
 const cacheName = (kind) => (PERSIST.includes(kind) ? CACHE_PREFIX : CACHE_VERSION) + kind;
 const NAVIGATION_TIMEOUT = 3000;
+// 离线资料包（2026-12-16，src/building/offline.ts）：读者在建筑页点了“存下”，这一座要用的全部文件（清单在 offline.json）
+// 存进单独的缓存 guanjin:<范围>:bundle:<建筑页 id>，不跟版本走、不按条数淘汰，读者自己删。
+// 页面存的时候请求带 x-guanjin-bundle 头，这里不经手（免得再往普通缓存里存一份）。
+const BUNDLE_PREFIX = `${CACHE_PREFIX}bundle:`;
 let photoWrites = Promise.resolve();
 
 self.addEventListener('install', (event) => {
@@ -19,7 +23,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
     const keys = await caches.keys();
     await Promise.all(keys
-      .filter((key) => key.startsWith(CACHE_PREFIX) && !key.startsWith(CACHE_VERSION) && !PERSIST.some((kind) => key === CACHE_PREFIX + kind))
+      .filter((key) => key.startsWith(CACHE_PREFIX) && !key.startsWith(CACHE_VERSION) && !key.startsWith(BUNDLE_PREFIX) && !PERSIST.some((kind) => key === CACHE_PREFIX + kind))
       .map((key) => caches.delete(key)));
     await self.clients.claim();
   })());
@@ -50,6 +54,17 @@ function saveInBackground(event, cache, key, network, kind) {
   }));
 }
 
+/** 在资料包里找；prefer 是建筑页 id，有这一座的资料包先找它（页面和它的脚本是同一版，没网时不会对不上） */
+async function matchBundle(key, prefer) {
+  const names = (await caches.keys()).filter((n) => n.startsWith(BUNDLE_PREFIX));
+  if (prefer) names.sort((a, b) => (b === BUNDLE_PREFIX + prefer) - (a === BUNDLE_PREFIX + prefer));
+  for (const name of names) {
+    const hit = await (await caches.open(name)).match(key, { ignoreVary: true, ignoreSearch: true });
+    if (hit) return hit;
+  }
+  return undefined;
+}
+
 async function networkFirst(network, cached) {
   let timer;
   const timeout = new Promise((resolve) => { timer = setTimeout(resolve, NAVIGATION_TIMEOUT); });
@@ -66,7 +81,7 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
   if (request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE_PATH)) return;
-  if (request.headers.has('range')) return;
+  if (request.headers.has('range') || request.headers.has('x-guanjin-bundle')) return;
 
   const path = url.pathname.slice(SCOPE_PATH.length);
   let kind;
@@ -79,7 +94,11 @@ self.addEventListener('fetch', (event) => {
   // 查询串由页面自己读取。同一份 HTML 供不同建筑或模型模式共用。
   const key = kind === 'pages' ? url.origin + url.pathname : request;
   const cache = caches.open(cacheName(kind));
-  const cached = cache.then((store) => store.match(key)).catch(() => undefined);
+  // 页面：存了这一座资料包的，先用资料包里那一版（和它的脚本配套），再用普通缓存；其余先普通缓存、再资料包
+  const id = kind === 'pages' && /(^|\/)building\.html$/.test(path) ? url.searchParams.get('id') : null;
+  const own = () => cache.then((store) => store.match(key)).catch(() => undefined);
+  const bundled = () => matchBundle(key, id).catch(() => undefined);
+  const cached = id ? bundled().then((hit) => hit ?? own()) : own().then((hit) => hit ?? bundled());
   const network = kind === 'assets'
     ? cached.then((hit) => hit ? undefined : fetch(request))
     : kind === 'pages' ? fetch(request) : fetch(request, { cache: 'no-cache' });

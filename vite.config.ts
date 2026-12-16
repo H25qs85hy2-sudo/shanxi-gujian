@@ -1,5 +1,7 @@
 // @ts-expect-error Vite 配置在 Node 里运行，项目未引入 Node 类型。
 import { readFile } from 'node:fs/promises';
+// @ts-expect-error 同上
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { catalog, earlyBannerScript, siteHeader } from './scripts/catalog.mjs';
 
@@ -53,16 +55,67 @@ function site(): Plugin {
         ],
       };
     },
-    async generateBundle() {
+    // 排在最后：这时页面 HTML 已经生成、空的入口分块已经删掉，清单和实际输出一致
+    generateBundle: { order: 'post', async handler(_options, bundle) {
       // public 里的原件会先复制到输出目录，再由带版本号的文件覆盖。
+      const version = Date.now().toString(36);
       const source: string = await readFile(new URL('./public/sw.js', import.meta.url), 'utf8');
       this.emitFile({
         type: 'asset',
         fileName: 'sw.js',
-        source: source.replaceAll('__BUILD_VERSION__', Date.now().toString(36)),
+        source: source.replaceAll('__BUILD_VERSION__', version),
       });
-    },
+      this.emitFile({ type: 'asset', fileName: 'offline.json', source: JSON.stringify(offlineManifest(bundle as unknown as Out, version)) });
+    } },
   };
+}
+
+// ---------- 离线资料包的清单（2026-12-16，src/building/offline.ts） ----------
+// 每座建筑页一份：这一页和它读到的全部脚本、样式、字体，这一座的 JSON，模型页（没有模型的是屋顶变形器的示意 3D）
+// 和它的脚本、贴图，这个单位的全部照片（大、中、小图）。路径相对网站根，带字节数，页面上据此写“约多少 MB”。
+type Out = Record<string, { type: 'chunk' | 'asset'; fileName: string; imports?: string[]; dynamicImports?: string[]; facadeModuleId?: string | null; moduleIds?: string[]; code?: string; source?: string | Uint8Array; viteMetadata?: { importedCss: Set<string>; importedAssets: Set<string> } }>;
+function offlineManifest(bundle: Out, version: string) {
+  const size = (f: string) => {
+    const o = bundle[f];
+    if (o) return o.type === 'chunk' ? new TextEncoder().encode(o.code ?? '').length : typeof o.source === 'string' ? new TextEncoder().encode(o.source).length : (o.source?.length ?? 0);
+    try {
+      return statSync(new URL('./public/' + f, import.meta.url)).size as number;
+    } catch {
+      return 0;
+    }
+  };
+  const jsonOf = (f: string) => bundle[f]?.type === 'chunk' &&  /data\/buildings\/([\w-]+)\.json$/.exec((bundle[f]?.facadeModuleId ?? bundle[f]?.moduleIds?.[0] ?? '').replace(/\\/g, '/'))?.[1];
+  /** 一个入口读得到的全部文件：静态、按需的脚本，它们带的样式和资源；skip 里的不进 */
+  const closure = (entry: string, skip: (f: string) => boolean = () => false) => {
+    const seen = new Set<string>();
+    const walk = (f: string) => {
+      if (seen.has(f) || skip(f) || !bundle[f]) return;
+      seen.add(f);
+      const c = bundle[f];
+      for (const x of [...(c.imports ?? []), ...(c.dynamicImports ?? [])]) walk(x);
+      for (const x of [...(c.viteMetadata?.importedCss ?? []), ...(c.viteMetadata?.importedAssets ?? [])]) seen.add(x);
+    };
+    walk(entry);
+    return [...seen];
+  };
+  const entryOf = (html: string) => Object.values(bundle).find((o) => o.type === 'chunk' && o.facadeModuleId?.replace(/\\/g, '/').endsWith('/' + html))?.fileName;
+  const page = (html: string, skip?: (f: string) => boolean) => {
+    const e = entryOf(html);
+    return e ? [html, ...closure(e, skip)] : [html];
+  };
+  const fonts = Object.keys(bundle).filter((f) => f.endsWith('.woff2'));
+  const textures = readdirSync(new URL('./public/textures/', import.meta.url)).map((f: string) => 'textures/' + f);
+  const photos = JSON.parse(readFileSync(new URL('./data/photos.json', import.meta.url), 'utf8')).units as Record<string, { file: string }[]>;
+  const buildingCommon = page('building.html', (f) => !!jsonOf(f));
+  const bundles: Record<string, { urls: string[]; bytes: number }> = {};
+  for (const b of catalog()) {
+    const json = Object.keys(bundle).filter((f) => jsonOf(f) === b.id);
+    const models = b.models.length ? b.models.flatMap((m: string) => page(m + '.html')) : page('roof.html');
+    const pics = (photos[b.unitId] ?? []).flatMap((p) => [p.file, p.file.replace(/\.jpg$/, '-m.jpg'), p.file.replace(/\.jpg$/, '-s.jpg')].map((f) => 'photos/' + f));
+    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...fonts, ...textures, ...pics, 'favicon.svg'])];
+    bundles[b.id] = { urls, bytes: urls.reduce((s, f) => s + size(f), 0) };
+  }
+  return { version, bundles };
 }
 
 // base 用相对路径，这样部署在 GitHub Pages 的子路径下也能正常加载

@@ -21,6 +21,7 @@ import { citationKind, createCitations, sectionNumber, type Citation } from '../
 import { timelineBlock, wireTimeline } from './timeline';
 import { icon } from '../icons';
 import { fieldProgress, openField, type FieldItem } from './field';
+import { mountOffline } from './offline';
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item extends Citation {
@@ -107,7 +108,7 @@ if (load)
     render(p);
   }).catch(() => {
     // 多半是没网：离线缓存里只有读过的页（public/sw.js），这一页的内容还没读过
-    root.innerHTML = `<section class="bp-missing"><h1>这一页没读出来</h1><p>${navigator.onLine ? '网络不太好，' : '现在没有网络，'}这一页的内容还没读过，离线时打不开。连上网后<a href="${esc(location.href)}">再试一次</a>；到现场前先把要看的建筑页打开一遍，没信号时也能看。</p></section>`;
+    root.innerHTML = `<section class="bp-missing"><h1>这一页没读出来</h1><p>${navigator.onLine ? '网络不太好，' : '现在没有网络，'}这一页的内容还没读过，离线时打不开。连上网后<a href="${esc(location.href)}">再试一次</a>；到现场前在建筑页“到现场必看”里点“存下离线资料包”，没信号时也能看。</p></section>`;
   });
 // 网址里的 id 不对：指到建筑总目录
 else root.innerHTML = `<section class="bp-missing"><h1>没有这座建筑的页面</h1><p>已经写好的建筑页都在<a href="./buildings.html">建筑总目录</a>里。</p></section>`;
@@ -380,6 +381,7 @@ function render(p: Page) {
         'onsite',
         '到现场必看',
         `<div class="bp-onsite-tools"><button type="button" class="bp-field-trigger">${icon('pin')}<span>我在现场<small>一处一处看，记下看过哪些</small></span></button><button type="button" class="chip bp-print-trigger">打印现场手卡</button></div>
+        <div class="bp-offline" aria-live="polite"></div>
         ${matchBlock()}
         <div class="bp-onsite"${planned ? '' : ' style="grid-template-columns:minmax(0,1fr)"'}>
         ${planned ? `<figure class="bp-plan">${planHtml()}<figcaption><span class="tag">示意</span>${p.plan ? citationKind(p.plan) : ''}${esc(os.note)}${p.plan ? cite.ref(p.plan) + printCitation(p.plan) : ''}</figcaption></figure>` : ''}
@@ -513,6 +515,9 @@ function render(p: Page) {
   if (os) {
     const model = p.model ?? p.models?.[0].id;
     const matchIds = new Set(os.match?.photos ?? []);
+    // 离线资料包（2026-12-16，offline.ts）：这一页、模型或示意 3D、这个单位的全部照片
+    const threeD = model ? '模型' : thumbFor(unit) ? '示意 3D' : '';
+    mountOffline(root.querySelector<HTMLElement>('.bp-offline')!, p.id, { name: p.name, threeD });
     const fieldBtn = root.querySelector<HTMLButtonElement>('.bp-field-trigger')!;
     const label = () => {
       const k = fieldProgress(p.id);
@@ -533,6 +538,7 @@ function render(p: Page) {
         cite: (it) => printCitation(it as unknown as Citation),
         kindTag: (it) => citationKind(it as unknown as Citation),
         matchHref: (file) => (model && matchIds.has(file) ? `./${model}.html?photo=${file.replace(/^.*\/|\.jpg$/g, '')}` : undefined),
+        threeD,
         start,
         onClose: label,
       });

@@ -2,7 +2,8 @@
 // 全屏铺开：方位图上这一处亮起、按坐标算出的方位一句、实拍、看点正文和出处；上一处、下一处、看过了；
 // 看过哪几处、看到第几处记在读者浏览器里（localStorage），下次打开接着看。
 // 不另写内容：全用建筑页 JSON 的 onsite.items、方位图和 photos.json。方位一句只是把 at 的坐标换成方向和米数，
-// 没有 at 的看点不编站位。不用 GPS。离线：查看这一页和看点照片是否已经在离线缓存里（public/sw.js），可以一次存下。
+// 没有 at 的看点不编站位。不用 GPS。离线：和建筑页共用离线资料包那一块（offline.ts），一次存下这一页、模型和全部照片。
+import { mountOffline } from './offline';
 import { openPhoto, type Photo } from '../map/photos';
 
 export interface FieldItem {
@@ -32,6 +33,8 @@ export interface FieldOptions {
   /** 出处的短式（和打印手卡一样） */
   cite: (item: FieldItem) => string;
   kindTag: (item: FieldItem) => string;
+  /** 这一页的 3D 叫什么（模型 / 示意 3D / 空），离线资料包的说明用 */
+  threeD: string;
   /** 能和模型对上号的照片 → 模型页链接 */
   matchHref?: (photo: string) => string | undefined;
   /** 从第几处开始（看点编号） */
@@ -115,7 +118,7 @@ export function openField(o: FieldOptions) {
             : ''
         }
         <article class="fd-text"></article>
-        <p class="fd-offline" aria-live="polite"></p>
+        <div class="fd-offline" aria-live="polite"></div>
       </div>
     </div>
     <footer class="fd-foot">
@@ -251,39 +254,8 @@ export function openField(o: FieldOptions) {
   });
 
   // ---------- 离线 ----------
-  const offline = $<HTMLElement>('.fd-offline');
-  const shots = [...new Set(items.flatMap((it) => (it.photo ? [mid(it.photo)] : [])))];
-  const check = async () => {
-    if (!('caches' in window) || !navigator.serviceWorker?.controller) {
-      offline.textContent = '这个浏览器（或开发预览）存不了离线资料，到现场要有网络。';
-      return;
-    }
-    const page = await caches.match(location.origin + location.pathname);
-    if (!shots.length) {
-      offline.textContent = page ? '这一页已存在本机，没网也能打开（这一页的看点没有放进来的照片）。' : '这一页还没存下，到现场要有网络。';
-      return;
-    }
-    const hits = (await Promise.all(shots.map((u) => caches.match(new URL(u, location.href).href)))).filter(Boolean).length;
-    const all = hits === shots.length;
-    offline.innerHTML = `${page ? '这一页已存在本机，没网也能打开' : '这一页还没存下'}；看点照片 ${hits} / ${shots.length} 张已存下。${
-      all ? '' : '<button type="button" class="fd-save">现在存下全部看点照片</button>'
-    }<small>只存在这个浏览器里；清理浏览器数据会删掉。</small>`;
-    offline.querySelector('.fd-save')?.addEventListener('click', async (e) => {
-      const b = e.currentTarget as HTMLButtonElement;
-      b.disabled = true;
-      let done = 0;
-      for (const u of shots) {
-        b.textContent = `正在存 ${++done} / ${shots.length}……`;
-        try {
-          await (await fetch(u)).blob();
-        } catch {
-          // 没网就跳过，下面重新数
-        }
-      }
-      setTimeout(check, 400);
-    });
-  };
-  check();
+  // 和建筑页“到现场必看”开头那块是同一个（offline.ts），一处存了另一处跟着变
+  mountOffline($<HTMLElement>('.fd-offline'), o.pageId, { name: o.name, threeD: o.threeD });
 
   show(i);
   $<HTMLButtonElement>('.fd-close').focus({ preventScroll: true });
