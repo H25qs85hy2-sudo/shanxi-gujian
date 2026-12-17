@@ -2701,7 +2701,8 @@
   stroke-opacity: 1;
 }
 
-.cover-pins.has-pick .cover-pin.on:not(.picked),
+/* 已经隐去的（漂进标题、按钮那块的，.veiled）不跟着提回 0.48：这条选择器比 .veiled 那条具体，原来会把它又亮出来压在字上（2026-12-17 画面检查查出） */
+.cover-pins.has-pick .cover-pin.on:not(.picked):not(.veiled),
 .cover-pins.has-pick .cover-leaders g:not(.picked) {
   opacity: 0.48;
 }
@@ -2800,6 +2801,8 @@
 /* 跟着地图挪进了标题、按钮那一块：退到几乎看不见，也不挡点击（cover.ts 的 veiled） */
 .cover-pin.on.veiled {
   opacity: 0.08;
+  /* 进去时快退（漂进字里那几帧不压字），出来时仍按 .cover-pin 的 0.45 秒慢慢回来 */
+  transition-duration: 120ms;
 }
 
 .cover-pin.on.veiled .pin-art,

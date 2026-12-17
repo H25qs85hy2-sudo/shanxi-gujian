@@ -21,9 +21,6 @@ def g(poly, x0, y0, x1, y1):  # 原图百分数 → 裁切后比例
 def opt(line, name):
     m = re.search(name + r" '([^']+)'", line)
     return m.group(1) if m else None
-posts = [(43.5,70,43.75,86.3),(47,70,47.5,80.6),(51.25,69,52.5,87.4),(55.5,69,55.5,83.5),(57.5,60.7,57.75,83.5),(60.5,37.5,60.5,64.6),(63,35.5,63,61.8),(65.5,35.5,65.5,67.5),(68.5,36,68.5,63.5),(73,37.5,73,49.3),(74.5,37.5,75.5,67.5),(76.5,37.5,76.5,46.4),(78,37.5,78,60),(80.5,37.5,80.5,45)]
-pf = lambda v: f"{v/100:.5f}".rstrip('0').rstrip('.')
-bare = ';'.join(' '.join(f"{pf(x)},{pf(y)}" for x, y in [(a-.25,b),(a+.25,b),(c+.25,d),(c-.25,d)]) for a, b, c, d in posts)
 for key, v in bykey.items():
     m = re.search(r'^- .*（`%s`[^）]*）：(.*)$' % key, doc, re.M)
     line = m.group(1) if m else ''
@@ -40,7 +37,8 @@ for key, v in bykey.items():
     elif key == 'dayun':
         args = ['--keep', opt(line, '--keep（比例）') or '0,0 0.93,0 0.93,0.553 0.812,0.572 0.812,0.86 0,0.86']
     elif key == 'xuankong':
-        args = ['--bare', bare, '--keep', f(opt(line, '--keep'))]
+        # 2026-12-17 起手描一块崖壁（带撑柱落着的峭壁），不用 Vision
+        args = ['--outline', f(opt(line, '--outline'))]
     elif key == 'qianfoan':
         src = R + '/qianfoan.png'
         args = ['--paint', R + '/qianfoan-line.png', '--grade', '0', '--add', f(opt(line, '--add')), '--keep', f(opt(line, '--keep'))]
