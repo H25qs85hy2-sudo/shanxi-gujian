@@ -4,7 +4,7 @@
 // 不另写内容：全用建筑页 JSON 的 onsite.items、方位图和 photos.json。方位一句只是把 at 的坐标换成方向和米数，
 // 没有 at 的看点不编站位。不用 GPS。离线：和建筑页共用离线资料包那一块（offline.ts），一次存下这一页、模型和全部照片。
 import { mountOffline } from './offline';
-import { openPhoto, type Photo } from '../map/photos';
+import { openPhoto, sourceLink, type Photo } from '../map/photos';
 
 export interface FieldItem {
   n: number;
@@ -151,7 +151,7 @@ export function openField(o: FieldOptions) {
     $('.fd-body').classList.toggle('fd-single', !ph && !map);
     photoBox.innerHTML = ph
       ? `<button type="button" class="fd-photo-open" aria-label="全屏看照片"><img src="${mid(ph.file)}" alt="${esc(ph.caption)}" /></button>
-         <figcaption>${esc(ph.caption)}<span>照片：${esc(ph.author)} · ${esc(ph.license)} · <a href="${esc(ph.source)}" target="_blank" rel="noopener">原图</a></span></figcaption>`
+         <figcaption>${esc(ph.caption)}<span>照片：${esc(ph.author)} · ${esc(ph.license)}${sourceLink(ph, '原图')}</span></figcaption>`
       : `<p>${
           it.links?.length
             ? `这一处没有能放进来的照片，照片在外站：${it.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`).join('、')}`

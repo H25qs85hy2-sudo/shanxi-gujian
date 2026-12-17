@@ -8,7 +8,7 @@
 // 只在立体地形读不出来、退回平面图时还用。旧的 ?cover=a 链接照样进封面。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
-import { coverOf, photosOf, sourceName } from './photos';
+import { coverOf, photosOf, sourceLink } from './photos';
 
 /** 首页封面用的建筑抠图（data/cutouts.json）：对原照片的改编，署名沿用原照片 */
 interface Cutout { file: string; photo?: string; render?: string; w?: number; h?: number }
@@ -87,7 +87,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const p = cut?.photo && photosOf(id).find((x) => x.file === cut.photo);
       if (!p) continue;
       const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-      rows.push(`<li><b>${esc(info?.(id)?.name ?? '')}</b> ${esc(p.author)} · ${esc(p.license)}（抠图修改） · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a></li>`);
+      rows.push(`<li><b>${esc(info?.(id)?.name ?? '')}</b> ${esc(p.author)} · ${esc(p.license)}（抠图修改）${sourceLink(p)}</li>`);
     }
     credits.innerHTML = rows.join('');
     // 手机上右下角和底边的地图署名挤在一起：挪进按钮组下面，跟着排版走

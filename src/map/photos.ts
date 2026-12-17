@@ -17,8 +17,8 @@ export interface Photo {
   date?: string;
   author: string;
   license: string;
-  /** 原图页面：维基共享资源的文件页或 Flickr 的照片页 */
-  source: string;
+  /** 原图页面：维基共享资源的文件页或 Flickr 的照片页；本项目作者自己拍的没有（2026-12-17 起） */
+  source?: string;
   /** 作者指定的封面（建筑页头图、地图悬浮卡），一个单位最多一张；不写就取第一张横幅照片 */
   cover?: boolean;
   /** 裁切焦点（2026-12-13）：照片铺满一个比例不同的框时，哪一点要留在画面里（0–1，从左上角量）。
@@ -30,7 +30,10 @@ const BASE = import.meta.env.BASE_URL + 'photos/';
 const data = (photosJson as unknown as { units: Record<string, Photo[]> }).units;
 export const photosOf = (unitId: string): Photo[] => data[unitId] ?? [];
 /** 署名里原图链接的字 */
-export const sourceName = (p: Photo) => (/^https:\/\/www\.flickr\.com\//.test(p.source) ? 'Flickr 原图' : '维基共享资源原图');
+export const sourceName = (p: Photo) => (/^https:\/\/www\.flickr\.com\//.test(p.source ?? '') ? 'Flickr 原图' : '维基共享资源原图');
+/** 署名后面接的原图链接（“ · 维基共享资源原图”）；本项目作者自己拍的没有原图页，返回空 */
+export const sourceLink = (p: Photo, label = sourceName(p)) =>
+  p.source ? ` · <a href="${p.source.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`)}" target="_blank" rel="noopener">${label}</a>` : '';
 const small = (f: string) => f.replace(/\.jpg$/, '-s.jpg');
 /** 中图：长边 800 像素，悬浮卡和轮播在普通屏幕上用它，比大图小七八倍 */
 const mid = (f: string) => f.replace(/\.jpg$/, '-m.jpg');
@@ -172,7 +175,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     progressive(img, [BASE + mid(p.file), BASE + p.file], () => mine === token);
     img.alt = p.caption;
     el.querySelector('.lb-title')!.textContent = `${i + 1} / ${list.length}　${p.caption}${p.date ? `（${p.date}）` : ''}`;
-    el.querySelector('.lb-credit')!.innerHTML = `${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a>`;
+    el.querySelector('.lb-credit')!.innerHTML = `${esc(p.author)} · ${esc(p.license)}${sourceLink(p)}`;
     onIndex(i);
     // 预读下一张
     const next = list[(i + 1) % list.length];

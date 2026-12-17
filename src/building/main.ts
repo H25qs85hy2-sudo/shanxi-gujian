@@ -402,7 +402,9 @@ function render(p: Page) {
           .map((o) => {
             const photo = unitPhotos.find((p) => p.file === o.photo);
             const credit = photo
-              ? `<a class="bp-spot-credit" href="${esc(photo.source)}">照片：${esc(photo.author)} · ${esc(photo.license)}</a>`
+              ? photo.source
+                ? `<a class="bp-spot-credit" href="${esc(photo.source)}">照片：${esc(photo.author)} · ${esc(photo.license)}</a>`
+                : `<span class="bp-spot-credit">照片：${esc(photo.author)} · ${esc(photo.license)}</span>`
               : '';
             const thumb = photo
               ? `<div class="bp-spot-photo">

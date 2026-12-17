@@ -25,7 +25,7 @@ for key, v in bykey.items():
     m = re.search(r'^- .*（`%s`[^）]*）：(.*)$' % key, doc, re.M)
     line = m.group(1) if m else ''
     src = 'public/photos/' + v['photo'] if v.get('photo') else None
-    ORIG = {'yingxian': 'muta-7.jpg', 'huayan': 'huayan-f85.jpg', 'shanhua': 'sh-128.jpg', 'zhenguo': 'zhenguo-7.jpg', 'longmen': 'longmen-w08.jpg', 'yuhuang': 'yuhuang-8.jpg', 'guangsheng': 'feihong-f20.jpg', 'wutaishan': WUT}
+    ORIG = {'yingxian': 'muta-7.jpg', 'huayan': 'huayan-f85.jpg', 'shanhua': 'sh-128.jpg', 'zhenguo': 'zhenguo-7.jpg', 'longmen': 'longmen-w08.jpg', 'yuhuang': 'yuhuang-8.jpg', 'guangsheng': 'feihong-f20.jpg', 'wutaishan': WUT, 'xuankong': 'xuankong-own.jpg'}
     if key in ORIG: src = '%s/' % DL + ORIG[key]
     if ONLY and key not in ONLY: continue
     args = []
@@ -37,7 +37,7 @@ for key, v in bykey.items():
     elif key == 'dayun':
         args = ['--keep', opt(line, '--keep（比例）') or '0,0 0.93,0 0.93,0.553 0.812,0.572 0.812,0.86 0,0.86']
     elif key == 'xuankong':
-        # 2026-12-17 起手描一块崖壁（带撑柱落着的峭壁），不用 Vision
+        # 2026-12-17 起用作者自拍的原图，沿建筑轮廓手描、下面带一条峭壁，不用 Vision
         args = ['--outline', f(opt(line, '--outline'))]
     elif key == 'qianfoan':
         src = R + '/qianfoan.png'

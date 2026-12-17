@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { drawLayers, type LayerDrawing } from './layerdraw';
 import sourcesJson from '../../data/sources.json';
 import { icon, type IconName } from '../icons';
-import { openPhoto, photosOf, sourceName } from '../map/photos';
+import { openPhoto, photosOf, sourceLink } from '../map/photos';
 import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quality';
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
@@ -1150,7 +1150,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     const p = photoOf(id);
     overlay.src = `${import.meta.env.BASE_URL}photos/${p.file}`;
     overlay.style.opacity = split ? '1' : photoOp.value;
-    credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)} · <a href="${esc(p.source)}" target="_blank" rel="noopener">${sourceName(p)}</a>`;
+    credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)}${sourceLink(p)}`;
     $('#photo-note').textContent = PHOTO_POSES[id].note;
     // 拆开的、藏起来的层先复原，才好对照
     setExplodeTarget(0, true);
