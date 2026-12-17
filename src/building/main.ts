@@ -300,10 +300,10 @@ function render(p: Page) {
   const compareLink = compareIds.length
     ? `<p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=${[...new Set([...compareIds, referenceId])].join(',')}">和${referenceName}按同一比例摆在一起看&nbsp;→</a></p>`
     : '';
-  // 读等级的同比例剪影（样片 ?grade=b）：本页这座和对比的那座都有模型时才有
+  // 读等级的同比例剪影：本页这座和对比的那座都有模型时才有
   const selfShape = compareIds[0];
   const gradeShapes =
-    g?.withModel && selfShape && COMPARE_MODELS.has(g.withModel) && new URLSearchParams(location.search).get('grade') === 'b'
+    g?.withModel && selfShape && COMPARE_MODELS.has(g.withModel)
       ? `<figure class="bp-scale" data-ids="${esc(selfShape)},${esc(g.withModel)}" data-mode="row">
         <div class="bp-scale-head"><span class="bp-scale-title">同一比例 · 正面</span><span class="bp-scale-modes" role="group" aria-label="摆法"><button type="button" data-mode="row" aria-pressed="true" disabled>并排</button><button type="button" data-mode="overlay" aria-pressed="false" disabled>叠在一起</button></span></div>
         <div class="bp-scale-stage skeleton"><button type="button" class="bp-scale-load">照出两座的剪影</button></div>

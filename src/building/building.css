@@ -1502,7 +1502,7 @@ button.bp-tl-tick {
   text-decoration: underline;
 }
 
-/* 读等级的同比例剪影（2026-12-17 样片 ?grade=b，gradeshape.ts） */
+/* 读等级的同比例剪影（2026-12-17，gradeshape.ts） */
 .bp-scale {
   margin: 18px 0 10px;
   padding: 14px 16px 12px;
