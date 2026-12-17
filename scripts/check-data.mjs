@@ -297,6 +297,11 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   }
   if (k.grade) {
     item(`${w} 读等级 规则`, k.grade.rule);
+    // withModel：对比的那座也有模型时写它的模型 id，读等级上画两座的同比例剪影；本页自己也要有模型
+    if (k.grade.withModel !== undefined) {
+      if (!existsSync(new URL(`../data/models/${k.grade.withModel}.json`, import.meta.url))) err(`${w} 读等级`, `withModel 的参数表 data/models/${k.grade.withModel}.json 不在`);
+      if (!b.model && !b.models?.length) err(`${w} 读等级`, '写了 withModel，本页自己也要有模型');
+    }
     for (const r of k.grade.rows ?? []) {
       if (!r.label || r.a === undefined || r.b === undefined) err(`${w} 读等级`, '每行要有 label、a、b');
       fact(`${w} 读等级「${r.label}」`, r, { needKind: false });

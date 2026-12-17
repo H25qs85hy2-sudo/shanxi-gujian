@@ -17,6 +17,7 @@ import { nearby } from '../map/geo';
 import { wireShare } from '../share/ui';
 import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
+import type { ModelId } from '../compare/entries';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 import { timelineBlock, wireTimeline } from './timeline';
 import { icon } from '../icons';
@@ -54,6 +55,8 @@ interface Page {
       text: string;
       rule: Item;
       with: string;
+      /** 对比的那座也有模型时：它的模型 id，读等级上画两座的同比例剪影 */
+      withModel?: string;
       rows: (Citation & { label: string; a: string; b: string; kind: Kind })[];
     };
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 AGENTS.md 5.7） */
@@ -297,10 +300,20 @@ function render(p: Page) {
   const compareLink = compareIds.length
     ? `<p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=${[...new Set([...compareIds, referenceId])].join(',')}">和${referenceName}按同一比例摆在一起看&nbsp;→</a></p>`
     : '';
+  // 读等级的同比例剪影（样片 ?grade=b）：本页这座和对比的那座都有模型时才有
+  const selfShape = compareIds[0];
+  const gradeShapes =
+    g?.withModel && selfShape && COMPARE_MODELS.has(g.withModel) && new URLSearchParams(location.search).get('grade') === 'b'
+      ? `<figure class="bp-scale" data-ids="${esc(selfShape)},${esc(g.withModel)}" data-mode="row">
+        <div class="bp-scale-head"><span class="bp-scale-title">同一比例 · 正面</span><span class="bp-scale-modes" role="group" aria-label="摆法"><button type="button" data-mode="row" aria-pressed="true" disabled>并排</button><button type="button" data-mode="overlay" aria-pressed="false" disabled>叠在一起</button></span></div>
+        <div class="bp-scale-stage skeleton"><button type="button" class="bp-scale-load">照出两座的剪影</button></div>
+        <figcaption>两座的正面剪影，由复原模型照出来，宽从翼角量到翼角；左边是一个 1.7 米高的人，“示意”的模型画得淡一些。<a href="./compare.html?ids=${esc(selfShape)},${esc(g.withModel)}">到同比例对比里看侧面、换别的建筑&nbsp;→</a></figcaption>
+      </figure>`
+      : '';
   const gradeKey = g
     ? `<div class="bp-key" id="key-grade"><h3><span>二</span>读等级</h3>
       <p class="bp-lead">${esc(g.text)}</p>
-      <p>${cite.text(g.rule)}</p>
+      <p>${cite.text(g.rule)}</p>${gradeShapes}
       <table class="bp-grade"><thead><tr><th></th><th>${esc(p.name)}</th><th>${esc(g.with)}</th></tr></thead>
       <tbody>${g.rows
         .map(
@@ -708,6 +721,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
     });
 
   wireScrolly();
+  wireGradeShapes();
   wireMatch();
   wireTimeline(root);
   for (const b of root.querySelectorAll<HTMLButtonElement>('.bp-story-3d'))
@@ -882,6 +896,37 @@ function wireMatch() {
       if (!frame) load();
       else if (ready) frame.contentWindow!.postMessage({ cmd: 'photo', id: want, split: true }, location.origin);
     });
+  }
+}
+
+/** 读等级的同比例剪影：快滚到才读入 three.js 和两座模型（省流量时等读者点） */
+function wireGradeShapes() {
+  const fig = document.querySelector<HTMLElement>('.bp-scale');
+  if (!fig) return;
+  const stage = fig.querySelector<HTMLElement>('.bp-scale-stage')!;
+  let started = false;
+  const load = () => {
+    if (started) return;
+    started = true;
+    stage.innerHTML = '<p class="bp-scale-wait">正在照剪影…</p>';
+    const ids = fig.dataset.ids!.split(',') as [ModelId, ModelId];
+    // 手机上并排太小，默认叠在一起
+    if (innerWidth < 760) {
+      fig.dataset.mode = 'overlay';
+      for (const o of fig.querySelectorAll<HTMLButtonElement>('[data-mode]')) o.setAttribute('aria-pressed', String(o.dataset.mode === 'overlay'));
+    }
+    void import('./gradeshape').then(({ drawGradeShapes }) => drawGradeShapes(fig, ids));
+  };
+  stage.querySelector('button')!.addEventListener('click', load);
+  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+  if (!saveData && 'IntersectionObserver' in window) {
+    const io = new IntersectionObserver((es) => {
+      if (es.some((e) => e.isIntersecting)) {
+        io.disconnect();
+        load();
+      }
+    }, { rootMargin: '600px 0px' });
+    io.observe(stage);
   }
 }
 

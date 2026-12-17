@@ -188,7 +188,7 @@
         "src": ["yzfs"],
         "where": "卷四 大木作制度一"
       },
-      "with": "佛光寺东大殿",
+      "with": "佛光寺东大殿", "withModel": "foguang",
       "rows": [
         {
           "label": "年代",

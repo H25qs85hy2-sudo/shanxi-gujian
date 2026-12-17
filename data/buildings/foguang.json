@@ -340,7 +340,7 @@
         ],
         "where": "卷四 大木作制度一"
       },
-      "with": "南禅寺大殿",
+      "with": "南禅寺大殿", "withModel": "nanchan",
       "rows": [
         {
           "label": "年代",

@@ -164,7 +164,7 @@
         ],
         "where": "卷四 大木作制度一 · 总铺作次序"
       },
-      "with": "佛光寺东大殿",
+      "with": "佛光寺东大殿", "withModel": "foguang",
       "rows": [
         {
           "label": "年代",
