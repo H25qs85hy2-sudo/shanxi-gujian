@@ -215,7 +215,11 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     }
   });
   // 手机上图缩到 0.7；矮屏（320 × 568、375 × 667 这类）留给全省的那段更短，再按屏高缩，最小到 0.6 倍（2026-12-16）
-  const phoneK = () => (narrow.matches ? 0.7 * Math.min(1, Math.max(0.6, (innerHeight - 260) / 520)) : 1);
+  // 电脑上窗口矮了（浏览器带着地址栏、书签栏，常见高 700 上下）：全省跟着变小，23 张图还按原大就挤成一摞、压住别家的小印，
+  // 甚至被挤到别的城市旁边（2026-12-17 作者截图）。按留给全省的高度缩，820 高（评估基准 1366 × 820）及以上不变，最小 0.75 倍；
+  // 窗口窄时全省按宽度收，也一并算上
+  const deskK = () => Math.min(1, Math.max(0.75, Math.min((innerHeight - 130) / 690, (innerWidth - 480) / 886)));
+  const phoneK = () => (narrow.matches ? 0.7 * Math.min(1, Math.max(0.6, (innerHeight - 260) / 520)) : deskK());
   const fitPhoneK = () => el.style.setProperty('--phone-k', phoneK().toFixed(3));
   fitPhoneK();
   addEventListener('resize', fitPhoneK);
@@ -238,6 +242,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   }
   const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   const area = (a: Box) => (a[2] - a[0]) * (a[3] - a[1]);
+  const grow = (a: Box, d: number): Box => [a[0] - d, a[1] - d, a[2] + d, a[3] + d];
   const inBox = (b: Box, x: number, y: number, pad: number) => x > b[0] - pad && x < b[2] + pad && y > b[1] - pad && y < b[3] + pad;
   const segLen = (s: Seg) => Math.hypot(s[2] - s[0], s[3] - s[1]);
   const cross = (a: Seg, b: Seg) => {
@@ -425,11 +430,14 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function cost(p: Pin, ci: number, others: Other[], ahead: readonly { x: number; y: number }[], from: [number, number] | null, move = 3) {
     const c = CANDS[ci];
     const { box, seg } = geom(p, c.dx, c.dy, kOf(p), lhOf(p));
-    let v = c.ring * 120 + c.turn * 0.6;
+    // 离自己的小印越远越贵：太远了读者对不上是哪一处（2026-12-17 从每圈 120 提到 200；矮窗口图缩小以后腾出了地方）
+    let v = c.ring * 200 + c.turn * 0.6;
     for (const o of others) {
       // 图签互压按面积的三倍算（2026-12-16，npm run visual 查出定格时名字签被旁边的图压住一两百平方像素：一倍时比挪远一圈还便宜）
-      v += 3 * overlap(box, o.box);
-      if (inBox(box, o.p.gx, o.p.gy, 7)) v += 900;
+      // 外框四周各放 3 像素再算，贴着也要付一点代价，图和名字签之间留出空隙（2026-12-17）
+      v += 3 * overlap(grow(box, 3), grow(o.box, 3));
+      // 盖住别家的小印：读者分不清哪张图是哪一处，比挪远一圈（120）贵得多（2026-12-17 从 900 提到 2400）
+      if (inBox(box, o.p.gx, o.p.gy, 14)) v += 2400;
       if (cross(seg, o.seg)) v += 9000;
       if (segHits(seg, o.box)) v += 700;
       if (segHits(o.seg, box)) v += 700;
@@ -485,20 +493,42 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
           p.gy = f.gy;
         }
       }
-    const order = [...list].sort((a, b) => Number(b.s) - Number(a.s) || a.gy - b.gy);
-    const start = new Map(order.map((p) => [p, p.cand >= 0 ? ([p.ox, p.oy] as [number, number]) : null]));
-    for (const p of order) if (p.cand < 0) p.cand = best(p, othersOf(order, p), [], null, false).ci;
-    for (let pass = 0; pass < 10; pass++) {
-      let changed = false;
-      for (const p of order) {
-        const ci = best(p, othersOf(order, p), [], start.get(p) ?? null, false, 0.6).ci;
-        if (ci !== p.cand) {
-          p.cand = ci;
-          changed = true;
+    const start = new Map(list.map((p) => [p, p.cand >= 0 ? ([p.ox, p.oy] as [number, number]) : null]));
+    const keep = new Map(list.map((p) => [p, p.cand]));
+    // 逐张挑对自己最好的位置，几轮到不再变。这样会卡在局部最好处（晋北十来张图挤在一起时，一张图压着别家的小印就挪不开），
+    // 所以换几种起始顺序各排一遍，取总代价最小的（2026-12-17）
+    const orders = [
+      [...list].sort((a, b) => Number(b.s) - Number(a.s) || a.gy - b.gy),
+      [...list].sort((a, b) => a.gy - b.gy),
+      [...list].sort((a, b) => b.gy - a.gy),
+      [...list].sort((a, b) => a.gx - b.gx),
+      [...list].sort((a, b) => b.gx - a.gx),
+    ];
+    let bestTotal = Infinity;
+    let bestCands = new Map<Pin, number>();
+    for (const order of orders) {
+      for (const p of order) p.cand = keep.get(p)!;
+      for (const p of order) if (p.cand < 0) p.cand = best(p, othersOf(order, p), [], null, false).ci;
+      for (let pass = 0; pass < 10; pass++) {
+        let changed = false;
+        for (const p of order) {
+          const ci = best(p, othersOf(order, p), [], start.get(p) ?? null, false, 0.6).ci;
+          if (ci !== p.cand) {
+            p.cand = ci;
+            changed = true;
+          }
         }
+        if (!changed) break;
       }
-      if (!changed) break;
+      let total = 0;
+      for (const p of order) total += cost(p, p.cand, othersOf(order, p), [], start.get(p) ?? null, 0.6);
+      if (total < bestTotal) {
+        bestTotal = total;
+        bestCands = new Map(order.map((p) => [p, p.cand]));
+      }
     }
+    const order = orders[0];
+    for (const p of order) p.cand = bestCands.get(p)!;
     for (const p of order) {
       if (start.get(p)) moveTo(p, p.cand, now, 1400);
       else {

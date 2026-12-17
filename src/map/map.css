@@ -2833,7 +2833,7 @@
 
 .pin-art img {
   display: block;
-  height: var(--art-h); /* 和排布共用按面积算出的高度，保留原图比例 */
+  height: calc(var(--art-h) * var(--phone-k, 1)); /* 和排布共用按面积算出的高度，保留原图比例；矮窗口、手机再缩（cover.ts 的 phoneK） */
   width: auto;
   transition: filter 280ms var(--ease);
 }
