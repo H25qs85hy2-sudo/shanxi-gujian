@@ -197,8 +197,15 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 340px;
-  overflow-y: auto;
+}
+
+/* 拆结构：九层说明都展开，读得全（2026-12-18 体检：原来收成一行加省略号、还要在小框里滚）；
+   电脑上右栏比模型高，模型停在屏幕上跟着读 */
+@media (min-width: 761px) {
+  #struct-box {
+    position: sticky;
+    top: 24px;
+  }
 }
 
 .in-layers li {
@@ -220,16 +227,9 @@
   line-height: 1.6;
 }
 
-/* 没选中时说明收起来，只显示构件名 */
+/* 选中的那层说明加深，其余淡一点 */
 .in-layers li:not(.on) .in-layer-desc p {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-line-clamp: 1;
-  -webkit-box-orient: vertical;
-}
-
-.in-layers li:not(.on) .in-layer-desc .cite-ref {
-  display: none;
+  color: var(--ink-2);
 }
 
 .in-two {

@@ -350,6 +350,11 @@ body.bp-page {
   }
 }
 
+/* 地点一行按段折行，“第一批国保”不拆开（2026-12-18 体检：手机上“保”字单独掉到下一行；批次写法和地图名片一致） */
+.bp-nw {
+  white-space: nowrap;
+}
+
 .bp-kicker {
   margin: 0;
   font-size: var(--fs-ui);
@@ -1774,7 +1779,7 @@ button.bp-tl-tick {
 }
 
 .bp-grade tbody th {
-  width: 7.5em;
+  width: 10em; /* “柱间斗拱（补间）”这类八九个字的一行放得下（2026-12-18 体检，原来 7.5em 折成两三行） */
   font-weight: normal;
   color: var(--muted);
 }
@@ -1830,6 +1835,11 @@ button.bp-tl-tick {
 .bp-go-row {
   margin: 8px 0 0;
   font-size: var(--fs-ui);
+}
+
+/* 三把钥匙开头那行“先读古建入门”和下面“认形制”标题隔开 */
+.bp-go-row.bp-keys-intro {
+  margin-bottom: 32px;
 }
 
 /* ---------- 拆结构的滚动讲解：左边一条条读，右边模型固定在屏幕上 ---------- */
@@ -2004,6 +2014,21 @@ button.bp-tl-tick {
 
   .bp-step {
     margin-bottom: 24vh;
+  }
+}
+
+/* 手机上目录条吸在页顶（约 45 像素高），模型框吸在它下面，不被盖住视角条 */
+@media (max-width: 760px) {
+  .bp-stage {
+    top: 53px;
+    height: min(46vh, calc(100svh - 120px));
+  }
+}
+
+/* 模型框窄时，视角条一排伸到右边，名字签和精度签挪到视角条下面 */
+@media (max-width: 520px) {
+  .bp-stage-top {
+    top: 62px;
   }
 }
 

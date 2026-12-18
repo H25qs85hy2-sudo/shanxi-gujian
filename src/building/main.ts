@@ -23,6 +23,9 @@ import { timelineBlock, wireTimeline } from './timeline';
 import { icon } from '../icons';
 import { fieldProgress, openField, type FieldItem } from './field';
 import { mountOffline } from './offline';
+import { fitEmbedHeights } from '../embed-height';
+
+fitEmbedHeights();
 
 type Kind = '史料记载' | '民间传说' | '学界推断';
 interface Item extends Citation {
@@ -98,6 +101,15 @@ const COMPARE_MODELS = new Set<string>(COMPARE_MODEL_IDS);
 // 各页的数据分开打包，只下载打开的这一页
 const loaders = import.meta.glob<Page>('../../data/buildings/*.json', { import: 'default' });
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+
+// 对读者写“旗舰”“标准”，不写 S、A（2026-12-13 按外部评估 4.4，和地图、总目录一致）
+const TIER_NAMES: Record<string, string> = { S: '旗舰', A: '标准' };
+/** 附近国保列表里的层级小印：只标旗舰、标准；没定级的按建议层级写“（建议）” */
+function nearTier(c: Unit['curated']) {
+  const t = c?.tier ?? c?.suggested;
+  const name = t ? TIER_NAMES[t] : undefined;
+  return name ? `<span class="bp-tier sm">${esc(name + (c?.tier ? '' : '（建议）'))}</span>` : '';
+}
 const root = document.querySelector<HTMLElement>('#page')!;
 
 const id = new URLSearchParams(location.search).get('id') ?? '';
@@ -167,8 +179,7 @@ function render(p: Page) {
   };
 
   // ---------- 名片 ----------
-  // 对读者写“旗舰”“标准”，不写 S、A（2026-12-13 按外部评估 4.4，和地图、总目录一致）
-  const tier = unit.curated?.tier ? `<span class="bp-tier">${esc(({ S: '旗舰', A: '标准' } as Record<string, string>)[unit.curated.tier] ?? unit.curated.tier)}</span>` : '';
+  const tier = unit.curated?.tier ? `<span class="bp-tier">${esc(TIER_NAMES[unit.curated.tier] ?? unit.curated.tier)}</span>` : '';
   // 单体没写年份（年代有争议、没定）时照录名录
   const era = building.year
     ? building.year.label + (building.year.check ? `（${building.year.check}）` : '')
@@ -188,7 +199,7 @@ function render(p: Page) {
       <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
       <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>
       <div class="bp-banner-meta">
-      <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · ${esc(unit.name)} · 第${esc(String(unit.record.batch))}批国保 ${tier}</span></p>
+      <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · <span class="bp-nw">${esc(unit.name)}</span> · <span class="bp-nw">第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保</span> ${tier}</span></p>
       <p class="bp-sub">${[
         esc(era),
         building.form ? esc(building.form.value.join('、')) : '',
@@ -358,7 +369,7 @@ function render(p: Page) {
           : `<p class="todo">${esc(k.structure.pending ?? '3D 模型还在做，做好后放在这里。')}</p>`
       }</div>`
     : '';
-  const keys = add('keys', '三把钥匙', `<p class="bp-go-row"><a class="bp-go" href="./intro.html">第一次看？先读古建入门：三把钥匙各是什么、怎么用&nbsp;→</a></p>` + formKey + gradeKey + structKey);
+  const keys = add('keys', '三把钥匙', `<p class="bp-go-row bp-keys-intro"><a class="bp-go" href="./intro.html">第一次看？先读古建入门：三把钥匙各是什么、怎么用&nbsp;→</a></p>` + formKey + gradeKey + structKey);
 
   // ---------- 到现场必看 ----------
   const os = p.onsite;
@@ -441,7 +452,7 @@ function render(p: Page) {
             ? `<ol class="bp-near">${near
                 .map(
                   ({ u, km }) =>
-                    `<li><a href="./#${esc(u.id)}">${esc(u.name)}</a>${u.curated?.tier || u.curated?.suggested ? `<span class="bp-tier sm">${esc((u.curated.tier ?? u.curated.suggested) + (u.curated.tier ? '' : '（建议）'))}</span>` : ''}<span class="bp-near-meta">${esc(u.record.era)} · ${esc(u.record.county)} · ${km.toFixed(0)} 公里</span></li>`,
+                    `<li><a href="./#${esc(u.id)}">${esc(u.name)}</a>${nearTier(u.curated)}<span class="bp-near-meta">${esc(u.record.era)} · ${esc(u.record.county)} · ${km.toFixed(0)} 公里</span></li>`,
                 )
                 .join('')}</ol>
               <p class="bp-note">直线距离，按 Wikidata 坐标算，不是路程。点名字到地图上看名片。</p>`

@@ -1,4 +1,5 @@
 import './style.css';
+import { reportEmbedHeight } from './embed-height';
 import { createStage } from './stage';
 import { Hall } from './roof/hall';
 import { ERA_REFS, SOURCES, nearestRef, type EraRef } from './roof/references';
@@ -10,8 +11,11 @@ const $ = <T extends HTMLElement>(selector: string) => {
   return el;
 };
 
-// 嵌在古建入门里（?embed）：去掉站点页头，其余照常
-if (new URLSearchParams(location.search).has('embed')) document.body.classList.add('embed');
+// 嵌在古建入门、专题、建筑页里（?embed）：去掉站点页头；模型在上、面板在下排成几栏，整页多高框就多高（style.css 的 body.embed）
+if (new URLSearchParams(location.search).has('embed')) {
+  document.body.classList.add('embed', 'roof-embed');
+  reportEmbedHeight();
+}
 
 const stage = createStage($<HTMLCanvasElement>('#stage'));
 const hall = new Hall();

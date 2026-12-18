@@ -141,6 +141,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     aspect: number;
     height: number;
     lw: number;
+    /** 留下的小图名字签缩小以后的实际宽度，第一次缩小后量 */
+    lwRest?: number;
     eraWidth: number;
     floatPeriod: number;
     floatPhase: number;
@@ -232,7 +234,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const aw = ah * p.aspect;
     // A 级小图收起名字时仍留高度，图才不会往下掉。
     const show = detail || !p.rest || p.s;
-    const lw = detail ? Math.max(p.lw, p.eraWidth) : show ? p.lw * (p.rest ? 0.85 : 1) : 0;
+    const lw = detail ? Math.max(p.lw, p.eraWidth) : show ? (p.rest ? (p.lwRest ?? p.lw * 0.85) : p.lw) : 0;
     const cx = p.gx + dx;
     const cy = p.gy + dy - lh - 6; // 落点抬到名字签上面，名字签不压住小印
     const bottom = show ? cy + Math.max(0, (detail ? lhOf(p, true) : lh) - 4) : cy;
@@ -443,7 +445,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       if (segHits(o.seg, box)) v += 700;
     }
     for (const b of blocks) v += 2 * overlap(box, b);
-    v += 3 * (area(box) - overlap(box, bounds));
+    // 出画面：名字签被切掉一截就读不出是哪座，比压到别的图贵（2026-12-18 从 3 提到 12，320 宽封面上稷王庙的名字签出了左边）
+    v += 12 * (area(box) - overlap(box, bounds));
     ahead.forEach((a, j) => {
       if (inBox(box, a.x, a.y, j ? 10 : 30)) v += j ? 500 : 4000;
     });
@@ -713,9 +716,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const floatY = !STILL && floatSince && !held && !p.move
         ? (CALM ? 1 * Math.min(1, Math.max(0, now - floatSince - CALM_STILL) / 800) : 2.5 * Math.min(1, (now - floatSince) / 400)) * Math.sin(now / p.floatPeriod * Math.PI * 2 + p.floatPhase)
         : 0;
-      // 放大比平移快的那几帧也按实际外框兜底，避免图签擦过边界。
+      // 按实际外框兜底，收在画面里：放大比平移快的那几帧，和小屏上排布找不到不出画面的位置时（2026-12-18 起小图也收）
       const [left, top, right, bottom] = g.box;
-      const [clipX, clipY] = detail ? fitShift([left, top + floatY, right, bottom + floatY]) : [0, 0];
+      const [clipX, clipY] = fitShift([left, top + floatY, right, bottom + floatY]);
       const dx = g.cx + clipX;
       const dy = floatY + clipY;
       p.el.classList.toggle('dim', dim);
@@ -723,6 +726,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       p.el.style.translate = `${dx}px ${g.cy + dy}px`;
       p.el.style.setProperty('--k', p.k.toFixed(3));
       p.el.classList.toggle('rest', p.rest && !detail);
+      if (p.rest && !detail && p.s && p.lwRest === undefined) p.lwRest = p.el.querySelector<HTMLElement>('.pin-name')!.offsetWidth;
       p.el.classList.toggle('has-detail', detail);
       p.el.style.zIndex = held ? '30' : called ? '20' : p.rest ? (p.s ? '2' : '1') : '10';
       const [x1, y1, x2, y2] = g.seg;

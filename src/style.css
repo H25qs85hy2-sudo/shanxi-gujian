@@ -358,15 +358,31 @@ body.embed > .site-header {
   }
 }
 
-/* 手机：页头左右留白收窄，导航可以折到第二行 */
+/* 手机：页头左右留白收窄，标志和导航挤在一行（2026-12-18 体检：原来 375、390 宽也折成两行，占了约 100 像素）；
+   再窄（320）放不下，导航折到第二行 */
 @media (max-width: 560px) {
   .site-header {
     flex-wrap: wrap;
-    padding: 10px 16px;
+    gap: 8px;
+    padding: 10px 14px;
   }
 
-  .site-nav a {
-    padding-inline: 8px;
+  .site-header h1 {
+    letter-spacing: 0.08em;
+  }
+
+  .site-header h1 a {
+    gap: 8px;
+  }
+
+  .site-nav {
+    gap: 2px;
+  }
+
+  .site-nav > a,
+  .nav-menu > a {
+    padding-inline: 5px;
+    font-size: var(--fs-ui);
   }
 }
 
@@ -1085,6 +1101,42 @@ input[type='range']:disabled {
     left: 16px;
     right: 16px;
   }
+}
+
+/* 屋顶变形器嵌在别的页里（roof.html?embed）：模型在上，三步面板在下排成几栏，
+   整页多高框就多高（src/embed-height.ts），不在框里再滚一次（2026-12-18 体检） */
+html:has(> body.roof-embed),
+body.roof-embed {
+  height: auto;
+}
+
+body.roof-embed main {
+  flex: none;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: clamp(260px, 55vw, 400px) auto;
+}
+
+body.roof-embed .panel {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  column-gap: 28px;
+  align-items: start;
+  overflow: visible;
+  border-left: 0;
+  border-top: 1px solid var(--line);
+}
+
+body.roof-embed .panel > :not(section) {
+  grid-column: 1 / -1;
+}
+
+body.roof-embed .panel section {
+  margin-top: 16px;
+}
+
+body.roof-embed .hint {
+  left: 16px;
+  right: 16px;
 }
 
 /* 攒尖：从庑殿缩短正脊的第二根滑块 */

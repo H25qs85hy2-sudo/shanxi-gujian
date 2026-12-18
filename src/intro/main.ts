@@ -5,6 +5,7 @@ import '../style.css';
 import '../map/map.css';
 import '../building/building.css';
 import './intro.css';
+import { fitEmbedHeights } from '../embed-height';
 import intro from '../../data/intro.json';
 import nanchanPage from '../../data/buildings/nanchan.json';
 import foguangPage from '../../data/buildings/foguang.json';
@@ -15,6 +16,8 @@ import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
 import type { MorphState } from '../roof/params';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
+
+fitEmbedHeights();
 
 interface ModelPart extends Citation {
   name: string;

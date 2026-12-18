@@ -7,6 +7,7 @@ import '../map/map.css';
 import '../building/building.css';
 import '../intro/intro.css';
 import './topic.css';
+import { fitEmbedHeights } from '../embed-height';
 import intro from '../../data/intro.json';
 import foguangPage from '../../data/buildings/foguang.json';
 import nanchanPage from '../../data/buildings/nanchan.json';
@@ -14,6 +15,8 @@ import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
 import { ERA_REFS, SOURCES, type EraRef, type SourceKey } from '../roof/references';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
+
+fitEmbedHeights();
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.querySelector<HTMLElement>('#page')!;
