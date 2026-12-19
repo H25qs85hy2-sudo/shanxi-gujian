@@ -626,6 +626,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   // spot 是“只看重点”的程度（1 = 封面：地图上的针藏起，改由封面画贴地的小印）；
   // front 是线走到哪（0–1，按站均分：第 k 站在 k/(站数-1)）。
   const isB = rank.map((r) => r === 'B');
+  // 样片（2026-12-19，index.html 的 seal-b）：旗舰、标准不立针、不画球，地图页上另画封面那样的贴地小印（main.ts 的 placeSeals），
+  // 名字和点选都按地面那一点算；名录照旧
+  const sealed = rank.map((r) => r !== 'B' && document.documentElement.classList.contains('seal-b'));
   const eff = new Float32Array(n).fill(1);
   let spot = 0;
   let spotAnim: { t0: number; dur: number; from: number; to: number } | null = null;
@@ -1097,8 +1100,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const lodR = isBpt && i !== selected && i !== hovered ? 0.62 + 0.38 * bk : 1;
       const lodS = isBpt && i !== selected ? bk : 1;
       const pale = i === selected || i === hovered ? 0 : Math.max(isBpt ? 0.55 * (1 - bk) : 0, near * (isBpt ? 0.5 : 0.25));
-      const rad = radius[i] * wpp * (0.55 + 0.45 * r) * ev * big * lodR;
-      const stem = stemPx[i] * wpp * r * ev * lodS;
+      const rad = sealed[i] ? 0 : radius[i] * wpp * (0.55 + 0.45 * r) * ev * big * lodR;
+      const stem = sealed[i] ? 0 : stemPx[i] * wpp * r * ev * lodS;
       headPos[i].copy(base[i]).setY(base[i].y + stem + rad * 0.9);
 
       mat.compose(headPos[i], q, scl.setScalar(rad));
@@ -1114,7 +1117,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       lines.setMatrixAt(i, mat);
       mat.compose(base[i], q, scl.set(0.9 * wpp * ev, stem, 0.9 * wpp * ev));
       stems.setMatrixAt(i, mat);
-      const sh = (rk === 'B' ? 2.4 : 3.6) * wpp * ev * r * lodS;
+      const sh = sealed[i] ? 0 : (rk === 'B' ? 2.4 : 3.6) * wpp * ev * r * lodS;
       mat.compose(v.copy(base[i]).setY(base[i].y + 0.05), q, scl.set(sh, 1, sh));
       shadows.setMatrixAt(i, mat);
 
@@ -1133,7 +1136,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       s.x = (v.x * 0.5 + 0.5) * w;
       s.y = (-v.y * 0.5 + 0.5) * h;
       // 算上外面两圈边，标签从边外开始写
-      s.r = radius[i] * big * (0.55 + 0.45 * r) * (rank[i] === 'B' ? 1.2 : 1.4) * lodR;
+      s.r = sealed[i] ? (rk === 'A' ? 7 : 9) * big : radius[i] * big * (0.55 + 0.45 * r) * (rank[i] === 'B' ? 1.2 : 1.4) * lodR;
     }
     if (spark.visible) {
       const wpp = (2 * tanHalf * camera.position.distanceTo(spark.position)) / h;

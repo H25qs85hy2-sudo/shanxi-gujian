@@ -11,7 +11,7 @@
 import { coverOf, photosOf, sourceLink } from './photos';
 
 /** 首页封面用的建筑抠图（data/cutouts.json）：对原照片的改编，署名沿用原照片 */
-interface Cutout { file: string; photo?: string; render?: string; w?: number; h?: number }
+interface Cutout { file: string; photo?: string; render?: string; w?: number; h?: number; fill?: number; scale?: number }
 const CUTOUTS: Record<string, Cutout> =
   (Object.values(import.meta.glob('../../data/cutouts.json', { eager: true, import: 'default' }))[0] as { units?: Record<string, Cutout> } | undefined)?.units ?? {};
 const BASE = import.meta.env.BASE_URL;
@@ -23,6 +23,7 @@ export function wantCover() {
   if (location.hash) return false;
   // ?cover=a 是原来样片的地址（2026-12-14 起已是默认）；idle=calm 是 2026-12-13 待机放慢样片的旧地址（放慢已是默认），照样认
   const q = new URLSearchParams(location.search);
+  q.delete('seal'); // 地图小印样片的开关（index.html），不算参数
   const keys = [...q.keys()];
   // ?pace=b 是开场节奏样片的旧地址（2026-12-14 起已是默认），照样认
   if (q.get('pace') === 'b' && keys.every((k) => k === 'pace')) return true;
@@ -204,7 +205,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   el.append(pinLayer);
   const art = (id: string) => {
     const cut = CUTOUTS[id];
-    if (cut) return { src: BASE + cut.file, sketch: !!cut.render, aspect: cut.w && cut.h ? cut.w / cut.h : 1.4 };
+    if (cut) return { src: BASE + cut.file, sketch: !!cut.render, aspect: cut.w && cut.h ? cut.w / cut.h : 1.4, fill: cut.fill, scale: cut.scale };
     const ph = coverOf(id);
     return ph ? { src: ph.mid, sketch: false, aspect: ph.photo.w / ph.photo.h } : null;
   };
@@ -293,7 +294,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     pinLayer.append(dot, pin);
     const aspect = a?.aspect ?? 1;
     // 宽高用同一比例，先限高再限宽，留住抠图原来的宽高比。
-    const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect))));
+    // 透明边多的（悬空寺斜着一条、五台山白塔、木塔、广胜寺飞虹塔细高）同样大的框里建筑只占四成，看着比别的小一圈：
+    // 按不透明像素占比（cutouts.json 的 fill）放大到和占六成的差不多，最多 1.3 倍（2026-12-19 作者指出悬空寺太小）
+    const fillBoost = Math.min(1.3, Math.max(1, Math.sqrt(0.6 / (a?.fill ?? 0.6)))) * (a?.scale ?? 1);
+    const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect)))) * fillBoost;
     const entry: Pin = {
       id, s, el: pin, art: artEl, dot, leader, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
       eraWidth: era.offsetWidth + 20, floatPeriod: 5000 + Math.random() * 2000, floatPhase: Math.random() * Math.PI * 2,
@@ -411,7 +415,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const credit = main.querySelector<HTMLElement>('.map-credit');
     if (credit) {
       const r = credit.getBoundingClientRect();
-      if (r.height && r.top > base.top + base.height / 2) bottom = Math.min(bottom, r.top - base.top - 4);
+      // 电脑上离署名再多留一截，图和名字签不贴着页面底边（2026-12-19 作者指出）
+      if (r.height && r.top > base.top + base.height / 2) bottom = Math.min(bottom, r.top - base.top - (narrow.matches ? 4 : 24));
     }
     // 手机上页头底边和屋脊贴得太近，上沿多留一点
     bounds = [6, narrow.matches ? 20 : 6, base.width - 6, bottom];
@@ -710,7 +715,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const g = geom(p, p.ox + p.hx, p.oy + p.hy, p.k, p.lh, detail);
       // 标题、印章、按钮、跳过是硬避让区（2026-12-13）：放大的那张（悬停、聚焦、点名）在上面挪出去；
       // 其余跟着地图漂进去的（手机上航线途中常见）退到几乎看不见、点不着，字和按钮始终清楚
-      const veiled = !detail && liveBlocks.some((bk) => overlap(bk, g.box) > 0.04 * area(g.box));
+      // 正在滑的（镜头拉高时排到新位置那 1.4 秒）字块外扩 24 像素先退：退淡要 0.12 秒，等碰上了才退会有几帧压着字
+      // （2026-12-19 封面往上收以后，永乐宫的图滑过“进入地图”按钮，画面检查查出）
+      const pad = p.move ? 24 : 0;
+      const veiled = !detail && liveBlocks.some((bk) => overlap([bk[0] - pad, bk[1] - pad, bk[2] + pad, bk[3] + pad], g.box) > 0.04 * area(g.box));
       const dim = p.rest && !detail && (activeBoxes.some((b) => overlap(b, g.box) > 0.15 * area(g.box)) || ahead.some((a, j) => inBox(g.box, a.x, a.y, j ? 4 : 20)));
       // 浮动只加给图签和引线上端，碰撞和小印仍按原来的落点。
       const floatY = !STILL && floatSince && !held && !p.move

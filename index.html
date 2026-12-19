@@ -9,7 +9,14 @@
       // 屋顶变形器原来在首页，2026-12-06 搬到 roof.html。旧链接带着它的参数来的，转过去
       if (/[?&](embed|form|era|dbl)(=|&|$)/.test(location.search)) location.replace('./roof.html' + location.search + location.hash);
       // 直接打开首页要先上封面（src/map/cover.ts）：脚本跑起来之前就先把右栏收起，免得它闪一下
-      else if (!location.hash && /^(\?cover=a)?$/.test(location.search)) document.documentElement.classList.add('cover-boot');
+      else if (!location.hash && /^(\?cover=a)?$/.test(location.search.replace(/[?&]seal=[ab]$/, ''))) document.documentElement.classList.add('cover-boot');
+      // 样片（2026-12-19）：地图上旗舰、标准用封面那样的贴地小印和纸签。?seal=b 打开、?seal=a 关掉，记在这次会话里（src/map/main.ts 的 placeSeals）
+      try {
+        const q = new URLSearchParams(location.search).get('seal');
+        if (q === 'b') sessionStorage.setItem('guanjin-seal', 'b');
+        else if (q === 'a') sessionStorage.removeItem('guanjin-seal');
+        if (sessionStorage.getItem('guanjin-seal') === 'b') document.documentElement.classList.add('seal-b');
+      } catch {}
     </script>
   </head>
   <body>

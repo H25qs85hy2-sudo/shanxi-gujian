@@ -123,6 +123,8 @@ for (const [id, entry] of Object.entries(cutouts)) {
   if (entry?.render !== undefined && (typeof entry.render !== 'string' || !entry.render)) err(w, 'render 要写明是哪里渲染的');
   const photo = (photos[id] ?? []).find((p) => p.file === entry?.photo);
   if (entry?.render === undefined && !photo) err(w, `照片 ${entry?.photo} 不在 photos.json 这个单位下`);
+  if (entry?.fill !== undefined && !(typeof entry.fill === 'number' && entry.fill > 0 && entry.fill <= 1)) err(w, 'fill 是不透明像素的占比，0 到 1 之间的数');
+  if (entry?.scale !== undefined && !(typeof entry.scale === 'number' && entry.scale >= 0.5 && entry.scale <= 2)) err(w, 'scale 是另加的放大倍数，0.5 到 2 之间');
   const file = entry?.file;
   const dir = photo?.file.split('/')[0];
   if (typeof file !== 'string' || !/^cutouts\/[a-z0-9_-]+\.(webp|png)$/.test(file)) {
