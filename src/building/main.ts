@@ -516,6 +516,7 @@ function render(p: Page) {
     for (const el of [...root.children]) if (el !== early) el.remove();
     early.insertAdjacentHTML('afterend', rest);
   } else root.innerHTML = banner + rest;
+  void pageEnd(p.id, p.unitId);
 
   cite.wire(root);
   const refreshMarks = wireMarks(root, unit.id);
@@ -1052,4 +1053,29 @@ function wireScrolly() {
     );
     near.observe(box);
   }
+}
+
+/**
+ * 页尾落款（2026-12-19 作者看过样片定下）：正文末尾加印章、一句项目名，
+ * 再按建议路线（data/routes.json）给上一站、下一站，只连有建筑页的站；四条路线首尾相接成一圈。
+ * 建筑页目录和路线到这里才按需读入，不压在首屏要下载的脚本里。
+ */
+async function pageEnd(pageId: string, unitId: string) {
+  const [{ default: list }, { default: routes }] = await Promise.all([import('virtual:catalog'), import('../../data/routes.json')]);
+  const byUnit = new Map(list.map((b) => [b.unitId, b]));
+  // 四条路线首尾相接成一圈，只留有建筑页的站
+  const ring = routes.routes.flatMap((r) => r.stops.map((u) => ({ b: byUnit.get(u), region: r.region }))).filter((x): x is { b: (typeof list)[number]; region: string } => !!x.b);
+  const i = ring.findIndex((x) => x.b.id === pageId || x.b.unitId === unitId);
+  const main = root.querySelector('.bp-main');
+  if (!main) return;
+  const seal = document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
+  const link = (x: (typeof ring)[number] | undefined, dir: string) =>
+    x ? `<a href="./building.html?id=${esc(x.b.id)}"><small>${dir} · ${esc(x.region)}路线</small><b>${esc(x.b.name)}</b><span>${esc(x.b.place)} · ${esc(x.b.era)}</span></a>` : '<span></span>';
+  const box = document.createElement('footer');
+  box.className = 'bp-end';
+  box.innerHTML = `<p>观晋 · 看懂山西古建筑</p>${
+    i < 0 ? '' : `<nav class="bp-end-nav" aria-label="建议路线上的上一站、下一站">${link(ring[(i - 1 + ring.length) % ring.length], '← 上一站')}${link(ring[(i + 1) % ring.length], '下一站 →')}</nav>`
+  }<a class="bp-go" href="./buildings.html">全部建筑页&nbsp;→</a>`;
+  if (seal) box.prepend(seal);
+  main.append(box);
 }
