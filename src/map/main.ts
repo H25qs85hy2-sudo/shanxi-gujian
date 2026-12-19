@@ -1126,7 +1126,6 @@ function layoutLabels() {
   labelsVersion = v;
   const detail = view.detail();
   const states = lastStates;
-  placeSeals(states);
   ordered.sort((a, b) => priority(a) - priority(b));
   type Box = [number, number, number, number];
   const placed: Box[] = [];
@@ -1164,14 +1163,14 @@ function layoutLabels() {
     if (!el) {
       el = document.createElement('span');
       const rk0 = rankOf(u);
-      el.className = `label${rk0 === 'S' ? ' rank-s' : rk0 === 'S?' ? ' rank-ss' : SEAL_SAMPLE && rk0 === 'A' ? ' rank-a' : ''}${rk0 === 'B' ? '' : ' strong'}`;
+      el.className = `label${rk0 === 'S' ? ' rank-s' : rk0 === 'S?' ? ' rank-ss' : ''}${rk0 === 'B' ? '' : ' strong'}`;
       el.textContent = shortName(u.name);
       labelEls.set(u.id, el);
       labelsEl.append(el);
       el.style.display = 'none';
     }
     const w = el.dataset.w ? Number(el.dataset.w) : measure(el);
-    const pill = el.classList.contains('rank-s') || el.classList.contains('rank-ss') || el.classList.contains('rank-a');
+    const pill = el.classList.contains('rank-s') || el.classList.contains('rank-ss');
     const h = pill ? 22 : 16;
     const gap = p.r + (pill ? 6 : 4);
     // 选中、悬浮的名字优先在右边；所有候选都要让开底部署名。
@@ -1211,36 +1210,6 @@ function layoutLabels() {
     el.style.display = '';
   }
   for (const [id, el] of labelEls) if (!used.has(id)) el.style.display = 'none';
-}
-/**
- * 样片（2026-12-19，作者让补做“封面和地图同一套视觉”）：index.html 给 <html> 加 seal-b 时，立体地图上旗舰、标准不立针
- * （terrain3d.ts 的 sealed），这里在地面那一点画封面那样的贴地小印：旗舰朱砂小方印、标准赭石小圆点；名字签改成封面的纸签（map.css 末尾）。
- * 平面图不画（平面图本来就是平铺的点）。?seal=a 关掉
- */
-const SEAL_SAMPLE = document.documentElement.classList.contains('seal-b');
-const sealEls = new Map<string, HTMLElement>();
-function placeSeals(states: Map<string, PointState>) {
-  if (!SEAL_SAMPLE) return;
-  const flat = view === svgView;
-  for (const u of located) {
-    const rk = rankOf(u);
-    if (rk === 'B') continue;
-    let el = sealEls.get(u.id);
-    if (!el) {
-      el = document.createElement('i');
-      el.className = `map-seal ${rk === 'A' ? 'is-a' : 'is-s'}`;
-      sealEls.set(u.id, el);
-      labelsEl.prepend(el);
-    }
-    const st = states.get(u.id);
-    const p = !flat && st?.shown ? view.screenPos(u.id) : null;
-    el.hidden = !p;
-    if (!p) continue;
-    el.style.translate = `${Math.round(p.gx ?? p.x)}px ${Math.round(p.gy ?? p.y)}px`;
-    el.classList.toggle('sel', u.id === selected);
-    el.classList.toggle('hov', u.id === hovered);
-    el.classList.toggle('unlit', !st!.lit);
-  }
 }
 function measure(el: HTMLElement) {
   el.style.display = '';
