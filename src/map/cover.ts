@@ -40,7 +40,7 @@ interface CoverOptions {
   /** 进地图、回封面时重新量右栏让出的宽度交给地图；animate 是过渡毫秒数 */
   onLayout: (animate: number) => void;
   /** 样片：照片卡上写的名字、年代和层级 */
-  info?: (id: string) => { name: string; era: string; rank: 'S' | 'A' } | null;
+  info?: (id: string) => { name: string; era: string; rank: 'S' | 'A'; region?: string } | null;
   /** 样片：S、A 级的单位 id，照片先预读 */
   featured?: string[];
   /** 点建筑图和点地图针共用选中入口，名片和镜头才会一致 */
@@ -133,6 +133,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   interface Pin {
     id: string;
     s: boolean;
+    region?: string;
     el: HTMLElement;
     art: HTMLElement | null;
     dot: HTMLElement;
@@ -225,7 +226,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const fitPhoneK = () => el.style.setProperty('--phone-k', phoneK().toFixed(3));
   fitPhoneK();
   addEventListener('resize', fitPhoneK);
-  const smallK = (p: Pin) => p.s ? REST_S : REST_A;
+  // 定格时挤不下就整批小一点（crowd，layoutAll 里挑），不把图往远处推（2026-12-19）
+  let crowd = 1;
+  const smallK = (p: Pin) => (p.s ? REST_S : REST_A) * crowd;
   const kOf = (p: Pin) => p.rest ? smallK(p) : 1;
   const lhOf = (p: Pin, detail = false) => p.rest && !detail ? 17 : (p.s ? 22 : 21) + (detail ? 16 : 0);
   /** 图在偏移 (dx, dy)、大小 k、名字签高 lh 时：落点、外框、引线 */
@@ -240,20 +243,26 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const bottom = show ? cy + Math.max(0, (detail ? lhOf(p, true) : lh) - 4) : cy;
     const box: Box = [cx - Math.max(aw, lw) / 2, cy - ah, cx + Math.max(aw, lw) / 2, bottom];
     const seg: Seg = [p.gx, p.gy, cx, bottom];
-    return { cx, cy, box, seg };
+    const name: Box | null = show ? [cx - lw / 2, cy, cx + lw / 2, bottom] : null;
+    return { cx, cy, box, seg, name };
   }
   const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
   const area = (a: Box) => (a[2] - a[0]) * (a[3] - a[1]);
-  const grow = (a: Box, d: number): Box => [a[0] - d, a[1] - d, a[2] + d, a[3] + d];
   const inBox = (b: Box, x: number, y: number, pad: number) => x > b[0] - pad && x < b[2] + pad && y > b[1] - pad && y < b[3] + pad;
   const segLen = (s: Seg) => Math.hypot(s[2] - s[0], s[3] - s[1]);
+  /** 两框各往外放 d 像素后的重叠面积（不新建数组：定格排布要算几十万次） */
+  const overlapPad = (a: Box, b: Box, d: number) =>
+    Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0]) + 2 * d) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]) + 2 * d);
   const cross = (a: Seg, b: Seg) => {
+    if (Math.max(a[0], a[2]) < Math.min(b[0], b[2]) || Math.min(a[0], a[2]) > Math.max(b[0], b[2]) || Math.max(a[1], a[3]) < Math.min(b[1], b[3]) || Math.min(a[1], a[3]) > Math.max(b[1], b[3])) return false;
     if (segLen(a) < 6 || segLen(b) < 6) return false;
     const o = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax));
     return o(a[0], a[1], a[2], a[3], b[0], b[1]) * o(a[0], a[1], a[2], a[3], b[2], b[3]) < 0 && o(b[0], b[1], b[2], b[3], a[0], a[1]) * o(b[0], b[1], b[2], b[3], a[2], a[3]) < 0;
   };
   /** 引线（去掉两头各 4 像素）有没有穿过框 */
   const segHits = (sg: Seg, b: Box) => {
+    // 先按两头的外接框粗筛，碰不到就不逐点算（定格排布要算几十万次）
+    if (Math.max(sg[0], sg[2]) < b[0] - 2 || Math.min(sg[0], sg[2]) > b[2] + 2 || Math.max(sg[1], sg[3]) < b[1] - 2 || Math.min(sg[1], sg[3]) > b[3] + 2) return false;
     const n = Math.ceil(segLen(sg) / 8);
     for (let j = 1; j < n; j++) {
       const t = j / n;
@@ -298,7 +307,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const fillBoost = Math.min(1.3, Math.max(1, Math.sqrt(0.6 / (a?.fill ?? 0.6)))) * (a?.scale ?? 1);
     const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect)))) * fillBoost;
     const entry: Pin = {
-      id, s, el: pin, art: artEl, dot, leader, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
+      id, s, region: meta.region, el: pin, art: artEl, dot, leader, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
       eraWidth: era.offsetWidth + 20, floatPeriod: 5000 + Math.random() * 2000, floatPhase: Math.random() * Math.PI * 2,
       t0: performance.now(), ready: !a, rest, hover: false, focus: false, cand: -1, ox: 0, oy: 0, move: null,
       k: 0, lh: 0, hx: 0, hy: 0, gx: 0, gy: 0, vis: false,
@@ -431,22 +440,55 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       layoutAll(pins.filter((p) => p.vis && p.ready), performance.now(), false);
     }, 200);
   });
-  interface Other { p: Pin; box: Box; seg: Seg }
+  interface Other { p: Pin; box: Box; seg: Seg; name: Box | null }
+  /** 图摆在候选 ci 的外框、引线、名字签。定格排布时点的位置和大小不变，按图、候选缓存起来（geomCache，排完清掉） */
+  let geomCache: Map<Pin, ReturnType<typeof geom>[]> | null = null;
+  function candGeom(p: Pin, ci: number) {
+    const c = CANDS[ci];
+    if (!geomCache) return geom(p, c.dx, c.dy, kOf(p), lhOf(p));
+    let row = geomCache.get(p);
+    if (!row) geomCache.set(p, (row = []));
+    return (row[ci] ??= geom(p, c.dx, c.dy, kOf(p), lhOf(p)));
+  }
+  /** 定格排布时各点的中心（往外推的罚分按它算）；航线途中不算 */
+  let center: [number, number] | null = null;
   /** 把图 p 摆在候选 ci 的代价：撞别的图、小印、字、出屏、挡线头和前面的路、引线交叉、离得远、挪得远 */
   function cost(p: Pin, ci: number, others: Other[], ahead: readonly { x: number; y: number }[], from: [number, number] | null, move = 3) {
     const c = CANDS[ci];
-    const { box, seg } = geom(p, c.dx, c.dy, kOf(p), lhOf(p));
+    const { box, seg, name } = candGeom(p, ci);
     // 离自己的小印越远越贵：太远了读者对不上是哪一处（2026-12-17 从每圈 120 提到 200；矮窗口图缩小以后腾出了地方）
     let v = c.ring * 200 + c.turn * 0.6;
     for (const o of others) {
       // 图签互压按面积的三倍算（2026-12-16，npm run visual 查出定格时名字签被旁边的图压住一两百平方像素：一倍时比挪远一圈还便宜）
       // 外框四周各放 3 像素再算，贴着也要付一点代价，图和名字签之间留出空隙（2026-12-17）
-      v += 3 * overlap(grow(box, 3), grow(o.box, 3));
+      v += 3 * overlapPad(box, o.box, 3);
+      // 压住别家的名字签（或自己的名字签被别家的图压住）读不出是哪座，再加十二倍，压住一千平方像素和挂错地方一样贵（2026-12-19 挂错地方罚重以后，南禅寺的图压住了木塔的签）
+      if (o.name) v += 12 * overlap(box, o.name);
+      if (name) v += 12 * overlap(name, o.box);
       // 盖住别家的小印：读者分不清哪张图是哪一处，比挪远一圈（120）贵得多（2026-12-17 从 900 提到 2400）
       if (inBox(box, o.p.gx, o.p.gy, 14)) v += 2400;
       if (cross(seg, o.seg)) v += 9000;
       if (segHits(seg, o.box)) v += 700;
       if (segHits(o.seg, box)) v += 700;
+    }
+    // 图得待在自己那片地方（2026-12-19 作者截图：佛光寺的图挂在大同华严寺旁边、木塔挂到五台山一带，定格后引线淡，读者按图在哪认位置）：
+    // 图的底边中点（读者按图本身认位置）离别家的小印比离自己的近，按近多少罚；那一家离自己的小印 45 像素以上（是另一处地方，
+    // 不是平遥、镇国寺这种挨着的），再按压住两张图那么重罚，在别的片区更重。晋北八座挤在一小块，原来压图比挂错地方贵，图被推到大同旁边
+    const ax = p.gx + c.dx;
+    const ay = p.gy + c.dy - lhOf(p) - 6;
+    const own = Math.hypot(c.dx, c.dy - lhOf(p) - 6);
+    for (const o of others) {
+      const d = Math.hypot(ax - o.p.gx, ay - o.p.gy);
+      if (d >= own) continue;
+      v += 14 * (own - d);
+      if (Math.hypot(p.gx - o.p.gx, p.gy - o.p.gy) > 45) v += 12000 + (o.p.region && p.region && o.p.region !== p.region ? 4000 : 0);
+    }
+    // 往全省外面推（相对各点的中心）超过 60 像素的部分也罚：飘出省界的图像不属于任何地方
+    if (center) {
+      const ox = p.gx - center[0];
+      const oy = p.gy - center[1];
+      const len = Math.hypot(ox, oy) || 1;
+      v += 4 * Math.max(0, (c.dx * ox + c.dy * oy) / len - 60);
     }
     for (const b of blocks) v += 2 * overlap(box, b);
     // 出画面：名字签被切掉一截就读不出是哪座，比压到别的图贵（2026-12-18 从 3 提到 12，320 宽封面上稷王庙的名字签出了左边）
@@ -485,9 +527,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   /** 摆定的图（按目标位置）当作别人 */
   const othersOf = (list: Pin[], self: Pin): Other[] =>
     list.filter((o) => o !== self && o.cand >= 0).map((o) => {
-      const c = CANDS[o.cand];
-      const g = geom(o, c.dx, c.dy, kOf(o), lhOf(o));
-      return { p: o, box: g.box, seg: g.seg };
+      const g = candGeom(o, o.cand);
+      return { p: o, box: g.box, seg: g.seg, name: g.name };
     });
   /** 定格：所有看得见的图一起重排，几轮下来引线不交叉、不相撞，挪得尽量少 */
   function layoutAll(list: Pin[], now: number, ahead = true) {
@@ -511,29 +552,48 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       [...list].sort((a, b) => a.gx - b.gx),
       [...list].sort((a, b) => b.gx - a.gx),
     ];
-    let bestTotal = Infinity;
-    let bestCands = new Map<Pin, number>();
-    for (const order of orders) {
-      for (const p of order) p.cand = keep.get(p)!;
-      for (const p of order) if (p.cand < 0) p.cand = best(p, othersOf(order, p), [], null, false).ci;
-      for (let pass = 0; pass < 10; pass++) {
-        let changed = false;
-        for (const p of order) {
-          const ci = best(p, othersOf(order, p), [], start.get(p) ?? null, false, 0.6).ci;
-          if (ci !== p.cand) {
-            p.cand = ci;
-            changed = true;
+    center = list.length ? [list.reduce((t, p) => t + p.gx, 0) / list.length, list.reduce((t, p) => t + p.gy, 0) / list.length] : null;
+    /** 按几种起始顺序各排一遍，取总代价最小的 */
+    const run = (list2: Pin[][]) => {
+      let total = Infinity;
+      let cands = new Map<Pin, number>();
+      for (const order of list2) {
+        for (const p of order) p.cand = keep.get(p)!;
+        for (const p of order) if (p.cand < 0) p.cand = best(p, othersOf(order, p), [], null, false).ci;
+        for (let pass = 0; pass < 10; pass++) {
+          let changed = false;
+          for (const p of order) {
+            const ci = best(p, othersOf(order, p), [], start.get(p) ?? null, false, 0.6).ci;
+            if (ci !== p.cand) {
+              p.cand = ci;
+              changed = true;
+            }
           }
+          if (!changed) break;
         }
-        if (!changed) break;
+        let t = 0;
+        for (const p of order) t += cost(p, p.cand, othersOf(order, p), [], start.get(p) ?? null, 0.6);
+        if (t < total) {
+          total = t;
+          cands = new Map(order.map((p) => [p, p.cand]));
+        }
       }
-      let total = 0;
-      for (const p of order) total += cost(p, p.cand, othersOf(order, p), [], start.get(p) ?? null, 0.6);
-      if (total < bestTotal) {
-        bestTotal = total;
-        bestCands = new Map(order.map((p) => [p, p.cand]));
-      }
+      return { total, cands };
+    };
+    // 挤不下时整批缩小（2026-12-19）：1、0.9、0.8 各排一遍（再小悬空寺这类就看不清了），
+    // 每缩一档每张图算 150 的代价（不到挪远一圈），取总代价最小的
+    const shrinkCost = (k: number) => list.length * 150 * Math.round((1 - k) * 10);
+    let pick = { total: Infinity, crowd: 1, cands: new Map<Pin, number>() };
+    for (const k of [1, 0.9, 0.8]) {
+      crowd = k;
+      geomCache = new Map();
+      const r = run(orders);
+      if (r.total + shrinkCost(k) < pick.total) pick = { total: r.total + shrinkCost(k), crowd: k, cands: r.cands };
     }
+    crowd = pick.crowd;
+    const bestCands = pick.cands;
+    center = null;
+    geomCache = null;
     const order = orders[0];
     for (const p of order) p.cand = bestCands.get(p)!;
     for (const p of order) {
@@ -608,14 +668,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       layoutAll(pins.filter((p) => p.ready && !(narrow.matches && !p.s)), now);
     }
     if (final && !pending) {
-      // 定格以后才读好、或才进画面的图：自己挑个空处长出来，别的不动
-      for (const p of live) {
-        if (p.cand >= 0 || !p.ready) continue;
-        p.cand = best(p, othersOf(live, p), [], null, false).ci;
-        p.ox = 0;
-        p.oy = lhOf(p) + 6;
-        moveTo(p, p.cand, now, GROW_MS);
-      }
+      // 定格以后才读好、或才进画面的图：再等其余的（最多 1.5 秒）一起整批重排。原来是各自挑个空处长出来、别的不动，
+      // 后来的几张只能挤进剩下的缝里，常压住别家的签、挂到别处（2026-12-19 查出：网慢、跳过、减少动效时第一次只排到十来张）。
+      // 重排时已摆好的图按挪动距离算代价，不会大挪
+      if (live.some((p) => p.cand < 0 && p.ready)) pending = now;
     } else if (!final) {
       // 航线还在走：新图挑一次位置，从小印上长出来；走过的不挪
       for (const p of live) {

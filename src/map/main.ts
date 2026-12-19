@@ -418,7 +418,7 @@ const cover = wantCover()
         const u = byId.get(id);
         const r = u && rankOf(u);
         if (!u || !r || r === 'B') return null;
-        return { name: pageName.get(u.id) ?? shortName(u.name), era: eraText(u), rank: r === 'A' ? 'A' : 'S' };
+        return { name: pageName.get(u.id) ?? shortName(u.name), era: eraText(u), rank: r === 'A' ? 'A' : 'S', region: u.region };
       },
     })
   : null;
