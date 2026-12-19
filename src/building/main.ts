@@ -62,7 +62,7 @@ interface Page {
       withModel?: string;
       rows: (Citation & { label: string; a: string; b: string; kind: Kind })[];
     };
-    /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 AGENTS.md 5.7） */
+    /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 docs/agents/data.md 的 5.7） */
     structure?: { text: string; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
   };
   /** match：和模型同一机位的实拍，左右拖着比（2026-12-14，外部评估 11.1）；照片的机位要在模型页 photoPoses 里算好 */

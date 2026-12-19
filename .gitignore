@@ -10,3 +10,5 @@ src/fonts/
 /.share-preview/
 # 画面检查的截图和报告，由 scripts/visual.mjs 生成
 /.visual/
+# 作者从在线表格导出的候选清单，要用时导出 CSV 放 data/
+/*.xlsx

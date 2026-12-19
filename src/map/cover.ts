@@ -174,13 +174,12 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const GROW_MS = 700;
   // 定格后的待机放慢（2026-12-13 作者定，按外部评估 3.4）：先静止 2.5 秒；点名间隔 7 秒；
   // 轻浮只剩 1 像素；悬停、聚焦时镜头漂移也停，离开 3 秒后再接着漂；90 秒没有任何操作，镜头不再漂，只留点名
-  const CALM = true;
   const CALM_STILL = 2500;
-  const CALL_INTERVAL = CALM ? 7000 : 3500;
+  const CALL_INTERVAL = 7000;
   let calmDrift = true;
   let calmEngagedAt = 0;
   let calmInputAt = performance.now();
-  if (CALM) for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => (calmInputAt = performance.now()), { passive: true });
+  for (const ev of ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(ev, () => (calmInputAt = performance.now()), { passive: true });
   const CALL_RAMP = 600;
   const CALL_HOLD = 1800;
   const CALL_END = CALL_RAMP * 2 + CALL_HOLD;
@@ -774,7 +773,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       return;
     }
     if (callout && now - callout.t0 >= CALL_END) callout = null;
-    if (!nextCallAt) nextCallAt = now + (CALM ? Math.max(CALL_INTERVAL, CALM_STILL + 3000) : CALL_INTERVAL);
+    if (!nextCallAt) nextCallAt = now + Math.max(CALL_INTERVAL, CALM_STILL + 3000);
     if (now < nextCallAt) return;
     nextCallAt = now + CALL_INTERVAL;
     for (let i = 0; i < callOrder.length; i++) {
@@ -795,7 +794,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     // 停留段的大小已经不变；小印还在漾或快到下一座时，要及时恢复逐帧刷新。
     const calling = callout ? elapsed < PING_MS || elapsed >= CALL_RAMP + CALL_HOLD : nextCallAt > 0 && now >= nextCallAt;
     const busy = playing || !final || !!pending || sliding() || engaged || calling || adjusting;
-    if (CALM && el.classList.contains('done')) {
+    if (el.classList.contains('done')) {
       if (engaged) calmEngagedAt = now;
       const want = !!floatSince && now - floatSince > CALM_STILL && now - calmEngagedAt > 3000 && now - calmInputAt < 90000;
       if (want !== calmDrift) {
@@ -939,7 +938,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const dim = p.rest && !detail && (activeBoxes.some((b) => overlap(b, g.box) > 0.15 * area(g.box)) || ahead.some((a, j) => inBox(g.box, a.x, a.y, j ? 4 : 20)));
       // 浮动只加给图签和引线上端，碰撞和小印仍按原来的落点。
       const floatY = !STILL && floatSince && !held && !p.move
-        ? (CALM ? 1 * Math.min(1, Math.max(0, now - floatSince - CALM_STILL) / 800) : 2.5 * Math.min(1, (now - floatSince) / 400)) * Math.sin(now / p.floatPeriod * Math.PI * 2 + p.floatPhase)
+        ? Math.min(1, Math.max(0, now - floatSince - CALM_STILL) / 800) * Math.sin(now / p.floatPeriod * Math.PI * 2 + p.floatPhase)
         : 0;
       // 按实际外框兜底，收在画面里：放大比平移快的那几帧，和小屏上排布找不到不出画面的位置时（2026-12-18 起小图也收）
       const [left, top, right, bottom] = g.box;
@@ -1022,9 +1021,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       restAll(true);
     }
     if (now) view?.reset(STILL); // 跳过时镜头一口气飞到最后的位置；减少动效时直接到
-    // 放慢的样片先不漂，等静止 2.5 秒后由 placePins 打开
-    view?.drift?.(shown && !STILL && !CALM);
-    if (CALM) calmDrift = false;
+    // 先不漂，等静止 2.5 秒后由 placePins 打开
+    view?.drift?.(false);
+    calmDrift = false;
   }
 
   /** 地图读好了：放开场（减少动效、或读者已经进了地图时不放） */

@@ -1,0 +1,165 @@
+# 网站总览：页面、网址参数、通用技术、目录
+
+> 观晋项目说明的分册，加页面、改页头导航、样式规范、字体、动效、缓存、测试脚本前读。
+> 总则、铁律和索引在根目录 `AGENTS.md`。这里只写现在是什么样、为什么、别做什么；哪天改了什么写进提交信息。
+
+## 2. 网站地址和页面
+
+线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
+
+| 页面 | 文件 | 代码 | 内容 |
+|---|---|---|---|
+| 地图（首页） | `index.html` | `src/map/` | 531 处国保地图、时间轴、片区、筛选、名片。2026-12-06 作者定首页改成地图；2026-12-09 加了封面（直接打开首页先是封面，点“进入地图”才进地图，见 map.md“首页封面”） |
+| 屋顶变形器 | `roof.html` | `src/main.ts`、`src/roof/` | 参数化屋顶，形制、变化、时代三步面板（原来在首页） |
+| 同比例对比 | `compare.html` | `src/compare/` | 9 个模型按同一比例的正面、侧面剪影，并排或叠在一起，旁边站一个 1.7 米的人；剪影由各模型的生成程序现场照出来，和模型页一致。切到“3D”是同一套模型和贴图并排放进一个场景（只能并排）。`?ids=nanchan,foguang&side=side&mode=overlay&look=3d` 预选，读者在页面里换了选择也写回网址（`replaceState`），复制出去就是眼前这一组。3D 模式只读模型、不画剪影。“保存对比图”生成 1080×1350 的 PNG（`src/compare/image.ts`，点了才读入；弹窗和分享图共用 `src/share/ui.ts` 的 `wireImageDialog`），图上写每座的年代、宽高、精度，有“示意”的加一行提醒，二维码指向当前这一组。参加对比的模型清单只在 `src/compare/ids.ts` 一处写（建筑页的对比链接也读它），加模型时 `ENTRIES` 漏写会在类型检查时报错。古建入门“读等级”、页头“建筑”下拉底部、有模型的建筑页“读等级”末尾都链过来 |
+| 专题：从唐到清 | `topic.html` | `src/topic/` | 2026-12-15（外部评估 11.3），作者看过样片定下：不单占导航一项，从古建入门末尾“试一试”下面的专题卡片链过来，页头导航在这一页高亮“古建入门”，页内开头写“古建入门 · 专题”。按四个问题组织：唐宋到明清屋顶、出檐、斗拱怎么变（唐、宋、清三张示意小图，屋顶变形器 `references.ts` 的参照数字列成表、每格标实测 / 规定 / 换算 / 推测，嵌 `roof.html?embed` 拖时代，注明中间是插值、元代没有参照）；同是唐代南禅寺和佛光寺差在哪（佛光寺建筑页读等级表挑六行、古建入门的举高对比，嵌 `compare.html?embed` 正面剪影）；斗拱怎么逐跳出（古建入门总铺作次序、佛光寺拆结构第 3 条，嵌佛光寺模型横剖逐跳点亮，点了才读）；两座的空间（两页的开间、进深条目，殿内柱子一行，嵌侧面叠合剪影）。不另写事实，全取已有条目，出处照常角标、页尾列全。`compare.html?embed` 去掉页头和对比页自己的标题说明 |
+| 建筑总目录 | `buildings.html` | `src/buildings/` | 全部建筑页，按四个片区排成照片卡片，片区里按建议路线（`data/routes.json`）的站序排、卡片上标第几站，路线外的按 S 级在前、年代早晚；片区标题旁“在地图上看这条路线”链到 `./?region=片区`。标了“想去 / 去过”的卡片有角标，可按标记筛选。导航“建筑”点进来。2026-12-16 起是“图鉴”（外部评估 11.4，`src/buildings/atlas.ts`）：筛选框下面一排五种看法：图录（照片卡片，默认）、线稿（按复原模型从左前上方照的轴测墨线，`src/model/linework.ts`，和分层线稿同一个描法、不拆开）、剪影（正面剪影同一比例、每行一个 1.7 米的人，照法 `src/compare/silhouette.ts` 和同比例对比共用）、地图（按坐标摆在省界示意里，灰点是不在这一组的）、年代（朝代色带上的点，实心是确切年份、空心是按名录年代朝代起点摆的，下面按朝代分组列小卡片）。几种看法看的是同一组：筛选框和想去 / 去过筛出来的那些。没有模型的建筑在线稿、剪影里照实列成“还没有模型”，不拿示意殿堂顶替；一页两座殿（华严寺）拆成两张。网址 `?view=line|shape|map|era&q=搜索词`（想去、去过不写）。线稿、剪影要现场建模型，点了才读 three.js 和模型程序，一座一座建 |
+| 旧地图地址 | `map.html` | 无 | 只把旧链接（带 `#单位 id`）转到首页；首页也会把带 `?embed`、`?form=` 等参数的旧屋顶变形器链接转到 `roof.html` |
+| 古建入门 | `intro.html` | `src/intro/` | 三把钥匙 |
+| 建筑页 | `building.html?id=<id>` | `src/building/` | S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao` |
+| 南禅寺大殿模型 | `nanchan.html` | `src/nanchan/` | 按实测尺寸的可拆模型 |
+| 佛光寺东大殿模型 | `foguang.html` | `src/foguang/` | 同上 |
+| 晋祠圣母殿模型 | `shengmudian.html` | `src/shengmudian/` | 同上 |
+| 应县木塔模型 | `muta.html` | `src/muta/` | 同上 |
+| 薄伽教藏殿模型 | `bojia.html` | `src/bojia/` | 大同华严寺下寺薄伽教藏殿，按实测数字和推测生成，标“示意” |
+| 华严寺大雄宝殿模型 | `huayandian.html` | `src/huayandian/`、`src/wudian/` | 上寺大雄宝殿，标“示意”。四座单檐庑殿殿共用 `src/wudian/` 的生成程序 |
+| 善化寺大雄宝殿模型 | `shanhuadian.html` | `src/shanhuadian/`、`src/wudian/` | 标“示意”，资料最少，多是推测 |
+| 永乐宫三清殿模型 | `sanqing.html` | `src/sanqing/`、`src/wudian/` | 标“示意” |
+| 万荣稷王庙大殿模型 | `jiwang.html` | `src/jiwang/`、`src/wudian/` | 标“示意” |
+
+**网址参数（页面被别的页面嵌入时用）**
+
+- `roof.html?embed`：去掉站点页头，模型在上、三步面板在下排成几栏（嵌在古建入门、专题、建筑页示意 3D 里）；整页高度用 `postMessage` 报给外面（`{ type: 'embed-height', h }`），外面的页面调 `src/embed-height.ts` 的 `fitEmbedHeights()` 把框撑到这么高，不在框里再滚（2026-12-18）
+- `roof.html?form=歇山&era=0.50&dbl=1`：进去就摆好形制、时代和重檐（地图名片里的“到屋顶变形器认形制”按钮用它）
+- 模型页 `?embed`：嵌在建筑页里，去掉页头和返回链接
+- 模型页 `?mini`：嵌在地图名片里，只能转和缩放，有视角按钮；阴影贴图减半，不动时停止渲染
+- 模型页凡是嵌在别的页面里（`?bare`、`?embed`、`?mini`），画面滚出视野就停止渲染、滚回来接着画（`viewer.ts` 末尾，iframe 里的 `IntersectionObserver` 按顶层窗口算可见，2026-12-13）
+- 模型页 `?bare&layermap`：画面左上角（视角条下面）压一张小的分层线稿，标出亮着的那一层（`layer` 指令的层，或 `part` 指令那个构件所在的层），藏起的层淡掉，不能点；模型框小于 480×420 像素（手机上的讲解）时不放。建筑页拆结构的滚动讲解用它（2026-12-14，外部评估 6.3）
+- 模型页 `?bare&photo=03`：一打开就摆到照片 03 的机位、左右拖着比（建筑页“照片和模型对上号”用，2026-12-14）
+- 模型页 `?bare`：嵌在古建入门和建筑页的滚动讲解里，去掉右侧面板，由外面的页面用 `postMessage` 控制；再加 `&nohint` 去掉底部操作提示（建筑页用）
+- `./?map`（首页）：不经过封面，直接进地图。页头的“地图”链到这里；从封面点“进入地图”后网址也变成它，浏览器“后退”回到封面
+- `./#<单位 id>`（首页）：直接打开这个单位的名片（不经过封面）；旧的 `map.html#<单位 id>` 会转过来。地图上点选一座，网址也随之写成 `?map#<单位 id>`（`main.ts` 的 `syncHash`，用 `replaceState`，不添浏览记录），刷新、复制链接、从建筑页后退都回到这张名片；关掉名片时去掉 `#`、补上 `?map`
+- `./?region=晋北`（首页，可写几个，逗号分开）：进来就选中这些片区、列出并画出建议路线；读者再切片区时网址跟着改
+- 首页的筛选和时间轴年份都写在网址里（2026-12-14 按外部评估 7.4，`main.ts` 的 `URL_KEYS`、`writeUrl`）：`region` 片区、`tier` 层级（旗舰、标准、名录）、`period` 朝代、`cat` 类别、`shape` 形制、`see` 看点，几个值逗号分开，`year` 是年份（拖到最右端时不写），例如 `./?map&region=晋北&see=彩塑&year=1100`。读者改了筛选，停 300 毫秒后用 `replaceState` 写进网址，不添浏览记录；封面上不写。参数名避开 `form`、`era`（`index.html` 开头把带这两个参数的旧屋顶变形器链接转到 `roof.html`）。想去、去过是个人标记，不写进网址
+- 镜头（立体图的看的中心和相机位置、是否俯视；平面图的框）和右栏滚到哪儿，离开页面、点链接前存进这条浏览记录（`history.state.map`，不进网址，`saveMap`）；浏览器没留住整页（往返缓存）时，后退、刷新回来按它摆回去（`restoreCam`）。视图接口是 `view.ts` 的 `camState`、`setCamState`。Chrome 平常从建筑页后退是往返缓存原样恢复的，这一套是兜底（2026-12-14 用 Playwright 关掉往返缓存实测：立体图、平面图镜头数值一样，右栏滚动位置一样）
+
+## 3. 通用技术（地图、建筑页、模型各自的见 map.md、building.md、models.md）
+
+- 构建时会提示有的 JS 块大于 500 kB（`hall-*.js`），这是已知的，不影响部署。
+- 数据检查通过时会打印几条“提醒”（坐标落在名录所写地级市之外）。这些只是提醒，不算失败。
+- **页头导航**只在 `scripts/catalog.mjs` 一处写：各页 HTML 里只有一个空的 `<header class="site-header">`，`vite.config.ts` 的插件在构建和开发服务器里把生成的页头填进去。导航四项：地图（`./?map`，不经过封面；左上角印章回首页封面）、建筑（鼠标停上去展开全部建筑页，S、A 分两栏；点了进总目录。手机、平板没有悬停：第一下点“建筑”展开下拉，再点才进总目录，点别处收起，靠页头里一段小脚本 `NAV_TOUCH`；窄于 560 像素时下拉贴满页头宽度、一列排）、古建入门、屋顶变形器。“建筑”下拉底部有“同比例对比”。建筑列表从 `data/buildings/*.json` 收（`catalog()`，同时作为虚拟模块 `virtual:catalog` 给总目录页、地图名片用；每条带 `buildingId`，名片标题下写建筑页讲的那座单体），新做建筑页不用改导航。开发服务器下加了建筑页 JSON 要重开 `npm run dev`。样式在 `src/style.css`；`.site-header > p` 是副标题，别写成 `.site-header p`（会把下拉里的栏目名也藏掉）
+- **冒烟测试** `scripts/smoke.mjs` 用 npm 包 `playwright-core` 驱动本机装的 Google Chrome（不另外下载浏览器），起 `vite preview` 读 `dist/`。没放进 `npm run build` 和自动部署：要几分钟。改了版式、页头、模型查看器后跑一遍
+- **画面检查** `scripts/visual.mjs`（2026-12-16，外部评估 14.3 末尾）：冒烟测试查不到的“看起来对不对”。① 封面在 1366×820（评估复现基准）、1920×1080、390×844、320×568 和两种减少动效下，截起点、经过晋祠、镜头拉高、定格、聚焦一座、进地图六个画面，量建筑图和名字签压没压到页头的字和导航、标题字、印章、副题、那一句话、按钮、跳过（叠起来透明度低于 0.3 的不算；和封面自己的退淡规则一样，压到图面积 4% 以上、多于 40 平方像素才算，抠图四周有透明边），定格时名字签之间互压（30 平方像素以上）、图压住名字签三成以上算失败，更小的擦边记作提醒，图签出窗口；定格后连量十次，名字签在相邻两次之间跳 24 像素以上算跳位；进地图后地图名字互压、压到工具条、提示、图例；后退回封面。② 九座模型在独立页 1366×820、窄框 430×640、名片小窗 360×240 下，正面、斜看、俯瞰（小窗只量前两个）和斜看拆开一半，用眼前的相机把看得见的构件投到画面上（`viewer.ts` 的 `window.__guanjinFrame`，只给检查用），出画 1% 以上、压到视角条（伸进它那段高度且左右重叠）算失败，报出是哪个构件、镜头是不是退到了最远；占画面宽高都不到三成算提醒。③ 几个不会自己动的画面（建筑页头图）和上一次逐像素比。截图、差异图和报告在 `.visual/`（不进仓库）：`latest/` 这一次、`prev/` 上一次、`report.html` 并排看，失败的画面自动截图。检查本身灵不灵用 `VISUAL_SELFTEST=1 npm run visual -- cover` 试：故意把一张图挪到标题上，应当报出压字。截图对比连跑两次差 0.00%。第一次跑查出并修了几处：封面上镜头拉高那 1.4 秒“跳过动画”还在、排布已经不让它，漂进来的图不退淡（`cover.ts` 退淡改按眼前看得见的字和按钮 `liveBlocks`）；排布打分里图签互压只按面积一倍算，比挪远一圈还便宜，定格时名字签常被旁边的图压住一两百平方像素（改成三倍）；两处取景毛病：自动取景按总数均匀跳着取顶点，台基、栏杆这种小盒子的角、合并过的飞梁最外头会漏掉（华严寺俯瞰台基前角出画 8%，木塔、圣母殿窄框切掉一点），改成小构件全取、大构件另加各方向最外的顶点；圣母殿窄框斜看要退到 150 米以外，被参数表的最远距离拦住，改成取景需要时放宽到刚好装下。改了版式、封面、模型查看器后跑一遍
+- **外链巡检** `scripts/check-links.mjs`：同一个站一次只访问一个。省文物局网站（wwj.shanxi.gov.cn）一直拒绝自动访问，报“打不开”不代表页面没了，要用浏览器手动看
+- **断行**（2026-12-10）：`src/style.css` 给正文段落加 `text-wrap: pretty`（最后一行不剩一两个字）、标题加 `balance`；链接末尾的“ →”写成 `&nbsp;→`；时间轴年份不折行（2026-12-10 作者要求）：每条年份按“（”前后分段、每段不断开，电脑上左栏宽度按这一页最长的年份量出来（`timeline.ts` 的 `fitDateColumn`，不超过列表宽的四成）；超过四成的少数几条（几种说法并列的），括注挪到下一行、小一号灰字（`.tl-two`）
+- **照片调性和宣纸纹理**（2026-12-09 作者定）：`src/style.css` 开头的 `--photo-filter` 把各处照片显示时统一压一点饱和、偏一点暖（轻重 2026-12-09 作者看过确认，保持现在的程度）（原图不改；全屏看图和分享图仍是原色），作用在建筑页头图、故事、认形制、看点、轮播、地图悬浮卡、模型页构件实拍、总目录卡片；`--paper-grain` 是浏览器现场生成的极淡宣纸颗粒和纤维（SVG 噪声，不用外部图片），铺在页面底和页头。建筑页、古建入门各节之间留宽（上方 64 像素），分隔线只画左边一小段；建筑页名片、古建入门和同比例对比的页头下面也是这样一小段，页头大标题和总目录一样用 `--fs-4xl`
+- **视觉规范**在 `src/style.css` 开头：颜色（宣纸底、墨、朱砂、赭石、石青）、字体、字号（`--fs-2xs` 到 `--fs-hero`）、圆角、阴影（三层）、动效缓动，都是 CSS 变量。各页样式只引用变量，不写新的颜色或字号数值；确实要新的，先加进规范再用
+- **说明文字的颜色**：说明、名录说明、导航年代、出处“推测”等用 `--muted`（宣纸底上约 4.8:1）；`--faint`（约 2.6:1）只留给禁用、占位、按键提示，不写要读的字
+- **层级的叫法**：对读者统一叫旗舰、标准、名录（地图筛选、图例、名片、悬浮卡、建筑页头图、附近的国保），数据里仍是 S、A、B
+- **字体分工和控件形状**（2026-12-14，外部评估 9.2、9.3；控件改系统黑体作者看过截图确认保留）：品牌、建筑名、章节题目、正文、故事用思源宋体 `--font-serif`；按钮、输入框、筛选、地图工具、模型面板这些控件用系统黑体 `--font-ui`（`style.css` 里 `button, input, select, textarea` 全局设了，各处写 `font: inherit` 的控件后面再补一行 `font-family: var(--font-ui)`）。内容列表式的按钮（地图精选建筑、片区路线站、名片附近推荐、封面“进入地图”、出处角标）仍用宋体。尺寸、年份、计数用等宽数字（`.tnum` 等）。形状按含义分：小方印只给标志和节号；主要操作用小圆角矩形 `--r-btn`；筛选、状态用胶囊 `--r-pill`；辅助操作细线描边；跳到内容用文字加箭头。模型面板的分层从一排胶囊改成勾选列表（小方块填朱砂表示显示）
+- **视觉识别**（2026-12-09 作者定）：标志是白文方印“观晋”（朱砂底、宣纸色字，带印泥毛边，照作者挑定的草图），字形取自思源宋体粗体，路径在 `scripts/seal.mjs`；网站图标不加毛边、字加描边，页头和网站图标 `public/favicon.svg` 都用它（改印文要重新取字形，别手改坐标）；各节标题前是朱砂小印编号 `<span class="sec-no">壹</span>`（`src/style.css` 的“视觉识别”一节）；图标是一套自画线描 `src/icons.ts`（24 画框、1.5 线宽，重点一笔朱砂 `class="a"`），新按钮用这里的图标，缺的照同样画法加
+- **出处角标**（`src/cite.ts`，2026-12-09）：建筑页和古建入门正文每条事实只留一个上标数字（整页连续编号），悬停或点开弹出出处卡片（类型、出处、位置、待核），页尾“出处”一节（2026-12-10 改）默认折起，只露一行“本页 N 条出处，来自 M 种资料”和传说、推断、待核各几条；展开后按资料归组，每种资料只写一次（连同版本说明 `note`），下面列本页第几条引用了它、各在什么位置（几种资料合写一个位置的注“合引”），编号点了跳回原文。卡片里“在页尾出处里看”、目录、网址带 `#sources` / `#src-<出处 id>` 时自动展开并定位。角标和它前面两个字绑在一起（`.cite-glue`），换行时不会单独掉一个角标。“史料记载”正文不标，“民间传说”“学界推断”在句首标小字“传说”“推断”。打印现场手卡仍印完整出处和照片署名（2026-12-09 按 Chrome 打印核过 23 页都是一张 A4）
+- **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）把每片里网站用不到的字去掉，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
+- **动效**（`src/style.css` 的“动效”一节）：页面之间不做过渡（2026-12-06 去掉了跨页面过渡 `@view-transition`：网慢时它把旧页面定格成一张图停一两秒，读者以为卡住了，别再加回来）；建筑页头图先放中图、大图下载好再换，淡入 0.4 秒；按钮按下用独立的 `scale` 属性、箭头链接悬停用 `translate`，不碰各处用来定位的 `transform`；滚到眼前再渐显用 `src/reveal.ts`（建筑页、古建入门、总目录；一打开就在第一屏里的不渐显）；读入中的占位用 `.skeleton`（建筑页骨架、轮播换图、3D 模型读入）。系统要求减少动效时都不做。常用控件的时长统一成五档变量（2026-12-13 按外部评估 7.1）：`--motion-press` 100 毫秒（按下）、`--motion-fast` 180（悬停、标签、小开关）、`--motion-normal` 280（换图、展开、高亮、引线）、`--motion-panel` 400（名片、侧栏、提示条进出）、`--motion-scene` 800（整块换场），缓动 `--ease`（常用）、`--ease-enter`（进场）、`--ease-exit`（退场）；新写的过渡只用这几档。封面开场、航线、地图飞行、点位涟漪是单独编排的，不套这几档；模型视角切换 0.8 秒（`viewer.ts`）
+- **手机（窄于 760 像素）**：建筑页、古建入门在 `building.css`、`intro.css` 末尾各有一段手机版式：多栏都改一栏，左侧目录改成正文顶上横着滑、贴顶的标签条（各节留 `scroll-margin-top`），读等级对比表每行改成小网格、出处挪到下一行。2026-12-06 按 375、320 像素宽逐页查过，23 个建筑页、古建入门、地图、屋顶变形器、总目录都不横向溢出。改版式后用窄窗口再查一遍
+- **离线缓存和预取**：`public/sw.js` 缓存站内资源。带哈希的 `assets/` 命中缓存就直接用；照片、贴图、地形和网站图标先用缓存，后台再更新，照片最多留 400 条，超出时删最早的。HTML 先走网络，约 3 秒没响应就试用同路径缓存，查询串由页面照常读取。改了 `sw.js` 后随站点重新构建部署，`vite.config.ts` 会写入新版本号。浏览器检查到更新后，新版本立即激活、清理旧版本的页面和脚本缓存并接管页面；照片、贴图、地形的缓存不跟版本走（每次发布都清就白缓存了），靠后台再验证更新。离线时只能打开读过的页面，没读过的建筑页显示“这一页没读出来”的说明（`src/building/main.ts`）。2026-12-10 实测：每秒 400 KB 下首页地形出来从约 15 秒缩到 7.5 秒，第二次打开约 0.1 秒。构建时还会注入预取规则：悬停同源页面链接时预取，建筑页、建筑总目录、古建入门还会预渲染。开发服务器不注册 Service Worker，也不注入预取规则。
+
+## 4. 目录结构
+
+```
+index.html（地图）roof.html intro.html building.html buildings.html  页面入口；map.html 只转旧链接
+nanchan.html foguang.html shengmudian.html muta.html bojia.html  模型页
+huayandian.html shanhuadian.html sanqing.html jiwang.html
+vite.config.ts                    多页入口；加页面要在这里登记
+src/
+  main.ts                         屋顶变形器页面
+  stage.ts                        通用三维舞台（渲染器、相机、灯光、地面、轨道控制）。单位：1 = 1 米
+  quality.ts                      三维画面的画质分档（高、中、低、自动）
+  scenery.ts                      天空、地面等环境
+  style.css                       全站样式
+  reveal.ts                       滚到眼前再渐显
+  icons.ts                        全站线描图标
+  cite.ts                         建筑页、古建入门的出处角标、弹出卡片、页尾出处
+  roof/                           屋顶变形器和通用殿堂
+    references.ts                 三个时代参照点的尺寸和出处：唐取佛光寺东大殿，宋取《营造法式》，清取《工程做法》
+    params.ts                     由参照点算出模型尺寸
+    geometry.ts                   屋面和筒瓦（RoofSpec；segs 是分段直线举折，tileRow 是瓦陇间距）
+    brackets.ts                   斗拱
+    textures.ts                   门窗图案；photo() 读照片贴图，可降饱和度和对比度（降饱和在后台线程 desaturate.worker.ts 里做）
+    hall.ts                       组装殿堂；鸱尾、瓦当等小件
+  map/
+    main.ts                       筛选、名片、标签、悬浮卡；BUILDING_PAGES（由建筑页目录自动生成）、MODEL_PAGES 登记表；MODEL_CAPTION（名片 3D 说明的例外）
+    terrain3d.ts                  默认的 three.js 立体地形
+    svgview.ts                    平面示意图（可切换）
+    view.ts                       两种画法共用的接口
+    thumbspec.ts                  示意小图该摆的形制、年代（纯计算，不读 three.js）；thumbFor、morphHref 在这里
+    thumbs.ts                     示意小图（用屋顶变形器按形制和年代渲染，标“示意”），建筑页“认形制”和名片转台用；悬浮卡不用它，改放实拍照片
+    turntable.ts                  名片里示意殿堂的转台
+    photos.ts                     实拍照片轮播和全屏看图；coverOf() 给悬浮卡取封面（第一张横幅照片，先放小图、大图下载好再换上）。没有照片的单位悬浮卡不放图
+    splitter.ts                   地图和名片之间的拖动分隔线
+    data.ts era.ts                数据读入、年代换算
+    boundaries.ts                 省界、市界（只有地图页用）
+    search.ts                     地图搜索的索引和排序
+    cover.ts                      首页封面和开场
+    sheet.ts                      手机上名片的贴底面板（收起、半开、全开三档）
+    geo.ts                        直线距离、附近的单位
+  model/
+    kit.ts                        生成模型的小工具：收集几何体、斗、驼峰、拆开、着色
+    viewer.ts                     模型查看器：视角、拆开、点构件、看依据、照片叠合；embed/mini/bare 模式和 postMessage
+    cut.ts                        剖切
+    tour.ts                       自动导览“带我看一遍”：按参数表生成路线、播放
+    layerdraw.ts                  分层线稿：把模型全拆开照成轴测墨线，点一层亮一层
+    linework.ts                   整座的轴测线稿（总目录图鉴的“线稿”）
+  nanchan/ foguang/ shengmudian/ muta/ bojia/
+    params.ts                     读参数表，算出柱网、举折等
+    model.ts                      按层生成构件
+    main.ts                       查看器配置
+  wudian/                         单檐庑殿殿共用的生成程序（华严寺大雄宝殿、善化寺大雄宝殿、三清殿、稷王庙大殿）
+    hall.ts                       derive() 读参数表算尺寸，buildHall() 按层生成构件
+    page.ts                       视角、柱子说明，交给 viewer.ts
+  huayandian/ shanhuadian/ sanqing/ jiwang/
+    main.ts                       只有几行：读各自的参数表，调 src/wudian/page.ts
+  building/
+    main.ts                       建筑页渲染；拆结构的滚动讲解（wireScrolly）；勘误入口链到 GitHub issue
+    timeline.ts                   时间轴：朝代长卷、年份解析、竖线列表
+    plan.ts                       到现场必看的方位图（按 JSON 里的 plan / plans 画；MODEL_PLAN_IDS 列出按模型画的几座）
+    field.ts                      现场模式“我在现场”：一次一个看点，方位图亮这一处，记看过哪些
+    offline.ts                    离线资料包：按构建时的 offline.json 存下这一座的页面、模型、照片
+    plan-models.ts                按模型参数表画的平面：南禅寺、圣母殿、木塔（PLANS 就在这里登记，用到时才下载）
+  intro/main.ts                   古建入门
+  buildings/main.ts               建筑总目录（读 virtual:catalog）
+  buildings/atlas.ts              总目录的线稿、剪影、地图、年代四种看法（点了才读入）
+  compare/main.ts                 同比例对比
+  compare/entries.ts              ENTRIES 登记各模型（生成程序、对应的单体 id），对比页和总目录图鉴共用
+  compare/silhouette.ts           用正投影照出剪影（对比页和总目录图鉴共用）
+  topic/main.ts                   专题“从唐到清”：把古建入门、建筑页的已有条目和变形器、对比、模型按四个问题串起来
+  catalog.d.ts                    虚拟模块 virtual:catalog 的类型
+data/                             所有内容数据（见 data.md）；routes.json 是四个片区的建议路线
+  README.md                       数据说明
+docs/sources.md                   出处清单、资料查找记录、核实情况、读图判断、已知简化、照片叠合结果
+scripts/
+  check-data.mjs                  构建前的数据检查（规则见 data.md）
+  smoke.mjs                       冒烟测试（npm run smoke）
+  visual.mjs                      画面检查（npm run visual）：压字、标签跳位、模型取景，截图对比
+  check-links.mjs                 外链巡检（npm run check:links）
+  subset-font.mjs                 字体子集：每片只留网站用到的字，输出 src/fonts/
+  catalog.mjs                     建筑页目录和页头导航（构建时由 vite.config.ts 调用）
+  seal.mjs                        标志印章的字形路径（页头、网站图标）
+  import-guobao.mjs               由文物局名录网页和 Wikidata 查询结果生成 units.json（原始文件不进仓库）
+  wikidata-shanxi-guobao.rq       Wikidata 查询语句
+  import-boundaries.mjs           由 OSM 边界生成 boundaries.json
+  import-rivers.mjs rivers.overpass  由 OSM 生成 rivers.json
+  build-terrain.swift             由 Mapzen Terrain Tiles 做 dem.png 和 relief.jpg（要用 macOS 的 swift 运行）
+  cutouts.swift cutouts-webp.mjs cutouts-all.py  首页封面的建筑抠图：本机 Vision 前景分割加白描边，再借 Chrome 转 WebP（见 data.md 5.9 的 cutouts.json）
+  compress-textures.sh            用 macOS 的 sips 从独立原图目录重压模型贴图
+  regions.mjs                     四个片区的划分
+public/
+  sw.js                           离线缓存，构建时写入版本号
+  photos/<单位>/NN.jpg、NN-m.jpg、NN-s.jpg   实拍照片的大图、中图和小图
+  cutouts/<单位>.webp             首页封面的建筑抠图
+  terrain/dem.png relief.jpg relief-s.jpg  高程图和晕渲底图的大图、小图
+  textures/                       Poly Haven 照片贴图（CC0）
+models/README.md                  导出 .glb 的约定（目前没有 .glb）
+refs/                             本机的版权参考资料，不进仓库
+```
+

@@ -402,6 +402,14 @@ for (const u of units) {
   if (city !== u.record.prefecture.split('、')[0]) warnings.push(`${u.name}：名录写${u.record.prefecture}，坐标落在${city ?? '省界外'}`);
 }
 
+// 根目录的项目说明每次会话都整份读进去；Codex 默认只读前 32 KiB，超过的尾部会被悄悄截掉。
+// 细节写进 docs/agents/ 的分册（见 AGENTS.md 第 7 节）
+{
+  const size = statSync(new URL('../AGENTS.md', import.meta.url)).size;
+  if (size > 32 * 1024) err('AGENTS.md', `${size} 字节，超过 32 KiB：细节挪进 docs/agents/ 的分册`);
+  else if (size > 28 * 1024) warnings.push(`AGENTS.md 已 ${size} 字节，快到 32 KiB 上限了：新内容写进 docs/agents/ 的分册`);
+}
+
 if (errors.length) {
   console.error(`data/ 检查没通过，共 ${errors.length} 处：`);
   for (const e of errors.slice(0, 50)) console.error('  ' + e);
