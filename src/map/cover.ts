@@ -134,6 +134,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     id: string;
     s: boolean;
     region?: string;
+    /** 定格排布时按疏密另乘的缩小系数（挤的那一片小一点，见 layoutAll），没排过是 1 */
+    dk?: number;
     el: HTMLElement;
     art: HTMLElement | null;
     dot: HTMLElement;
@@ -211,7 +213,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   };
   /** 候选位置：图的“落点”相对小印的偏移，先近后远、先上后侧；第 0 个是正上方贴着 */
   const CANDS: { dx: number; dy: number; ring: number; turn: number }[] = [];
-  [0, 40, 80, 125, 175].forEach((r, ring) => {
+  // 最外一圈 175 像素 2026-12-19 去掉：放到那么远，图常落在省界外面（作者：悬空寺、佛光寺、永乐宫离得太远、太难看）
+  [0, 40, 80, 125].forEach((r, ring) => {
     for (const deg of r ? [0, -35, 35, -70, 70, -110, 110, -150, 150, 180] : [0]) {
       const a = (deg * Math.PI) / 180;
       CANDS.push({ dx: r * Math.sin(a), dy: -r * Math.cos(a), ring, turn: Math.abs(deg) });
@@ -221,14 +224,15 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   // 电脑上窗口矮了（浏览器带着地址栏、书签栏，常见高 700 上下）：全省跟着变小，23 张图还按原大就挤成一摞、压住别家的小印，
   // 甚至被挤到别的城市旁边（2026-12-17 作者截图）。按留给全省的高度缩，820 高（评估基准 1366 × 820）及以上不变，最小 0.75 倍；
   // 窗口窄时全省按宽度收，也一并算上
-  const deskK = () => Math.min(1, Math.max(0.75, Math.min((innerHeight - 130) / 690, (innerWidth - 480) / 886)));
+  // 乘 1.1：封面上全省放大一成，图跟着同比例放大（2026-12-19 作者）
+  const deskK = () => 1.1 * Math.min(1, Math.max(0.75, Math.min((innerHeight - 130) / 690, (innerWidth - 480) / 886)));
   const phoneK = () => (narrow.matches ? 0.7 * Math.min(1, Math.max(0.6, (innerHeight - 260) / 520)) : deskK());
   const fitPhoneK = () => el.style.setProperty('--phone-k', phoneK().toFixed(3));
   fitPhoneK();
   addEventListener('resize', fitPhoneK);
   // 定格时挤不下就整批小一点（crowd，layoutAll 里挑），不把图往远处推（2026-12-19）
   let crowd = 1;
-  const smallK = (p: Pin) => (p.s ? REST_S : REST_A) * crowd;
+  const smallK = (p: Pin) => (p.s ? REST_S : REST_A) * crowd * (p.dk ?? 1);
   const kOf = (p: Pin) => p.rest ? smallK(p) : 1;
   const lhOf = (p: Pin, detail = false) => p.rest && !detail ? 17 : (p.s ? 22 : 21) + (detail ? 16 : 0);
   /** 图在偏移 (dx, dy)、大小 k、名字签高 lh 时：落点、外框、引线 */
@@ -442,53 +446,121 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   });
   interface Other { p: Pin; box: Box; seg: Seg; name: Box | null }
   /** 图摆在候选 ci 的外框、引线、名字签。定格排布时点的位置和大小不变，按图、候选缓存起来（geomCache，排完清掉） */
-  let geomCache: Map<Pin, ReturnType<typeof geom>[]> | null = null;
-  function candGeom(p: Pin, ci: number) {
+  type CandGeom = ReturnType<typeof geom> & { out: number; far: number };
+  let geomCache: Map<Pin, CandGeom[]> | null = null;
+  const withOut = (g: ReturnType<typeof geom>): CandGeom => ({ ...g, ...outside(g.box) });
+  function candGeom(p: Pin, ci: number): CandGeom {
     const c = CANDS[ci];
-    if (!geomCache) return geom(p, c.dx, c.dy, kOf(p), lhOf(p));
+    if (!geomCache) return withOut(geom(p, c.dx, c.dy, kOf(p), lhOf(p)));
     let row = geomCache.get(p);
     if (!row) geomCache.set(p, (row = []));
-    return (row[ci] ??= geom(p, c.dx, c.dy, kOf(p), lhOf(p)));
+    return (row[ci] ??= withOut(geom(p, c.dx, c.dy, kOf(p), lhOf(p))));
   }
-  /** 定格排布时各点的中心（往外推的罚分按它算）；航线途中不算 */
-  let center: [number, number] | null = null;
+  /**
+   * 省界里面的范围（2026-12-19）：定格排布时把镜头最后停下时的省界（finalOutline）按 6 像素一格画成格子，
+   * 省界里是 2，省界外 LAND_MARGIN 像素以内是 1（可以伸出去一点，作者：出一些省界反而散得开、好看），再远是 0。
+   * outside(box) 给出外框落在省界外（out）和落在余地以外（far）的比例（按 5 × 4 个点数）。航线途中、平面图时没有，按 0 算
+   */
+  let land: { mask: Uint8Array; w: number; h: number } | null = null;
+  const LAND_CELL = 6;
+  const LAND_MARGIN = 42;
+  function buildLand() {
+    land = null;
+    // 手机上全省差不多占满一屏，硬要图不出省界只会挤成一堆（320 宽实测名字签互压），只在电脑上限
+    if (wrap.clientWidth < 760) return;
+    const ring = view?.finalOutline?.();
+    if (!ring || ring.length < 3) return;
+    const w = Math.ceil(wrap.clientWidth / LAND_CELL);
+    const h = Math.ceil(wrap.clientHeight / LAND_CELL);
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    ctx.beginPath();
+    ring.forEach(([x, y], k) => (k ? ctx.lineTo(x / LAND_CELL, y / LAND_CELL) : ctx.moveTo(x / LAND_CELL, y / LAND_CELL)));
+    ctx.closePath();
+    ctx.fillStyle = ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = (2 * LAND_MARGIN) / LAND_CELL;
+    ctx.stroke();
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.fill();
+    const px = ctx.getImageData(0, 0, w, h).data;
+    const mask = new Uint8Array(w * h);
+    for (let k = 0; k < w * h; k++) mask[k] = px[k * 4 + 3] > 200 ? 2 : px[k * 4 + 3] > 60 ? 1 : 0;
+    land = { mask, w, h };
+    (window as unknown as { __guanjinCoverLand?: unknown }).__guanjinCoverLand = { ring }; // 只给 scripts 量用
+  }
+  function outside(b: Box) {
+    if (!land) return { out: 0, far: 0 };
+    let n = 0;
+    let f = 0;
+    for (let i = 0; i < 5; i++)
+      for (let j = 0; j < 4; j++) {
+        const x = Math.floor((b[0] + ((b[2] - b[0]) * (i + 0.5)) / 5) / LAND_CELL);
+        const y = Math.floor((b[1] + ((b[3] - b[1]) * (j + 0.5)) / 4) / LAND_CELL);
+        const m = x < 0 || y < 0 || x >= land.w || y >= land.h ? 0 : land.mask[y * land.w + x];
+        if (m < 2) n++;
+        if (m < 1) f++;
+      }
+    return { out: n / 20, far: f / 20 };
+  }
+  /** 图（外框 box、引线 seg、名字签 name）和另一张图 o 之间的代价：互压、盖小印、引线交叉。模拟退火时只重算挪动那张相关的这几项 */
+  function pairCost(box: Box, seg: Seg, name: Box | null, o: Other) {
+    let v = 0;
+    // 图签互压按面积的三倍算（2026-12-16，npm run visual 查出定格时名字签被旁边的图压住一两百平方像素：一倍时比挪远一圈还便宜）
+    // 外框四周各放 3 像素再算，贴着也要付一点代价，图和名字签之间留出空隙（2026-12-17）
+    v += 16 * overlapPad(box, o.box, 3);
+    // 图和图之间再留出空隙：贴着也难看（2026-12-19 作者：崇福寺和应县木塔贴得太近，下面明明空着）
+    v += 3 * overlapPad(box, o.box, 16);
+    // 压住别家的名字签（或自己的名字签被别家的图压住）读不出是哪座，再加十二倍，压住一千平方像素和挂错地方一样贵（2026-12-19 挂错地方罚重以后，南禅寺的图压住了木塔的签）
+    if (o.name) v += 80 * overlap(box, o.name);
+    if (name) v += 80 * overlap(name, o.box);
+    // 名字签和别家的图之间也留空隙：贴着塔尖、屋脊就像被挡住（2026-12-19 作者：华严寺的名字签挡住应县木塔的塔尖）
+    if (o.name) v += 12 * overlapPad(box, o.name, 10);
+    if (name) v += 12 * overlapPad(name, o.box, 10);
+    // 盖住别家的小印：读者分不清哪张图是哪一处，比挪远一圈（120）贵得多（2026-12-17 从 900 提到 2400）
+    // 盖住旗舰的小印更贵：旗舰的图就得摆在自己的小印上头（2026-12-19 平遥那一簇 A 级的图盖着晋祠的小印，晋祠被挤到西北）
+    if (inBox(box, o.p.gx, o.p.gy, 14)) v += o.p.s ? 9000 : 2400;
+    if (cross(seg, o.seg)) v += 9000;
+    if (segHits(seg, o.box)) v += 700;
+    if (segHits(o.seg, box)) v += 700;
+    return v;
+  }
+  /** 一张图自己的代价（cost 去掉和别的图两两之间的那几项；others 只用到各家小印的位置） */
+  const selfCost = (p: Pin, ci: number, others: Other[], from: [number, number] | null, move: number) => {
+    const g = candGeom(p, ci);
+    let v = cost(p, ci, others, [], from, move);
+    for (const o of others) v -= pairCost(g.box, g.seg, g.name, o);
+    return v;
+  };
   /** 把图 p 摆在候选 ci 的代价：撞别的图、小印、字、出屏、挡线头和前面的路、引线交叉、离得远、挪得远 */
   function cost(p: Pin, ci: number, others: Other[], ahead: readonly { x: number; y: number }[], from: [number, number] | null, move = 3) {
     const c = CANDS[ci];
-    const { box, seg, name } = candGeom(p, ci);
+    const { box, seg, name, out, far } = candGeom(p, ci);
     // 离自己的小印越远越贵：太远了读者对不上是哪一处（2026-12-17 从每圈 120 提到 200；矮窗口图缩小以后腾出了地方）
     let v = c.ring * 200 + c.turn * 0.6;
-    for (const o of others) {
-      // 图签互压按面积的三倍算（2026-12-16，npm run visual 查出定格时名字签被旁边的图压住一两百平方像素：一倍时比挪远一圈还便宜）
-      // 外框四周各放 3 像素再算，贴着也要付一点代价，图和名字签之间留出空隙（2026-12-17）
-      v += 3 * overlapPad(box, o.box, 3);
-      // 压住别家的名字签（或自己的名字签被别家的图压住）读不出是哪座，再加十二倍，压住一千平方像素和挂错地方一样贵（2026-12-19 挂错地方罚重以后，南禅寺的图压住了木塔的签）
-      if (o.name) v += 12 * overlap(box, o.name);
-      if (name) v += 12 * overlap(name, o.box);
-      // 盖住别家的小印：读者分不清哪张图是哪一处，比挪远一圈（120）贵得多（2026-12-17 从 900 提到 2400）
-      if (inBox(box, o.p.gx, o.p.gy, 14)) v += 2400;
-      if (cross(seg, o.seg)) v += 9000;
-      if (segHits(seg, o.box)) v += 700;
-      if (segHits(o.seg, box)) v += 700;
-    }
+    // 图飘到省界外面远处（2026-12-19 作者：悬空寺、佛光寺、永乐宫的图在省界外、离得很远，太难看）重罚；
+    // 伸出省界一点只轻罚（作者又说：全限在省界里图叠成一堆，矫枉过正，出一些省界散开反而好看）
+    // 大半张伸出省界的再加罚：看着脱离了地图（2026-12-19 作者：解州关帝庙太靠外，往东北收一些）
+    v += 1500 * out + 8000 * Math.max(0, out - 0.3) + 30000 * far + 100000 * Math.max(0, far - 0.2);
+    for (const o of others) v += pairCost(box, seg, name, o);
     // 图得待在自己那片地方（2026-12-19 作者截图：佛光寺的图挂在大同华严寺旁边、木塔挂到五台山一带，定格后引线淡，读者按图在哪认位置）：
     // 图的底边中点（读者按图本身认位置）离别家的小印比离自己的近，按近多少罚；那一家离自己的小印 45 像素以上（是另一处地方，
     // 不是平遥、镇国寺这种挨着的），再按压住两张图那么重罚，在别的片区更重。晋北八座挤在一小块，原来压图比挂错地方贵，图被推到大同旁边
     const ax = p.gx + c.dx;
     const ay = p.gy + c.dy - lhOf(p) - 6;
     const own = Math.hypot(c.dx, c.dy - lhOf(p) - 6);
+    // 离自己的点太远也重罚（2026-12-19 作者：晋祠圣母殿该在中部太原，图却跑到西北，离点约 200 像素）：
+    // 图底离点 50 像素以外每多一像素罚 20，旗舰罚 300（读者按旗舰的图认地方；挤的时候让 A 级的往旁边让）
+    v += Math.max(0, own - 50) * (p.s ? 300 : 20);
     for (const o of others) {
       const d = Math.hypot(ax - o.p.gx, ay - o.p.gy);
       if (d >= own) continue;
       v += 14 * (own - d);
       if (Math.hypot(p.gx - o.p.gx, p.gy - o.p.gy) > 45) v += 12000 + (o.p.region && p.region && o.p.region !== p.region ? 4000 : 0);
-    }
-    // 往全省外面推（相对各点的中心）超过 60 像素的部分也罚：飘出省界的图像不属于任何地方
-    if (center) {
-      const ox = p.gx - center[0];
-      const oy = p.gy - center[1];
-      const len = Math.hypot(ox, oy) || 1;
-      v += 4 * Math.max(0, (c.dx * ox + c.dy * oy) / len - 60);
     }
     for (const b of blocks) v += 2 * overlap(box, b);
     // 出画面：名字签被切掉一截就读不出是哪座，比压到别的图贵（2026-12-18 从 3 提到 12，320 宽封面上稷王庙的名字签出了左边）
@@ -542,17 +614,27 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         }
       }
     const start = new Map(list.map((p) => [p, p.cand >= 0 ? ([p.ox, p.oy] as [number, number]) : null]));
-    const keep = new Map(list.map((p) => [p, p.cand]));
+    // 从头排，不看航线途中各张图摆在哪儿：那取决于读图、动画的快慢，每次打开不一样，定格的样子就跟着变（2026-12-19）
+    const keep = new Map(list.map((p) => [p, -1]));
     // 逐张挑对自己最好的位置，几轮到不再变。这样会卡在局部最好处（晋北十来张图挤在一起时，一张图压着别家的小印就挪不开），
     // 所以换几种起始顺序各排一遍，取总代价最小的（2026-12-17）
     const orders = [
       [...list].sort((a, b) => Number(b.s) - Number(a.s) || a.gy - b.gy),
-      [...list].sort((a, b) => a.gy - b.gy),
       [...list].sort((a, b) => b.gy - a.gy),
-      [...list].sort((a, b) => a.gx - b.gx),
-      [...list].sort((a, b) => b.gx - a.gx),
     ];
-    center = list.length ? [list.reduce((t, p) => t + p.gx, 0) / list.length, list.reduce((t, p) => t + p.gy, 0) / list.length] : null;
+    buildLand();
+    // 按疏密缩图（2026-12-19）：晋北八座挤在省界北端一小块，原大的图在省界里摆不下，往外放又离得远、出省界
+    // （作者：太难看）。数每个点周围 1.8 个图高以内有几处，多于一处的每多一处小 7%，最小 0.68；
+    // 疏的片区（晋南、晋东南）照旧原大。手机上不缩（只放 8 座旗舰，也不限省界）
+    for (const p of list) p.dk = 1;
+    const hs = list.map((p) => geom(p, 0, 0, kOf(p), lhOf(p)).box).map((b) => b[3] - b[1]).sort((a, b) => a - b);
+    const R = 1.8 * (hs[hs.length >> 1] ?? 40);
+    for (const p of list) {
+      let n = 0;
+      for (const o of list) if (o !== p && Math.hypot(o.gx - p.gx, o.gy - p.gy) < R) n++;
+      p.dk = wrap.clientWidth < 760 ? 1 : Math.max(0.68, 1 - 0.07 * Math.max(0, n - 1));
+    }
+    (window as unknown as { __guanjinCoverDk?: unknown }).__guanjinCoverDk = Object.fromEntries(list.map((p) => [p.id, +(p.dk ?? 1).toFixed(2)])); // 只给 scripts 量用
     /** 按几种起始顺序各排一遍，取总代价最小的 */
     const run = (list2: Pin[][]) => {
       let total = Infinity;
@@ -563,7 +645,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         for (let pass = 0; pass < 10; pass++) {
           let changed = false;
           for (const p of order) {
-            const ci = best(p, othersOf(order, p), [], start.get(p) ?? null, false, 0.6).ci;
+            const ci = best(p, othersOf(order, p), [], null, false, 0.6).ci;
             if (ci !== p.cand) {
               p.cand = ci;
               changed = true;
@@ -572,7 +654,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
           if (!changed) break;
         }
         let t = 0;
-        for (const p of order) t += cost(p, p.cand, othersOf(order, p), [], start.get(p) ?? null, 0.6);
+        for (const p of order) t += cost(p, p.cand, othersOf(order, p), [], null, 0.6);
         if (t < total) {
           total = t;
           cands = new Map(order.map((p) => [p, p.cand]));
@@ -580,22 +662,102 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       }
       return { total, cands };
     };
-    // 挤不下时整批缩小（2026-12-19）：1、0.9、0.8 各排一遍（再小悬空寺这类就看不清了），
-    // 每缩一档每张图算 150 的代价（不到挪远一圈），取总代价最小的
+    // 挤不下时整批缩小（2026-12-19）：1、0.9 各排一遍（再小图就看不清了，作者嫌小），
+    // 缩一档每张图算 150 的代价（不到挪远一圈），取总代价最小的
     const shrinkCost = (k: number) => list.length * 150 * Math.round((1 - k) * 10);
     let pick = { total: Infinity, crowd: 1, cands: new Map<Pin, number>() };
-    for (const k of [1, 0.9, 0.8]) {
+    for (const k of [1, 0.9]) {
       crowd = k;
       geomCache = new Map();
       const r = run(orders);
       if (r.total + shrinkCost(k) < pick.total) pick = { total: r.total + shrinkCost(k), crowd: k, cands: r.cands };
     }
     crowd = pick.crowd;
-    const bestCands = pick.cands;
-    center = null;
-    geomCache = null;
+    geomCache = new Map();
     const order = orders[0];
-    for (const p of order) p.cand = bestCands.get(p)!;
+    for (const p of order) p.cand = pick.cands.get(p)!;
+    // 再推一把（2026-12-19）：逐张挑最好的位置会卡在“两张得一起换才更好”的地方：南禅寺在五台一带找不到空，
+    // 往南让到太原，晋祠只好被挤到西北（作者指出）。排完再做一遍模拟退火：随机挑一张换个候选位置，
+    // 总代价低了就留，高了按温度有时也留（才跳得出来），几千次后取见过的最好的一组。随机数用固定的种子，每次排出来一样
+    {
+      let seed = 0x9e3779b9;
+      const rand = () => {
+        seed = (seed + 0x6d2b79f5) | 0;
+        let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+      const near = CANDS.map((_, ci) => ci).filter((ci) => CANDS[ci].ring <= 2);
+      // 每张图在每个候选位置上的“别家眼里的样子”和自己的代价，用到再算、算过留着
+      const otherCache = new Map<Pin, Other[]>();
+      const asOther = (q: Pin, ci: number): Other => {
+        let row = otherCache.get(q);
+        if (!row) otherCache.set(q, (row = []));
+        if (!row[ci]) {
+          const g = candGeom(q, ci);
+          row[ci] = { p: q, box: g.box, seg: g.seg, name: g.name };
+        }
+        return row[ci];
+      };
+      // 图框、名字签、引线（连着自家小印）合起来的外接框，四周各放 18 像素：两张的外接框不挨着，两两之间的代价一定是 0，不用算
+      const extCache = new Map<Other, Box>();
+      const ext = (o: Other): Box => {
+        let e = extCache.get(o);
+        if (!e) {
+          const [x1, y1, x2, y2] = o.seg;
+          const b = o.name ? [Math.min(o.box[0], o.name[0]), Math.min(o.box[1], o.name[1]), Math.max(o.box[2], o.name[2]), Math.max(o.box[3], o.name[3])] : o.box;
+          e = [Math.min(b[0], x1, x2, o.p.gx) - 18, Math.min(b[1], y1, y2, o.p.gy) - 18, Math.max(b[2], x1, x2, o.p.gx) + 18, Math.max(b[3], y1, y2, o.p.gy) + 18];
+          extCache.set(o, e);
+        }
+        return e;
+      };
+      const apart = (a: Other, b: Other) => {
+        const ea = ext(a);
+        const eb = ext(b);
+        return ea[2] < eb[0] || eb[2] < ea[0] || ea[3] < eb[1] || eb[3] < ea[1];
+      };
+      const selfCache = new Map<Pin, number[]>();
+      const self = (q: Pin, ci: number) => {
+        let row = selfCache.get(q);
+        if (!row) selfCache.set(q, (row = []));
+        return (row[ci] ??= selfCost(q, ci, order.filter((r) => r !== q).map((r) => asOther(r, r.cand)), null, 0.6));
+      };
+      /** q 从眼下的位置换到 b，总代价变多少：只算 q 自己的，和 q 跟别家两两之间的 */
+      const delta = (q: Pin, b: number) => {
+        const oa = asOther(q, q.cand);
+        const ob = asOther(q, b);
+        let d = self(q, b) - self(q, q.cand);
+        for (const r of order) {
+          if (r === q) continue;
+          const or = asOther(r, r.cand);
+          if (!apart(ob, or)) d += pairCost(ob.box, ob.seg, ob.name, or) + pairCost(or.box, or.seg, or.name, ob);
+          if (!apart(oa, or)) d -= pairCost(oa.box, oa.seg, oa.name, or) + pairCost(or.box, or.seg, or.name, oa);
+        }
+        return d;
+      };
+      let cur = 0;
+      let bestT = 0;
+      let bestMap = new Map(order.map((q) => [q, q.cand]));
+      const N = 12000;
+      for (let it = 0; it < N && order.length > 1; it++) {
+        const temp = 30000 * Math.pow(30 / 30000, it / N);
+        const q = order[Math.floor(rand() * order.length)];
+        const ci = rand() < 0.75 ? near[Math.floor(rand() * near.length)] : Math.floor(rand() * CANDS.length);
+        if (ci === q.cand) continue;
+        const d = delta(q, ci);
+        if (d < 0 || rand() < Math.exp(-d / temp)) {
+          q.cand = ci;
+          cur += d;
+          if (cur < bestT - 1e-6) {
+            bestT = cur;
+            bestMap = new Map(order.map((r) => [r, r.cand]));
+          }
+        }
+      }
+      for (const [q, c] of bestMap) q.cand = c;
+    }
+    land = null;
+    geomCache = null;
     for (const p of order) {
       if (start.get(p)) moveTo(p, p.cand, now, 1400);
       else {
@@ -772,8 +934,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       // 其余跟着地图漂进去的（手机上航线途中常见）退到几乎看不见、点不着，字和按钮始终清楚
       // 正在滑的（镜头拉高时排到新位置那 1.4 秒）字块外扩 24 像素先退：退淡要 0.12 秒，等碰上了才退会有几帧压着字
       // （2026-12-19 封面往上收以后，永乐宫的图滑过“进入地图”按钮，画面检查查出）
-      const pad = p.move ? 24 : 0;
-      const veiled = !detail && liveBlocks.some((bk) => overlap([bk[0] - pad, bk[1] - pad, bk[2] + pad, bk[3] + pad], g.box) > 0.04 * area(g.box));
+      // 镜头还在拉高（没定格）时也外扩：图跟着地图漂，按定格位置排的不碰字，路上可能擦过（2026-12-19 1366 宽永乐宫擦过按钮）
+      const pad = p.move || (final && !floatSince) ? 24 : 0;
       const dim = p.rest && !detail && (activeBoxes.some((b) => overlap(b, g.box) > 0.15 * area(g.box)) || ahead.some((a, j) => inBox(g.box, a.x, a.y, j ? 4 : 20)));
       // 浮动只加给图签和引线上端，碰撞和小印仍按原来的落点。
       const floatY = !STILL && floatSince && !held && !p.move
@@ -784,6 +946,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const [clipX, clipY] = fitShift([left, top + floatY, right, bottom + floatY]);
       const dx = g.cx + clipX;
       const dy = floatY + clipY;
+      // 按收进画面以后实际画的位置判断压没压字（2026-12-19：原来按收之前的外框算，镜头拉高时永乐宫被往上收进按钮那块却没退）
+      const drawn = [left + clipX, top + dy, right + clipX, bottom + dy] as Box;
+      const veiled = !detail && liveBlocks.some((bk) => overlap([bk[0] - pad, bk[1] - pad, bk[2] + pad, bk[3] + pad], drawn) > 0.04 * area(drawn));
       p.el.classList.toggle('dim', dim);
       p.el.classList.toggle('veiled', veiled);
       p.el.style.translate = `${dx}px ${g.cy + dy}px`;

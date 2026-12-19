@@ -519,6 +519,15 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const located = units.filter((u) => u.location);
   const n = located.length;
   const idx = new Map(located.map((u, i) => [u.id, i]));
+  /** 封面最后停的镜头（全省）：finalPos、finalOutline 用 */
+  const finalCam = () => {
+    const fc = camera.clone();
+    fc.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
+    fc.up.copy(camera.up);
+    fc.lookAt(FULL_TARGET);
+    fc.updateMatrixWorld();
+    return fc;
+  };
   const base = located.map((u) => new THREE.Vector3(toX(u.location!.lng), groundY(u.location!.lng, u.location!.lat), toZ(u.location!.lat)));
   const rank = located.map(rankOf);
   const radius = located.map(pointRadius);
@@ -827,7 +836,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const freeW = Math.max(w * 0.4, w - Math.abs(insetR)); // 负数是左边让出（封面）
     const byH = ((640 * Math.cos(TILT) * 1.02) / (2 * Math.tan(vfov / 2))) * (h / free);
     const byW = ((400 * 1.05) / (2 * Math.tan(hfov / 2))) * (w / freeW);
-    return Math.max(byH, byW) * 1.08;
+    // 封面（右边让出是负数）上全省放大一成：留给全省的那块本来就空，作者嫌页面上显得小（2026-12-19）
+    return Math.max(byH, byW) * (insetR < 0 ? 0.98 : 1.08);
   };
   /** 把画面中心挪到露出来那一块的中间：上下盖住的不一样多时上下挪，右边盖住时往左挪 */
   function applyOffset() {
@@ -1518,13 +1528,21 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       // 镜头停在全省（封面最后的位置）时，这个点的地面那一点在屏幕上的位置；航线拉高时封面提前按它排图
       const i = idx.get(id);
       if (i === undefined) return null;
-      const fc = camera.clone();
-      fc.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
-      fc.up.copy(camera.up);
-      fc.lookAt(FULL_TARGET);
-      fc.updateMatrixWorld();
-      const p = base[i].clone().project(fc);
+      const p = base[i].clone().project(finalCam());
       return { gx: (p.x * 0.5 + 0.5) * wrap.clientWidth, gy: (-p.y * 0.5 + 0.5) * wrap.clientHeight };
+    },
+    finalOutline() {
+      const ring = boundaries.province.rings.reduce((a, b) => (b.length > a.length ? b : a), [] as number[][]);
+      if (ring.length < 3) return null;
+      const fc = finalCam();
+      const step = Math.max(1, Math.floor(ring.length / 240));
+      const out: [number, number][] = [];
+      for (let k = 0; k < ring.length; k += step) {
+        const [lng, lat] = ring[k];
+        const p = new THREE.Vector3(toX(lng), groundY(lng, lat), toZ(lat)).project(fc);
+        out.push([(p.x * 0.5 + 0.5) * wrap.clientWidth, (-p.y * 0.5 + 0.5) * wrap.clientHeight]);
+      }
+      return out;
     },
     screenPos(id) {
       const i = idx.get(id);

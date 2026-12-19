@@ -45,6 +45,8 @@ export interface MapView {
   routeAhead?(): readonly { x: number; y: number }[];
   /** 镜头停在封面最后的位置（全省）时，点的地面那一点在屏幕上的位置；平面图没有 */
   finalPos?(id: string): { gx: number; gy: number } | null;
+  /** 镜头停在全省时，省界（最大的一圈，抽稀过）在屏幕上的折线；封面排图时不让图出省界 */
+  finalOutline?(): [number, number][] | null;
   /** 封面上镜头极慢地左右漂；平面图没有 */
   drift?(on: boolean): void;
   /** 图签有交互或动画时，样片的地形漂移也逐帧渲染，让小印和地面同步 */
