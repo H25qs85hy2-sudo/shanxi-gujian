@@ -247,6 +247,15 @@ interface Look {
   glaze?: [number, number, number];
   /** 殿名匾上的字，从右往左、从上往下，两字一行 */
   bian?: string;
+  /** 柱子、阑额普拍枋刷了油饰的颜色（乘在褪了色的木纹上，再乘 2.6） */
+  column?: number;
+  fang?: number;
+  /** 栱眼壁（斗拱之间的那块壁，乘在抹灰贴图上） */
+  gongyan?: [number, number, number];
+  /** 琉璃脊：脊身（乘在砖纹上）、脊顶和垂脊戗脊、鸱吻；给了就按琉璃做得光一些 */
+  ridge?: [number, number, number];
+  ridgeTile?: number;
+  chiwei?: number;
 }
 const LOOKS: Record<string, Look> = {
   // 永乐宫三清殿（照片 01、02、08）：明清以来的油饰，暗红的墙、褐红的槅扇，檐口绿琉璃剪边，前檐明间挂“無極之殿”匾
@@ -256,6 +265,13 @@ const LOOKS: Record<string, Look> = {
     gezi: { frame: '#4a2f28', back: '#6e675f', line: '#46281f', panel: '#4d2e26', diamond: true },
     glaze: [0.45, 1.25, 0.8],
     bian: '無極之殿',
+    // 柱子深青黑、阑额普拍枋灰青、栱眼壁深灰（照片 01 檐下取样）；脊和鸱吻是黄绿琉璃，远看是暗绿灰，鸱吻是墨绿的龙
+    column: 0x34465a,
+    fang: 0x6f6e64,
+    gongyan: [0.06, 0.065, 0.065],
+    ridge: [0.42, 0.5, 0.44],
+    ridgeTile: 0x46503c,
+    chiwei: 0x2f4644,
   },
 };
 const lookOf = (h: Hall): Look => LOOKS[h.table.unitId as string] ?? {};
@@ -381,12 +397,12 @@ function makeMaterials(look: Look = {}) {
     new THREE.MeshStandardMaterial({ ...photo('rough_wood', rx, ry, rot, sat, con), color: tint(hex) });
   return {
     // 木构颜色按同机位照片逐材质对过（四座共用，按华严寺大雄宝殿照片 02 调；三清殿的油饰彩画另算）：色度取照片的，亮度用台明、砖墙抵掉曝光差再比，见 docs/sources.md
-    column: wood(0x9f7358, 1, 2.5, false, 0.8),
+    column: look.column ? wood(look.column, 1, 2.5, false, 0.3) : wood(0x9f7358, 1, 2.5, false, 0.8),
     red: wood(look.red ?? 0x6a3a2c),
     beam: wood(0x807773),
     bracket: wood(0x5f4e45, 0.7, 0.7, true, 0.6),
     dou: wood(0x775f57, 0.9, 0.9, false, 0.6),
-    fang: wood(0x795d4c),
+    fang: look.fang ? wood(look.fang, 0.8, 0.8, true, 0.3) : wood(0x795d4c),
     rafter: wood(0x837a77, 0.35, 1.2, true, 0.5),
     plank: wood(0x8d6a4e, 0.6, 0.3, false, 0.8, 0.5),
     gezi: new THREE.MeshStandardMaterial({ map: geziTex(look.gezi), roughness: 0.9, side: THREE.DoubleSide }),
@@ -396,10 +412,10 @@ function makeMaterials(look: Look = {}) {
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.88, 0.88, 0.87), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.02, 1.01, 1.0) }),
     under: new THREE.MeshStandardMaterial({ color: 0x675e55, roughness: 0.95, side: THREE.DoubleSide }),
-    ridgeTile: new THREE.MeshStandardMaterial({ color: 0x5d5e5c, roughness: 0.8 }),
-    ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.1, 0.5), color: new THREE.Color(0.9, 0.9, 0.88) }),
-    chiwei: new THREE.MeshStandardMaterial({ color: 0x8f8448, roughness: 0.5, side: THREE.DoubleSide }),
-    plaster: plastered(new THREE.Color(1.3, 1.24, 1.1), 'plastered_wall_04', 0.5, false),
+    ridgeTile: new THREE.MeshStandardMaterial({ color: look.ridgeTile ?? 0x5d5e5c, roughness: look.ridgeTile ? 0.6 : 0.8 }),
+    ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.1, 0.5), color: new THREE.Color(...(look.ridge ?? [0.9, 0.9, 0.88])), roughness: look.ridge ? 0.55 : 1 }),
+    chiwei: new THREE.MeshStandardMaterial({ color: look.chiwei ?? 0x8f8448, roughness: look.chiwei ? 0.4 : 0.5, side: THREE.DoubleSide }),
+    plaster: plastered(new THREE.Color(...(look.gongyan ?? [1.3, 1.24, 1.1])), 'plastered_wall_04', 0.5, false),
     redWall: plastered(new THREE.Color(...(look.wall ?? [0.66, 0.4, 0.33])), 'red_plaster_weathered', 0.4, false),
     // 琉璃剪边：瓦面照片的斑驳上一层绿釉，比灰瓦光一些
     glaze: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(...(look.glaze ?? [0.45, 1.25, 0.8])), roughness: 0.45 }),
