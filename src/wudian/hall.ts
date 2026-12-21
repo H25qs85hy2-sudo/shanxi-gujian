@@ -7,6 +7,7 @@ import { buildRoof } from '../roof/geometry';
 import { chiweiFin, earlyFinial, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { roofProfile, type RoofSpec } from '../roof/params';
 import { photo } from '../roof/textures';
+import { chuishouGeo, dragonWen, hipRelief, ridgeRelief, ridgeSweep, wenGlaze, xianrenGeo, zoushouGeo } from './ornament';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, tuofengGeo, uvScale, v3,
   type BuiltModel, type Layer, type ModelTable, runSteps, runStepsAsync } from '../model/kit';
@@ -215,6 +216,10 @@ export function derive(table: ModelTable) {
     colH,
     /** 殿名匾：宽、高、上沿前倾（米），参数表没有就不做 */
     bian: has('bian') ? list('bian') : null,
+    /** 琉璃脊饰（三清殿）：戗脊宽、垂兽高和位置、走兽高和间距、正脊圆饰直径（米）；参数表没有就照旧 */
+    deco: has('chuishou')
+      ? { hipW: m('qiangjiW'), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'), zou: m('zoushou', 0), zouGap: m('zoushou', 1), ball: m('ridgeBall') }
+      : null,
   };
 }
 export type Hall = ReturnType<typeof derive>;
@@ -256,6 +261,9 @@ interface Look {
   ridge?: [number, number, number];
   ridgeTile?: number;
   chiwei?: number;
+  /** 斗拱（栱、斗）的颜色 */
+  bracket?: number;
+  dou?: number;
 }
 const LOOKS: Record<string, Look> = {
   // 永乐宫三清殿（照片 01、02、08）：明清以来的油饰，暗红的墙、褐红的槅扇，檐口绿琉璃剪边，前檐明间挂“無極之殿”匾
@@ -272,6 +280,9 @@ const LOOKS: Record<string, Look> = {
     ridge: [0.42, 0.5, 0.44],
     ridgeTile: 0x46503c,
     chiwei: 0x2f4644,
+    // 斗拱是褪了色的灰米色木头（照片 07 近看；照片 01 上发黑是檐下的阴影）
+    bracket: 0x6a675e,
+    dou: 0x6f6658,
   },
 };
 const lookOf = (h: Hall): Look => LOOKS[h.table.unitId as string] ?? {};
@@ -400,8 +411,8 @@ function makeMaterials(look: Look = {}) {
     column: look.column ? wood(look.column, 1, 2.5, false, 0.3) : wood(0x9f7358, 1, 2.5, false, 0.8),
     red: wood(look.red ?? 0x6a3a2c),
     beam: wood(0x807773),
-    bracket: wood(0x5f4e45, 0.7, 0.7, true, 0.6),
-    dou: wood(0x775f57, 0.9, 0.9, false, 0.6),
+    bracket: wood(look.bracket ?? 0x5f4e45, 0.7, 0.7, true, 0.6),
+    dou: wood(look.dou ?? 0x775f57, 0.9, 0.9, false, 0.6),
     fang: look.fang ? wood(look.fang, 0.8, 0.8, true, 0.3) : wood(0x795d4c),
     rafter: wood(0x837a77, 0.35, 1.2, true, 0.5),
     plank: wood(0x8d6a4e, 0.6, 0.3, false, 0.8, 0.5),
@@ -420,6 +431,12 @@ function makeMaterials(look: Look = {}) {
     // 琉璃剪边：瓦面照片的斑驳上一层绿釉，比灰瓦光一些
     glaze: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(...(look.glaze ?? [0.45, 1.25, 0.8])), roughness: 0.45 }),
     bian: new THREE.MeshStandardMaterial({ map: look.bian ? bianTex(look.bian) : null, alphaTest: 0.5, roughness: 0.7, side: THREE.DoubleSide }),
+    // 三清殿的琉璃脊饰：龙吻、脊身浮雕、戗脊花纹、垂兽走兽（黄褐釉）、正脊圆饰（橙黄釉）
+    wen: new THREE.MeshStandardMaterial({ ...wenGlaze(), color: new THREE.Color(0.85, 0.85, 0.85), bumpScale: 2, roughness: 0.45, side: THREE.DoubleSide }),
+    ridgeFace: new THREE.MeshStandardMaterial({ ...ridgeRelief(), color: new THREE.Color(0.75, 0.75, 0.75), bumpScale: 3, roughness: 0.55 }),
+    hipFace: new THREE.MeshStandardMaterial({ ...hipRelief(), color: new THREE.Color(0.62, 0.6, 0.58), bumpScale: 2, roughness: 0.6, side: THREE.DoubleSide }),
+    shou: new THREE.MeshStandardMaterial({ color: 0x5e4628, roughness: 0.5, side: THREE.DoubleSide }),
+    ball: new THREE.MeshStandardMaterial({ color: 0xa45a30, roughness: 0.45 }),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.75, 0.75, false, 0.25, 0.45), color: new THREE.Color(1.1, 1.05, 0.98) }),
     stone: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.6, 0.6), color: new THREE.Color(0.95, 0.9, 0.8) }),
   };
@@ -905,6 +922,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     c.add('wamian', 'rib', roof.ribs, M);
     if (roof.ribsGlaze) c.add('jianbian', 'glaze', roof.ribsGlaze, M);
     c.add('wamian', 'under', roof.wood, M);
+    const [chuishou, zoushou, xianren] = [chuishouGeo(), zoushouGeo(), xianrenGeo()];
     const te = tileEndGeometry().clone();
     te.deleteAttribute('color');
     const k = (spec.tileRow ?? 0.3) / 0.3;
@@ -917,7 +935,31 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       // 戗脊：给了 ridge[2]（戗脊露出屋面多高）就按它，否则约 0.3 米
       const hr = (h.ridge[2] ?? 0.4) / 2;
       const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + Yr + hr * 0.6)), false, 'centripetal');
-      c.add('ji', 'ridgeTile', new THREE.TubeGeometry(curve, pts.length * 3, hr, 6, false));
+      if (!h.deco) {
+        c.add('ji', 'ridgeTile', new THREE.TubeGeometry(curve, pts.length * 3, hr, 6, false));
+        continue;
+      }
+      // 三清殿：琉璃戗脊是一道窄脊，两面有花（照片 01）
+      const d = h.deco;
+      // 照片上戗脊上皮和圆管的一样高，但琉璃花脊只露出上面约 0.4 米，下面是灰瓦垒的脊座，从正面看像屋面接上去。
+      // curve 比屋面的戗脊线高 0.6 hr；脊座宽 0.8 米、到戗脊线以上 0.3 米，花脊在它上面
+      const top = hr;
+      const seat = 0.3 - hr * 0.6;
+      c.add('ji', 'rib', ridgeSweep(curve, 0.8, hr * 0.6 + 0.3, seat, 1));
+      c.add('ji', 'hipFace', ridgeSweep(curve, d.hipW, -seat + 0.04, top, 1.6));
+      // 垂兽、走兽、骑凤仙人，都朝外（顺着戗脊往下的方向）
+      const len = curve.getLength();
+      const beast = (geo: THREE.BufferGeometry, part: string, fromEnd: number, size: number) => {
+        const t = Math.max(0, Math.min(1, 1 - fromEnd / len));
+        const p = curve.getPointAt(t);
+        const dir = curve.getTangentAt(t);
+        const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-dir.z, dir.x));
+        c.add(part, 'shou', geo, new THREE.Matrix4().compose(v3(p.x, p.y + top - 0.05, p.z), q, v3(size, size, size)));
+      };
+      const at = d.chuishouAt * len;
+      beast(chuishou, 'chuishou', at, d.chuishou);
+      beast(xianren, 'chuishou', 0.4, d.zou * 1.1);
+      for (let s2 = 0.4 + d.zouGap; s2 < at - d.chuishou * 0.6; s2 += d.zouGap) beast(zoushou, 'chuishou', s2, d.zou);
     }
     const r = h.RAFTER_R;
     const a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -981,9 +1023,31 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     box(c, 'ji', 'ridge', xr * 2 + 0.2, hh, 0.42, 0, rTop - hh / 2, 0);
     box(c, 'ji', 'ridgeTile', xr * 2 + 0.2, 0.09, 0.52, 0, rTop, 0);
     const ky = ch / 1.72, kx = (ch * 0.62) / 1.76;
-    for (const sx of [1, -1])
-      for (const g of [earlyFinial(), chiweiFin()])
-        c.add('chiwei', 'chiwei', g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
+    if (!h.deco) {
+      for (const sx of [1, -1])
+        for (const g of [earlyFinial(), chiweiFin()])
+          c.add('chiwei', 'chiwei', g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
+    } else {
+      // 三清殿：脊身两面的浮雕花纹，横向约 3 米一段；正中和两头（龙吻里侧）各一个圆饰
+      const L = xr * 2 + 0.2;
+      for (const sz of [1, -1]) {
+        const face = new THREE.PlaneGeometry(L, hh);
+        const uv = face.getAttribute('uv');
+        for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * (L / 3));
+        c.add('ji', 'ridgeFace', face, new THREE.Matrix4().compose(v3(0, rTop - hh / 2, sz * 0.212), new THREE.Quaternion().setFromAxisAngle(UP, sz > 0 ? 0 : Math.PI), v3(1, 1, 1)));
+        for (const x of [0, xr - 1, 1 - xr]) {
+          const ball = new THREE.SphereGeometry(h.deco.ball / 2, 14, 10);
+          c.add('ji', 'ball', ball, new THREE.Matrix4().compose(v3(x, rTop - hh * 0.46, sz * 0.21), new THREE.Quaternion(), v3(1, 1, 0.5)));
+        }
+      }
+      // 龙吻：高按 ridge[1]，不压扁
+      const { body, sword } = dragonWen();
+      for (const sx of [1, -1]) {
+        const M2 = new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, 0), new THREE.Quaternion(), v3(-sx * ky * 0.85, ky, ky));
+        c.add('chiwei', 'wen', body, M2);
+        c.add('chiwei', 'shou', sword, M2);
+      }
+    }
   }
 
   yield;
