@@ -102,6 +102,7 @@ npm run preview     # 预览构建结果
 npm run smoke       # 冒烟测试：先 build，再用本机 Chrome 把每页在 1280、375、320 像素宽下打开，查报错、横向溢出、模型 model-ready（几分钟；加 -- 页名 只跑一部分）
 npm run visual      # 画面检查：封面关键画面压字和标签跳位、地图名字互压、九座模型取景出画，和上一次截图比（十分钟左右；先 build；加 -- cover / models / diff 只跑一部分）
 npm run check:links # 外链巡检：出处网址逐个访问，列出失效的（只出报告；加 -- --photos 连照片原图页一起查）
+npm run ao          # 烘焙模型的环境光遮蔽到 public/ao/（要装 Blender；改了模型要重烘，加 -- 模型名 只烘一座，见 docs/agents/models.md 6.4）
 ```
 
 - **部署**：推送到 `main` 后，`.github/workflows/deploy.yml` 自动构建并发布到 GitHub Pages。构建失败就不会部署。

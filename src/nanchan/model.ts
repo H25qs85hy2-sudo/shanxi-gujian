@@ -561,17 +561,18 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
     {
       const yTop = capY(['2-E', '3-E', '4-E', '5-E']);
       const z = -(Db + (outset - inset) / 2);
-      const w = (Wb + outset) * 2;
+      // 后檐墙和山墙都只砌到后角柱中线，两墙在柱后相接，墙角露出角柱（照片 04）
+      const w = Wb * 2;
       box(c, 'qiang', 'brick', w, dado, wt, 0, dado / 2, z, [0, -1]);
       box(c, 'qiang', 'redWall', w, yTop - dado, wt, 0, (dado + yTop) / 2, z, [0, -1]);
     }
-    // 两山墙：向前包到前檐角柱
+    // 两山墙：前端收在前角柱中线后 4 厘米，正面看得见整根角柱，柱外只露窄窄一条墙（照片 02、03）
     for (const sx of [1, -1]) {
       const ids = sx > 0 ? ['5-B', '5-C', '5-D', '5-E'] : ['2-B', '2-C', '2-D', '2-E'];
       const yTop = capY(ids);
       const x = sx * (Wb + (outset - inset) / 2);
-      const z0 = -(Db + inset);
-      const z1 = Db + 0.2;
+      const z0 = -Db;
+      const z1 = Db - 0.04;
       const d = z1 - z0;
       box(c, 'qiang', 'brick', wt, dado, d, x, dado / 2, (z0 + z1) / 2, [sx, 0]);
       box(c, 'qiang', 'redWall', wt, yTop - dado, d, x, (dado + yTop) / 2, (z0 + z1) / 2, [sx, 0]);
@@ -734,9 +735,9 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
   c.add('wamian', 'rib', roof.ribs, roofM);
   c.add('wamian', 'under', roof.wood, roofM);
   if (roof.gable) c.add('shanhua', 'board', roof.gable, roofM);
-  // 瓦当
+  // 瓦当：灰陶，和筒瓦一个颜色，正对天光的圆面要压暗一些，不然一排白点（照片 02、06）
   {
-    const te = tileEndGeometry();
+    const te = tileEndGeometry(0.56);
     const q = new THREE.Quaternion();
     for (const { pos, facing, sign } of roof.tileEnds) {
       q.setFromAxisAngle(UP, facing === 'z' ? (sign > 0 ? 0 : Math.PI) : (sign * Math.PI) / 2);

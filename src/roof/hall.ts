@@ -774,11 +774,13 @@ function beastHeadGeometry() {
 }
 
 /** 瓦当：圆形的瓦头，比筒瓦略大，面朝 z 正方向 */
-export function tileEndGeometry() {
-  const geometry = new THREE.CylinderGeometry(0.115, 0.115, 0.05, 18);
+/** 瓦当：筒瓦檐口一端的圆形封头，直径比筒瓦（0.19 米）只大一圈边。
+ *  照片上一排瓦当之间的空当约有瓦当本身的六七成宽（南禅寺照片 06），瓦当不会比筒瓦粗出很多 */
+export function tileEndGeometry(shade = 0.72) {
+  const geometry = new THREE.CylinderGeometry(0.1, 0.1, 0.05, 18);
   geometry.rotateX(Math.PI / 2);
   const count = geometry.getAttribute('position').count;
-  geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(count * 3).fill(0.72), 3));
+  geometry.setAttribute('color', new THREE.Float32BufferAttribute(new Array(count * 3).fill(shade), 3));
   return shared(geometry);
 }
 

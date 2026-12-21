@@ -680,12 +680,12 @@ function* foguangSteps(): Generator<void, BuiltModel, void> {
       const z0 = -Db - outset, z1 = -Db + inset;
       wallPiece('qiang', -Wb - outset, Wb + outset, 0, yTop, z0, z1, [0, -1]);
     }
-    // 两山墙：前面包到前檐角柱。梁思成记两山后部有高直棂窗，2024 年的照片 03 上北山墙看不到窗，按现状不开
+    // 两山墙：前端收在前角柱中线后 4 厘米，角柱整根露在墙角（照片 03）。梁思成记两山后部有高直棂窗，2024 年的照片 03 上北山墙看不到窗，按现状不开
     for (const sx of [-1, 1]) {
       const ids = sx < 0 ? ['B0', 'C0', 'D0', 'E0', 'F0'] : ['B7', 'C7', 'D7', 'E7', 'F7'];
       const yTop = capY(ids);
       const xa = sx * (Wb - inset), xb = sx * (Wb + outset);
-      wallPiece('qiang', Math.min(xa, xb), Math.max(xa, xb), 0, yTop, -Db + inset, Db + 0.2, [sx, 0]);
+      wallPiece('qiang', Math.min(xa, xb), Math.max(xa, xb), 0, yTop, -Db + inset, Db - 0.04, [sx, 0]);
     }
     // 殿内：墙里皮、地面用暗一些的材质
     {

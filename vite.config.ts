@@ -1,7 +1,7 @@
 // @ts-expect-error Vite 配置在 Node 里运行，项目未引入 Node 类型。
 import { readFile } from 'node:fs/promises';
 // @ts-expect-error 同上
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { catalog, earlyBannerScript, siteHeader } from './scripts/catalog.mjs';
 
@@ -111,8 +111,10 @@ function offlineManifest(bundle: Out, version: string) {
   for (const b of catalog()) {
     const json = Object.keys(bundle).filter((f) => jsonOf(f) === b.id);
     const models = b.models.length ? b.models.flatMap((m: string) => page(m + '.html')) : page('roof.html');
+    // 模型的环境光遮蔽（src/model/ao.ts），烘过的才有
+    const ao = b.models.map((m: string) => `ao/${m}.ao`).filter((f: string) => existsSync(new URL('./public/' + f, import.meta.url)));
     const pics = (photos[b.unitId] ?? []).flatMap((p) => [p.file, p.file.replace(/\.jpg$/, '-m.jpg'), p.file.replace(/\.jpg$/, '-s.jpg')].map((f) => 'photos/' + f));
-    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...fonts, ...textures, ...pics, 'favicon.svg'])];
+    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...fonts, ...textures, ...pics, 'favicon.svg'])];
     bundles[b.id] = { urls, bytes: urls.reduce((s, f) => s + size(f), 0) };
   }
   return { version, bundles };

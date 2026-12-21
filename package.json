@@ -12,7 +12,8 @@
     "fonts": "node scripts/subset-font.mjs",
     "check:links": "node scripts/check-links.mjs",
     "smoke": "node scripts/smoke.mjs",
-    "visual": "node scripts/visual.mjs"
+    "visual": "node scripts/visual.mjs",
+    "ao": "node scripts/ao-bake.mjs"
   },
   "dependencies": {
     "@fontsource/noto-serif-sc": "^5.3.1",

@@ -10,7 +10,8 @@ import { openPhoto, photosOf, sourceLink } from '../map/photos';
 import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quality';
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
-import { weather, weatherStrength } from './weathering';
+import { weather, weatherStrength, woodSkyOcc } from './weathering';
+import { aoStrength, applyAo, exportForBake, loadAo, prepare } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
 
@@ -120,6 +121,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const canvas = $<HTMLCanvasElement>('#stage');
   const stage = createStage(canvas);
   const { camera, controls, scene } = stage;
+  // 环境光遮蔽（src/model/ao.ts）：Blender 烘好的，按顶点读进来。大块面先细分，和烘焙时同一套顶点。
+  // ?ao=none 不用（对照），?ao=export 给 npm run ao 导出顶点
+  const AO = query.get('ao') ?? 'on';
+  if (AO !== 'none') prepare(model.meshes);
   scene.add(model.group);
 
   if (cfg.shadowSpan) {
@@ -603,6 +608,33 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // 屋面和木构质感（2026-12-16，外部评估 6.1，src/model/weathering.ts）：只在自然场景起作用
   weather(model.group);
   weatherStrength.value = MUSEUM ? 0 : 1;
+  // 读好、挂上以后才露出画面（下面 texturesReady 那里一起等），免得一打开先亮后暗
+  let aoReady: Promise<unknown> = Promise.resolve();
+  if (AO === 'on') {
+    aoReady = loadAo(`./ao/${cfg.name}.ao`, model.meshes)
+      .then((vals) => {
+        if (!vals) return;
+        applyAo(model.meshes, vals);
+        aoStrength.value = 1;
+        woodSkyOcc.value = 0;
+        // 遮蔽是按合拢、各层都在的样子算的：拆开、藏层、剖开时淡掉
+        stage.beforeRender.push(() => {
+          const whole = LAYERS.every((l) => model.layers[l].visible) && !cut?.axis;
+          const target = whole ? Math.max(0, 1 - exNow / 0.12) : 0;
+          aoStrength.value += (target - aoStrength.value) * 0.2;
+          if (Math.abs(target - aoStrength.value) < 0.005) aoStrength.value = target;
+          woodSkyOcc.value = 1 - aoStrength.value;
+        });
+      })
+      .catch((e) => console.warn('[ao] 读不到烘焙的遮蔽', e));
+  } else if (AO === 'export') {
+    let ex: ReturnType<typeof exportForBake> | null = null;
+    (window as unknown as Record<string, unknown>).__guanjinAoExport = () => {
+      ex = exportForBake(model.meshes);
+      return { hash: ex.hash, count: ex.count };
+    };
+    (window as unknown as Record<string, unknown>).__guanjinAoMesh = (i: number) => ex!.mesh(i);
+  }
   if (!MINI && !BARE) {
     const sec = document.createElement('section');
     sec.innerHTML = `<h3>光线</h3>
@@ -1479,7 +1511,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     THREE.DefaultLoadingManager.onLoad = () => resolve();
     setTimeout(resolve, 15000);
   });
-  texturesReady
+  Promise.all([texturesReady, aoReady])
     .then(() => {
       if (MINI) kickMini(1200);
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));

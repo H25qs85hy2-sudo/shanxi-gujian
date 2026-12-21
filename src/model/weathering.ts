@@ -10,6 +10,8 @@ import * as THREE from 'three';
 
 /** 0 关、1 开；viewer.ts 按光线（陈列模式为 0）设 */
 export const weatherStrength = { value: 1 };
+/** 木构按朝向给天光打折的那一项有多少起作用：模型页挂上烘好的遮蔽（src/model/ao.ts）时让给遮蔽，拆开淡掉遮蔽时再回来 */
+export const woodSkyOcc = { value: 1 };
 
 export const NOISE = /* glsl */ `
   float wHash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -76,11 +78,11 @@ const FRAG: Record<Kind, { map: string; rough: string; light: string }> = {
     rough: '',
     light: /* glsl */ `
       {
-        // 屋檐挡住上半边天：朝上 0.42、朝外 0.64、朝下 0.86
+        // 屋檐挡住上半边天：朝上 0.42、朝外 0.64、朝下 0.86（没有烘好的遮蔽时的近似）
         float occ = clamp(0.64 - 0.22 * vWeatherN.y, 0.4, 0.9);
-        float k = mix(1.0, occ, weatherStrength);
+        float k = mix(1.0, occ, weatherStrength * woodSkyOcc);
         reflectedLight.indirectDiffuse *= k;
-        reflectedLight.indirectSpecular *= mix(1.0, occ, weatherStrength);
+        reflectedLight.indirectSpecular *= k;
       }
     `,
   },
@@ -92,12 +94,13 @@ function patch(mat: THREE.MeshStandardMaterial, kind: Kind) {
   mat.onBeforeCompile = (shader, renderer) => {
     prev.call(mat, shader, renderer);
     shader.uniforms.weatherStrength = weatherStrength;
+    shader.uniforms.woodSkyOcc = woodSkyOcc;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>\n${VERT_DECL}`)
       .replace('#include <worldpos_vertex>', `#include <worldpos_vertex>\n${VERT_BODY}`);
     const f = FRAG[kind];
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\n${VERT_DECL}\nuniform float weatherStrength;\nfloat vWeatherBig = 0.5;\n${NOISE}`)
+      .replace('#include <common>', `#include <common>\n${VERT_DECL}\nuniform float weatherStrength;\nuniform float woodSkyOcc;\nfloat vWeatherBig = 0.5;\n${NOISE}`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${f.map}`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${f.rough}`)
       .replace('#include <aomap_fragment>', `#include <aomap_fragment>\n${f.light}`);
