@@ -4,7 +4,7 @@
 // 这几座殿资料不全，都标“示意”：哪些数是实测、哪些是推测，写在各自参数表的 basis 和 note 里。
 import * as THREE from 'three';
 import { buildRoof } from '../roof/geometry';
-import { chiweiFin, earlyFinial, plastered, tileEndGeometry } from '../roof/hall';
+import { chiweiFin, earlyFinial, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { roofProfile, type RoofSpec } from '../roof/params';
 import { photo } from '../roof/textures';
 import {
@@ -197,6 +197,7 @@ export function derive(table: ModelTable) {
     W: Wr, D: Dr, off, fly, slopeEave: segs[0][1], slopeRidge: segs[segs.length - 1][1], segs, rake: 0.42,
     uc: 1, uTop: 1, ring: false, lift: m('lift'), liftLen: Math.min(7, Dr * 0.45), tau: TAU, jp: 0,
     gable: null, eave: EAVE, eaveEnd: EAVE, tileRow: m('rafter', 2),
+    glazeLen: has('jianbian') ? m('jianbian') : undefined,
   };
   /** 屋面放在哪个高度：橑檐槫处的椽底刚好压在槫上 */
   const YR = yLiao - roofProfile(ROOF, off / Dr) + TAU + 2 * RAFTER_R;
@@ -212,6 +213,8 @@ export function derive(table: ModelTable) {
     fotan: has('fotan') ? (P.fotan.value as Record<string, number[]>) : {},
     fotanH: has('fotanH') ? m('fotanH') : 0,
     colH,
+    /** 殿名匾：宽、高、上沿前倾（米），参数表没有就不做 */
+    bian: has('bian') ? list('bian') : null,
   };
 }
 export type Hall = ReturnType<typeof derive>;
@@ -229,30 +232,131 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   t.anisotropy = 8;
   return t;
 }
-/** 一间四扇槅扇（格心方格、下裙板） */
-const geziTex = () =>
+/**
+ * 四座殿共用一套颜色；哪座和照片差得多，在这里单独定（按参数表的 unitId 认）。
+ * 尺寸仍只在参数表里（剪边沿坡多长、匾多大），这里只有颜色和匾上的字
+ */
+interface Look {
+  /** 墙抹灰的颜色（乘在 red_plaster_weathered 贴图上） */
+  wall?: [number, number, number];
+  /** 门窗框（乘在木纹贴图上，和共用的 red 一样再乘 2.6） */
+  red?: number;
+  /** 槅扇：边框、格心里透出来的底色、棂条、裙板；diamond 是斜方格棂花 */
+  gezi?: { frame: string; back: string; line: string; panel: string; diamond: boolean };
+  /** 琉璃剪边、瓦当的颜色（乘在瓦面照片上） */
+  glaze?: [number, number, number];
+  /** 殿名匾上的字，从右往左、从上往下，两字一行 */
+  bian?: string;
+}
+const LOOKS: Record<string, Look> = {
+  // 永乐宫三清殿（照片 01、02、08）：明清以来的油饰，暗红的墙、褐红的槅扇，檐口绿琉璃剪边，前檐明间挂“無極之殿”匾
+  '1-0093-3-046': {
+    wall: [0.2, 0.1, 0.19],
+    red: 0x4a3029,
+    gezi: { frame: '#4a2f28', back: '#6e675f', line: '#46281f', panel: '#4d2e26', diamond: true },
+    glaze: [0.45, 1.25, 0.8],
+    bian: '無極之殿',
+  },
+};
+const lookOf = (h: Hall): Look => LOOKS[h.table.unitId as string] ?? {};
+
+const GEZI = { frame: '#5a2c22', back: '#1a1410', line: '#7d3a2c', panel: '#7b3d2c', diamond: false };
+/** 一间四扇槅扇（格心方格或斜方格、下裙板） */
+const geziTex = (k = GEZI) =>
   canvasTex(512, 512, (g) => {
-    g.fillStyle = '#5a2c22';
+    g.fillStyle = k.frame;
     g.fillRect(0, 0, 512, 512);
     for (let i = 0; i < 4; i++) {
       const x = 8 + i * 126;
-      g.fillStyle = '#1a1410';
+      g.fillStyle = k.back;
       g.fillRect(x + 10, 18, 106, 300);
-      g.strokeStyle = '#7d3a2c';
-      g.lineWidth = 3;
+      g.save();
       g.beginPath();
-      for (let k = 14; k < 106; k += 14) {
-        g.moveTo(x + 10 + k, 18);
-        g.lineTo(x + 10 + k, 318);
-      }
-      for (let k = 14; k < 300; k += 14) {
-        g.moveTo(x + 10, 18 + k);
-        g.lineTo(x + 116, 18 + k);
+      g.rect(x + 10, 18, 106, 300);
+      g.clip();
+      g.strokeStyle = k.line;
+      g.lineWidth = k.diamond ? 5 : 3;
+      g.beginPath();
+      if (k.diamond)
+        for (let d = -300; d < 420; d += 16) {
+          g.moveTo(x + 10 + d, 18);
+          g.lineTo(x + 10 + d + 300, 318);
+          g.moveTo(x + 10 + d + 300, 18);
+          g.lineTo(x + 10 + d, 318);
+        }
+      else {
+        for (let q = 14; q < 106; q += 14) {
+          g.moveTo(x + 10 + q, 18);
+          g.lineTo(x + 10 + q, 318);
+        }
+        for (let q = 14; q < 300; q += 14) {
+          g.moveTo(x + 10, 18 + q);
+          g.lineTo(x + 116, 18 + q);
+        }
       }
       g.stroke();
-      g.fillStyle = '#7b3d2c';
+      g.restore();
+      g.fillStyle = k.panel;
       g.fillRect(x + 10, 334, 106, 160);
     }
+  });
+/**
+ * 殿名匾（照片 08）：描金的云头边框，上面两只耳、下面两只脚往外挑，中间米白的匾心写黑字。
+ * 画在一张带透明底的图上，边框的轮廓靠透明裁出来
+ */
+const BIAN_W = 512, BIAN_H = 460;
+/** 匾下沿离柱中线往外多远（米）：挂在补间铺作前面，不和斗拱打架 */
+const BIAN_OUT = 0.9;
+/** 匾心占整块的范围（左、上、右、下，0–1），背板按它做厚度 */
+const BIAN_BODY = [0.08, 0.06, 0.92, 0.9];
+const bianTex = (text: string) =>
+  canvasTex(BIAN_W, BIAN_H, (g) => {
+    const W = BIAN_W, H = BIAN_H;
+    const [l, t, r, b] = [BIAN_BODY[0] * W, BIAN_BODY[1] * H, BIAN_BODY[2] * W, BIAN_BODY[3] * H];
+    // 云头边：沿边一串小圆弧
+    const scallop = (x0: number, y0: number, x1: number, y1: number, n: number, out: number) => {
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n;
+        g.beginPath();
+        g.ellipse(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u, Math.hypot(x1 - x0, y1 - y0) / n / 1.6, out, Math.atan2(y1 - y0, x1 - x0), 0, Math.PI * 2);
+        g.fill();
+      }
+    };
+    g.fillStyle = '#9a6a52';
+    // 上面两只耳、下面两只脚
+    g.beginPath();
+    g.ellipse(W * 0.12, t + 12, W * 0.12, 16, -0.08, 0, Math.PI * 2);
+    g.ellipse(W * 0.88, t + 12, W * 0.12, 16, 0.08, 0, Math.PI * 2);
+    g.fill();
+    g.beginPath();
+    g.ellipse(l + 30, b + 12, 30, 26, 0.5, 0, Math.PI * 2);
+    g.ellipse(r - 30, b + 12, 30, 26, -0.5, 0, Math.PI * 2);
+    g.fill();
+    g.fillRect(l, t, r - l, b - t);
+    for (const [x0, y0, x1, y1] of [[l, t, r, t], [r, t, r, b], [r, b, l, b], [l, b, l, t]]) scallop(x0, y0, x1, y1, 9, 9);
+    // 描金
+    const gold = g.createLinearGradient(0, 0, W, H);
+    gold.addColorStop(0, '#9c7c48');
+    gold.addColorStop(0.5, '#806438');
+    gold.addColorStop(1, '#957444');
+    g.fillStyle = gold;
+    g.fillRect(l + 6, t + 6, r - l - 12, b - t - 12);
+    for (const [x0, y0, x1, y1] of [[l + 6, t + 6, r - 6, t + 6], [r - 6, t + 6, r - 6, b - 6], [r - 6, b - 6, l + 6, b - 6], [l + 6, b - 6, l + 6, t + 6]]) scallop(x0, y0, x1, y1, 9, 5);
+    // 匾心
+    const [il, it, ir, ib] = [W * 0.23, H * 0.15, W * 0.77, H * 0.8];
+    g.fillStyle = '#8a5a3e';
+    g.fillRect(il - 4, it - 4, ir - il + 8, ib - it + 8);
+    g.fillStyle = '#a89a7a';
+    g.fillRect(il, it, ir - il, ib - it);
+    g.fillStyle = '#2a2622';
+    g.font = `${Math.round((ib - it) * 0.4)}px "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "STSong", serif`;
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const ch = [...text];
+    ch.forEach((c, i) => {
+      const colm = Math.floor(i / 2), row = i % 2;
+      g.fillText(c, ir - (ir - il) * (0.27 + colm * 0.46), it + (ib - it) * (0.27 + row * 0.47));
+    });
   });
 /** 两扇板门：门钉 */
 const banmenTex = () =>
@@ -271,21 +375,21 @@ const banmenTex = () =>
         }
       }
   });
-function makeMaterials() {
+function makeMaterials(look: Look = {}) {
   const tint = (hex: number) => new THREE.Color(hex).multiplyScalar(2.6);
   const wood = (hex: number, rx = 0.8, ry = 0.8, rot = true, sat = 0.7, con = 0.7) =>
     new THREE.MeshStandardMaterial({ ...photo('rough_wood', rx, ry, rot, sat, con), color: tint(hex) });
   return {
     // 木构颜色按同机位照片逐材质对过（四座共用，按华严寺大雄宝殿照片 02 调；三清殿的油饰彩画另算）：色度取照片的，亮度用台明、砖墙抵掉曝光差再比，见 docs/sources.md
     column: wood(0x9f7358, 1, 2.5, false, 0.8),
-    red: wood(0x6a3a2c),
+    red: wood(look.red ?? 0x6a3a2c),
     beam: wood(0x807773),
     bracket: wood(0x5f4e45, 0.7, 0.7, true, 0.6),
     dou: wood(0x775f57, 0.9, 0.9, false, 0.6),
     fang: wood(0x795d4c),
     rafter: wood(0x837a77, 0.35, 1.2, true, 0.5),
     plank: wood(0x8d6a4e, 0.6, 0.3, false, 0.8, 0.5),
-    gezi: new THREE.MeshStandardMaterial({ map: geziTex(), roughness: 0.9, side: THREE.DoubleSide }),
+    gezi: new THREE.MeshStandardMaterial({ map: geziTex(look.gezi), roughness: 0.9, side: THREE.DoubleSide }),
     banmen: new THREE.MeshStandardMaterial({ map: banmenTex(), roughness: 0.9, side: THREE.DoubleSide }),
     paper: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.3, 0.27, 0.24), roughness: 1, side: THREE.DoubleSide }),
     floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
@@ -296,7 +400,10 @@ function makeMaterials() {
     ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.1, 0.5), color: new THREE.Color(0.9, 0.9, 0.88) }),
     chiwei: new THREE.MeshStandardMaterial({ color: 0x8f8448, roughness: 0.5, side: THREE.DoubleSide }),
     plaster: plastered(new THREE.Color(1.3, 1.24, 1.1), 'plastered_wall_04', 0.5, false),
-    redWall: plastered(new THREE.Color(0.66, 0.4, 0.33), 'red_plaster_weathered', 0.4, false),
+    redWall: plastered(new THREE.Color(...(look.wall ?? [0.66, 0.4, 0.33])), 'red_plaster_weathered', 0.4, false),
+    // 琉璃剪边：瓦面照片的斑驳上一层绿釉，比灰瓦光一些
+    glaze: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(...(look.glaze ?? [0.45, 1.25, 0.8])), roughness: 0.45 }),
+    bian: new THREE.MeshStandardMaterial({ map: look.bian ? bianTex(look.bian) : null, alphaTest: 0.5, roughness: 0.7, side: THREE.DoubleSide }),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.75, 0.75, false, 0.25, 0.45), color: new THREE.Color(1.1, 1.05, 0.98) }),
     stone: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.6, 0.6), color: new THREE.Color(0.95, 0.9, 0.8) }),
   };
@@ -490,7 +597,8 @@ export function buildHallAsync(h: Hall): Promise<BuiltModel> {
   return runStepsAsync(hallSteps(h));
 }
 function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
-  const mats = makeMaterials();
+  const look = lookOf(h);
+  const mats = makeMaterials(look);
   const c: C = new Collector<MatKey>(h.table);
   const group = new THREE.Group();
   const [ph, pOut] = h.platform;
@@ -728,6 +836,19 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     };
     openings(0, h.front);
     openings(1, h.back);
+    if (h.bian && look.bian) {
+      const [bw, bh, lean] = h.bian;
+      const k = col(Math.ceil(NI / 2), 0)!;
+      // 上半挡住明间补间铺作、下沿到槅扇上的横窗，中心约在阑额底以上 0.5 米（照片 01、08）；前倾按上沿比下沿往外挑多少
+      const tilt = Math.asin(Math.min(0.9, lean / bh));
+      const y = laneB(k) + 0.5;
+      const z = Db + BIAN_OUT + (bh / 2) * Math.sin(tilt);
+      const m = new THREE.Matrix4().compose(v3(0, y, z), new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), tilt), v3(1, 1, 1));
+      c.add('bian', 'bian', new THREE.PlaneGeometry(bw, bh), m.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.045)), [0, 1]);
+      const [l, t, r, b] = BIAN_BODY;
+      const [bx, by] = [bw * (r - l), bh * (b - t)];
+      c.add('bian', 'red', worldUV(new THREE.BoxGeometry(bx, by, 0.08), bx, by, 0.08), m.clone().multiply(new THREE.Matrix4().makeTranslation(bw * ((l + r) / 2 - 0.5), bh * (0.5 - (t + b) / 2), 0)), [0, 1]);
+    }
     const sideTop = laneB(col(1, Math.floor(NR / 2))!) - 0.05;
     for (const sx of [1, -1]) wall(sx * Wb - hw, sx * Wb + hw, -Db + hw, Db - hw, sideTop, [sx, 0]);
   }
@@ -766,6 +887,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     for (const e of roof.tileEnds) e.pos = warped(e.pos) as typeof e.pos;
     c.add('wamian', 'tile', roof.base, M);
     c.add('wamian', 'rib', roof.ribs, M);
+    if (roof.ribsGlaze) c.add('jianbian', 'glaze', roof.ribsGlaze, M);
     c.add('wamian', 'under', roof.wood, M);
     const te = tileEndGeometry().clone();
     te.deleteAttribute('color');
@@ -773,7 +895,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     const q = new THREE.Quaternion();
     for (const { pos, facing, sign } of roof.tileEnds) {
       q.setFromAxisAngle(UP, facing === 'z' ? (sign > 0 ? 0 : Math.PI) : (sign * Math.PI) / 2);
-      c.add('wamian', 'ridgeTile', te, new THREE.Matrix4().compose(v3(pos[0], pos[1] + 0.03 + Yr, pos[2]), q, v3(k, k, k)));
+      c.add(roof.ribsGlaze ? 'jianbian' : 'wamian', roof.ribsGlaze ? 'glaze' : 'ridgeTile', te, new THREE.Matrix4().compose(v3(pos[0], pos[1] + 0.03 + Yr, pos[2]), q, v3(k, k, k)));
     }
     for (const pts of roof.hipRidges) {
       // 戗脊：给了 ridge[2]（戗脊露出屋面多高）就按它，否则约 0.3 米

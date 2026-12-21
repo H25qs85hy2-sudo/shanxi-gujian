@@ -101,7 +101,7 @@ class GridBuilder {
    * @param du 一节瓦在 u 上占多长
    * @param seed 决定每节瓦深浅的随机种子
    */
-  addRib(at: (u: number) => Vert, top: number, du: number, lateral: 'x' | 'z', seed: number, radius = TILE_R) {
+  addRib(at: (u: number) => Vert, top: number, du: number, lateral: 'x' | 'z', seed: number, radius = TILE_R, from = 0, to = Infinity) {
     const base = this.pos.length / 3;
     const ring = 4;
     let rings = 0;
@@ -123,7 +123,7 @@ class GridBuilder {
       return n - Math.floor(n);
     };
     const count = Math.max(1, Math.ceil(top / du));
-    for (let k = 0; k < count; k++) {
+    for (let k = from; k < Math.min(count, to); k++) {
       const u0 = k * du;
       const u1 = Math.min(top, u0 + du);
       // 每节瓦深浅略有不同，靠近檐口的地方颜色深一点，像积了灰和苔
@@ -178,6 +178,8 @@ export interface RoofGeometry {
   base: THREE.BufferGeometry;
   /** 一垄垄筒瓦 */
   ribs: THREE.BufferGeometry;
+  /** 琉璃剪边：檐口那几节筒瓦（spec.glazeLen 没给就是 null） */
+  ribsGlaze: THREE.BufferGeometry | null;
   /** 屋面底面、檐口、博风板 */
   wood: THREE.BufferGeometry;
   /** 山花或山墙上部的三角形 */
@@ -287,6 +289,14 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   // 筒瓦。一节瓦长约 0.42 米；各垄的接缝对齐，连成一道道横线
   const ribs = new GridBuilder();
   const du = tileLen / (D * SLOPE_K);
+  // 琉璃剪边：每垄最下面 glazeN 节另放一份，换琉璃的材质
+  const ribsGlaze = new GridBuilder();
+  const glazeN = spec.glazeLen ? Math.max(1, Math.round(spec.glazeLen / tileLen)) : 0;
+  const addRib = (...a: Parameters<GridBuilder['addRib']>) => {
+    if (!glazeN) return ribs.addRib(...a);
+    ribsGlaze.addRib(a[0], a[1], a[2], a[3], a[4], a[5], 0, glazeN);
+    ribs.addRib(a[0], a[1], a[2], a[3], a[4], a[5], glazeN);
+  };
   const tileEnds: EaveMark[] = [];
   const kx = Math.floor((W - 0.08) / tileRow);
   for (let k = -kx; k <= kx; k++) {
@@ -294,7 +304,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
     const top = s.frontTop(Math.abs(x));
     if (top < 0.02) continue;
     for (const sz of [1, -1]) {
-      ribs.addRib((u) => s.front(x, u, sz), top, du, 'x', k + sz * 1000, TILE_R * tileK);
+      addRib((u) => s.front(x, u, sz), top, du, 'x', k + sz * 1000, TILE_R * tileK);
       tileEnds.push({ pos: s.front(x, 0, sz), facing: 'z', sign: sz });
     }
   }
@@ -305,7 +315,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
       const top = s.endTop(Math.abs(z));
       if (top < 0.02) continue;
       for (const sx of [1, -1]) {
-        ribs.addRib((u) => s.end(u, z, sx), top, du, 'z', k + sx * 3000, TILE_R * tileK);
+        addRib((u) => s.end(u, z, sx), top, du, 'z', k + sx * 3000, TILE_R * tileK);
         tileEnds.push({ pos: s.end(0, z, sx), facing: 'x', sign: sx });
       }
     }
@@ -355,6 +365,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
     surface: s,
     base: base.build(),
     ribs: ribs.build(),
+    ribsGlaze: glazeN ? ribsGlaze.build() : null,
     wood: wood.build(),
     gable,
     hipRidges,

@@ -64,6 +64,8 @@ export interface RoofSpec {
   segs?: [number, number][];
   /** 可选：瓦陇中到中的间距（米），不给就用明清的 0.3 米。唐代的瓦大得多（佛光寺东大殿 0.525） */
   tileRow?: number;
+  /** 琉璃剪边：檐口一圈筒瓦沿坡多长（米）用琉璃；给了就把这几节筒瓦另出一份几何体（RoofGeometry.ribsGlaze） */
+  glazeLen?: number;
 }
 
 export interface HallDims {
