@@ -54,10 +54,41 @@ export function dragonWen() {
   const coil = new THREE.CatmullRomCurve3(
     [[0.3, 0.08], [-0.2, 0.32], [0.18, 0.6], [-0.14, 0.86], [0.12, 1.1], [0.38, 1.3]].map(([x, y]) => new THREE.Vector3(x, y, 0)),
   );
-  for (const z of [-0.19, 0.19]) {
+  const tube = (pts: number[][], r: number, z: number, seg = 12) => {
+    const t = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(x, y, 0))), seg, r, 5, false);
+    t.translate(0, 0, z);
+    parts.push(t.toNonIndexed());
+  };
+  const cone = (x: number, y: number, z: number, r: number, h: number, angle: number) => {
+    const g = new THREE.ConeGeometry(r, h, 5);
+    g.rotateZ(angle);
+    g.translate(x, y, z);
+    parts.push(g.toNonIndexed());
+  };
+  for (const [z, side] of [[-0.19, -1], [0.19, 1]] as const) {
     const t = new THREE.TubeGeometry(coil, 40, 0.035, 5, false);
     t.translate(0, 0, z);
     parts.push(t.toNonIndexed());
+    // 细部（照片 01 近看）：第二道细的盘身、背上的鬣、腹甲、龙头的须和角、口里的牙、盘身上的爪、脚下的云
+    tube([[0.42, 0.12], [0.05, 0.22], [-0.25, 0.5], [0.05, 0.74], [0.22, 0.98], [0.0, 1.18]], 0.022, z + side * 0.005, 30);
+    for (let i = 0; i < 7; i++) {
+      const y = 1.42 - i * 0.07, x = -0.08 - i * 0.03;
+      tube([[x + 0.06, y + 0.02], [x - 0.02, y + 0.06], [x - 0.08, y + 0.02]], 0.014, z, 6);
+    }
+    for (let i = 0; i < 9; i++) {
+      const y = 0.12 + i * 0.11, x = 0.5 - Math.abs(Math.sin((y - 0.1) * 2.2)) * 0.14;
+      tube([[x - 0.1, y], [x - 0.02, y + 0.02], [x + 0.03, y]], 0.012, z, 5);
+    }
+    tube([[0.84, 1.66], [0.95, 1.74], [1.02, 1.86]], 0.01, z * 0.6, 8);
+    tube([[0.8, 1.6], [0.92, 1.58], [1.02, 1.66]], 0.01, z * 0.6, 8);
+    tube([[0.52, 1.72], [0.44, 1.82], [0.34, 1.86]], 0.018, z * 0.5, 8);
+    for (const [x, y] of [[0.7, 1.47], [0.76, 1.53], [0.66, 1.5]]) cone(x, y, z * 0.8, 0.012, 0.05, Math.PI);
+    for (const tt of [0.25, 0.55]) {
+      const p = coil.getPointAt(tt);
+      for (const a of [-0.6, 0, 0.6]) cone(p.x - 0.05 + Math.sin(a) * 0.03, p.y - 0.05, z + side * 0.01, 0.014, 0.06, Math.PI + a);
+    }
+    tube([[-0.35, 0.08], [-0.25, 0.16], [-0.15, 0.1], [-0.2, 0.04], [-0.26, 0.09]], 0.018, z, 14);
+    tube([[0.05, 0.06], [0.16, 0.14], [0.26, 0.08], [0.2, 0.03]], 0.016, z, 10);
     for (const [x, y, r] of [[0.66, 1.6, 0.035], [-0.48, 0.9, 0.025]]) {
       const eye = new THREE.SphereGeometry(r, 8, 6);
       eye.translate(x, y, z);
@@ -91,7 +122,7 @@ export function wenGlaze() {
       }
     }
   // 龙头的眼、口一圈黄釉
-  c.strokeStyle = '#a2843e';
+  c.strokeStyle = '#6f6236';
   c.lineWidth = 5;
   c.beginPath();
   for (const [x, y] of [[0.6, 1.38], [0.72, 1.36], [0.8, 1.44], [0.7, 1.46], [0.62, 1.49], [0.8, 1.6]]) c.lineTo(px(x), py(y));
@@ -121,6 +152,19 @@ export function xianrenGeo() {
     [-0.36, 0], [0.32, 0], [0.42, 0.18], [0.5, 0.3], [0.4, 0.32], [0.28, 0.26], [0.16, 0.4], [0.14, 0.68], [0.18, 0.78],
     [0.12, 0.92], [0.02, 0.96], [-0.06, 0.86], [-0.04, 0.72], [-0.1, 0.42], [-0.28, 0.36], [-0.44, 0.42], [-0.36, 0.2],
   ], 0.3));
+}
+
+/** 套兽：套在角梁头上的兽头，张口朝外（x 正方向）。高 1 个单位，宽 0.5 */
+export function taoshouGeo() {
+  return stripColor(extrude([
+    [-0.3, 0.1], [0.3, 0.05], [0.55, 0.15], [0.62, 0.28], [0.45, 0.32], [0.68, 0.45], [0.72, 0.6], [0.55, 0.66],
+    [0.45, 0.78], [0.35, 0.95], [0.25, 0.8], [0.05, 0.9], [-0.05, 0.78], [-0.3, 0.85],
+  ], 0.5));
+}
+
+/** 曲线上 t0 到 t1 的一段，另做成一条曲线 */
+export function subCurve(curve: THREE.Curve<THREE.Vector3>, t0: number, t1: number) {
+  return new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => curve.getPointAt(t0 + ((t1 - t0) * i) / 16)), false, 'centripetal');
 }
 
 // ---------------------------------------------------------------- 脊上的浮雕

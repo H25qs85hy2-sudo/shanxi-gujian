@@ -7,7 +7,7 @@ import { buildRoof } from '../roof/geometry';
 import { chiweiFin, earlyFinial, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { roofProfile, type RoofSpec } from '../roof/params';
 import { photo } from '../roof/textures';
-import { chuishouGeo, dragonWen, hipRelief, ridgeRelief, ridgeSweep, wenGlaze, xianrenGeo, zoushouGeo } from './ornament';
+import { chuishouGeo, dragonWen, hipRelief, ridgeRelief, ridgeSweep, subCurve, taoshouGeo, wenGlaze, xianrenGeo, zoushouGeo } from './ornament';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, tuofengGeo, uvScale, v3,
   type BuiltModel, type Layer, type ModelTable, runSteps, runStepsAsync } from '../model/kit';
@@ -218,7 +218,10 @@ export function derive(table: ModelTable) {
     bian: has('bian') ? list('bian') : null,
     /** 琉璃脊饰（三清殿）：戗脊宽、垂兽高和位置、走兽高和间距、正脊圆饰直径（米）；参数表没有就照旧 */
     deco: has('chuishou')
-      ? { hipW: m('qiangjiW'), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'), zou: m('zoushou', 0), zouGap: m('zoushou', 1), ball: m('ridgeBall') }
+      ? {
+          hipW: m('qiangjiW'), front: m('qiangjiFront'), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'),
+          zou: m('zoushou', 0), zouGap: m('zoushou', 1), ball: m('ridgeBall'), taoshou: m('taoshou'),
+        }
       : null,
   };
 }
@@ -432,10 +435,14 @@ function makeMaterials(look: Look = {}) {
     glaze: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(...(look.glaze ?? [0.45, 1.25, 0.8])), roughness: 0.45 }),
     bian: new THREE.MeshStandardMaterial({ map: look.bian ? bianTex(look.bian) : null, alphaTest: 0.5, roughness: 0.7, side: THREE.DoubleSide }),
     // 三清殿的琉璃脊饰：龙吻、脊身浮雕、戗脊花纹、垂兽走兽（黄褐釉）、正脊圆饰（橙黄釉）
-    wen: new THREE.MeshStandardMaterial({ ...wenGlaze(), color: new THREE.Color(0.85, 0.85, 0.85), bumpScale: 2, roughness: 0.45, side: THREE.DoubleSide }),
+    wen: new THREE.MeshStandardMaterial({ ...wenGlaze(), color: new THREE.Color(0.65, 0.65, 0.65), bumpScale: 2, roughness: 0.45, side: THREE.DoubleSide }),
     ridgeFace: new THREE.MeshStandardMaterial({ ...ridgeRelief(), color: new THREE.Color(0.75, 0.75, 0.75), bumpScale: 3, roughness: 0.55 }),
     hipFace: new THREE.MeshStandardMaterial({ ...hipRelief(), color: new THREE.Color(0.62, 0.6, 0.58), bumpScale: 2, roughness: 0.6, side: THREE.DoubleSide }),
     shou: new THREE.MeshStandardMaterial({ color: 0x5e4628, roughness: 0.5, side: THREE.DoubleSide }),
+    zou: new THREE.MeshStandardMaterial({ color: 0x4a4a44, roughness: 0.6, side: THREE.DoubleSide }),
+    // 戗脊下的灰瓦脊座：远看是一片浅灰褐，不贴瓦面照片（贴上去瓦缝的疏密和屋面对不上）
+    seat: new THREE.MeshStandardMaterial({ color: 0x7a746a, roughness: 0.9 }),
+    qing: new THREE.MeshStandardMaterial({ color: 0x35514c, roughness: 0.45, side: THREE.DoubleSide }),
     ball: new THREE.MeshStandardMaterial({ color: 0xa45a30, roughness: 0.45 }),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.75, 0.75, false, 0.25, 0.45), color: new THREE.Color(1.1, 1.05, 0.98) }),
     stone: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.6, 0.6), color: new THREE.Color(0.95, 0.9, 0.8) }),
@@ -922,7 +929,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     c.add('wamian', 'rib', roof.ribs, M);
     if (roof.ribsGlaze) c.add('jianbian', 'glaze', roof.ribsGlaze, M);
     c.add('wamian', 'under', roof.wood, M);
-    const [chuishou, zoushou, xianren] = [chuishouGeo(), zoushouGeo(), xianrenGeo()];
+    const [chuishou, zoushou, xianren, taoshou] = [chuishouGeo(), zoushouGeo(), xianrenGeo(), taoshouGeo()];
     const te = tileEndGeometry().clone();
     te.deleteAttribute('color');
     const k = (spec.tileRow ?? 0.3) / 0.3;
@@ -945,21 +952,26 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       // curve 比屋面的戗脊线高 0.6 hr；脊座宽 0.8 米、到戗脊线以上 0.3 米，花脊在它上面
       const top = hr;
       const seat = 0.3 - hr * 0.6;
-      c.add('ji', 'rib', ridgeSweep(curve, 0.8, hr * 0.6 + 0.3, seat, 1));
-      c.add('ji', 'hipFace', ridgeSweep(curve, d.hipW, -seat + 0.04, top, 1.6));
-      // 垂兽、走兽、骑凤仙人，都朝外（顺着戗脊往下的方向）
+      // 垂兽以下（兽前）一段没有琉璃花脊，只是一道矮的灰瓦脊，上皮比兽后低 d.front（照片 01 两头檐角）
       const len = curve.getLength();
-      const beast = (geo: THREE.BufferGeometry, part: string, fromEnd: number, size: number) => {
+      const at = d.chuishouAt * len;
+      const tb = 1 - at / len;
+      const back = subCurve(curve, 0, tb), front = subCurve(curve, tb, 1);
+      const frontTop = top - d.front;
+      c.add('ji', 'seat', ridgeSweep(back, 0.8, hr * 0.6 + 0.3, seat, 1));
+      c.add('ji', 'hipFace', ridgeSweep(back, d.hipW, -seat + 0.04, top, 1.6));
+      c.add('ji', 'seat', ridgeSweep(front, 0.3, hr * 0.6 + 0.3, frontTop, 1));
+      // 垂兽、走兽、骑凤仙人，都朝外（顺着戗脊往下的方向）。垂兽黄褐釉；走兽暗灰，仙人青绿（照片 01）
+      const beast = (geo: THREE.BufferGeometry, mat: MatKey, fromEnd: number, size: number, y: number) => {
         const t = Math.max(0, Math.min(1, 1 - fromEnd / len));
         const p = curve.getPointAt(t);
         const dir = curve.getTangentAt(t);
         const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-dir.z, dir.x));
-        c.add(part, 'shou', geo, new THREE.Matrix4().compose(v3(p.x, p.y + top - 0.05, p.z), q, v3(size, size, size)));
+        c.add('chuishou', mat, geo, new THREE.Matrix4().compose(v3(p.x, p.y + y - 0.05, p.z), q, v3(size, size, size)));
       };
-      const at = d.chuishouAt * len;
-      beast(chuishou, 'chuishou', at, d.chuishou);
-      beast(xianren, 'chuishou', 0.4, d.zou * 1.1);
-      for (let s2 = 0.4 + d.zouGap; s2 < at - d.chuishou * 0.6; s2 += d.zouGap) beast(zoushou, 'chuishou', s2, d.zou);
+      beast(chuishou, 'shou', at, d.chuishou, top);
+      beast(xianren, 'qing', 0.4, d.zou * 1.1, frontTop);
+      for (let s2 = 0.4 + d.zouGap; s2 < at - d.chuishou * 0.6; s2 += d.zouGap) beast(zoushou, 'zou', s2, d.zou, frontTop);
     }
     const r = h.RAFTER_R;
     const a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -1011,6 +1023,13 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
         };
         const pts = [-0.012, 0.12, 0.3, 0.55, 0.8, 0.97].map((v) => hip(v < 0 ? v : spec.uc * v));
         run(pts, (p, qv) => boxBetween(c, 'jiaoliang', 'beam', p, qv, 0.24, jh));
+        // 三清殿：角梁头上套一个青绿釉的兽头（套兽），张口朝外（照片 01 两头檐角）
+        if (h.deco) {
+          const dir = pts[0].clone().sub(pts[1]).setY(0).normalize();
+          const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-dir.z, dir.x));
+          const k = h.deco.taoshou;
+          c.add('chuishou', 'qing', taoshou, new THREE.Matrix4().compose(pts[0].clone().addScaledVector(dir, 0.05).setY(pts[0].y - k * 0.45), q, v3(k, k, k)));
+        }
       }
   }
   // 正脊、鸱吻
