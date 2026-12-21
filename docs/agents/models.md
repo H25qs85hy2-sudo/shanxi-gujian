@@ -63,7 +63,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
   - 举高三选一：`rise`（前后橑檐槫距离的几分之几，配 `zhe` 按《营造法式》举折）、`jiH`（脊槫上皮标高）、`rises`（逐架举高）
   - 屋面 `uc = 1`、不推山；上面的槫伸不到的那几缝，梁架只做到够得着的那层（`kMaxAt`）
   - 四座精度都标“示意”，地图名片说明写在 `MODEL_CAPTION`
-  - 颜色四座共用一套（按华严寺大雄宝殿照片定）；和照片差得多的，在 `hall.ts` 的 `LOOKS` 里按参数表 `unitId` 单独定墙、门窗框、槅扇图案、柱子、阑额、栱眼壁、琉璃剪边、脊和鸱吻的颜色，以及匾上的字（现在只有三清殿）。三清殿屋顶的龙吻、正脊浮雕和圆饰、两层的戗脊、垂兽走兽在 `src/wudian/ornament.ts`，参数表有 `chuishou` 就用它们，尺寸在参数表（`qiangjiW`、`qiangjiFront`、`chuishou`、`chuishouAt`、`zoushou`、`taoshou`、`ridgeBall`）。起翘默认按 (1 − u)² 往屋脊收，翼角里的屋面会比从地面看的视线还平、看不见瓦；参数表给了 `liftEase` 就改按 smoothstep 收到这个 u（`RoofSpec.liftEase`，现在只有三清殿用）。尺寸仍在参数表：琉璃剪边沿坡多长 `jianbian`（屋面的 `glazeLen`，把每垄筒瓦檐口那几节另出一份几何体 `ribsGlaze`，瓦当跟着换琉璃）、殿名匾 `bian`（宽、高、上沿前倾）。同比例对比页也走这套，所以颜色一样
+  - 颜色四座共用一套（按华严寺大雄宝殿照片定）；和照片差得多的，在 `hall.ts` 的 `LOOKS` 里按参数表 `unitId` 单独定墙、门窗框、槅扇图案、柱子、阑额、栱眼壁、琉璃剪边、脊和鸱吻的颜色，以及匾上的字（现在只有三清殿）。三清殿屋顶的龙吻、正脊浮雕和圆饰、两层的戗脊、垂兽走兽在 `src/wudian/ornament.ts`，参数表有 `chuishou` 就用它们，尺寸在参数表（`qiangjiW`、`qiangjiFront`、`chuishou`、`chuishouAt`、`zoushou`、`taoshou`、`ridgeBall`）。起翘默认按 (1 − u)² 往屋脊收，翼角里的屋面会比从地面看的视线还平、看不见瓦；参数表给了 `liftEase` 就改按 smoothstep 收到这个 u（`RoofSpec.liftEase`，四座庑殿殿都给了 0.5）。尺寸仍在参数表：琉璃剪边沿坡多长 `jianbian`（屋面的 `glazeLen`，把每垄筒瓦檐口那几节另出一份几何体 `ribsGlaze`，瓦当跟着换琉璃）、殿名匾 `bian`（宽、高、上沿前倾）。同比例对比页也走这套，所以颜色一样
 
 ### 6.4 材质和渲染
 
