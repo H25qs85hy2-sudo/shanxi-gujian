@@ -199,6 +199,7 @@ export function derive(table: ModelTable) {
     uc: 1, uTop: 1, ring: false, lift: m('lift'), liftLen: Math.min(7, Dr * 0.45), tau: TAU, jp: 0,
     gable: null, eave: EAVE, eaveEnd: EAVE, tileRow: m('rafter', 2),
     glazeLen: has('jianbian') ? m('jianbian') : undefined,
+    liftEase: has('liftEase') ? val('liftEase') : undefined,
   };
   /** 屋面放在哪个高度：橑檐槫处的椽底刚好压在槫上 */
   const YR = yLiao - roofProfile(ROOF, off / Dr) + TAU + 2 * RAFTER_R;
@@ -267,6 +268,8 @@ interface Look {
   /** 斗拱（栱、斗）的颜色 */
   bracket?: number;
   dou?: number;
+  /** 屋面底面和檐口边沿（望板、连檐） */
+  under?: number;
 }
 const LOOKS: Record<string, Look> = {
   // 永乐宫三清殿（照片 01、02、08）：明清以来的油饰，暗红的墙、褐红的槅扇，檐口绿琉璃剪边，前檐明间挂“無極之殿”匾
@@ -286,6 +289,8 @@ const LOOKS: Record<string, Look> = {
     // 斗拱是褪了色的灰米色木头（照片 07 近看；照片 01 上发黑是檐下的阴影）
     bracket: 0x6a675e,
     dou: 0x6f6658,
+    // 檐口边沿和望板：照片 01、02 上瓦当下面一道是暗的（深青灰），原来的浅褐色在翼角正对着光，成了一道亮带
+    under: 0x3d3f3c,
   },
 };
 const lookOf = (h: Hall): Look => LOOKS[h.table.unitId as string] ?? {};
@@ -425,7 +430,7 @@ function makeMaterials(look: Look = {}) {
     floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.88, 0.88, 0.87), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.02, 1.01, 1.0) }),
-    under: new THREE.MeshStandardMaterial({ color: 0x675e55, roughness: 0.95, side: THREE.DoubleSide }),
+    under: new THREE.MeshStandardMaterial({ color: look.under ?? 0x675e55, roughness: 0.95, side: THREE.DoubleSide }),
     ridgeTile: new THREE.MeshStandardMaterial({ color: look.ridgeTile ?? 0x5d5e5c, roughness: look.ridgeTile ? 0.6 : 0.8 }),
     ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.1, 0.5), color: new THREE.Color(...(look.ridge ?? [0.9, 0.9, 0.88])), roughness: look.ridge ? 0.55 : 1 }),
     chiwei: new THREE.MeshStandardMaterial({ color: look.chiwei ?? 0x8f8448, roughness: look.chiwei ? 0.4 : 0.5, side: THREE.DoubleSide }),
@@ -960,7 +965,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       const frontTop = top - d.front;
       c.add('ji', 'seat', ridgeSweep(back, 0.8, hr * 0.6 + 0.3, seat, 1));
       c.add('ji', 'hipFace', ridgeSweep(back, d.hipW, -seat + 0.04, top, 1.6));
-      c.add('ji', 'seat', ridgeSweep(front, 0.3, hr * 0.6 + 0.3, frontTop, 1));
+      c.add('ji', 'rib', ridgeSweep(front, 0.3, hr * 0.6 + 0.3, frontTop, 0.6));
       // 垂兽、走兽、骑凤仙人，都朝外（顺着戗脊往下的方向）。垂兽黄褐釉；走兽暗灰，仙人青绿（照片 01）
       const beast = (geo: THREE.BufferGeometry, mat: MatKey, fromEnd: number, size: number, y: number) => {
         const t = Math.max(0, Math.min(1, 1 - fromEnd / len));

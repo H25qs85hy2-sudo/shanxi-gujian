@@ -30,7 +30,13 @@ export class RoofSurface {
   }
 
   height(u: number, corner: number) {
-    const { lift } = this.spec;
+    const { lift, liftEase } = this.spec;
+    // 起翘往屋脊方向收回去。默认按 (1 − u)² 收，檐口一圈的坡度被减掉一块，翼角附近的屋面比视线还平，
+    // 从地面看不见瓦；给了 liftEase（收到哪个 u 为止）就用 smoothstep：檐口处坡度不减，往里慢慢收
+    if (liftEase) {
+      const t = Math.min(1, u / liftEase);
+      return roofProfile(this.spec, u) + lift * corner * corner * (1 - t * t * (3 - 2 * t));
+    }
     return roofProfile(this.spec, u) + lift * corner * corner * (1 - u) * (1 - u);
   }
 
