@@ -36,22 +36,23 @@ function makeMaterials() {
   const wood = (hex: number, rx = 0.8, ry = 0.8, rot = true, sat = 0.7, con = 0.7) =>
     new THREE.MeshStandardMaterial({ ...photo('rough_wood', rx, ry, rot, sat, con), color: tint(hex) });
   return {
+    // 木构颜色按同机位照片逐材质对过（照片 03；斗拱上褪色彩画的青绿不跟，取灰褐）：色度取照片的，亮度用台明、砖墙抵掉曝光差再比，见 docs/sources.md
     // 照片 03、04：前廊柱橘红，其余柱和门窗暗红褐，斗拱灰褐
-    column: wood(0x96553a, 1, 2.5, false, 0.8),
-    red: wood(0x5e3a2c),
-    beam: wood(0x5f4c3e),
-    bracket: wood(0x6d6156, 0.7, 0.7, true, 0.6),
-    dou: wood(0x685c51, 0.9, 0.9, false, 0.6),
-    fang: wood(0x5c4a40),
-    rafter: wood(0x54504a, 0.35, 1.2, true, 0.5),
-    plank: wood(0x64402f, 0.6, 0.3, false, 0.8, 0.5),
+    column: wood(0xb19385, 1, 2.5, false, 0.8),
+    red: wood(0x846c60),
+    beam: wood(0x8c8281),
+    bracket: wood(0xaa9f9d, 0.7, 0.7, true, 0.6),
+    dou: wood(0x9e999a, 0.9, 0.9, false, 0.6),
+    fang: wood(0x7e7270),
+    rafter: wood(0x888485, 0.35, 1.2, true, 0.5),
+    plank: wood(0x765d4d, 0.6, 0.3, false, 0.8, 0.5),
     gable: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.3, false, 0.8, 0.5), color: tint(0x64402f), side: THREE.DoubleSide }),
     nail: new THREE.MeshStandardMaterial({ color: 0x4a3c34, roughness: 0.6, metalness: 0.3 }),
     paper: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.34, 0.31, 0.28), roughness: 1, side: THREE.DoubleSide }),
     floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.95, 0.94, 0.92), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.15, 1.13, 1.1), vertexColors: true }),
-    under: new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 0.95, side: THREE.DoubleSide }),
+    under: new THREE.MeshStandardMaterial({ color: 0x6d645a, roughness: 0.95, side: THREE.DoubleSide }),
     // 琉璃：绿剪边、垂脊绿，正脊黄绿
     glaze: new THREE.MeshStandardMaterial({ color: 0x35695f, roughness: 0.4 }),
     ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.2, 0.5), color: new THREE.Color(0x6b6a45).multiplyScalar(2) }),
@@ -60,7 +61,7 @@ function makeMaterials() {
     redWall: plastered(new THREE.Color(0.62, 0.4, 0.34), 'red_plaster_weathered', 0.4, false),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.75, 0.75, false, 0.25, 0.45), color: new THREE.Color(1.2, 1.12, 0.98) }),
     water: new THREE.MeshStandardMaterial({ color: 0x2c4a40, roughness: 0.15 }),
-    long: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 1.5, 1.5, false, 0.4, 0.6), color: tint(0x847562) }),
+    long: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 1.5, 1.5, false, 0.4, 0.6), color: tint(0xaaa4a5) }),
     bianText: new THREE.MeshStandardMaterial({ map: nameBoard(), roughness: 0.8 }),
     stone: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.6, 0.6), color: new THREE.Color(0.95, 0.9, 0.8) }),
   };

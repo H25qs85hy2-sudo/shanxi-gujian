@@ -106,15 +106,16 @@ function makeMaterials() {
     new THREE.MeshStandardMaterial({ ...photo('rough_wood', rx, ry, rot, sat, con), color: tint(hex) });
   const pq = pingqiTex();
   return {
+    // 木构颜色和 src/wudian/hall.ts 一样，按同寺大雄宝殿的同机位照片 02 逐材质对过；薄伽教藏殿自己没有对准机位的照片
     // 照片 03：柱子、门窗土红，斗拱灰褐
-    column: wood(0x7a4030, 1, 2.5, false, 0.8),
+    column: wood(0x9f7358, 1, 2.5, false, 0.8),
     red: wood(0x6a3a2c),
-    beam: wood(0x5f4c3e),
-    bracket: wood(0x6a5e54, 0.7, 0.7, true, 0.6),
-    dou: wood(0x655a50, 0.9, 0.9, false, 0.6),
-    fang: wood(0x5c4a40),
-    rafter: wood(0x54504a, 0.35, 1.2, true, 0.5),
-    plank: wood(0x64402f, 0.6, 0.3, false, 0.8, 0.5),
+    beam: wood(0x807773),
+    bracket: wood(0x5f4e45, 0.7, 0.7, true, 0.6),
+    dou: wood(0x775f57, 0.9, 0.9, false, 0.6),
+    fang: wood(0x795d4c),
+    rafter: wood(0x837a77, 0.35, 1.2, true, 0.5),
+    plank: wood(0x8d6a4e, 0.6, 0.3, false, 0.8, 0.5),
     gable: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.3, false, 0.8, 0.5), color: tint(0x5a3a2c), side: THREE.DoubleSide }),
     gezi: new THREE.MeshStandardMaterial({ map: geziTex(), roughness: 0.9, side: THREE.DoubleSide }),
     heng: new THREE.MeshStandardMaterial({ map: hengTex(), roughness: 0.9, side: THREE.DoubleSide }),
@@ -123,7 +124,7 @@ function makeMaterials() {
     floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.88, 0.88, 0.87), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.02, 1.01, 1.0) }),
-    under: new THREE.MeshStandardMaterial({ color: 0x4a3a30, roughness: 0.95, side: THREE.DoubleSide }),
+    under: new THREE.MeshStandardMaterial({ color: 0x675e55, roughness: 0.95, side: THREE.DoubleSide }),
     ridgeTile: new THREE.MeshStandardMaterial({ color: 0x5d5e5c, roughness: 0.8 }),
     ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.1, 0.5), color: new THREE.Color(0.9, 0.9, 0.88) }),
     // 照片 03：鸱吻是黄绿琉璃

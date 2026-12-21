@@ -16,20 +16,21 @@ const WOOD_GAIN = 2.6;
 function makeMaterials() {
   const tint = (hex: number) => new THREE.Color(hex).multiplyScalar(WOOD_GAIN);
   return {
+    // 木构颜色按同机位照片逐材质对过（照片 02、03；两张都是傍晚斜阳直射立面，柱、门窗只按色度调、亮度少提）：色度取照片的，亮度用台明、砖墙抵掉曝光差再比，见 docs/sources.md
     // 佛光寺现状（照片 02、03、06）：柱、阑额、门窗刷的土朱褪成橘红，斗拱和檐下木构是风化的灰褐色
-    column: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 1, 2.5, false, 0.8, 0.7), color: tint(0x8c4a33) }),
-    red: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.8, 0.8, true, 0.8, 0.6), color: tint(0x8f4c34) }),
-    beam: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.8, 0.8, true), color: tint(0x6e5240) }),
+    column: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 1, 2.5, false, 0.8, 0.7), color: tint(0xb6977e) }),
+    red: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.8, 0.8, true, 0.8, 0.6), color: tint(0xc79569) }),
+    beam: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.8, 0.8, true), color: tint(0x9f917d) }),
     // 斗拱：照片 06 上是风化发白的灰色木头
-    bracket: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.7, 0.7, true, 0.6, 0.7), color: tint(0x857a70) }),
-    dou: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.9, 0.9, false, 0.6, 0.7), color: tint(0x7f756b) }),
+    bracket: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.7, 0.7, true, 0.6, 0.7), color: tint(0xb8a184) }),
+    dou: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.9, 0.9, false, 0.6, 0.7), color: tint(0xb1a392) }),
     // 柱头枋、罗汉枋：照片 06 上残留土朱
-    fang: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.8, 0.8, true, 0.8, 0.7), color: tint(0x80523e) }),
-    rafter: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.35, 1.2), color: tint(0x6f5c4c) }),
+    fang: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.8, 0.8, true, 0.8, 0.7), color: tint(0xb5a283) }),
+    rafter: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.35, 1.2), color: tint(0xafa2a4) }),
     // 平闇以上不加刨削的草栿：颜色浅一些
-    rough: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.6, true), color: tint(0x7a6552) }),
+    rough: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.6, true), color: tint(0xbfac87) }),
     // 门板：褪色的橘红，每块板深浅不同（顶点色）
-    plank: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.3, false, 0.8, 0.5), color: new THREE.Color(1.05, 0.56, 0.4), vertexColors: true, normalScale: new THREE.Vector2(0.5, 0.5) }),
+    plank: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.3, false, 0.8, 0.5), color: new THREE.Color(1.45, 0.85, 0.63), vertexColors: true, normalScale: new THREE.Vector2(0.5, 0.5) }),
     nail: new THREE.MeshStandardMaterial({ color: 0x4a3c34, roughness: 0.6, metalness: 0.3 }),
     floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     plasterIn: plastered(new THREE.Color(0.55, 0.5, 0.42), 'plastered_wall_04', 0.5, false),
@@ -39,7 +40,7 @@ function makeMaterials() {
     ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.55, 0.55), color: new THREE.Color(0x5c5a55).multiplyScalar(2.2) }),
     // 鸱尾：梁思成说似明代琉璃，照片上是暗绿灰色
     chiwei: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 1.2, 1.2), color: new THREE.Color(0x5f6a5c).multiplyScalar(1.6), side: THREE.DoubleSide, roughness: 0.55 }),
-    under: new THREE.MeshStandardMaterial({ color: 0x4f4034, roughness: 0.95, side: THREE.DoubleSide }),
+    under: new THREE.MeshStandardMaterial({ color: 0x6d645a, roughness: 0.95, side: THREE.DoubleSide }),
     // 土红墙（照片 03）
     redWall: plastered(new THREE.Color(0.62, 0.36, 0.3), 'red_plaster_weathered', 0.4, false),
     plaster: plastered(new THREE.Color(1.45, 1.32, 1.08), 'plastered_wall_04', 0.5, false),
