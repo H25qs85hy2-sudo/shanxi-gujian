@@ -533,6 +533,81 @@
       "label": "正脊高（脊槫上皮以上）、鸱吻高",
       "note": "鸱吻 4.5 米是论文写的；正脊高按照片估"
     },
+    "qiangjiWa": {
+      "value": [
+        240,
+        840,
+        1150,
+        360,
+        400
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-huayan"
+      ],
+      "where": "照片 01",
+      "label": "戗脊：压带条高、瓦条垒到多高、总高、脊宽、兽前段高",
+      "note": "按照片 01 的拍摄位置，把照片上的点投到戗脊所在的竖直面上量，从瓦面算起；脊宽看不准，是估的"
+    },
+    "chuishou": {
+      "value": 1200,
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-huayan"
+      ],
+      "where": "照片 01",
+      "label": "垂兽高（连身子）",
+      "note": "同上量"
+    },
+    "chuishouAt": {
+      "value": 0.21,
+      "unit": "比例",
+      "basis": "推测",
+      "src": [
+        "commons-huayan"
+      ],
+      "where": "照片 01",
+      "label": "垂兽在戗脊上的位置（从檐角往上量，占戗脊长）",
+      "note": "照片上离檐角约 5 米，戗脊平面长约 24 米"
+    },
+    "zoushou": {
+      "value": [
+        330,
+        830
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-huayan"
+      ],
+      "where": "照片 01",
+      "label": "垂兽前面的小兽：高、间距",
+      "note": "同上量；照片上太小，看不清是什么兽"
+    },
+    "zoushouN": {
+      "value": 6,
+      "unit": "比例",
+      "basis": "推测",
+      "src": [
+        "commons-huayan"
+      ],
+      "where": "照片 01",
+      "label": "小兽个数（连最前端一件）",
+      "note": "在照片 01 近处的一条戗脊上数的，其余三条照做"
+    },
+    "taoshou": {
+      "value": 330,
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-huayan"
+      ],
+      "where": "照片 01",
+      "label": "套兽高",
+      "note": "角梁头上灰白色的兽头，按照片估"
+    },
     "platform": {
       "value": [
         4000,
@@ -1130,9 +1205,10 @@
         "commons-huayan"
       ],
       "params": [
-        "ridge"
+        "ridge",
+        "qiangjiWa"
       ],
-      "desc": "屋顶最高的一条脊和四角的斜脊。"
+      "desc": "屋顶最高的一条脊和四角的斜脊。斜脊（戗脊）用薄瓦条一层层垒，脚下一道压带条压住瓦垄头，顶上扣筒瓦；垂兽往外是矮一截的脊。"
     },
     "chiwei": {
       "name": "鸱吻",
@@ -1146,6 +1222,22 @@
         "ridge"
       ],
       "desc": "正脊两头的大吻，样子没照实物做。"
+    },
+    "chuishou": {
+      "name": "垂兽、小兽、套兽",
+      "layer": "屋面",
+      "basis": "推测",
+      "src": [
+        "commons-huayan"
+      ],
+      "params": [
+        "chuishou",
+        "chuishouAt",
+        "zoushou",
+        "zoushouN",
+        "taoshou"
+      ],
+      "desc": "戗脊前端立着的垂兽，往外矮脊上一排小兽，檐角角梁头上套一个套兽，都是灰色的。样子是示意，照片上看不清细部。"
     }
   }
 }

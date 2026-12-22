@@ -7,7 +7,7 @@ import { buildRoof } from '../roof/geometry';
 import { chiweiFin, earlyFinial, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { roofProfile, type RoofSpec } from '../roof/params';
 import { photo } from '../roof/textures';
-import { chuishouGeo, dragonWen, hipRelief, ridgeRelief, ridgeSweep, subCurve, taoshouGeo, wenGlaze, xianrenGeo, zoushouGeo } from './ornament';
+import { capTiles, chuishouGeo, chuishouTallGeo, dragonWen, flipFaces, hipRelief, ridgeRelief, ridgeSweep, sideCurve, subCurve, taoshouGeo, tileStack, wenGlaze, xianrenGeo, zoushouGeo } from './ornament';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, tuofengGeo, uvScale, v3,
   type BuiltModel, type Layer, type ModelTable, runSteps, runStepsAsync } from '../model/kit';
@@ -218,11 +218,15 @@ export function derive(table: ModelTable) {
     /** 殿名匾：宽、高、上沿前倾（米），参数表没有就不做 */
     bian: has('bian') ? list('bian') : null,
     /** 琉璃脊饰（三清殿）：戗脊宽、垂兽高和位置、走兽高和间距、正脊圆饰直径（米）；参数表没有就照旧 */
-    deco: has('chuishou')
+    deco: has('ridgeBall')
       ? {
           hipW: m('qiangjiW'), front: m('qiangjiFront'), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'),
           zou: m('zoushou', 0), zouGap: m('zoushou', 1), ball: m('ridgeBall'), taoshou: m('taoshou'),
         }
+      : null,
+    /** 瓦条垒的灰戗脊（华严寺大雄宝殿）：压带条高、瓦条垒到多高、总高、脊宽、兽前段高，都从瓦面算起（米） */
+    waji: has('qiangjiWa')
+      ? { dai: m('qiangjiWa', 0), stack: m('qiangjiWa', 1), top: m('qiangjiWa', 2), w: m('qiangjiWa', 3), front: m('qiangjiWa', 4), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'), zou: m('zoushou', 0), zouGap: m('zoushou', 1), zouN: val('zoushouN'), taoshou: m('taoshou') }
       : null,
   };
 }
@@ -447,6 +451,12 @@ function makeMaterials(look: Look = {}) {
     zou: new THREE.MeshStandardMaterial({ color: 0x4a4a44, roughness: 0.6, side: THREE.DoubleSide }),
     // 戗脊下的灰瓦脊座：远看是一片浅灰褐，不贴瓦面照片（贴上去瓦缝的疏密和屋面对不上）
     seat: new THREE.MeshStandardMaterial({ color: 0x7a746a, roughness: 0.9 }),
+    // 华严寺大雄宝殿的灰脊：瓦条脊身、抹灰的压带条和线脚、灰陶的兽（照片 01）
+    waStack: new THREE.MeshStandardMaterial({ ...tileStack(), bumpScale: 2, roughness: 0.95 }),
+    waHui: new THREE.MeshStandardMaterial({ color: 0x7f7b72, roughness: 1 }),
+    waCap2: new THREE.MeshStandardMaterial({ color: 0x74726c, roughness: 0.9, side: THREE.DoubleSide }),
+    waCap: new THREE.MeshStandardMaterial({ color: 0x565654, roughness: 0.9, side: THREE.DoubleSide }),
+    waShou: new THREE.MeshStandardMaterial({ color: 0x3b3a37, roughness: 0.9, side: THREE.DoubleSide }),
     qing: new THREE.MeshStandardMaterial({ color: 0x35514c, roughness: 0.45, side: THREE.DoubleSide }),
     ball: new THREE.MeshStandardMaterial({ color: 0xa45a30, roughness: 0.45 }),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.75, 0.75, false, 0.25, 0.45), color: new THREE.Color(1.1, 1.05, 0.98) }),
@@ -943,7 +953,50 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       q.setFromAxisAngle(UP, facing === 'z' ? (sign > 0 ? 0 : Math.PI) : (sign * Math.PI) / 2);
       c.add(roof.ribsGlaze ? 'jianbian' : 'wamian', roof.ribsGlaze ? 'glaze' : 'ridgeTile', te, new THREE.Matrix4().compose(v3(pos[0], pos[1] + 0.03 + Yr, pos[2]), q, v3(k, k, k)));
     }
-    for (const pts of roof.hipRidges) {
+    /** 把一件兽摆在戗脊上，头朝外；fromEnd 是离檐角多远（顺着脊量），y 是底离 curve 多高 */
+    const beastOn = (curve: THREE.Curve<THREE.Vector3>, geo: THREE.BufferGeometry, mat: MatKey, fromEnd: number, size: number, y: number) => {
+      const t = Math.max(0, Math.min(1, 1 - fromEnd / curve.getLength()));
+      const p = curve.getPointAt(t), dir = curve.getTangentAt(t);
+      const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-dir.z, dir.x));
+      c.add('chuishou', mat, geo, new THREE.Matrix4().compose(v3(p.x, p.y + y, p.z), q, v3(size, size, size)));
+    };
+    if (h.waji)
+      for (const pts of roof.hipRidges) {
+        // 瓦条垒的灰脊（华严寺大雄宝殿，照片 01）：两边一道圆的压带条压住瓦垄头，上面薄瓦条平垒，一道线脚，顶上扣筒瓦；
+        // 垂兽往外一段是矮脊，顶上也扣筒瓦，排着小兽
+        const w = h.waji;
+        const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + Yr)), false, 'centripetal');
+        const at = w.chuishouAt * curve.getLength();
+        const tb = 1 - at / curve.getLength();
+        const back = subCurve(curve, 0, tb), front = subCurve(curve, tb, 1);
+        const R = 0.13, xian = 0.05;
+        for (const s of [1, -1]) {
+          const tube = new THREE.TubeGeometry(sideCurve(curve, s * (w.w / 2 + 0.05), w.dai * 0.5), 60, w.dai * 0.5, 10, false);
+          tube.deleteAttribute('normal'); // ridgeSweep 不带法线，混在一起合成会整组丢掉
+          c.add('ji', 'waHui', tube);
+          // 檐角一头封成平圆头
+          const tip = new THREE.CylinderGeometry(w.dai * 0.5, w.dai * 0.5, 0.05, 10);
+          tip.deleteAttribute('normal');
+          const line = sideCurve(curve, s * (w.w / 2 + 0.05), w.dai * 0.5);
+          c.add('ji', 'waHui', tip, new THREE.Matrix4().compose(line.getPointAt(1), new THREE.Quaternion().setFromUnitVectors(UP, line.getTangentAt(1)), v3(1, 1, 1)));
+        }
+        // 垫在脊下、填住瓦垄头的一层；到檐角收浅，不伸到檐口下面
+        c.add('ji', 'waHui', flipFaces(ridgeSweep(subCurve(curve, 0, 0.965), w.w + 0.1, 0.34, w.dai * 0.5, 1)));
+        c.add('ji', 'waHui', flipFaces(ridgeSweep(subCurve(curve, 0.96, 1), w.w + 0.1, 0.13, w.dai * 0.5, 1)));
+        c.add('ji', 'waStack', flipFaces(ridgeSweep(back, w.w, 0, w.stack, 1.6)));
+        c.add('ji', 'waHui', flipFaces(ridgeSweep(back, w.w + 0.1, -w.stack, w.stack + xian, 1)));
+        c.add('ji', 'waStack', flipFaces(ridgeSweep(back, R * 1.6, -w.stack, w.top - R, 1.6)));
+        c.add('ji', 'waStack', flipFaces(ridgeSweep(front, w.w * 0.8, 0, w.front - R, 1.6)));
+        for (const [cv, y] of [[back, w.top - R], [front, w.front - R]] as const) {
+          const [dark, light] = capTiles(cv, R, y);
+          c.add('ji', 'waCap', dark);
+          c.add('ji', 'waCap2', light);
+        }
+        beastOn(curve, chuishouTallGeo(), 'waShou', at - 0.2, w.chuishou, w.dai);
+        // 最前端的一件当骑凤仙人做，其余当蹲兽做：照片上太小，看不清是什么
+        for (let i = 0; i < w.zouN; i++) beastOn(curve, i ? zoushou : xianren, 'waShou', 0.25 + i * w.zouGap, w.zou, w.front - 0.03);
+      }
+    else for (const pts of roof.hipRidges) {
       // 戗脊：给了 ridge[2]（戗脊露出屋面多高）就按它，否则约 0.3 米
       const hr = (h.ridge[2] ?? 0.4) / 2;
       const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + Yr + hr * 0.6)), false, 'centripetal');
@@ -967,13 +1020,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       c.add('ji', 'hipFace', ridgeSweep(back, d.hipW, -seat + 0.04, top, 1.6));
       c.add('ji', 'rib', ridgeSweep(front, 0.3, hr * 0.6 + 0.3, frontTop, 0.6));
       // 垂兽、走兽、骑凤仙人，都朝外（顺着戗脊往下的方向）。垂兽黄褐釉；走兽暗灰，仙人青绿（照片 01）
-      const beast = (geo: THREE.BufferGeometry, mat: MatKey, fromEnd: number, size: number, y: number) => {
-        const t = Math.max(0, Math.min(1, 1 - fromEnd / len));
-        const p = curve.getPointAt(t);
-        const dir = curve.getTangentAt(t);
-        const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-dir.z, dir.x));
-        c.add('chuishou', mat, geo, new THREE.Matrix4().compose(v3(p.x, p.y + y - 0.05, p.z), q, v3(size, size, size)));
-      };
+      const beast = (geo: THREE.BufferGeometry, mat: MatKey, fromEnd: number, size: number, y: number) => beastOn(curve, geo, mat, fromEnd, size, y - 0.05);
       beast(chuishou, 'shou', at, d.chuishou, top);
       beast(xianren, 'qing', 0.4, d.zou * 1.1, frontTop);
       for (let s2 = 0.4 + d.zouGap; s2 < at - d.chuishou * 0.6; s2 += d.zouGap) beast(zoushou, 'zou', s2, d.zou, frontTop);
@@ -1029,11 +1076,13 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
         const pts = [-0.012, 0.12, 0.3, 0.55, 0.8, 0.97].map((v) => hip(v < 0 ? v : spec.uc * v));
         run(pts, (p, qv) => boxBetween(c, 'jiaoliang', 'beam', p, qv, 0.24, jh));
         // 三清殿：角梁头上套一个青绿釉的兽头（套兽），张口朝外（照片 01 两头檐角）
-        if (h.deco) {
+        // 华严寺大雄宝殿也有一个，灰白色（照片 01）
+        const tao = h.deco ?? h.waji;
+        if (tao) {
           const dir = pts[0].clone().sub(pts[1]).setY(0).normalize();
           const q = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-dir.z, dir.x));
-          const k = h.deco.taoshou;
-          c.add('chuishou', 'qing', taoshou, new THREE.Matrix4().compose(pts[0].clone().addScaledVector(dir, 0.05).setY(pts[0].y - k * 0.45), q, v3(k, k, k)));
+          const k = tao.taoshou;
+          c.add('chuishou', h.deco ? 'qing' : 'waCap', taoshou, new THREE.Matrix4().compose(pts[0].clone().addScaledVector(dir, 0.05).setY(pts[0].y - k * 0.45), q, v3(k, k, k)));
         }
       }
   }
@@ -1050,7 +1099,8 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     if (!h.deco) {
       for (const sx of [1, -1])
         for (const g of [earlyFinial(), chiweiFin()])
-          c.add('chiwei', 'chiwei', g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
+          // 东头（sx = 1）是镜像摆的，面会翻到里侧，先翻回来。另外几座还没翻：翻了要重烘明暗
+          c.add('chiwei', 'chiwei', h.waji && sx > 0 ? flipFaces(g) : g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
     } else {
       // 三清殿：脊身两面的浮雕花纹，横向约 3 米一段；正中和两头（龙吻里侧）各一个圆饰
       const L = xr * 2 + 0.2;

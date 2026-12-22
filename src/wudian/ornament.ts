@@ -1,5 +1,5 @@
 /**
- * 三清殿屋顶上的琉璃饰件：龙吻、垂兽、走兽、骑凤仙人，正脊和戗脊上的浮雕花纹。
+ * 三清殿屋顶上的琉璃饰件：龙吻、垂兽、走兽、骑凤仙人，正脊和戗脊上的浮雕花纹；华严寺大雄宝殿瓦条垒的灰戗脊。
  * 轮廓和纹样按永乐宫照片 01（正面）画的示意，不是实物测绘；尺寸在参数表（ridge、chuishou、zoushou、qiangjiW、ridgeBall）。
  * 轮廓的坐标：x 正方向朝外（龙吻是朝屋脊中央），y 向上，摆放时再缩放
  */
@@ -165,6 +165,82 @@ export function taoshouGeo() {
 /** 曲线上 t0 到 t1 的一段，另做成一条曲线 */
 export function subCurve(curve: THREE.Curve<THREE.Vector3>, t0: number, t1: number) {
   return new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => curve.getPointAt(t0 + ((t1 - t0) * i) / 16)), false, 'centripetal');
+}
+
+// ---------------------------------------------------------------- 华严寺大雄宝殿：瓦条垒的灰脊（照片 01）
+/** 垂兽：直立的一段圆身子，上面一个带角的兽头，头朝外。高 1 个单位，比三清殿的瘦 */
+export function chuishouTallGeo() {
+  const body = new THREE.CylinderGeometry(0.115, 0.15, 0.64, 10).toNonIndexed();
+  body.translate(0, 0.32, 0);
+  const head = extrude([
+    [-0.16, 0.56], [0.12, 0.58], [0.26, 0.6], [0.35, 0.63], [0.33, 0.68], [0.24, 0.7], [0.37, 0.77], [0.34, 0.85],
+    [0.2, 0.87], [0.1, 0.92], [-0.08, 0.9], [-0.2, 0.8], [-0.24, 0.66],
+  ], 0.22);
+  const horn = (z: number) => {
+    const g = new THREE.ConeGeometry(0.035, 0.24, 6).toNonIndexed();
+    g.rotateZ(0.7);
+    g.rotateY(z > 0 ? 0.35 : -0.35);
+    g.translate(-0.12, 0.93, z);
+    return g;
+  };
+  return stripColor(mergeGeometries([body, head, horn(0.08), horn(-0.08)])!);
+}
+/** 脊身：薄瓦条一层层平垒，层间一道细灰缝；layers 是层数 */
+export function tileStack(layers = 11) {
+  const W = 512, H = 256;
+  const { c, b, done } = pair(W, H, '#6f6c65');
+  const rand = mulberry(11);
+  const h = H / layers;
+  for (let i = 0; i < layers; i++) {
+    for (let x = -rand() * 60; x < W; ) {
+      const w = 60 + rand() * 50, v = Math.round(104 + rand() * 30);
+      c.fillStyle = `rgb(${v + 3},${v},${v - 8})`;
+      c.fillRect(x, i * h, w - 1.5, h);
+      x += w;
+    }
+    c.fillStyle = 'rgba(48,46,42,0.75)';
+    c.fillRect(0, (i + 1) * h - 3, W, 3);
+    c.fillStyle = 'rgba(205,200,188,0.35)';
+    c.fillRect(0, i * h, W, 2);
+    b.fillStyle = '#303030';
+    b.fillRect(0, (i + 1) * h - 4, W, 4);
+  }
+  return done(1, 1, 0, 0, true);
+}
+/** 脊顶的筒瓦：一节一节扣着，一头粗一头细，接缝看得见；深浅两种瓦间着用（照片 01），分成两份返回 */
+export function capTiles(curve: THREE.Curve<THREE.Vector3>, r: number, y: number, seg = 0.42): [THREE.BufferGeometry, THREE.BufferGeometry] {
+  const len = curve.getLength(), n = Math.max(1, Math.round(len / seg));
+  const rand = mulberry(7);
+  const out: [THREE.BufferGeometry[], THREE.BufferGeometry[]] = [[], []];
+  for (let i = 0; i < n; i++) {
+    const a = curve.getPointAt(i / n), b = curve.getPointAt((i + 1) / n);
+    const dir = b.clone().sub(a), l = dir.length();
+    const g = new THREE.CylinderGeometry(r, r * 0.84, l * 1.04, 10, 1, i !== n - 1).toNonIndexed(); // 最下一节封口
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(UP, dir.normalize()));
+    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2 + y, (a.z + b.z) / 2);
+    out[i % 2 === (rand() < 0.75 ? 0 : 1) ? 0 : 1].push(g);
+  }
+  return [mergeGeometries(out[0])!, mergeGeometries(out[1])!];
+}
+/** 把每个三角形翻个面。面朝里的几何体（ridgeSweep 扫出来的、镜像摆放的）看着没事，烘焙的遮蔽却是里侧的，会黑成一片 */
+export function flipFaces(g: THREE.BufferGeometry) {
+  const out = g.index ? g.toNonIndexed() : g;
+  for (const a of Object.values(out.attributes) as THREE.BufferAttribute[])
+    for (let i = 0; i < a.count; i += 3)
+      for (let k = 0; k < a.itemSize; k++) {
+        const v = a.getComponent(i + 1, k);
+        a.setComponent(i + 1, k, a.getComponent(i + 2, k));
+        a.setComponent(i + 2, k, v);
+      }
+  return out;
+}
+/** 顺着脊往两边挪开的一条线（压带条用） */
+export function sideCurve(curve: THREE.Curve<THREE.Vector3>, off: number, y: number) {
+  return new THREE.CatmullRomCurve3(
+    Array.from({ length: 25 }, (_, i) => {
+      const side = new THREE.Vector3().crossVectors(curve.getTangentAt(i / 24), UP).normalize();
+      return curve.getPointAt(i / 24).addScaledVector(side, off).add(new THREE.Vector3(0, y, 0));
+    }), false, 'centripetal');
 }
 
 // ---------------------------------------------------------------- 脊上的浮雕
