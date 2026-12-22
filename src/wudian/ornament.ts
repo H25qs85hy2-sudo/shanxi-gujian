@@ -8,7 +8,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 
-function extrude(pts: [number, number][], depth: number, holes: [number, number, number, number][] = []) {
+export function extrude(pts: [number, number][], depth: number, holes: [number, number, number, number][] = []) {
   const s = new THREE.Shape();
   s.moveTo(...pts[0]);
   for (const p of pts.slice(1)) s.lineTo(...p);
@@ -186,15 +186,15 @@ export function chuishouTallGeo() {
   return stripColor(mergeGeometries([body, head, horn(0.08), horn(-0.08)])!);
 }
 /** 脊身：薄瓦条一层层平垒，层间一道细灰缝；layers 是层数 */
-export function tileStack(layers = 11) {
+export function tileStack(layers = 14) {
   const W = 512, H = 256;
   const { c, b, done } = pair(W, H, '#6f6c65');
   const rand = mulberry(11);
   const h = H / layers;
   for (let i = 0; i < layers; i++) {
     for (let x = -rand() * 60; x < W; ) {
-      const w = 60 + rand() * 50, v = Math.round(104 + rand() * 30);
-      c.fillStyle = `rgb(${v + 3},${v},${v - 8})`;
+      const w = 60 + rand() * 50, v = Math.round(106 + rand() * 11);
+      c.fillStyle = `rgb(${v + 1},${v},${v - 5})`;
       c.fillRect(x, i * h, w - 1.5, h);
       x += w;
     }
@@ -391,12 +391,12 @@ export function ridgeSweep(curve: THREE.Curve<THREE.Vector3>, w: number, below: 
 }
 
 // ---------------------------------------------------------------- 小工具
-function stripColor(g: THREE.BufferGeometry) {
+export function stripColor(g: THREE.BufferGeometry) {
   if (g.getAttribute('color')) g.deleteAttribute('color');
   return g;
 }
 
-function blob(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a: number) {
+export function blob(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rgb: string, a: number) {
   const g = ctx.createRadialGradient(x, y, 0, x, y, r);
   g.addColorStop(0, `${rgb}${a})`);
   g.addColorStop(1, `${rgb}0)`);
@@ -405,7 +405,7 @@ function blob(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, rg
 }
 
 /** 一张颜色图和一张凹凸图，画完包成贴图 */
-function pair(w: number, h: number, ground: string) {
+export function pair(w: number, h: number, ground: string) {
   const color = document.createElement('canvas');
   const bump = document.createElement('canvas');
   color.width = bump.width = w;
@@ -431,7 +431,7 @@ function pair(w: number, h: number, ground: string) {
   return { c, b, done };
 }
 
-function mulberry(seed: number) {
+export function mulberry(seed: number) {
   let a = seed;
   return () => {
     a = (a + 0x6d2b79f5) | 0;

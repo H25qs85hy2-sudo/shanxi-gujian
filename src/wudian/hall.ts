@@ -226,7 +226,9 @@ export function derive(table: ModelTable) {
       : null,
     /** 瓦条垒的灰戗脊（华严寺大雄宝殿）：压带条高、瓦条垒到多高、总高、脊宽、兽前段高，都从瓦面算起（米） */
     waji: has('qiangjiWa')
-      ? { dai: m('qiangjiWa', 0), stack: m('qiangjiWa', 1), top: m('qiangjiWa', 2), w: m('qiangjiWa', 3), front: m('qiangjiWa', 4), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'), zou: m('zoushou', 0), zouGap: m('zoushou', 1), zouN: val('zoushouN'), taoshou: m('taoshou') }
+      ? { dai: m('qiangjiWa', 0), stack: m('qiangjiWa', 1), top: m('qiangjiWa', 2), w: m('qiangjiWa', 3), front: m('qiangjiWa', 4), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'), zou: m('zoushou', 0), zouGap: m('zoushou', 1), zouN: val('zoushouN'), taoshou: m('taoshou'),
+          /** 正脊：贴瓦面的抹灰条高、圆线脚高、脊宽 */
+          zheng: list('zhengjiWa') }
       : null,
   };
 }
@@ -1095,8 +1097,33 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     const xr = roof.surface.xg ?? (spec.W - spec.D);
     const rTop = h.yR[h.yR.length - 1] + rh;
     const hh = rTop - ridgeY + 0.1;
-    box(c, 'ji', 'ridge', xr * 2 + 0.2, hh, 0.42, 0, rTop - hh / 2, 0);
-    box(c, 'ji', 'ridgeTile', xr * 2 + 0.2, 0.09, 0.52, 0, rTop, 0);
+    if (h.waji) {
+      // 瓦条垒的正脊（华严寺大雄宝殿，照片 01）：贴瓦面一条抹灰、一道圆线脚、瓦条脊身、一道线脚、顶上扣筒瓦。
+      // 抹灰条从瓦垄半腰露出来（底瓦面以上 0.03 米算起），下面埋进瓦里；从正中往两头各扫一半，两头都封口
+      const [hui, yuan, w] = h.waji.zheng;
+      const R = 0.13, xian = 0.05;
+      const zf = w / 2 + 0.12;
+      const yb = Yr + roof.surface.front(0, 1 - zf / spec.D, 1)[1] + 0.03;
+      const lineTop = rTop - R;
+      for (const sx of [1, -1]) {
+        const half = new THREE.LineCurve3(v3(0, 0, 0), v3(sx * (xr + 0.1), 0, 0));
+        const bar = (mat: MatKey, width: number, y0: number, y1: number) => c.add('ji', mat, flipFaces(ridgeSweep(half, width, -y0, y1, 1.6)));
+        bar('waHui', zf * 2, yb - 0.2, yb + hui);
+        bar('waStack', w, yb + hui + yuan / 2, lineTop - xian);
+        bar('waHui', w + 0.1, lineTop - xian, lineTop);
+        for (const s of [1, -1]) {
+          const tube = new THREE.CylinderGeometry(yuan / 2, yuan / 2, xr + 0.1, 12).rotateZ(Math.PI / 2);
+          tube.deleteAttribute('normal');
+          c.add('ji', 'waHui', tube, new THREE.Matrix4().makeTranslation((sx * (xr + 0.1)) / 2, yb + hui + yuan / 2, s * (w / 2 + 0.02)));
+        }
+        const [dark, light] = capTiles(half, R, lineTop);
+        c.add('ji', 'waCap', dark);
+        c.add('ji', 'waCap2', light);
+      }
+    } else {
+      box(c, 'ji', 'ridge', xr * 2 + 0.2, hh, 0.42, 0, rTop - hh / 2, 0);
+      box(c, 'ji', 'ridgeTile', xr * 2 + 0.2, 0.09, 0.52, 0, rTop, 0);
+    }
     const ky = ch / 1.72, kx = (ch * 0.62) / 1.76;
     if (!h.deco) {
       for (const sx of [1, -1])
