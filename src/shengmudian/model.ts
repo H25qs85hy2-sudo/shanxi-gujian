@@ -406,18 +406,51 @@ function* shengmudianSteps(): Generator<void, BuiltModel, void> {
     const [bl, bw, nl, nw] = SIZES.qiao;
     const drop = SIZES.bridgeDrop;
     for (let i = 0; i < 2; i++) box(c, 'taiming', 'stone', bw, (drop * (2 - i)) / 3, 0.35, 0, -drop + (drop * (2 - i)) / 6, z1 + 0.35 * (i + 0.5));
-    const rail = (ax: number, az: number, bx: number, bz: number, part = 'langan', ay = 0, by = 0) => {
+    // 台边的石栏杆：望柱之间是整块栏板，不透空（照片 03）
+    const rail = (ax: number, az: number, bx: number, bz: number) => {
       const len = Math.hypot(bx - ax, bz - az);
       const n = Math.max(1, Math.round(len / 1.9));
       const at = (q: number) => [ax + (bx - ax) * q, az + (bz - az) * q];
       for (let i = 0; i <= n; i++) {
         const [x, z] = at(i / n);
-        const y = ay + ((by - ay) * i) / n;
-        box(c, part, 'stone', 0.24, SIZES.rail + 0.25, 0.24, x, y + (SIZES.rail + 0.25) / 2, z);
+        box(c, 'langan', 'stone', 0.24, SIZES.rail + 0.25, 0.24, x, (SIZES.rail + 0.25) / 2, z);
         if (i < n) {
           const [p, q] = at((i + 1) / n);
-          const y2 = ay + ((by - ay) * (i + 1)) / n;
-          boxBetween(c, part, 'stone', v3(x, y + SIZES.rail / 2, z), v3(p, y2 + SIZES.rail / 2, q), 0.14, SIZES.rail);
+          boxBetween(c, 'langan', 'stone', v3(x, SIZES.rail / 2, z), v3(p, SIZES.rail / 2, q), 0.14, SIZES.rail);
+        }
+      }
+    };
+    // 桥上的石栏杆：望柱之间上面一根寻杖，下面一块栏板，中间空着，用短柱撑（照片 07）。栏板上的回纹没做
+    const openRail = (ax: number, az: number, bx: number, bz: number, ay: number, by: number) => {
+      const R = SIZES.railBridge;
+      const P = 'feiliang';
+      const n = Math.max(1, Math.round(Math.hypot(bx - ax, bz - az) / R.gap));
+      const at = (q: number, y: number) => v3(ax + (bx - ax) * q, ay + (by - ay) * q + y, az + (bz - az) * q);
+      const bar = (q0: number, q1: number, y: number, t: number, h: number) => boxBetween(c, P, 'stone', at(q0, y), at(q1, y), t, h);
+      const post = (q: number, w: number, y0: number, y1: number) => {
+        const p = at(q, (y0 + y1) / 2);
+        box(c, P, 'stone', w, y1 - y0, w, p.x, p.y, p.z);
+      };
+      const band = R.ban * 0.16;
+      const y1 = R.ban + R.kong;
+      const shrink = R.zhu / 2 / R.gap;
+      for (let i = 0; i <= n; i++) {
+        const q = i / n;
+        const cap = R.zhu * 0.5;
+        // 斜坡上柱脚往下多伸一点，免得悬空
+        post(q, R.zhu, -0.1, R.zhuH - cap);
+        const g = new THREE.CylinderGeometry(R.zhu * 0.32, R.zhu * 0.54, cap, 8).rotateY(Math.PI / 8);
+        c.add(P, 'stone', g, new THREE.Matrix4().setPosition(at(q, R.zhuH - cap / 2)));
+        if (i === n) break;
+        const q1 = (i + 1) / n;
+        bar(q, q1, y1 + R.xun / 2, R.zhu * 0.6, R.xun);
+        bar(q, q1, R.ban / 2, R.zhu * 0.4, R.ban);
+        for (const y of [band / 2, R.ban - band / 2]) bar(q, q1, y, R.zhu * 0.56, band);
+        // 正中一根短柱，两头贴望柱各半根：上下大、中间小
+        for (const k of [shrink * 1.2, 0.5, 1 - shrink * 1.2]) {
+          const qk = q + k / n;
+          post(qk, R.zhu * 0.4, R.ban - 0.02, y1 + 0.02);
+          post(qk, R.zhu * 0.56, y1 - R.kong * 0.35, y1 + 0.02);
         }
       }
     };
@@ -437,9 +470,9 @@ function* shengmudianSteps(): Generator<void, BuiltModel, void> {
         const a = v3((s * bw) / 2, -drop - th / 2, zm), b = v3((s * nl) / 2, -ph - th / 2 + 0.12, zm);
         boxBetween(c, P, 'stone', a, b, nw, th);
         for (const q of [1, -1]) {
-          rail(s * (bw / 2 - 0.15), zm + (q * nw) / 2 - q * 0.15, s * (nl / 2), zm + (q * nw) / 2 - q * 0.15, P, -drop, -ph + 0.12);
+          openRail(s * (bw / 2 - 0.15), zm + (q * nw) / 2 - q * 0.15, s * (nl / 2), zm + (q * nw) / 2 - q * 0.15, -drop, -ph + 0.12);
           const [z0, zz] = q > 0 ? [zm + nw / 2 - 0.15, ze] : [z1 + 0.7, zm - nw / 2 + 0.15];
-          rail(s * (bw / 2 - 0.15), z0, s * (bw / 2 - 0.15), zz, P, -drop, -drop);
+          openRail(s * (bw / 2 - 0.15), z0, s * (bw / 2 - 0.15), zz, -drop, -drop);
         }
       }
       // 东头的台阶

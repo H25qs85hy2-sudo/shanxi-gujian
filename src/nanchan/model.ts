@@ -804,28 +804,38 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
     const Z = v3(0, 0, 1);
     const gap = SIZES.rafterGap;
     const kx = Math.floor((ROOF.W - 0.1) / gap);
+    // 翼角：檐口上椽头间距不变，椽尾往角梁上收，越近角越斜，椽尾落得越低（照片 06）。
+    // 返回椽尾落在角梁上的 u；0 表示正身椽，平行铺到顶
+    const fan = (at: number, half: number) => {
+      const q = (at - (half - uc * D)) / (uc * D);
+      return q > 0 ? uc * (1 - 0.7 * q) : 0;
+    };
+    /** 椽在 u 处的横向位置：正身椽不变，翼角椽从檐口的 at 直着走到角梁 */
+    const slant = (at: number, half: number, r0: number) => (u: number) => (r0 ? at + (Math.sign(at) * (half - r0 * D) - at) * (u / r0) : at);
     for (let k = -kx; k <= kx; k++) {
       const x = k * gap;
-      const top = s.frontTop(Math.abs(x));
-      if (top < 0.03) continue;
+      const r0 = fan(Math.abs(x), ROOF.W);
+      const top = r0 || s.frontTop(Math.abs(x));
+      const xu = slant(x, ROOF.W, r0);
       for (const sz of [1, -1]) {
-        const ru = (u: number) => s.front(x, u, sz, -tau - r);
+        const ru = (u: number) => s.front(xu(u), u, sz, -tau - r);
         if (top > uf + 0.01) chain(ru, uf, top * 0.995, 8, rafterMatrices, r, r, X);
         if (fly <= 0) continue;
-        const fu = (u: number) => s.front(x, u, sz, -tau - fhh / 2);
+        const fu = (u: number) => s.front(xu(u), u, sz, -tau - fhh / 2);
         chain(fu, 0.004, Math.min(top, uf * 2.2), 3, flyMatrices, fw, fhh, X);
       }
     }
     const kz = Math.floor((ROOF.D - 0.1) / gap);
     for (let k = -kz; k <= kz; k++) {
       const z = k * gap;
-      const top = s.endTop(Math.abs(z));
-      if (top < 0.03) continue;
+      const r0 = fan(Math.abs(z), D);
+      const top = r0 || s.endTop(Math.abs(z));
+      const zu = slant(z, D, r0);
       for (const sx of [1, -1]) {
-        const ru = (u: number) => s.end(u, z, sx, -tau - r);
+        const ru = (u: number) => s.end(u, zu(u), sx, -tau - r);
         if (top > uf + 0.01) chain(ru, uf, top * 0.995, 5, rafterMatrices, r, r, Z);
         if (fly <= 0) continue;
-        const fu = (u: number) => s.end(u, z, sx, -tau - fhh / 2);
+        const fu = (u: number) => s.end(u, zu(u), sx, -tau - fhh / 2);
         chain(fu, 0.004, Math.min(top, uf * 2.2), 3, flyMatrices, fw, fhh, Z);
       }
     }

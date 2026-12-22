@@ -139,6 +139,10 @@ export const ROOF_L: RoofSpec = {
 export const YL = LOW.liao - roofProfile(ROOF_L, off / Dl) + TAU + 2 * RAFTER_R;
 
 // ---------- 其他 ----------
+/** 桥上石栏杆：参数表给的是栏杆高的几倍 */
+const [xun, kong, ban, zhuH, zhu, gap] = (P.railBridge.value as number[]).map((v) => v * m('rail'));
+const RAIL_B = { xun, kong, ban, zhuH, zhu, gap };
+
 export const SIZES = {
   pupai: [m('pupai', 0), puH], lane: [m('lane', 0), m('lane', 1)],
   tuanD: m('tuanD'), panjian: [m('panjian', 0), m('panjian', 1)],
@@ -149,5 +153,5 @@ export const SIZES = {
   ridge: list('ridge'), chiwei: m('chiwei'), rafterGap: m('rafter', 1), xg: XG,
   door: list('door'), shrine: list('shrine'), kan: list('kan'),
   cejiao: P.cejiao.value as number[], chong: list('chong'), long: list('long'), bian: list('bian'),
-  qiao: list('qiaoSize'), qiaoZhu: m('qiaoZhu', 0), rail: m('rail'),
+  qiao: list('qiaoSize'), qiaoZhu: m('qiaoZhu', 0), rail: m('rail'), railBridge: RAIL_B,
 };
