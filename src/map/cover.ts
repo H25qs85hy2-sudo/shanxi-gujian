@@ -561,7 +561,12 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       v += 14 * (own - d);
       if (Math.hypot(p.gx - o.p.gx, p.gy - o.p.gy) > 45) v += 12000 + (o.p.region && p.region && o.p.region !== p.region ? 4000 : 0);
     }
-    for (const b of blocks) v += 2 * overlap(box, b);
+    for (const b of blocks) {
+      const o = overlap(box, b);
+      v += 2 * o;
+      // 手机上压到字的图会退到看不见（下面的 veiled，同一条界线）：宁可挪远也别压。原来只按面积轻罚，大同那几座总停在标题上
+      if (narrow.matches && o > 0.04 * area(box)) v += 20000 + 30 * o;
+    }
     // 出画面：名字签被切掉一截就读不出是哪座，比压到别的图贵（2026-12-18 从 3 提到 12，320 宽封面上稷王庙的名字签出了左边）
     v += 12 * (area(box) - overlap(box, bounds));
     ahead.forEach((a, j) => {

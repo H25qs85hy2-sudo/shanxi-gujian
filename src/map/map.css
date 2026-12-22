@@ -618,8 +618,23 @@
   color: var(--muted);
 }
 
+/* 封面（z-index 6）盖着地图，署名提到它上面才看得清、点得着 */
+.map-main.cover-on .map-credit {
+  z-index: 7;
+  background: none;
+}
+
+.map-credit p {
+  margin: 0;
+}
+
 .map-credit a {
   color: inherit;
+}
+
+/* 只有手机上收成一行（见下面 760 像素以下） */
+.credit-more {
+  display: none;
 }
 
 /* ---------- 右栏分成探索、年代、筛选三页（2026-12-14 按外部评估 4.3，main.ts 的 setupTabs） ---------- */
@@ -1996,13 +2011,53 @@
     font-size: var(--fs-read); /* 小于 16 像素时 iPhone 一聚焦就把页面放大 */
   }
 
+  /* 手机上全文要占三四行，把地图顶高：收成右下角一行，“© OpenStreetMap”按授权要求一直露着，点开往上展开全文（main.ts） */
   .map-credit {
-    left: 8px;
+    left: auto;
     right: 8px;
     bottom: 6px;
-    padding: 3px 6px;
+    padding: 0;
     font-size: var(--fs-2xs);
-    line-height: 1.45;
+    line-height: 1.6;
+  }
+
+  .credit-more {
+    display: block;
+    padding: 4px 6px;
+    font-family: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    color: inherit;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  .map-credit p {
+    position: absolute;
+    right: 0;
+    bottom: 100%;
+    display: none;
+    width: min(340px, calc(100vw - 32px));
+    margin-bottom: 6px;
+    padding: 10px 14px;
+    background: var(--panel);
+    border-radius: var(--r-sm);
+    box-shadow: var(--shadow-2);
+  }
+
+  .map-credit.open {
+    z-index: 8;
+  }
+
+  .map-credit.open p {
+    display: block;
+  }
+
+  /* 封面上和“建筑照片署名”排在同一行 */
+  .map-main.cover-on .map-credit {
+    right: calc(6% - 6px);
+    bottom: 10px;
   }
 }
 
@@ -2586,11 +2641,11 @@
     font-size: var(--fs-4xl);
   }
 
-  /* 署名在最底下（要保留），按钮摆在它上面 */
+  /* 最底下一行：左边建筑照片署名，右边地图署名（.map-credit） */
   .cover-foot {
     left: 6%;
     right: 6%;
-    bottom: calc(var(--credit-h, 44px) + 18px);
+    bottom: 10px;
   }
 
   .cover-year {
@@ -2608,6 +2663,9 @@
   }
 
   .cover-foot .cover-credits summary {
+    width: max-content;
+    padding: 4px 0;
+    line-height: 1.6;
     text-align: left;
   }
 
@@ -2803,6 +2861,11 @@
   opacity: 0.08;
   /* 进去时快退（漂进字里那几帧不压字），出来时仍按 .cover-pin 的 0.45 秒慢慢回来 */
   transition-duration: 120ms;
+}
+
+/* 定格以后还压着字的（屏幕太小、实在排不下）整座收起，不留虚影；地上的小印还在 */
+.cover.settled .cover-pin.on.veiled {
+  opacity: 0;
 }
 
 .cover-pin.on.veiled .pin-art,

@@ -1224,6 +1224,20 @@ $<HTMLElement>('#lg-note').innerHTML = `<span class="credit-3d">地形高度放�
 // 图例默认收起，只露一个“图例”小签，点开才展开（2026-12-09 改：原来展开着压住晋南）
 // 手机上提示和图例摆在署名上面：署名折几行由屏幕宽度定，量出来交给 CSS
 const credit = $<HTMLElement>('#map-credit');
+const COVER_PIN_ROOM = 44;
+// 手机上署名收成一行，点开看全文；点别处、按 Esc 收起
+const creditMore = $<HTMLButtonElement>('#credit-more');
+const openCredit = (on: boolean) => {
+  credit.classList.toggle('open', on);
+  creditMore.setAttribute('aria-expanded', String(on));
+};
+creditMore.addEventListener('click', () => openCredit(!credit.classList.contains('open')));
+document.addEventListener('pointerdown', (e) => {
+  if (!credit.contains(e.target as Node)) openCredit(false);
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') openCredit(false);
+});
 const panelEl = $<HTMLElement>('#panel');
 /**
  * 右栏（连分隔线）盖住地图右边多宽。封面上右栏收起，左边是竖排标题和按钮：返回负数，意思是左边让出这么宽，全省往右挪
@@ -1261,7 +1275,8 @@ function fitInsets(animate = 0) {
   let top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;
   // 手机封面（2026-12-16）：顶上一行横排标题，全省摆在它下面
   const coverTitle = $<HTMLElement>('#map-main').classList.contains('cover-on') ? document.querySelector<HTMLElement>('.cover-title') : null;
-  if (coverTitle) top = Math.max(top, coverTitle.getBoundingClientRect().bottom - box.top + 10);
+  // 建筑图立在点的上头，最北边大同那几座还要一张图的高度，全省再往下让
+  if (coverTitle) top = Math.max(top, coverTitle.getBoundingClientRect().bottom - box.top + 10 + COVER_PIN_ROOM);
   // 图例展开时会往上长一大截，那是读者自己点开的，不跟着它让
   const legend = $<HTMLDetailsElement>('#legend');
   // 封面上底下压着一句话和按钮，全省摆在它们上面

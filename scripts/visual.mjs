@@ -137,12 +137,14 @@ const measureCover = (opts) =>
     if (o.inView) for (const q of parts) if (q.r.left < -2 || q.r.right > innerWidth + 2 || q.r.bottom > innerHeight + 2) out.push(`${q.name}的${q.what}出了窗口`);
     // 名字签的位置（相对各自的小印），稳定检查用
     const spots = {};
+    // 手机上旗舰压到字会整座收起：定格后有收起的就是没排好
+    const hidden = o.labels ? [...document.querySelectorAll('.cover-pin.on.veiled')].map((p) => p.querySelector('.pin-name b')?.textContent ?? p.dataset.id) : [];
     for (const p of pins) {
       const n = p.querySelector('.pin-name');
       if (n && vis(n)) spots[p.dataset.id] = [rect(n).left, rect(n).top];
     }
     const picked = document.querySelector('.cover-pin.picked .pin-name b')?.textContent ?? null;
-    return { clash, overlap, minor, out, spots, count: pins.length, picked, scrollX: document.documentElement.scrollWidth > innerWidth };
+    return { hidden, clash, overlap, minor, out, spots, count: pins.length, picked, scrollX: document.documentElement.scrollWidth > innerWidth };
   })(opts);
 
 /** 地图上的名字：互相压、压到工具条、提示、图例 */
@@ -178,6 +180,7 @@ async function coverRun(w, h, mobile, still) {
     for (const c of m.overlap) fail(`${tag} ${label}`, c);
     for (const c of m.minor ?? []) note(`${tag} ${label}`, `${c}（图擦到名字签，不到三成）`);
     for (const c of m.out) fail(`${tag} ${label}`, c);
+    if (m.hidden.length) fail(`${tag} ${label}`, `${m.hidden.join('、')}压到字，被收起来了`);
     if (m.scrollX) fail(`${tag} ${label}`, '横向溢出');
     await shot(page, `${tag}-${phase}`, `${w}×${h}${still ? ' 减少动效' : ''} · ${label}（${m.count} 张图）`, `封面 ${w}×${h}${still ? ' 减少动效' : ''}`);
     return m;
@@ -455,14 +458,13 @@ ${groups
 
 try {
   if (run('cover')) {
-    await coverRun(1366, 820, false, false); // 外部评估的复现基准
-  }
-  if (run('cover') && !process.env.VISUAL_SELFTEST) {
-    await coverRun(1920, 1080, false, false);
-    await coverRun(390, 844, true, false);
-    await coverRun(320, 568, true, false);
-    await coverRun(1366, 820, false, true);
-    await coverRun(390, 844, true, true);
+    // [宽, 高, 手机, 减少动效]。1366 × 820 是外部评估的复现基准；360 × 630、390 × 690 是微信里打开，顶上多一条标题栏、屏幕更矮
+    const sizes = [[1366, 820, false, false], [1920, 1080, false, false], [390, 844, true, false], [320, 568, true, false], [360, 630, true, true], [390, 690, true, true], [1366, 820, false, true], [390, 844, true, true]];
+    const todo = process.env.VISUAL_SELFTEST ? sizes.slice(0, 1) : sizes;
+    // 两个同时跑，省一半时间；再多动画会掉帧，量不准
+    await Promise.all([0, 1].map(async () => {
+      for (let s; (s = todo.shift()); ) await coverRun(...s);
+    }));
   }
   if (run('models')) for (const id of onlyModels.length ? onlyModels : MODELS) await modelRun(id);
   if (run('diff')) await stableShots();
