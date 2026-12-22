@@ -1016,9 +1016,11 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       const tb = 1 - at / len;
       const back = subCurve(curve, 0, tb), front = subCurve(curve, tb, 1);
       const frontTop = top - d.front;
+      // ridgeSweep 的面朝里：花脊和矮脊翻过来，不然烘出来的明暗是里侧的、发黑；
+      // 脊座别翻：翻了朝外的一面露出来，正面看是一条浅色宽带，照片 01 上没有
       c.add('ji', 'seat', ridgeSweep(back, 0.8, hr * 0.6 + 0.3, seat, 1));
-      c.add('ji', 'hipFace', ridgeSweep(back, d.hipW, -seat + 0.04, top, 1.6));
-      c.add('ji', 'rib', ridgeSweep(front, 0.3, hr * 0.6 + 0.3, frontTop, 0.6));
+      c.add('ji', 'hipFace', flipFaces(ridgeSweep(back, d.hipW, -seat + 0.04, top, 1.6)));
+      c.add('ji', 'rib', flipFaces(ridgeSweep(front, 0.3, hr * 0.6 + 0.3, frontTop, 0.6)));
       // 垂兽、走兽、骑凤仙人，都朝外（顺着戗脊往下的方向）。垂兽黄褐釉；走兽暗灰，仙人青绿（照片 01）
       const beast = (geo: THREE.BufferGeometry, mat: MatKey, fromEnd: number, size: number, y: number) => beastOn(curve, geo, mat, fromEnd, size, y - 0.05);
       beast(chuishou, 'shou', at, d.chuishou, top);
@@ -1099,8 +1101,8 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     if (!h.deco) {
       for (const sx of [1, -1])
         for (const g of [earlyFinial(), chiweiFin()])
-          // 东头（sx = 1）是镜像摆的，面会翻到里侧，先翻回来。另外几座还没翻：翻了要重烘明暗
-          c.add('chiwei', 'chiwei', h.waji && sx > 0 ? flipFaces(g) : g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
+          // 东头（sx = 1）是镜像摆的，面会翻到里侧，先翻回来，不然烘出来的明暗是里侧的，发黑
+          c.add('chiwei', 'chiwei', sx > 0 ? flipFaces(g) : g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
     } else {
       // 三清殿：脊身两面的浮雕花纹，横向约 3 米一段；正中和两头（龙吻里侧）各一个圆饰
       const L = xr * 2 + 0.2;
@@ -1118,8 +1120,9 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       const { body, sword } = dragonWen();
       for (const sx of [1, -1]) {
         const M2 = new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, 0), new THREE.Quaternion(), v3(-sx * ky * 0.85, ky, ky));
-        c.add('chiwei', 'wen', body, M2);
-        c.add('chiwei', 'shou', sword, M2);
+        // 东头是镜像摆的，和上面一样先翻面；两头共用一份几何体，翻的是复制的
+        c.add('chiwei', 'wen', sx > 0 ? flipFaces(body.clone()) : body, M2);
+        c.add('chiwei', 'shou', sx > 0 ? flipFaces(sword.clone()) : sword, M2);
       }
     }
   }
