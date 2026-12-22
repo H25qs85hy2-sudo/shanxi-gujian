@@ -115,7 +115,9 @@ export function mountOffline(el: HTMLElement, id: string, opts: { name: string; 
   const render = async () => {
     if (!el.isConnected) return removeEventListener(EVENT, render);
     const st = await bundleState(id);
-    const what = `这一页、${opts.threeD ? opts.threeD + (/\w$/.test(opts.threeD) ? ' 和 ' : '和 ') : ''}${st.photos} 张照片`;
+    const td = opts.threeD && opts.threeD + (/\w$/.test(opts.threeD) ? ' ' : '');
+    // 没有照片的单位（稷王庙、开化寺）不写“0 张照片”
+    const what = st.photos ? `这一页、${td}${td ? '和 ' : ''}${st.photos} 张照片`.replace('  ', ' ') : `这一页${td && `和${/^\w/.test(td) ? ' ' : ''}${td}`}`;
     const note = '<small>只存在这个浏览器里；清理浏览器数据会删掉。</small>';
     if (st.unsupported) {
       el.innerHTML = `<p><b>离线资料包</b>这个浏览器（或开发预览）存不了，到现场要有网络。</p>`;
@@ -125,7 +127,7 @@ export function mountOffline(el: HTMLElement, id: string, opts: { name: string; 
       el.innerHTML = `<p><b>离线资料包</b>正在存 ${running.done} / ${running.total} 个文件……</p><div class="bp-offline-bar"><i style="width:${((running.done / Math.max(1, running.total)) * 100).toFixed(1)}%"></i></div><button type="button" class="chip" data-act="stop">停下</button>`;
     } else if (st.saved && !failed) {
       const day = st.savedAt ? new Date(st.savedAt).toLocaleDateString('zh-CN') : '';
-      el.innerHTML = `<p><b>离线资料包已存下</b>${esc(opts.name)}的${what}（约 ${mb(st.bytes)}${day ? `，${day}` : ''}）。到现场没信号也能打开这一页${opts.threeD ? `、转${opts.threeD}` : ''}、看照片。${st.stale ? '网站后来更新过，有网时打开这一页会自动换成新版。' : ''}</p><button type="button" class="chip" data-act="remove">删掉资料包</button>${note}`;
+      el.innerHTML = `<p><b>离线资料包已存下</b>${esc(opts.name)}的${what}（约 ${mb(st.bytes)}${day ? `，${day}` : ''}）。到现场没信号也能打开这一页${opts.threeD ? `、转${opts.threeD}` : ''}${st.photos ? '、看照片' : ''}。${st.stale ? '网站后来更新过，有网时打开这一页会自动换成新版。' : ''}</p><button type="button" class="chip" data-act="remove">删掉资料包</button>${note}`;
     } else {
       el.innerHTML = `<p><b>离线资料包</b>${failed ? '上次没存全（网断了？），已存的留着，再点一次接着存。' : `把${what}存进本机，约 ${mb(st.bytes)}，到现场没信号也能看。建议连着无线网存。`}</p><button type="button" class="bp-offline-save" data-act="save">${failed ? '接着存' : '存下离线资料包'}</button>${note}`;
     }

@@ -352,6 +352,10 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (!nanchanParts[part]) err(`${w} 拆结构`, `南禅寺参数表里没有构件 ${part}`);
     else if (nanchanParts[part].layer !== layer) err(`${w} 拆结构`, `${part} 在 ${nanchanParts[part].layer} 层，不在 ${layer} 层`);
   }
+  for (const g of it.structure?.terms?.groups ?? []) {
+    item(`${w} 常见名词 ${g.title}`, g);
+    for (const x of g.items ?? []) if (x.length !== 2 || !x[0] || !x[1]) err(`${w} 常见名词 ${g.title}`, `每条要写 [名词, 解释]：${JSON.stringify(x)}`);
+  }
   item(`${w} 试一试`, it.tryit);
 }
 

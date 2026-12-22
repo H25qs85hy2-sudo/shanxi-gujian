@@ -261,6 +261,44 @@
   border-left: 3px solid var(--line);
 }
 
+/* 常见名词：建筑页“三把钥匙”开头链到这里（#terms） */
+#terms {
+  scroll-margin-top: 60px;
+}
+
+.in-terms h4 {
+  margin: 18px 0 4px;
+}
+
+.in-terms dl {
+  margin: 0;
+  columns: 2;
+  column-gap: 36px;
+}
+
+.in-terms dl > div {
+  display: grid;
+  grid-template-columns: 7.5em minmax(0, 1fr);
+  gap: 10px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line-soft);
+  break-inside: avoid;
+}
+
+.in-terms dt {
+  font-weight: 600;
+}
+
+.in-terms dd {
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .in-terms dl {
+    columns: 1;
+  }
+}
+
 .in-onsite {
   margin-top: 22px;
   padding: 12px 16px;

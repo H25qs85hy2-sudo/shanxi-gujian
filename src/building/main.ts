@@ -341,7 +341,7 @@ function render(p: Page) {
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <div class="bp-scrolly">
         <div class="bp-steps">
-          <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，右边的模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
+          <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
           ${(k.structure.facts ?? [])
             .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${cite.text(x)}</p>${x.scene ? '' : '<p class="bp-step-none">这一条模型里看不到</p>'}</div>`)
             .join('')}
@@ -369,7 +369,7 @@ function render(p: Page) {
           : `<p class="todo">${esc(k.structure.pending ?? '3D 模型还在做，做好后放在这里。')}</p>`
       }</div>`
     : '';
-  const keys = add('keys', '三把钥匙', `<p class="bp-go-row bp-keys-intro"><a class="bp-go" href="./intro.html">第一次看？先读古建入门：三把钥匙各是什么、怎么用&nbsp;→</a></p>` + formKey + gradeKey + structKey);
+  const keys = add('keys', '三把钥匙', `<p class="bp-go-row bp-keys-intro"><a class="bp-go" href="./intro.html">第一次看？先读古建入门：三把钥匙各是什么、怎么用&nbsp;→</a>　<a class="bp-go" href="./intro.html#terms">名词看不懂？查常见名词&nbsp;→</a></p>` + formKey + gradeKey + structKey);
 
   // ---------- 到现场必看 ----------
   const os = p.onsite;

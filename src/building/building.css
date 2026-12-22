@@ -1842,6 +1842,11 @@ button.bp-tl-tick {
   margin-bottom: 32px;
 }
 
+/* 手机上两个链接各占一行，不从半句中间接着排 */
+.bp-keys-intro .bp-go {
+  display: inline-block;
+}
+
 /* ---------- 拆结构的滚动讲解：左边一条条读，右边模型固定在屏幕上 ---------- */
 .bp-scrolly {
   display: grid;

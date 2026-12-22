@@ -156,6 +156,11 @@ const structSec = add(
     <div><h4>南禅寺大殿</h4><p>${citationKind(inner)}殿里${esc(inner.a.replace(/^没有，/, '没有柱子，'))}：四椽栿从前檐一跨架到后檐，上面是平梁和大叉手。${cite.ref(inner)}</p></div>
     <div><h4>佛光寺东大殿</h4><p>${esc(FS.text)}</p>${FS.facts.slice(1, 2).map(fact).join('')}</div>
   </div>
+  <h3 id="terms">常见名词</h3>
+  <p>${esc(S.terms.lead)}</p>
+  <div class="in-terms">${S.terms.groups
+    .map((g) => `<section><h4>${citationKind(g)}${esc(g.title)}${cite.ref(g)}</h4><dl>${g.items.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></section>`)
+    .join('')}</div>
   ${onsite(S.onsite)}`,
 );
 
