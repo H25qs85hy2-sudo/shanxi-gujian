@@ -1,5 +1,6 @@
 /**
- * 华严寺大雄宝殿照照片做的几样：琉璃鸱吻（照片 05）、壶门和上面的格窗（照片 02）、两块匾（照片 12、02）。
+ * 大同两座大雄宝殿照照片做的几样。华严寺：琉璃鸱吻（照片 05）、壶门和格窗（照片 02）、两块匾（照片 12、02）；
+ * 善化寺：灰陶龙吻（照片 05）、壶门和格窗、一块竖匾（照片 01）。
  * 轮廓和花纹是照照片描的示意，不是测绘；尺寸在参数表（ridge、humen、gechuang、shubian、hengbian）
  */
 import * as THREE from 'three';
@@ -144,8 +145,65 @@ export function chiweiGlaze() {
   return done(1, 1, 0, 0);
 }
 
+// ---------------------------------------------------------------- 善化寺的龙吻
+/** 描图时用的坐标：照片 05 缩到 1400 像素宽，正脊在左 */
+const SX = 700, SB = 700, SS = 338;
+const st = (X: number, Y: number): [number, number] => [(SX - X) / SS, (SB - Y) / SS];
+const WX = 580, WY = 355, WW = 230, WH = 350;
+export const WEN_BACK = (800 - SX) / SS;
+const WEN_S: [number, number][] = [
+  [628, 700], [624, 570], [596, 556], [587, 543], [592, 526], [612, 520], [630, 504], [654, 511], [652, 478], [640, 438], [629, 418],
+  [630, 392], [642, 371], [666, 362], [692, 368], [704, 386], [702, 402], [690, 412], [700, 426], [714, 435], [728, 430], [762, 428], [774, 433], [795, 437],
+  [787, 449], [771, 454], [784, 461], [790, 520], [800, 600], [782, 640], [778, 700],
+];
+const WEN_T = 0.17;
+/** 善化寺的灰陶龙吻：下半是张口的龙头和一团团云，上半往屋脊中央卷成一个圈，背上立一颗圆珠 */
+export function wenShanhua() {
+  const parts: THREE.BufferGeometry[] = [extrude(WEN_S.map(([x, y]) => st(x, y)), WEN_T)];
+  const add = (g: THREE.BufferGeometry) => parts.push(g.index ? g.toNonIndexed() : g);
+  const tube = (pts: [number, number][], r: number, z: number, seg = 14) => {
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([x, y]) => new THREE.Vector3(...st(x, y), 0))), seg, r / SS, 6, false);
+    g.translate(0, 0, z);
+    add(g);
+  };
+  const ball = new THREE.SphereGeometry(24 / SS, 18, 12);
+  ball.translate(...st(742, 407), 0);
+  add(ball);
+  for (const s of [1, -1]) {
+    const z = (s * WEN_T) / 2;
+    // 尾尖卷成的圈
+    tube([[640, 430], [636, 398], [650, 374], [674, 370], [693, 384], [688, 402], [670, 404], [662, 392], [672, 386]], 5, z, 28);
+    // 身上的龙须、鳍
+    tube([[660, 500], [664, 460], [690, 444], [724, 452], [752, 480]], 4, z, 18);
+    tube([[676, 506], [690, 478], [716, 474], [742, 500]], 4, z, 14);
+    tube([[768, 470], [778, 520], [786, 590]], 5, z, 12);
+    // 龙头：鼻、眼、口
+    const eye = new THREE.SphereGeometry(8 / SS, 10, 8);
+    eye.translate(...st(652, 536), z);
+    add(eye);
+    tube([[592, 544], [614, 532], [640, 524], [668, 528]], 6, z, 10);
+    tube([[628, 572], [652, 562], [672, 574], [664, 594], [636, 604]], 6, z, 16);
+    // 一团团云
+    for (const [x, y, r] of [[700, 548, 17], [742, 560, 18], [688, 596, 15], [730, 606, 18], [764, 620, 14], [646, 636, 15], [690, 646, 17], [736, 656, 18], [654, 676, 13], [706, 684, 14]])
+      tube([[x - r, y + r * 0.5], [x - r * 0.6, y - r * 0.7], [x + r * 0.5, y - r * 0.8], [x + r, y + r * 0.1], [x + r * 0.3, y + r * 0.6], [x - r * 0.2, y + r * 0.1]], 4.5, z, 16);
+  }
+  const g = mergeGeometries(parts.map(stripColor), false)!;
+  const pos = g.getAttribute('position'), uv = g.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) uv.setXY(i, (SX - pos.getX(i) * SS - WX) / WW, 1 - (SB - pos.getY(i) * SS - WY) / WH);
+  return g;
+}
+/** 灰陶：青灰底，深浅斑驳 */
+export function wenHui() {
+  const W = 336, H = 512;
+  const { c, b, done } = pair(W, H, '#6d716c');
+  const rand = mulberry(44);
+  for (let i = 0; i < 120; i++) blob(c, rand() * W, rand() * H, 8 + rand() * 34, i % 2 ? 'rgba(48,52,50,' : 'rgba(150,152,140,', 0.35);
+  for (let i = 0; i < 90; i++) blob(b, rand() * W, rand() * H, 4 + rand() * 12, i % 2 ? 'rgba(60,60,60,' : 'rgba(200,200,200,', 0.5);
+  return done(1, 1, 0, 0);
+}
+
 // ---------------------------------------------------------------- 壶门和格窗
-/** 一间门：宽 w、高 h（米）；门洞宽 ow、肩高 sh、顶高 ap；levels 是门额下皮、格窗下、格窗上、横披下、横披上离地多高 */
+/** 一间门：宽 w、高 h（米）；门洞宽 ow、肩高 sh、顶高 ap；levels 是门额下皮、格窗下、格窗上（华严寺还有横披下、横披上）离地多高 */
 export interface MenSpec { w: number; h: number; ow: number; sh: number; ap: number; levels: number[] }
 /** 花边门头的一半：从肩到顶的尖角（占半宽、占肩到顶的比例），两个尖角之间往外鼓一瓣（照片 02） */
 const CUSPS: [number, number][] = [[1, 0], [0.82, 0.19], [0.6, 0.48], [0.33, 0.79], [0, 1]];
@@ -220,7 +278,12 @@ export function menTex(specs: [MenSpec, MenSpec]) {
     // 门额上下两道线
     rect(-inn, eb, inn, eb + 0.02, '#6e4932', '#606060');
     rect(-inn, wb - 0.16, inn, wb - 0.14, '#6e4932', '#606060');
-    // 五扇格窗：中间一扇宽
+    if (pb === undefined) {
+      // 善化寺：三扇一样宽的大方格窗，没有横披（照片 01）
+      for (const k of [-1, 0, 1]) lattice(((k * 2) / 3) * inn - inn / 3 + 0.08, wb, ((k * 2) / 3) * inn + inn / 3 - 0.08, wt, 0.2);
+      return;
+    }
+    // 华严寺：五扇格窗，中间一扇宽；上面一条横披
     const f: [number, number][] = [[-0.45, -0.335], [-0.27, -0.145], [-0.09, 0.09], [0.145, 0.27], [0.335, 0.45]];
     for (const [x0, x1] of f) lattice(x0 * 2 * inn, wb, x1 * 2 * inn, wt);
     lattice(-0.46 * 2 * inn, pb, 0.46 * 2 * inn, pt);
@@ -230,11 +293,11 @@ export function menTex(specs: [MenSpec, MenSpec]) {
 
 // ---------------------------------------------------------------- 两块匾
 const FONT = '"Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "STSong", serif';
-/** 贴图上的两格（像素）：竖匾“大雄寶殿”、横匾“調御丈夫” */
+/** 贴图上的两格（像素）：竖匾、横匾。善化寺的竖匾在照片上看不清字，text 传空，只画一块旧木板 */
 const S = 1024, SHU = [8, 8, 612, 680], HENG = [8, 704, 1008, 306];
 /** 竖匾中间那块板占整块的范围（左、上、右、下） */
 export const SHU_BODY = [0.12, 0.03, 0.88, 0.86];
-export function bianHuayanTex() {
+export function bianTex2(text: string) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = S;
   const g = cv.getContext('2d')!;
@@ -242,7 +305,7 @@ export function bianHuayanTex() {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   const board = (x: number, y: number, w: number, h: number, across: boolean) => {
-    g.fillStyle = '#9c8a5a';
+    g.fillStyle = text ? '#9c8a5a' : '#6b5640';
     g.fillRect(x, y, w, h);
     for (let i = 0; i < 90; i++) {
       g.fillStyle = ['rgba(90,96,66,0.16)', 'rgba(196,176,120,0.16)', 'rgba(70,54,36,0.12)'][i % 3];
@@ -300,7 +363,7 @@ export function bianHuayanTex() {
     g.stroke();
     const [bx, by] = P(l, t), bw = (r - l) * w, bh = (bt - t) * h;
     board(bx, by, bw, bh, false);
-    [...'大雄寶殿'].forEach((ch, i) => word(ch, bx + bw * (i < 2 ? 0.73 : 0.27), by + bh * (i % 2 ? 0.75 : 0.27), bh * 0.42, 1, '#24221f'));
+    [...text].forEach((ch, i) => word(ch, bx + bw * (i < 2 ? 0.73 : 0.27), by + bh * (i % 2 ? 0.75 : 0.27), bh * 0.42, 1, '#24221f'));
   }
   {
     const [x, y, w, h] = HENG, e = 17;

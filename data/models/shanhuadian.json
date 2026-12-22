@@ -4,7 +4,7 @@
   "unitId": "1-0088-3-041",
   "precision": "示意",
   "precisionNote": "各间面阔、进深、柱高、举高都没有找到实测数字，只有材广 260 毫米、椽架平长 2250–2540 毫米和“七间五间、外檐双杪计心、中间四缝减柱”这些描述。尺寸按《营造法式》和照片推测，只能看个大概，所以标“示意”。殿内藻井、平棋、塑像没有做。",
-  "partPhotos": {"chiwei": ["shanhua/05.jpg"], "梁架": ["shanhua/06.jpg"]},
+  "partPhotos": {"chiwei": ["shanhua/05.jpg"], "梁架": ["shanhua/06.jpg"], "bian": ["shanhua/01.jpg"]},
 
   "params": {
     "bays": {
@@ -468,7 +468,7 @@
     "ridge": {
       "value": [
         1300,
-        3000
+        2900
       ],
       "unit": "mm",
       "basis": "推测",
@@ -477,7 +477,7 @@
       ],
       "where": "照片 01、05",
       "label": "正脊高（脊槫上皮以上）、鸱吻高",
-      "note": "按照片估"
+      "note": "正脊高按照片估；鸱吻高按照片 01 反推的拍摄位置量，约 2.85 米"
     },
     "platform": {
       "value": [
@@ -522,7 +522,167 @@
       ],
       "where": "照片 01；第 3 条",
       "label": "前檐各间（自左向右）",
-      "note": "照片里当心间和两梢间开门，门上有格窗；其余是墙。格窗没做"
+      "note": "照片里当心间和两梢间开门，其余是墙。门洞是带花边的壶门，上面三扇方格窗"
+    },
+    "humen": {
+      "value": [
+        2900,
+        3600,
+        3000,
+        3950
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "壶门：两梢间门洞宽、明间门洞宽、花边肩高、门洞顶高",
+      "note": "按照片 01 反推的拍摄位置，投到前檐柱所在的竖直面上量，明间面阔按 6.6 米；梢间门洞只露出一半，宽是估的"
+    },
+    "gechuang": {
+      "value": [
+        4200,
+        4650,
+        5700
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "门上各层离地：门额下皮、格窗下、格窗上",
+      "note": "同上量"
+    },
+    "shubian": {
+      "value": [
+        2400,
+        3000,
+        1800
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "明间竖匾：宽、高、上沿前倾",
+      "note": "同上量；匾面背光，看不清字，模型上不写"
+    },
+    "bianPos": {
+      "value": [
+        130
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "竖匾下沿在阑额下皮以下多少",
+      "note": "同上量"
+    },
+    "zhengjiWa": {
+      "value": [
+        120,
+        180,
+        420
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01、05",
+      "label": "正脊：贴瓦面的抹灰条高、线脚高、脊宽",
+      "note": "照片 01 上线脚高约 0.3 米、抹红的脊身约 0.95 米、顶上灰瓦条约 0.12 米；脊宽看不准，是估的"
+    },
+    "qiangjiWa": {
+      "value": [
+        260,
+        1050,
+        1200,
+        380,
+        300
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "戗脊：线脚高、抹红的脊身到多高、总高、脊宽、兽前段高",
+      "note": "照片 01 上抹红的部分上端约 0.9 米、下端约 0.75 米；脊宽是估的"
+    },
+    "jimian": {
+      "value": "抹红",
+      "unit": "比例",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01、05",
+      "label": "脊身的面层",
+      "note": "上下灰线脚之间抹成红色，不是华严寺那样露着瓦条"
+    },
+    "chuishou": {
+      "value": 1100,
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "垂兽高（连身子）",
+      "note": "同上量"
+    },
+    "chuishouAt": {
+      "value": 0.19,
+      "unit": "比例",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "垂兽在戗脊上的位置（从檐角往上量，占戗脊长）",
+      "note": "同上量"
+    },
+    "zoushou": {
+      "value": [
+        490,
+        900
+      ],
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "垂兽前面的小兽：高、间距",
+      "note": "同上量；看不清是什么兽"
+    },
+    "zoushouN": {
+      "value": 2,
+      "unit": "比例",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "小兽个数（连最前端一件）",
+      "note": "照片上东南角这条戗脊只剩一只小兽和最前端一件，其余三条照做"
+    },
+    "taoshou": {
+      "value": 300,
+      "unit": "mm",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "where": "照片 01",
+      "label": "套兽高",
+      "note": "按照片估"
     },
     "back": {
       "value": [
@@ -542,19 +702,6 @@
       "where": "照片 01",
       "label": "后檐各间",
       "note": "后檐没有照片，按墙做"
-    },
-    "door": {
-      "value": [
-        4300,
-        0
-      ],
-      "unit": "mm",
-      "basis": "推测",
-      "src": [
-        "commons-shanhua"
-      ],
-      "where": "照片 01",
-      "label": "门洞高"
     },
     "fotan": {
       "value": {
@@ -763,9 +910,23 @@
       ],
       "params": [
         "front",
-        "door"
+        "humen",
+        "gechuang"
       ],
-      "desc": "前檐开门的几间；门的高低按照片估。"
+      "desc": "前檐明间和左右两梢间开门。门洞是带花边的壶门，上面三扇大方格窗。尺寸按照片量，格数和分格是示意。"
+    },
+    "bian": {
+      "name": "匾额",
+      "layer": "额枋",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "params": [
+        "shubian",
+        "bianPos"
+      ],
+      "desc": "明间斗拱外面挂一块竖匾，往前倾得很厉害。照片上匾面背光，看不清字，这里空着。"
     },
     "chuang": {
       "name": "窗",
@@ -1056,9 +1217,28 @@
         "commons-shanhua"
       ],
       "params": [
-        "ridge"
+        "ridge",
+        "zhengjiWa",
+        "qiangjiWa",
+        "jimian"
       ],
-      "desc": "屋顶最高的一条脊和四角的斜脊。"
+      "desc": "屋顶最高的一条脊和四角的斜脊。脊身抹红，上下是灰色的线脚，顶上扣一行灰瓦。"
+    },
+    "chuishou": {
+      "name": "垂兽、小兽、套兽",
+      "layer": "屋面",
+      "basis": "推测",
+      "src": [
+        "commons-shanhua"
+      ],
+      "params": [
+        "chuishou",
+        "chuishouAt",
+        "zoushou",
+        "zoushouN",
+        "taoshou"
+      ],
+      "desc": "戗脊前端立着的垂兽，往外矮脊上的小兽，檐角角梁头上的套兽，都是灰色的。样子是示意，照片上看不清细部。"
     },
     "chiwei": {
       "name": "鸱吻",
@@ -1070,7 +1250,7 @@
       "params": [
         "ridge"
       ],
-      "desc": "正脊两头的大吻，样子没照实物做。"
+      "desc": "正脊两头的灰陶龙吻：下面是朝里张口的龙头和一团团云，上面往里卷成一个圈，背上立一颗圆珠。样子照照片 05 描，是示意。"
     }
   }
 }
