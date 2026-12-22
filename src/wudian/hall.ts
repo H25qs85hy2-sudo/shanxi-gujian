@@ -3,7 +3,7 @@
 // 坐标：正面朝 +z，x 从正面看向右，y = 0 是台明面，单位米。柱号：行 A（前檐）起往后，列 1 起从正面看自左向右。
 // 这几座殿资料不全，都标“示意”：哪些数是实测、哪些是推测，写在各自参数表的 basis 和 note 里。
 import * as THREE from 'three';
-import { buildRoof } from '../roof/geometry';
+import { buildRoof, pushAt } from '../roof/geometry';
 import { chiweiFin, earlyFinial, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { roofProfile, type RoofSpec } from '../roof/params';
 import { photo } from '../roof/textures';
@@ -170,10 +170,14 @@ export function derive(table: ModelTable) {
     ...(has('innerAt') ? (P.innerAt.value as number[][]).map(([i, z]) => [i, z / 1000] as [number, number]) : []),
   ];
   const tol = has('reachTol') ? m('reachTol') : 0.06;
+  /** 推山：正脊每头多伸出多少；z 处的槫跟着多伸出多少 */
+  const PUSH = has('tuishan') ? m('tuishan') : 0;
+  const DR = Db + REACH + m('eave') * (1 + val('flyRatio'));
+  const pushZ = (z: number) => (PUSH ? PUSH * pushAt(1 - Math.abs(z) / DR) : 0);
   /** 这一缝上梁架能做到第几层：再往上的槫伸不到这里（庑殿两山的坡面挡着） */
   const kMaxAt = (x: number) => {
     let k0 = 0;
-    for (let k = 1; k <= nT - 2; k++) if (zR[k] + (Wb - Db) >= Math.abs(x) - 0.05) k0 = k;
+    for (let k = 1; k <= nT - 2; k++) if (zR[k] + (Wb - Db) + pushZ(zR[k]) >= Math.abs(x) - 0.05) k0 = k;
     return k0;
   };
   for (const [i, z] of innerSpecs) {
@@ -197,7 +201,7 @@ export function derive(table: ModelTable) {
   const Dr = Db + EAVE;
   const ROOF: RoofSpec = {
     W: Wr, D: Dr, off, fly, slopeEave: segs[0][1], slopeRidge: segs[segs.length - 1][1], segs, rake: 0.42,
-    uc: 1, uTop: 1, ring: false, lift: m('lift'), liftLen: Math.min(7, Dr * 0.45), tau: TAU, jp: 0,
+    uc: 1, push: PUSH || undefined, gridOnTiles: PUSH > 0, uTop: 1, ring: false, lift: m('lift'), liftLen: Math.min(7, Dr * 0.45), tau: TAU, jp: 0,
     gable: null, eave: EAVE, eaveEnd: EAVE, tileRow: m('rafter', 2),
     glazeLen: has('jianbian') ? m('jianbian') : undefined,
     liftEase: has('liftEase') ? val('liftEase') : undefined,
@@ -207,7 +211,7 @@ export function derive(table: ModelTable) {
   const bj = P.bujian.value as Record<string, number[]>;
   return {
     table, P, has, val, arr, m, list,
-    Wb, Db, XS, ZS, NI, NR, ROWS, COLUMNS, LEVELS, kMaxAt, drop, DROP, cejF, cejS, F, NJ, T, PUPAI, LANE, PU_TOP, REACH, yLiao, beamBot,
+    Wb, Db, XS, ZS, NI, NR, ROWS, COLUMNS, LEVELS, kMaxAt, PUSH, pushZ, drop, DROP, cejF, cejS, F, NJ, T, PUPAI, LANE, PU_TOP, REACH, yLiao, beamBot,
     zR, yR, nT, TU, ROOF, YR, RAFTER_R, TAU, EAVE, bujian: { front: bj['前后檐'], side: bj['两山'] },
     beam, upper: { h: up[0], t: up[1], csH: up[2], csT: up[3] },
     platform: list('platform'), wall: m('wall'), ridge: list('ridge'),
@@ -855,7 +859,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
         post(x, s * zR[k], below.top, yR[k] - TU, 0.2);
       }
     }
-    if (h.kMaxAt(x) >= nT - 2 && Math.abs(x) <= h.Wb - h.Db + 0.05) {
+    if (h.kMaxAt(x) >= nT - 2 && Math.abs(x) <= h.Wb - h.Db + h.PUSH + 0.05) {
       const top = [...LEVELS].reverse().find((q) => q.exists)!;
       post(x, 0, top.top, yR[nT - 1] - TU);
       const zt = top.k === 0 ? Db - 0.5 : top.z - 0.1;
@@ -869,7 +873,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     const liaoZ = zR[0];
     for (let k = 1; k < nT; k++) {
       const z = zR[k];
-      const xe = Wb + h.REACH - (liaoZ - z) * 0.98;
+      const xe = Wb + h.REACH - (liaoZ - z) * 0.98 + h.pushZ(z);
       for (const s of k === nT - 1 ? [0] : [1, -1]) cylBetween(c, 'tuan', 'beam', v3(-xe, yR[k] - tr, s * z), v3(xe, yR[k] - tr, s * z), tr);
       // 两山的槫
       if (k < nT - 1) for (const sx of [1, -1]) cylBetween(c, 'tuan', 'beam', v3(sx * xe, yR[k] - tr, -z), v3(sx * xe, yR[k] - tr, z), tr);
@@ -1108,7 +1112,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     for (let kx = Math.floor((spec.W - 0.1) / gap), i = -kx; i <= kx; i++)
       for (const sz of [1, -1]) {
         const x = i * gap, r0 = fan(Math.abs(x), spec.W);
-        one((u, dy) => warped(s.front(r0 ? x + (Math.sign(x) * (spec.W - r0 * D) - x) * (u / r0) : x, u, sz, dy)), r0 || s.frontTop(Math.abs(x)), v3(1, 0, 0));
+        one((u, dy) => warped(s.front(r0 ? x + (Math.sign(x) * s.hipX(r0) - x) * (u / r0) : x, u, sz, dy)), r0 || s.frontTop(Math.abs(x)), v3(1, 0, 0));
       }
     for (let kz = Math.floor((D - 0.1) / gap), i = -kz; i <= kz; i++)
       for (const sx of [1, -1]) {

@@ -20,13 +20,23 @@ const SLOPE_K = 1.15;
  * 屋面由一个高度函数决定：离檐口的水平距离比例 u（0 在檐口，1 在正脊）。
  * 前后坡用进深方向的 u，两山坡面用面阔方向的 u，两者在 45° 角线上相交，形成戗脊。
  * 两山坡面只做到 u = uc，再往上是直立的三角形山面。uc = 1 是庑殿，uc = 0 是悬山。
+ * 给了 push（推山）时，角线从檐口往上先走 45°，到 PUSH_FROM 以后逐渐往外偏，正脊每头多伸出 push 米，两山坡面跟着变陡。
  */
+const PUSH_FROM = 0.25;
+/** 推山在高度比例 u 处把角线往外推了多少（占 push 的比例） */
+export const pushAt = (u: number) => clamp01((u - PUSH_FROM) / (1 - PUSH_FROM)) ** 2;
 export class RoofSurface {
   /** 山花所在的 x 位置，也是正脊的半长 */
   readonly xg: number;
 
   constructor(readonly spec: RoofSpec) {
-    this.xg = spec.W - spec.uc * spec.D;
+    this.xg = this.hipX(spec.uc);
+  }
+
+  /** 高度比例 u 处，戗脊（角线）离中线多远 */
+  hipX(u: number) {
+    const { W, D, push } = this.spec;
+    return push ? W - u * D + push * pushAt(u) : W - u * D;
   }
 
   height(u: number, corner: number) {
@@ -57,14 +67,22 @@ export class RoofSurface {
 
   /** 两山坡面上的一点 */
   end(u: number, z: number, sx: number, dy = 0): Vert {
-    const { W, D } = this.spec;
-    return [sx * (W - u * D), this.height(u, this.cornerZ(Math.abs(z))) + dy, z];
+    return [sx * this.hipX(u), this.height(u, this.cornerZ(Math.abs(z))) + dy, z];
   }
 
   /** 前后坡上，面阔位置 ax 处的屋面能爬到多高 */
   frontTop(ax: number) {
-    const { W, D, uc, uTop } = this.spec;
-    return ax <= this.xg ? uTop : Math.min(uc, (W - ax) / D);
+    const { W, D, uc, uTop, push } = this.spec;
+    if (ax <= this.xg) return uTop;
+    if (!push) return Math.min(uc, (W - ax) / D);
+    // 推山后角线是弯的，二分求这个 x 落在多高
+    let lo = 0, hi = uc;
+    for (let i = 0; i < 40; i++) {
+      const mid = (lo + hi) / 2;
+      if (this.hipX(mid) > ax) lo = mid;
+      else hi = mid;
+    }
+    return ax >= W ? (W - ax) / D : lo;
   }
 
   /** 两山坡面上，进深位置 az 处的屋面能爬到多高 */
@@ -221,6 +239,27 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   const lateralUV = (v: Vert, u: number): [number, number] => [v[0] / tileRow / PHOTO_COLS + 0.5 / PHOTO_COLS, slope(u) / tileLen / PHOTO_ROWS];
   for (const [builder, dy] of [[base, 0], [wood, -tau]] as const) {
     const withUV = builder === base;
+    if (withUV && spec.gridOnTiles && uc === 1) {
+      // 每半个瓦垄一列点、沿坡约 0.33 米一行，伸到戗脊外的点收到戗脊上。
+      // 不对着瓦垄排的话，有的地方采样点都落在筒瓦底下，烘出来比旁边黑，屋面上看得出一块块三角形
+      const step = tileRow / 2;
+      const rows = Math.ceil((D * SLOPE_K) / 0.33);
+      for (const sg of [1, -1]) {
+        const nx = Math.ceil(W / step);
+        const fr = (a: number, b: number) => {
+          const x = Math.round((a * 2 - 1) * nx) * step, h = s.hipX(b);
+          return s.front(Math.min(h, Math.max(-h, x)), b, sg, dy);
+        };
+        builder.add(nx * 2, rows, fr, (a, b) => lateralUV(fr(a, b), b));
+        const nz = Math.ceil(D / step);
+        const en = (a: number, b: number) => {
+          const z = Math.round((a * 2 - 1) * nz) * step, h = D * (1 - b);
+          return s.end(b, Math.min(h, Math.max(-h, z)), sg, dy);
+        };
+        builder.add(nz * 2, rows, en, (a, b) => lateralUV([en(a, b)[2], 0, 0], b));
+      }
+      continue;
+    }
     for (const sz of [1, -1]) {
       // 前后坡的主体
       const main = (a: number, b: number) => s.front((a * 2 - 1) * xg, b * uTop, sz, dy);
@@ -230,7 +269,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
       for (const sx of [1, -1]) {
         const skirt = (a: number, b: number) => {
           const u = b * uc;
-          return s.front(sx * (xg + a * (W - u * D - xg)), u, sz, dy);
+          return s.front(sx * (xg + a * (s.hipX(u) - xg)), u, sz, dy);
         };
         builder.add(8, skirtRows, skirt, withUV ? (a, b) => lateralUV(skirt(a, b), b * uc) : undefined);
       }
