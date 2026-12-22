@@ -59,7 +59,7 @@
 - **字体分工和控件形状**（2026-12-14，外部评估 9.2、9.3；控件改系统黑体作者看过截图确认保留）：品牌、建筑名、章节题目、正文、故事用思源宋体 `--font-serif`；按钮、输入框、筛选、地图工具、模型面板这些控件用系统黑体 `--font-ui`（`style.css` 里 `button, input, select, textarea` 全局设了，各处写 `font: inherit` 的控件后面再补一行 `font-family: var(--font-ui)`）。内容列表式的按钮（地图精选建筑、片区路线站、名片附近推荐、封面“进入地图”、出处角标）仍用宋体。尺寸、年份、计数用等宽数字（`.tnum` 等）。形状按含义分：小方印只给标志和节号；主要操作用小圆角矩形 `--r-btn`；筛选、状态用胶囊 `--r-pill`；辅助操作细线描边；跳到内容用文字加箭头。模型面板的分层从一排胶囊改成勾选列表（小方块填朱砂表示显示）
 - **视觉识别**（2026-12-09 作者定）：标志是白文方印“观晋”（朱砂底、宣纸色字，带印泥毛边，照作者挑定的草图），字形取自思源宋体粗体，路径在 `scripts/seal.mjs`；网站图标不加毛边、字加描边，页头和网站图标 `public/favicon.svg` 都用它（改印文要重新取字形，别手改坐标）；各节标题前是朱砂小印编号 `<span class="sec-no">壹</span>`（`src/style.css` 的“视觉识别”一节）；图标是一套自画线描 `src/icons.ts`（24 画框、1.5 线宽，重点一笔朱砂 `class="a"`），新按钮用这里的图标，缺的照同样画法加
 - **出处角标**（`src/cite.ts`，2026-12-09）：建筑页和古建入门正文每条事实只留一个上标数字（整页连续编号），悬停或点开弹出出处卡片（类型、出处、位置、待核），页尾“出处”一节（2026-12-10 改）默认折起，只露一行“本页 N 条出处，来自 M 种资料”和传说、推断、待核各几条；展开后按资料归组，每种资料只写一次（连同版本说明 `note`），下面列本页第几条引用了它、各在什么位置（几种资料合写一个位置的注“合引”），编号点了跳回原文。卡片里“在页尾出处里看”、目录、网址带 `#sources` / `#src-<出处 id>` 时自动展开并定位。角标和它前面两个字绑在一起（`.cite-glue`），换行时不会单独掉一个角标。“史料记载”正文不标，“民间传说”“学界推断”在句首标小字“传说”“推断”。打印现场手卡仍印完整出处和照片署名（2026-12-09 按 Chrome 打印核过 23 页都是一张 A4）
-- **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）把每片里网站用不到的字去掉，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
+- **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。切片按本站用字来：`data/font-slices.json`（`npm run fonts:slices` 生成，不手改）记着哪些字总在同样几页出现，并成一片，首页只要下约 110 KB。没量到的字放在备用小片里，不会缺字，只是多几个请求；加了几座建筑页或大改首页文字后重算一次。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）去掉网站用不到的字、照清单切片，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
 - **动效**（`src/style.css` 的“动效”一节）：页面之间不做过渡（2026-12-06 去掉了跨页面过渡 `@view-transition`：网慢时它把旧页面定格成一张图停一两秒，读者以为卡住了，别再加回来）；建筑页头图先放中图、大图下载好再换，淡入 0.4 秒；按钮按下用独立的 `scale` 属性、箭头链接悬停用 `translate`，不碰各处用来定位的 `transform`；滚到眼前再渐显用 `src/reveal.ts`（建筑页、古建入门、总目录；一打开就在第一屏里的不渐显）；读入中的占位用 `.skeleton`（建筑页骨架、轮播换图、3D 模型读入）。系统要求减少动效时都不做。常用控件的时长统一成五档变量（2026-12-13 按外部评估 7.1）：`--motion-press` 100 毫秒（按下）、`--motion-fast` 180（悬停、标签、小开关）、`--motion-normal` 280（换图、展开、高亮、引线）、`--motion-panel` 400（名片、侧栏、提示条进出）、`--motion-scene` 800（整块换场），缓动 `--ease`（常用）、`--ease-enter`（进场）、`--ease-exit`（退场）；新写的过渡只用这几档。封面开场、航线、地图飞行、点位涟漪是单独编排的，不套这几档；模型视角切换 0.8 秒（`viewer.ts`）
 - **手机（窄于 760 像素）**：建筑页、古建入门在 `building.css`、`intro.css` 末尾各有一段手机版式：多栏都改一栏，左侧目录改成正文顶上横着滑、贴顶的标签条（各节留 `scroll-margin-top`），读等级对比表每行改成小网格、出处挪到下一行。2026-12-06 按 375、320 像素宽逐页查过，23 个建筑页、古建入门、地图、屋顶变形器、总目录都不横向溢出。改版式后用窄窗口再查一遍
 - **转发和搜索**（`scripts/share-meta.mjs`，构建时由 `vite.config.ts` 调用）：抓取转发信息的程序多半不跑脚本，所以每座建筑另出一份 `building-<id>.html`，内容和 `building.html` 一样，只有标题、说明（名片前两句）、配图、规范网址不同。站内链接照旧写 `building.html?id=<id>`，页面读出来后地址栏换成前一种（`src/page-url.ts`；开发服务器里没有，仍是 `?id=`）；二维码、手卡也用前一种。其余页面的标题、说明取自各自 HTML。`sitemap.xml` 同时生成。线上地址写在 `SITE`，换域名改这一处。网站在 github.io 的子路径下，放 `robots.txt` 不起作用，站点地图要由作者到各搜索引擎的站长后台提交
@@ -145,7 +145,8 @@ scripts/
   smoke.mjs                       冒烟测试（npm run smoke）
   visual.mjs                      画面检查（npm run visual）：压字、标签跳位、模型取景，截图对比
   check-links.mjs                 外链巡检（npm run check:links）
-  subset-font.mjs                 字体子集：每片只留网站用到的字，输出 src/fonts/
+  subset-font.mjs                 字体子集：只留网站用到的字，按 data/font-slices.json 切片，输出 src/fonts/
+  font-slices.mjs                 量每页用到的字，算怎么切片（npm run fonts:slices）
   catalog.mjs                     建筑页目录和页头导航（构建时由 vite.config.ts 调用）
   share-meta.mjs                  转发信息、每座建筑自己的页面、站点地图
   og.mjs                          画转发配图到 public/og/（npm run og）
@@ -154,7 +155,8 @@ scripts/
   wikidata-shanxi-guobao.rq       Wikidata 查询语句
   import-boundaries.mjs           由 OSM 边界生成 boundaries.json
   import-rivers.mjs rivers.overpass  由 OSM 生成 rivers.json
-  build-terrain.swift             由 Mapzen Terrain Tiles 做 dem.png 和 relief.jpg（要用 macOS 的 swift 运行）
+  build-terrain.swift             由 Mapzen Terrain Tiles 做高程图和 relief.jpg（要用 macOS 的 swift 运行）
+  pack-dem.mjs                    把高程图无损重排得更小，输出 height.png
   cutouts.swift cutouts-webp.mjs cutouts-all.py  首页封面的建筑抠图：本机 Vision 前景分割加白描边，再借 Chrome 转 WebP（见 data.md 5.9 的 cutouts.json）
   compress-textures.sh            用 macOS 的 sips 从独立原图目录重压模型贴图
   regions.mjs                     四个片区的划分
@@ -162,7 +164,7 @@ public/
   sw.js                           离线缓存，构建时写入版本号
   photos/<单位>/NN.jpg、NN-m.jpg、NN-s.jpg   实拍照片的大图、中图和小图
   cutouts/<单位>.webp             首页封面的建筑抠图
-  terrain/dem.png relief.jpg relief-s.jpg  高程图和晕渲底图的大图、小图
+  terrain/height.png relief.jpg relief-m.jpg relief-s.jpg  高程图和晕渲底图的大图、中图、小图
   textures/                       Poly Haven 照片贴图（CC0）
 models/README.md                  导出 .glb 的约定（目前没有 .glb）
 refs/                             本机的版权参考资料，不进仓库

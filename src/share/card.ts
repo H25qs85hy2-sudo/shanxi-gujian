@@ -1,6 +1,7 @@
 import { buildingUrl } from '../page-url';
 import qrcode from 'qrcode-generator';
-import { BATCH_DATES, sources, type Source, type Unit } from '../map/data';
+import { BATCH_DATES, type Source, type Unit } from '../map/data';
+import { sources } from '../sources';
 import { coverOf } from '../map/photos';
 import { rankLabel } from '../map/view';
 

@@ -1,4 +1,4 @@
-import { sources } from './map/data';
+import { sources } from './sources';
 
 export interface Citation {
   src: string[];

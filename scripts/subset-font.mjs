@@ -2,7 +2,9 @@
 //
 // @fontsource/noto-serif-sc 按谷歌的切法把一种粗细切成约 100 片（每片几百个字，按常用程度分组），
 // 页面用到哪片的字就下载哪片。可一页文字一多，几十片都要下，每片平均 32 KB，第一次打开建筑页要下 2 MB 多。
-// 这个脚本把每一片里网站用不到的字去掉，片的切法不变：仍是用到哪片才下载哪片，只是每片小得多。
+// 这个脚本把网站用不到的字去掉，再重新切片：data/font-slices.json 里按“总在同样几页出现”并好的字各成一片
+// （scripts/font-slices.mjs 量出来的），取自字体包的整份简体文件；清单里没有的字、整份文件里没有的生僻字
+// （栱、槫这类），照字体包原来的切法放在备用小片里。英文、数字和引号、破折号这类标点一直用 latin 那片。
 //
 // 用到的字从 data/、src/ 和根目录的 .html 里收：网站上显示的文字都从这几处来。
 // 以后加了新内容、有新字，构建时会重新生成（npm run build、npm run dev 都先跑这个脚本）；
@@ -56,9 +58,62 @@ for (const w of WEIGHTS) {
     if (!file || !range) continue;
     const ranges = parseRange(range);
     const chars = [...used].filter((c) => ranges.some(([a, b]) => c >= a && c <= b)).sort((x, y) => x - y);
-    if (chars.length) slices.push({ w, file, chars });
+    if (chars.length) slices.push({ w, file, from: file, chars });
   }
 }
+
+// ---------- 按本站用字重新切 ----------
+/** 字体文件里有哪些字：转成 TrueType 读 cmap 表（格式 4、12） */
+async function covered(buf, text) {
+  const t = Buffer.from(await subsetFont(buf, text, { targetFormat: 'truetype' }));
+  const got = new Set();
+  let cmap = 0;
+  for (let i = 0; i < t.readUInt16BE(4); i++) if (t.toString('latin1', 12 + 16 * i, 16 + 16 * i) === 'cmap') cmap = t.readUInt32BE(20 + 16 * i);
+  for (let i = 0; i < t.readUInt16BE(cmap + 2); i++) {
+    const o = cmap + t.readUInt32BE(cmap + 8 + 8 * i);
+    const format = t.readUInt16BE(o);
+    if (format === 12) {
+      for (let g = 0; g < t.readUInt32BE(o + 12); g++) for (let c = t.readUInt32BE(o + 16 + 12 * g); c <= t.readUInt32BE(o + 20 + 12 * g); c++) got.add(c);
+    } else if (format === 4) {
+      const seg = t.readUInt16BE(o + 6);
+      for (let g = 0; g < seg; g += 2) {
+        const end = t.readUInt16BE(o + 14 + g);
+        const start = t.readUInt16BE(o + 16 + seg + g);
+        const delta = t.readUInt16BE(o + 16 + 2 * seg + g);
+        const at = o + 16 + 3 * seg + g;
+        const off = t.readUInt16BE(at);
+        for (let c = start; c <= end && c !== 0xffff; c++) if (off ? t.readUInt16BE(at + off + 2 * (c - start)) : (c + delta) & 0xffff) got.add(c);
+      }
+    }
+  }
+  return got;
+}
+const plan = JSON.parse(readFileSync(join(ROOT, 'data/font-slices.json'), 'utf8'));
+for (const w of WEIGHTS) {
+  const own = slices.filter((s) => s.w === w);
+  const latin = own.filter((s) => !/-sc-\d+-/.test(s.file));
+  const keep = new Set(latin.flatMap((s) => s.chars));
+  const from = `noto-serif-sc-chinese-simplified-${w}-normal.woff2`;
+  const has = await covered(readFileSync(join(PKG, 'files', from)), String.fromCodePoint(...used));
+  const taken = new Set();
+  plan[w].forEach((text, i) => {
+    const chars = [...text].map((ch) => ch.codePointAt(0)).filter((c) => used.has(c) && has.has(c) && !keep.has(c)).sort((x, y) => x - y);
+    if (!chars.length) return;
+    chars.forEach((c) => taken.add(c));
+    slices.push({ w, file: `serif-${w}-${String(i + 1).padStart(2, '0')}.woff2`, from, chars });
+  });
+  // 量到要用、整份文件里却没有的（箭头、栱这类），和没量到的分开放，免得为一个箭头下一整片
+  const want = new Set([...plan[w].join('')].map((ch) => ch.codePointAt(0)));
+  for (const s of own) {
+    if (latin.includes(s)) continue;
+    s.chars = s.chars.filter((c) => !taken.has(c) && !keep.has(c));
+    const hit = s.chars.filter((c) => want.has(c));
+    if (!hit.length || hit.length === s.chars.length) continue;
+    s.chars = s.chars.filter((c) => !want.has(c));
+    slices.push({ w, file: s.file.replace('noto-serif-sc-', 'serif-extra-'), from: s.file, chars: hit });
+  }
+}
+for (let i = slices.length - 1; i >= 0; i--) if (!slices[i].chars.length) slices.splice(i, 1);
 
 // 字没变、字体包版本没变，就不重做（npm run dev 每次都跑，要快）
 const stamp = createHash('sha1')
@@ -88,7 +143,7 @@ let after = 0;
 const faces = [];
 await Promise.all(
   slices.map(async (s) => {
-    const src = readFileSync(join(PKG, 'files', s.file));
+    const src = readFileSync(join(PKG, 'files', s.from));
     const out = await subsetFont(src, String.fromCodePoint(...s.chars), { targetFormat: 'woff2' });
     writeFileSync(join(OUT, s.file), out);
     before += src.length;
@@ -99,7 +154,7 @@ await Promise.all(
 faces.sort((a, b) => a.w - b.w || a.file.localeCompare(b.file, 'en', { numeric: true }));
 writeFileSync(
   join(OUT, 'serif.css'),
-  `/* 由 scripts/subset-font.mjs 生成，不要手改。思源宋体（Noto Serif SC，SIL OFL 1.1），@fontsource/noto-serif-sc ${version}，只留网站用到的 ${used.size} 个字符 */\n` +
+  `/* 由 scripts/subset-font.mjs 生成，不要手改。思源宋体（Noto Serif SC，SIL OFL 1.1），@fontsource/noto-serif-sc ${version}，只留网站用到的 ${used.size} 个字符，切法见 data/font-slices.json */\n` +
     faces.map((f) => f.css).join('\n'),
 );
 writeFileSync(join(OUT, 'stamp'), stamp);

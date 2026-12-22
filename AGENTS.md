@@ -97,6 +97,7 @@ npm ci              # 安装依赖
 npm run dev         # 先做字体子集，再本地开发，默认 http://localhost:5173
 npm run check:data  # 只跑数据检查
 npm run fonts       # 只做字体子集（src/fonts/）
+npm run fonts:slices # 重量每页用到的字、重切字体片（一分钟，先 build）；加了几座建筑页或大改首页文字后跑一次
 npm run build       # 数据检查 → 字体子集 → tsc --noEmit → vite build 到 dist/
 npm run preview     # 预览构建结果
 npm run smoke       # 冒烟测试：先 build，再用本机 Chrome 把每页在 1280、375、320 像素宽下打开，查报错、横向溢出、模型 model-ready、没有 WebGL 时的说明（几分钟；加 -- 页名 只跑一部分；分几份同时跑时每份设不同的 SMOKE_PORT）

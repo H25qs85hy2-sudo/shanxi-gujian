@@ -22,10 +22,10 @@ import {
   FORMS,
   HIGHLIGHTS,
   REGIONS,
-  sources,
   units,
   type Fact,
   type Region,
+  type Source,
   type Unit,
 } from './data';
 
@@ -497,7 +497,28 @@ window.addEventListener(
 
 // 名片里的出处：正文只放角标，名片底部“出处”里列全。
 // 类型只标例外（民间传说等），史料记载是常态，不打标签。
+// 出处全文约 50 KB，首屏用不到：第一次打开名片时才读，读到之前先空着位置，读到了补上。
+let sources: Record<string, Source> | null = null;
+let sourcesLoading: Promise<void> | null = null;
+const loadSources = () =>
+  (sourcesLoading ??= import('../sources').then(
+    (m) => void (sources = m.sources),
+    (e) => {
+      sourcesLoading = null; // 断网没读到的，下次打开名片再试
+      throw e;
+    },
+  ));
+/** 把名片里空着的出处补上 */
+function fillSources() {
+  const holes = () => card.querySelectorAll<HTMLElement>('[data-src]');
+  if (!holes().length) return;
+  loadSources().then(
+    () => holes().forEach((el) => (el.outerHTML = srcTitle(el.dataset.src!))),
+    () => holes().forEach((el) => (el.textContent = '出处没读到，联网后重新打开这张名片')),
+  );
+}
 const srcTitle = (id: string) => {
+  if (!sources) return `<span data-src="${esc(id)}">正在读出处…</span>`;
   const s = sources[id];
   const title = s.author ? `${s.author}《${s.title}》` : `《${s.title}》`;
   return s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(title)}</a>` : esc(title);
@@ -786,6 +807,7 @@ function select(id: string | null) {
     </dl>
     <p class="fact-src">名录信息出处：${factMeta(r)}</p></details>`;
   card.hidden = false;
+  fillSources();
   refreshCardMarks = wireMarks(card, u.id, () => {
     refreshMarkFilter();
     update();

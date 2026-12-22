@@ -10,6 +10,8 @@
 //   sips -s format jpeg -s formatOptions 70 -z 900 650 relief.jpg --out relief-s.jpg
 //   sips -s format jpeg -s formatOptions 75 relief.jpg --out relief-q75.jpg
 //   mv relief-q75.jpg relief.jpg
+//   sips -s format jpeg -s formatOptions 70 -z 1800 1300 relief.jpg --out relief-m.jpg
+//   node scripts/pack-dem.mjs dem.png public/terrain/height.png（无损重排，网页读的是这张，dem.png 不进仓库）
 // 数据：Mapzen Terrain Tiles（AWS 开放数据），见 data/sources.json 的 terrain-tiles。
 import Foundation
 import CoreGraphics

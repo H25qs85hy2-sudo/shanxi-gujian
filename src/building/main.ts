@@ -5,7 +5,8 @@ import { buildingId, buildingUrl, useOwnUrl } from '../page-url';
 import '../style.css';
 import '../map/map.css';
 import './building.css';
-import { sources, units, type Unit } from '../map/data';
+import { units, type Unit } from '../map/data';
+import { sources } from '../sources';
 import { coverOf, focusPos, galleryBlock, openPhoto, photosOf, wireGallery, type Photo } from '../map/photos';
 /** 头图的裁切焦点：电脑、手机各一组，CSS 按窄屏挑（building.css 的 .bp-banner-img） */
 const focusStyle = (f: Photo['focus']) =>

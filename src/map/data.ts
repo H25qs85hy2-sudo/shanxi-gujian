@@ -1,8 +1,7 @@
-// 地图层的数据：data/ 下的名录、坐标、人工整理的内容和出处，在这里合成页面要用的样子。
+// 地图层的数据：data/ 下的名录、坐标和人工整理的内容，在这里合成页面要用的样子。出处全文另在 src/sources.ts。
 // 出处是否齐全由 scripts/check-data.mjs 在构建前检查。
 import unitsJson from '../../data/units.json';
 import curatedJson from '../../data/curated.json';
-import sourcesJson from '../../data/sources.json';
 import { parseEra, type EraInfo } from './era';
 
 export type Kind = '史料记载' | '民间传说';
@@ -94,7 +93,6 @@ export const BATCH_DATES: Record<number, string> = {
   8: '2019 年',
 };
 
-export const sources = sourcesJson as Record<string, Source>;
 const curated = (curatedJson as unknown as { units: Record<string, Curated> }).units;
 
 export const units: Unit[] = (unitsJson as unknown as Omit<Unit, 'era' | 'litYear' | 'forms' | 'highlights'>[]).map((u) => {

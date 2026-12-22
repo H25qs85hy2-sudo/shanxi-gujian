@@ -1332,7 +1332,7 @@ A 级。
 ### 立体地形、河流（2026-11-18 第三轮）
 
 - 地形：Mapzen Terrain Tiles（AWS 开放数据，terrarium 编码，z9 瓦片 x 410–421、y 189–205，共 204 张，约 13 MB，只在本机临时目录处理）。本区域的数据主要来自 SRTM；署名要求见 https://github.com/tilezen/joerd/blob/master/docs/attribution.md 。`scripts/build-terrain.swift` 拼接后按经纬度等间距重采样，范围东经 108.4–116.4°、北纬 33.2–42.2°（山西和四周），做出两张图：
-  - `public/terrain/dem.png`：801×901，约 1 公里一格，R×256+G−1000 = 高程米数，给三维网格起伏用；
+  - `public/terrain/height.png`：801×901，约 1 公里一格，存的是高程米数加 1000，给三维网格起伏用；由 `scripts/pack-dem.mjs` 把低 8 位、高 8 位分层重排（无损，逐格核对过），排法见脚本开头；
   - `public/terrain/relief.jpg`：2600×3600，约 250 米一像素，按高程分层设色，乘多方向山体阴影（主光西北，另有西、北两路弱光；算坡度时高度放大 2.2 倍），做地面底图。
   元数据在 `data/terrain.json`。瓦片里的负值空洞按 0 算。
 - 页面上山西境内高度放大 6 倍（`src/map/terrain3d.ts` 的 `EXAGGERATION`），省外再减半，好让山西突出；图例和署名行写明了放大倍数。省外的底图去色、罩一层纸色，省界外侧画一圈柔和的影子；四周按以山西为中心的椭圆渐隐到背景。光的方向是地图上的习惯照法，不是真实日照。

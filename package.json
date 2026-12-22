@@ -10,6 +10,7 @@
     "check:data": "node scripts/check-data.mjs",
     "preview": "vite preview",
     "fonts": "node scripts/subset-font.mjs",
+    "fonts:slices": "node scripts/font-slices.mjs",
     "check:links": "node scripts/check-links.mjs",
     "smoke": "node scripts/smoke.mjs",
     "visual": "node scripts/visual.mjs",

@@ -1,4 +1,4 @@
-// 立体地形图：用 AWS Terrain Tiles 做出的高程图（public/terrain/dem.png）起伏出山西和四周的山和盆地，
+// 立体地形图：用 AWS Terrain Tiles 做出的高程图（public/terrain/height.png）起伏出山西和四周的山和盆地，
 // 地面贴离线烘焙好的晕渲底图（relief.jpg：分层设色 × 多方向山体阴影），再在上面画省外淡化、片区淡色、
 // 市界省界、主要河流和地名。地形沿省界向外渐隐到背景里，山西以外的起伏也压低一半，好让山西突出。
 // 点位是一根根竖起的小针，时间轴拖到它的年代时从地面升起来。高度放大了 EXAGGERATION 倍，示意。
@@ -68,13 +68,18 @@ async function loadImage(file: string, raw: boolean) {
 async function loadDem(): Promise<Float32Array> {
   const bmp = await loadImage(meta.dem, true);
   const c = document.createElement('canvas');
-  c.width = meta.demWidth;
-  c.height = meta.demHeight;
+  c.width = bmp.width;
+  c.height = bmp.height;
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(bmp, 0, 0);
   const px = ctx.getImageData(0, 0, c.width, c.height).data;
-  const elev = new Float32Array(c.width * c.height);
-  for (let i = 0; i < elev.length; i++) elev[i] = Math.max(0, px[i * 4] * 256 + px[i * 4 + 1] - 1000);
+  // 上半张是低 8 位，下半张是高 8 位；每层从上到下切成三段，依次放在 R、G、B 里（scripts/pack-dem.mjs）
+  const elev = new Float32Array(meta.demWidth * meta.demHeight);
+  const layer = (c.width * c.height) / 2;
+  for (let i = 0; i < elev.length; i++) {
+    const at = (i % layer) * 4 + Math.floor(i / layer);
+    elev[i] = Math.max(0, px[at + layer * 4] * 256 + px[at] - 1000);
+  }
   return elev;
 }
 
@@ -1326,17 +1331,32 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   }
 
   // 小图先让地形和封面出场；大图读好后只换底图，照当时选中的片区和路线重画。
-  if (smallRelief) {
-    void loadImage(meta.relief, false).then((fullRelief) => {
-      // 航线仍在走就先存着；真正换图时才关闭小图，以免切换市界时重画失败。
-      if (tour) pendingRelief = fullRelief;
-      else {
+  // 手机封面只看全省，屏幕上用不到大图那么细，先读中图（省约 2.5 MB），进了地图再读大图。
+  let reliefWidth = smallRelief ? relief.width : Infinity;
+  const sharpen = (file: string) =>
+    loadImage(file, false).then((next) => {
+      if (next.width <= reliefWidth) return next.close(); // 大图先到了，中图不用了
+      reliefWidth = next.width;
+      // 航线仍在走就先存着；真正换图时才关闭旧图，以免切换市界时重画失败。
+      if (tour) {
+        pendingRelief?.close();
+        pendingRelief = next;
+      } else {
+        pendingRelief?.close();
+        pendingRelief = null;
         relief.close();
-        relief = fullRelief;
+        relief = next;
         repaintBase();
       }
     }).catch((e) => console.warn('地形大图未能换上，继续显示小图', e));
-  }
+  let wantFull = !!smallRelief;
+  const loadFull = () => {
+    if (!wantFull) return;
+    wantFull = false;
+    void sharpen(meta.relief);
+  };
+  if (wantFull && sampleCover && matchMedia('(max-width: 767px)').matches) void sharpen(meta.reliefMid);
+  else loadFull();
 
   let topDown = false;
   return {
@@ -1443,6 +1463,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         // 市界只随封面开关重画一次，大底图晚到时也沿用这份状态。
         sampleCover = on;
         repaintBase();
+        if (!on) loadFull();
       }
       // 回封面直接收线；点图进地图不调用 reset，也在这里结束航线，免得两个镜头打架。
       stopTour();
