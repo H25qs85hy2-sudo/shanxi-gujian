@@ -8,6 +8,7 @@ import { chiweiFin, earlyFinial, plastered, tileEndGeometry, worldUV } from '../
 import { roofProfile, type RoofSpec } from '../roof/params';
 import { photo } from '../roof/textures';
 import { capTiles, chuishouGeo, chuishouTallGeo, dragonWen, flipFaces, hipRelief, ridgeRelief, ridgeSweep, sideCurve, subCurve, taoshouGeo, tileStack, wenGlaze, xianrenGeo, zoushouGeo } from './ornament';
+import { bianFace, bianHuayanTex, CHIWEI_BACK, chiweiGlaze, chiweiHuayan, menGeo, menTex, SHU_BODY, type MenSpec } from './huayan';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, tuofengGeo, uvScale, v3,
   type BuiltModel, type Layer, type ModelTable, runSteps, runStepsAsync } from '../model/kit';
@@ -211,7 +212,7 @@ export function derive(table: ModelTable) {
     beam, upper: { h: up[0], t: up[1], csH: up[2], csT: up[3] },
     platform: list('platform'), wall: m('wall'), ridge: list('ridge'),
     front: P.front.value as unknown as string[], back: P.back.value as unknown as string[],
-    door: list('door'), rafterGap: m('rafter', 1), chong: m('chong'),
+    door: has('door') ? list('door') : [0], rafterGap: m('rafter', 1), chong: m('chong'),
     fotan: has('fotan') ? (P.fotan.value as Record<string, number[]>) : {},
     fotanH: has('fotanH') ? m('fotanH') : 0,
     colH,
@@ -224,6 +225,10 @@ export function derive(table: ModelTable) {
           zou: m('zoushou', 0), zouGap: m('zoushou', 1), ball: m('ridgeBall'), taoshou: m('taoshou'),
         }
       : null,
+    /** 壶门（华严寺大雄宝殿）：稍间、明间门洞宽，肩高、顶高；门上各层离地高 */
+    humen: has('humen') ? { v: list('humen'), levels: list('gechuang') } : null,
+    /** 华严寺大雄宝殿的两块匾：宽、高、上沿前倾；离阑额下皮多高 */
+    bian2: has('shubian') ? { shu: list('shubian'), heng: list('hengbian'), pos: list('bianPos') } : null,
     /** 瓦条垒的灰戗脊（华严寺大雄宝殿）：压带条高、瓦条垒到多高、总高、脊宽、兽前段高，都从瓦面算起（米） */
     waji: has('qiangjiWa')
       ? { dai: m('qiangjiWa', 0), stack: m('qiangjiWa', 1), top: m('qiangjiWa', 2), w: m('qiangjiWa', 3), front: m('qiangjiWa', 4), chuishou: m('chuishou'), chuishouAt: val('chuishouAt'), zou: m('zoushou', 0), zouGap: m('zoushou', 1), zouN: val('zoushouN'), taoshou: m('taoshou'),
@@ -416,7 +421,13 @@ const banmenTex = () =>
         }
       }
   });
-function makeMaterials(look: Look = {}) {
+/** 前檐一间壶门的尺寸：q 是第几间（从 0 数）；宽是柱间净宽，高到阑额下皮 */
+const menSpec = (h: Hall, q: number): MenSpec => {
+  const [side, mid, sh, ap] = h.humen!.v;
+  const [a, b] = [q + 1, q + 2].map((i) => h.COLUMNS.find((k) => k.i === i && k.r === 0)!);
+  return { w: b.x - a.x - 0.44, h: Math.min(a.top, b.top) - h.LANE[0] / 1000 - 0.05, ow: q === Math.floor(h.front.length / 2) ? mid : side, sh, ap, levels: h.humen!.levels };
+};
+function makeMaterials(look: Look = {}, men: [MenSpec, MenSpec] | null = null) {
   const tint = (hex: number) => new THREE.Color(hex).multiplyScalar(2.6);
   const wood = (hex: number, rx = 0.8, ry = 0.8, rot = true, sat = 0.7, con = 0.7) =>
     new THREE.MeshStandardMaterial({ ...photo('rough_wood', rx, ry, rot, sat, con), color: tint(hex) });
@@ -453,6 +464,12 @@ function makeMaterials(look: Look = {}) {
     zou: new THREE.MeshStandardMaterial({ color: 0x4a4a44, roughness: 0.6, side: THREE.DoubleSide }),
     // 戗脊下的灰瓦脊座：远看是一片浅灰褐，不贴瓦面照片（贴上去瓦缝的疏密和屋面对不上）
     seat: new THREE.MeshStandardMaterial({ color: 0x7a746a, roughness: 0.9 }),
+    // 华严寺大雄宝殿：门板格窗、匾、琉璃鸱吻
+    men: new THREE.MeshStandardMaterial({ ...(men ? menTex(men) : {}), color: 0xe2ddd8, bumpScale: 2, roughness: 0.9 }),
+    // 木纹贴图本身很暗，另乘上去才到照片 02 里门柱的亮度
+    columnMen: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 1, 2.5, false, 0.3, 0.45), color: new THREE.Color(0xa8765a).multiplyScalar(8) }),
+    bian2: new THREE.MeshStandardMaterial({ map: men ? bianHuayanTex() : null, color: 0xb4aca4, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }),
+    wenHy: new THREE.MeshStandardMaterial({ ...(men ? chiweiGlaze() : {}), color: 0xd2ccc0, bumpScale: 2, roughness: 0.45 }),
     // 华严寺大雄宝殿的灰脊：瓦条脊身、抹灰的压带条和线脚、灰陶的兽（照片 01）
     waStack: new THREE.MeshStandardMaterial({ ...tileStack(), bumpScale: 2, roughness: 0.95 }),
     waHui: new THREE.MeshStandardMaterial({ color: 0x7f7b72, roughness: 1 }),
@@ -655,7 +672,9 @@ export function buildHallAsync(h: Hall): Promise<BuiltModel> {
 }
 function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
   const look = lookOf(h);
-  const mats = makeMaterials(look);
+  // 门板贴图只分两种宽度：左右两间一种，明间一种
+  const doors = h.front.flatMap((k, q) => (k === '板门' ? [q] : []));
+  const mats = makeMaterials(look, h.humen ? [menSpec(h, doors[0]), menSpec(h, Math.floor(h.front.length / 2))] : null);
   const c: C = new Collector<MatKey>(h.table);
   const group = new THREE.Group();
   const [ph, pOut] = h.platform;
@@ -709,7 +728,9 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       }
       lathe.computeVertexNormals();
     }
-    const mesh = new THREE.Mesh(lathe, mats.column);
+    // 华严寺大雄宝殿门两边的檐柱和门同色油饰（照片 02）
+    const byDoor = h.humen && k.r === 0 && (h.front[k.i - 1] === '板门' || h.front[k.i - 2] === '板门');
+    const mesh = new THREE.Mesh(lathe, byDoor ? mats.columnMen : mats.column);
     mesh.position.set(k.x, 0, k.z);
     mesh.userData = { part: k.inner ? 'neizhu' : 'zhu', col: k.id };
     layers['柱'].add(mesh);
@@ -876,6 +897,12 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
           wall(a0.x - (q === 0 ? hw : 0), b0.x + (q === kinds.length - 1 ? hw : 0), z - hw, z + hw, top, out);
           return;
         }
+        if (h.humen && kind === '板门') {
+          // 壶门（照片 02）：整面门板带格窗，中间挖出花边门洞
+          c.add('gezi', 'men', menGeo(menSpec(h, q), q === Math.floor(kinds.length / 2) ? 1 : 0), new THREE.Matrix4().makeTranslation(cx, 0, z), out);
+          box(c, 'gezi', 'red', w, 0.14, 0.22, cx, 0.07, z, out);
+          return;
+        }
         const ddh = Math.min(dh, top - 0.4);
         if (kind === '窗') {
           wall(a, b, z - hw * 0.6, z + hw * 0.6, 0.9, out);
@@ -905,6 +932,22 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       const [l, t, r, b] = BIAN_BODY;
       const [bx, by] = [bw * (r - l), bh * (b - t)];
       c.add('bian', 'red', worldUV(new THREE.BoxGeometry(bx, by, 0.08), bx, by, 0.08), m.clone().multiply(new THREE.Matrix4().makeTranslation(bw * ((l + r) / 2 - 0.5), bh * (0.5 - (t + b) / 2), 0)), [0, 1]);
+    }
+    if (h.bian2) {
+      // 明间两块匾（照片 12、02）：竖匾“大雄寶殿”挂在斗拱外面、上沿前倾，横匾“調御丈夫”在它下面
+      const lane = laneB(col(Math.ceil(NI / 2), 0)!);
+      const [shuDown, hengDown] = h.bian2.pos;
+      const hang = (which: 'shu' | 'heng', [bw, bh, lean]: number[], bottom: number, z0: number) => {
+        const tilt = Math.asin(Math.min(0.9, lean / bh));
+        const m = new THREE.Matrix4().compose(v3(0, bottom + (bh / 2) * Math.cos(tilt), z0 + lean / 2), new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), tilt), v3(1, 1, 1));
+        const put = (mat: MatKey, g: THREE.BufferGeometry, x: number, y: number, z: number) => c.add('bian', mat, g, m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)), [0, 1]);
+        put('bian2', bianFace(which, bw, bh), 0, 0, 0.05);
+        const [l, t, r, b] = which === 'shu' ? SHU_BODY : [0, 0, 1, 1];
+        const [x, y] = [bw * (r - l), bh * (b - t)];
+        put('red', worldUV(new THREE.BoxGeometry(x, y, 0.08), x, y, 0.08), bw * ((l + r) / 2 - 0.5), bh * (0.5 - (t + b) / 2), 0);
+      };
+      hang('heng', h.bian2.heng, lane - hengDown - h.bian2.heng[1], Db + 0.35);
+      hang('shu', h.bian2.shu, lane - shuDown, Db + 0.7);
     }
     const sideTop = laneB(col(1, Math.floor(NR / 2))!) - 0.05;
     for (const sx of [1, -1]) wall(sx * Wb - hw, sx * Wb + hw, -Db + hw, Db - hw, sideTop, [sx, 0]);
@@ -1125,7 +1168,14 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       box(c, 'ji', 'ridgeTile', xr * 2 + 0.2, 0.09, 0.52, 0, rTop, 0);
     }
     const ky = ch / 1.72, kx = (ch * 0.62) / 1.76;
-    if (!h.deco) {
+    if (h.waji && h.humen) {
+      // 华严寺大雄宝殿的琉璃鸱吻（照片 05）：坐在正脊的圆线脚上，兽头朝里；最宽处和正脊两头对齐
+      const y = h.waji.zheng[0] + h.waji.zheng[1] - 0.05 + Yr + roof.surface.front(0, 1 - 0.33 / spec.D, 1)[1];
+      for (const sx of [1, -1]) {
+        const g = chiweiHuayan();
+        c.add('chiwei', 'wenHy', sx > 0 ? flipFaces(g) : g, new THREE.Matrix4().compose(v3(sx * (xr + 0.1 - CHIWEI_BACK * ch), y, 0), new THREE.Quaternion(), v3(-sx * ch, ch, ch)));
+      }
+    } else if (!h.deco) {
       for (const sx of [1, -1])
         for (const g of [earlyFinial(), chiweiFin()])
           // 东头（sx = 1）是镜像摆的，面会翻到里侧，先翻回来，不然烘出来的明暗是里侧的，发黑
