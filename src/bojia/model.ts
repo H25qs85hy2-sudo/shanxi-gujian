@@ -2,13 +2,15 @@
 // 每个网格的 userData.part 指向参数表（data/models/bojia.json）里的构件类别。
 import * as THREE from 'three';
 import { buildRoof } from '../roof/geometry';
-import { chiweiFin, earlyFinial, fishGeometry, plastered, tileEndGeometry } from '../roof/hall';
+import { fishGeometry, plastered, tileEndGeometry } from '../roof/hall';
 import { photo } from '../roof/textures';
+import { capTiles, flipFaces, ridgeSweep } from '../wudian/ornament';
+import { bianFace, bianTex, CHIWEI_BACK, chiweiGeo, chiweiGlaze, latticeTex, SHU_BODY, shouGeo, shouGlaze, slabTex } from './ornament';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, tuofengGeo, uvScale, v3,
   type BuiltModel, type Layer, runSteps, runStepsAsync } from '../model/kit';
 import {
-  CEJIAO, COLUMNS, Db, F, FRAME_X, LANE, MODEL, PINGQI, PUPAI, R, RAFTER_R, ROOF, RUFU, SICHUAN, SIZES, T, TUAN, Wb, X_XIA, XG, XS,
+  CEJIAO, COLUMNS, Db, F, FRAME_X, LANE, MODEL, PINGQI, PUPAI, R, RAFTER_R, ROOF, RUFU, SICHUAN, SIZES, T, TUAN, Wb, X_XIA, XG, XJI, XS,
   Y, YR, ZS, col, type Column,
 } from './params';
 
@@ -24,62 +26,6 @@ function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => 
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-const FRAME = '#5a2c22';
-const DARK = '#1a1410';
-/** 一间六扇槅扇：上面斜方格，下面裙板（照片 03） */
-const geziTex = () =>
-  canvasTex(768, 512, (g) => {
-    g.fillStyle = FRAME;
-    g.fillRect(0, 0, 768, 512);
-    for (let i = 0; i < 6; i++) {
-      const x = 8 + i * 126;
-      g.fillStyle = DARK;
-      g.fillRect(x + 10, 18, 106, 290);
-      g.save();
-      g.beginPath();
-      g.rect(x + 10, 18, 106, 290);
-      g.clip();
-      g.strokeStyle = '#7d3a2c';
-      g.lineWidth = 3;
-      for (let k = -320; k < 420; k += 15) {
-        g.beginPath();
-        g.moveTo(x + 10 + k, 18);
-        g.lineTo(x + 10 + k + 290, 308);
-        g.moveTo(x + 10 + k + 290, 18);
-        g.lineTo(x + 10 + k, 308);
-        g.stroke();
-      }
-      g.restore();
-      g.fillStyle = '#7b3d2c';
-      g.fillRect(x + 10, 322, 106, 24);
-      g.fillRect(x + 10, 360, 106, 136);
-      g.strokeStyle = 'rgba(0,0,0,0.25)';
-      g.strokeRect(x + 22, 372, 82, 112);
-    }
-  });
-/** 横窗：方格 */
-const hengTex = () =>
-  canvasTex(768, 128, (g) => {
-    g.fillStyle = FRAME;
-    g.fillRect(0, 0, 768, 128);
-    for (let i = 0; i < 6; i++) {
-      const x = 8 + i * 126;
-      g.fillStyle = DARK;
-      g.fillRect(x + 10, 14, 106, 100);
-      g.strokeStyle = '#7d3a2c';
-      g.lineWidth = 3;
-      g.beginPath();
-      for (let k = 12; k < 106; k += 12) {
-        g.moveTo(x + 10 + k, 14);
-        g.lineTo(x + 10 + k, 114);
-      }
-      for (let k = 12; k < 100; k += 12) {
-        g.moveTo(x + 10, 14 + k);
-        g.lineTo(x + 116, 14 + k);
-      }
-      g.stroke();
-    }
-  });
 /** 平棋：一米一格（贴图坐标以米计） */
 const pingqiTex = () =>
   canvasTex(128, 128, (g) => {
@@ -106,35 +52,41 @@ function makeMaterials() {
     new THREE.MeshStandardMaterial({ ...photo('rough_wood', rx, ry, rot, sat, con), color: tint(hex) });
   const pq = pingqiTex();
   return {
-    // 木构颜色和 src/wudian/hall.ts 一样，按同寺大雄宝殿的同机位照片 02 逐材质对过；薄伽教藏殿自己没有对准机位的照片
-    // 照片 03：柱子、门窗土红，斗拱灰褐
-    column: wood(0x9f7358, 1, 2.5, false, 0.8),
-    red: wood(0x6a3a2c),
+    // 外檐的柱、门窗、斗拱、枋、椽都刷暗红，按同机位的照片 03 调；殿内的斗拱、梁栿是旧木色（照片 09），用 beam
+    column: wood(0xb06e66, 1, 2.5, false, 0.5, 0.35),
+    red: wood(0xb06a62, 0.8, 0.8, false, 0.4, 0.3),
     beam: wood(0x807773),
-    bracket: wood(0x5f4e45, 0.7, 0.7, true, 0.6),
-    dou: wood(0x775f57, 0.9, 0.9, false, 0.6),
-    fang: wood(0x795d4c),
-    rafter: wood(0x837a77, 0.35, 1.2, true, 0.5),
+    bracket: wood(0x8f4a44, 0.7, 0.7, true, 0.5, 0.5),
+    dou: wood(0x8f4a44, 0.9, 0.9, false, 0.5, 0.5),
+    fang: wood(0xc4746a, 0.8, 0.8, true, 0.5, 0.5),
+    rafter: wood(0xa0504a, 0.35, 1.2, true, 0.5, 0.5),
     plank: wood(0x8d6a4e, 0.6, 0.3, false, 0.8, 0.5),
     gable: new THREE.MeshStandardMaterial({ ...photo('rough_wood', 0.6, 0.3, false, 0.8, 0.5), color: tint(0x5a3a2c), side: THREE.DoubleSide }),
-    gezi: new THREE.MeshStandardMaterial({ map: geziTex(), roughness: 0.9, side: THREE.DoubleSide }),
-    heng: new THREE.MeshStandardMaterial({ map: hengTex(), roughness: 0.9, side: THREE.DoubleSide }),
+    latD: new THREE.MeshStandardMaterial({ map: latticeTex('diag', 0.125), color: new THREE.Color(0.42, 0.4, 0.34), roughness: 0.9 }),
+    latS: new THREE.MeshStandardMaterial({ map: latticeTex('grid', 0.075), color: new THREE.Color(0.32, 0.36, 0.3), roughness: 0.9 }),
+    bian: new THREE.MeshStandardMaterial({ map: bianTex(), color: 0xc4beb8, alphaTest: 0.5, roughness: 0.8, side: THREE.DoubleSide }),
     pingqi: new THREE.MeshStandardMaterial({ map: pq, roughness: 0.95, side: THREE.DoubleSide }),
     paper: new THREE.MeshStandardMaterial({ color: new THREE.Color(0.3, 0.27, 0.24), roughness: 1, side: THREE.DoubleSide }),
     floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.88, 0.88, 0.87), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.02, 1.01, 1.0) }),
-    under: new THREE.MeshStandardMaterial({ color: 0x675e55, roughness: 0.95, side: THREE.DoubleSide }),
+    under: new THREE.MeshStandardMaterial({ color: 0x74403a, roughness: 0.95, side: THREE.DoubleSide }),
     ridgeTile: new THREE.MeshStandardMaterial({ color: 0x5d5e5c, roughness: 0.8 }),
-    ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.1, 0.5), color: new THREE.Color(0.9, 0.9, 0.88) }),
-    // 照片 03：鸱吻是黄绿琉璃
-    chiwei: new THREE.MeshStandardMaterial({ color: 0x9a8a48, roughness: 0.5, side: THREE.DoubleSide }),
+    // 照片 03：灰砖砌的脊，上下几道浅灰线脚，顶上扣筒瓦；鸱吻、垂兽是黄绿琉璃
+    cap: new THREE.MeshStandardMaterial({ color: 0x747473, roughness: 0.85 }),
+    slab: new THREE.MeshStandardMaterial({ ...slabTex(), color: 0xacb1bb, roughness: 0.9 }),
+    hui: new THREE.MeshStandardMaterial({ color: 0x84878b, roughness: 0.85 }),
+    chiwei: new THREE.MeshStandardMaterial({ ...chiweiGlaze(), color: 0xb0aaa2, bumpScale: 2, roughness: 0.45 }),
+    shou: new THREE.MeshStandardMaterial({ ...shouGlaze(), color: 0xb0aaa2, bumpScale: 2, roughness: 0.45 }),
     plaster: plastered(new THREE.Color(1.3, 1.24, 1.1), 'plastered_wall_04', 0.5, false),
     redWall: plastered(new THREE.Color(0.66, 0.4, 0.33), 'red_plaster_weathered', 0.4, false),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.75, 0.75, false, 0.25, 0.45), color: new THREE.Color(1.1, 1.05, 0.98) }),
     stone: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.6, 0.6), color: new THREE.Color(0.95, 0.9, 0.8) }),
     cabinet: wood(0x5b3b2c, 0.6, 0.6, false, 0.6, 0.6),
     gilt: new THREE.MeshStandardMaterial({ color: 0x5f5848, roughness: 0.8 }),
+    // 壁藏、天宫楼阁的枋和柱
+    cabFang: wood(0x795d4c),
+    cabRed: wood(0x6a3a2c),
   };
 }
 type Mats = ReturnType<typeof makeMaterials>;
@@ -196,7 +148,7 @@ class Frame {
   readonly n: THREE.Vector3;
   readonly t: THREE.Vector3;
   private readonly base: THREE.Matrix4;
-  constructor(readonly o: THREE.Vector3, n: [number, number]) {
+  constructor(readonly o: THREE.Vector3, n: [number, number], private readonly inner = false) {
     this.n = v3(n[0], 0, n[1]).normalize();
     this.t = new THREE.Vector3().crossVectors(UP, this.n).normalize();
     this.base = new THREE.Matrix4()
@@ -207,9 +159,15 @@ class Frame {
   put(c: C, part: string, mat: MatKey, geo: THREE.BufferGeometry, t: number, y: number, n: number, alongT = false) {
     const m4 = new THREE.Matrix4().makeTranslation(t, y, n);
     if (alongT) m4.multiply(new THREE.Matrix4().makeBasis(v3(0, 0, -1), UP, v3(1, 0, 0)));
-    c.add(part, mat, geo, this.base.clone().multiply(m4));
+    c.add(part, this.inner ? 'beam' : mat, geo, this.base.clone().multiply(m4));
   }
 }
+/** 平面的贴图坐标改成米 */
+const uvScale2 = (g: THREE.BufferGeometry, w: number, h: number) => {
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) - 0.5) * w, (uv.getY(i) - 0.5) * h);
+  return g;
+};
 const puTop = (k: Column) => v3(k.x, k.top + PUPAI[1], k.z);
 const HALF = F.sandou[0] / 2;
 const sandou = (c: C, f: Frame, t: number, y: number, n: number) => {
@@ -291,7 +249,7 @@ function cornerSet(c: C, k: Column) {
 }
 /** 内柱上的铺作：向外槽出一跳（乳栿搁在上面），向内槽出两跳（托四椽栿）；分心柱两面都出两跳 */
 function innerSet(c: C, o: THREE.Vector3, n: [number, number], both: boolean) {
-  const f = new Frame(o, n);
+  const f = new Frame(o, n, true);
   ludou(c, f);
   heng(c, f, F.nidao, T(0), 0);
   heng(c, f, F.man, T(1), 0);
@@ -300,7 +258,7 @@ function innerSet(c: C, o: THREE.Vector3, n: [number, number], both: boolean) {
 }
 /** 内槽补间：蜀柱上一朵，两面各出一跳 */
 function innerBu(c: C, o: THREE.Vector3, n: [number, number]) {
-  const f = new Frame(o, n);
+  const f = new Frame(o, n, true);
   const [w, h] = F.shuzhu;
   f.put(c, 'shuzhu', 'fang', new THREE.BoxGeometry(w, h, 200).translate(0, h / 2, 0), 0, 0, 0);
   ludou(c, f, SHU);
@@ -459,7 +417,7 @@ function* bojiaSteps(): Generator<void, BuiltModel, void> {
   }
   // 橑风槫：替木以上
   const tr = TUAN / 2;
-  for (const s of sides) run(line(s, mm(T(3) + F.timuH) + tr, mm(J2), 0.3), (a, b) => cylBetween(c, 'liaofeng', 'beam', a, b, tr));
+  for (const s of sides) run(line(s, mm(T(3) + F.timuH) + tr, mm(J2), 0.3), (a, b) => cylBetween(c, 'liaofeng', 'fang', a, b, tr));
 
   yield;
   // ---- 梁架 ----
@@ -572,30 +530,70 @@ function* bojiaSteps(): Generator<void, BuiltModel, void> {
     for (const sx of [1, -1]) wall(sx * Wb - h, sx * Wb + h, -Db + h, Db + h, top, [sx, 0]);
     // 前檐两梢间：墙（照片 03）
     for (const s of [1, -1]) wall(Math.min(s * XS[4], s * (Wb - h)), Math.max(s * XS[4], s * (Wb - h)), Db - h, Db + h, top, [0, 1]);
-    // 前檐中三间：下槅扇六扇，上方格横窗
+    // 前檐中三间（照片 03）：正中一个门洞，两边各一扇固定的斜方格窗，上面一条门额，再上五扇方格横窗。
+    // 当心间的门开着，次间关着两扇
     const [dh, hh] = SIZES.door;
+    const [doorC, doorS, winW] = SIZES.men;
     const out: [number, number] = [0, 1];
+    const z = Db;
+    const lat = (mat: 'latD' | 'latS', w: number, h2: number, x: number, y: number, dz: number) =>
+      c.add('gezi', mat, uvScale2(new THREE.PlaneGeometry(w, h2), w, h2), new THREE.Matrix4().makeTranslation(x, y, z + dz), out);
+    /** 一扇：四边框、上面斜方格、下面裙板 */
+    const leaf = (x: number, w: number, y0: number, y1: number, dz: number) => {
+      const e = 0.1, mid = y0 + (y1 - y0) * 0.38;
+      for (const s of [1, -1]) box(c, 'gezi', 'red', e, y1 - y0, 0.07, x + s * (w / 2 - e / 2), (y0 + y1) / 2, z + dz, out);
+      for (const y of [y0 + e / 2, mid, y1 - e / 2]) box(c, 'gezi', 'red', w - 2 * e, e, 0.066, x, y, z + dz, out);
+      box(c, 'gezi', 'red', w - 2 * e, mid - y0 - e, 0.03, x, (mid + y0) / 2, z + dz, out);
+      for (let k = 1; k < Math.round(w / 0.28); k++) box(c, 'gezi', 'red', 0.03, mid - y0 - e, 0.05, x - w / 2 + e + ((w - 2 * e) * k) / Math.round(w / 0.28), (mid + y0) / 2, z + dz, out);
+      lat('latD', w - 2 * e, y1 - mid - 1.5 * e, x, (y1 + mid - e / 2) / 2, dz + 0.012);
+      box(c, 'gezi', 'red', w - 2 * e, y1 - mid - 1.5 * e, 0.01, x, (y1 + mid - e / 2) / 2, z + dz - 0.012, out);
+    };
     for (let i = 1; i <= 3; i++) {
-      const a = XS[i] + 0.27, b = XS[i + 1] - 0.27;
+      const a = XS[i] + 0.2, b = XS[i + 1] - 0.2;
       const w = b - a, cx = (a + b) / 2;
       const lb = laneB(col(`A${i + 1}`));
-      const z = Db;
-      box(c, 'gezi', 'red', w, 0.16, 0.24, cx, 0.08, z, out);
-      box(c, 'gezi', 'red', w, 0.16, 0.24, cx, dh + 0.08, z, out);
-      box(c, 'gezi', 'red', w, 0.12, 0.2, cx, dh + 0.16 + hh + 0.06, z, out);
-      for (const x of [a + 0.08, b - 0.08]) box(c, 'gezi', 'red', 0.16, lb - 0.02, 0.22, x, (lb - 0.02) / 2, z, out);
-      const door = new THREE.PlaneGeometry(w - 0.32, dh - 0.16);
-      c.add('gezi', 'gezi', door, new THREE.Matrix4().makeTranslation(cx, 0.16 + (dh - 0.16) / 2, z), out);
-      const heng = new THREE.PlaneGeometry(w - 0.32, hh);
-      c.add('gezi', 'heng', heng, new THREE.Matrix4().makeTranslation(cx, dh + 0.16 + hh / 2, z), out);
-      const top2 = dh + 0.28 + hh;
-      if (lb - top2 > 0.02) box(c, 'gezi', 'plank', w, lb - top2, 0.06, cx, (lb + top2) / 2, z, out);
+      const dw = i === 2 ? doorC : doorS;
+      const [h0, h1] = [lb - 0.08 - hh, lb - 0.08]; // 横窗上下
+      for (const s of [1, -1]) {
+        const e0 = dw / 2, e1 = w / 2, m = (e0 + 0.12 + e1) / 2;
+        // 门洞边的立颊、窗两边和窗下的板
+        box(c, 'gezi', 'red', 0.2, dh, 0.26, cx + s * (e0 + 0.1), dh / 2, z, out);
+        for (const [p, q] of [[e0 + 0.2, m - winW / 2], [m + winW / 2, e1]]) if (q - p > 0.01) box(c, 'gezi', 'red', q - p, dh, 0.14, cx + s * ((p + q) / 2), dh / 2, z, out);
+        box(c, 'gezi', 'red', winW, 0.3, 0.16, cx + s * m, 0.15, z, out);
+        leaf(cx + s * m, winW, 0.3, dh, 0.03);
+      }
+      box(c, 'gezi', 'red', w, h0 - dh, 0.24, cx, (dh + h0) / 2, z, out); // 门额
+      box(c, 'gezi', 'red', w, 0.05, 0.3, cx, h0 - 0.025, z, out);
+      for (const s of [1, -1]) box(c, 'gezi', 'red', 0.3, 0.16, 0.2, cx + s * (dw / 4 + 0.15), (dh + h0) / 2, z + 0.2, out); // 门簪
+      if (i !== 2) {
+        for (const s of [1, -1]) leaf(cx + (s * dw) / 4, dw / 2, 0.3, dh, -0.03);
+        box(c, 'gezi', 'brick', dw + 0.3, 0.3, 0.5, cx, 0.15, z + 0.06, out);
+      }
+      // 横窗：五扇
+      box(c, 'gezi', 'red', w, 0.08, 0.16, cx, lb - 0.04, z, out);
+      const n = 5, st = 0.16, fw = (w - st * (n + 1)) / n;
+      for (let k = 0; k <= n; k++) box(c, 'gezi', 'red', st, hh, 0.14, a + st / 2 + k * (fw + st), (h0 + h1) / 2, z, out);
+      for (let k = 0; k < n; k++) {
+        lat('latS', fw, hh, a + st + fw / 2 + k * (fw + st), (h0 + h1) / 2, 0.02);
+        box(c, 'gezi', 'red', fw, hh, 0.01, a + st + fw / 2 + k * (fw + st), (h0 + h1) / 2, z, out);
+      }
     }
-    // 栱眼壁：普拍枋以上到柱头枋，斗拱之间
+    // 两块匾（照片 03）：竖匾“薄伽教藏”挂在当心间补间铺作外面，上沿前倾；横匾靠在北次间普拍枋上
+    const hang = (which: 'shu' | 'heng', [bw, bh, ln, bottom]: number[], x: number, z0: number) => {
+      const tilt = Math.asin(ln / bh);
+      const m = new THREE.Matrix4().compose(v3(x, bottom + (bh / 2) * Math.cos(tilt), z0 + ln / 2), new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), tilt), v3(1, 1, 1));
+      const put = (mat: MatKey, g: THREE.BufferGeometry, px: number, py: number, pz: number) => c.add('bian', mat, g, m.clone().multiply(new THREE.Matrix4().makeTranslation(px, py, pz)), [0, 1]);
+      put('bian', bianFace(which, bw, bh), 0, 0, 0.045);
+      const [l, t, r, b] = which === 'shu' ? SHU_BODY : [0, 0, 1, 1];
+      put('cabRed', new THREE.BoxGeometry(bw * (r - l), bh * (b - t), 0.07), bw * ((l + r) / 2 - 0.5), bh * (0.5 - (t + b) / 2), 0);
+    };
+    hang('shu', SIZES.shubian, 0, Db + 0.45);
+    hang('heng', SIZES.hengbian, (XS[3] + XS[4]) / 2, Db + 0.42);
+    // 栱眼壁：普拍枋以上，斗拱之间；一直抹到第三道柱头枋，枋与枋的缝里也露出白灰（照片 03）
     for (const s of sides)
       for (let i = 0; i < s.cols.length - 1; i++) {
         const A = puTop(s.cols[i]), B = puTop(s.cols[i + 1]);
-        const y0 = 0, y1 = mm(T(2));
+        const y0 = 0, y1 = mm(T(4));
         boxBetween(c, 'gongyan', 'plaster', A.setY(A.y + (y0 + y1) / 2), B.setY(B.y + (y0 + y1) / 2), 0.08, y1 - y0, s.out);
       }
   }
@@ -616,15 +614,15 @@ function* bojiaSteps(): Generator<void, BuiltModel, void> {
         boxBetween(c, part, mat, at(a0, off + d / 2, (y0 + y1) / 2), at(a1, off + d / 2, (y0 + y1) / 2), d, y1 - y0);
       slab('bizang', 'brick', 0, dep, 0, baseH);
       slab('bizang', 'cabinet', 0.05, dep - 0.1, baseH, baseH + lowH);
-      slab('bizang', 'fang', 0, dep + 0.3, baseH + lowH, baseH + lowH + 0.18);
+      slab('bizang', 'cabFang', 0, dep + 0.3, baseH + lowH, baseH + lowH + 0.18);
       slab('bizang', 'cabinet', 0.15, dep - 0.35, baseH + lowH + 0.18, baseH + lowH + 0.18 + upH * 0.75);
-      slab('bizang', 'fang', 0.05, dep + 0.1, baseH + lowH + 0.18 + upH * 0.75, baseH + lowH + 0.3 + upH * 0.75);
+      slab('bizang', 'cabFang', 0.05, dep + 0.1, baseH + lowH + 0.18 + upH * 0.75, baseH + lowH + 0.3 + upH * 0.75);
       // 每间的柱子
       for (let k = 0; k <= n; k++) {
         const p = at(k * bay, dep - 0.04, baseH + lowH / 2);
-        box(c, 'bizang', 'red', 0.12, lowH, 0.12, p.x, p.y, p.z);
+        box(c, 'bizang', 'cabRed', 0.12, lowH, 0.12, p.x, p.y, p.z);
         const q = at(k * bay, dep - 0.25, baseH + lowH + 0.18 + upH * 0.375);
-        box(c, 'bizang', 'red', 0.09, upH * 0.75, 0.09, q.x, q.y, q.z);
+        box(c, 'bizang', 'cabRed', 0.09, upH * 0.75, 0.09, q.x, q.y, q.z);
       }
     };
     const d = (v: number) => Math.round(v / bay);
@@ -641,16 +639,16 @@ function* bojiaSteps(): Generator<void, BuiltModel, void> {
     const y0 = baseH + lowH;
     const w = XS[3] * 2 - 0.4;
     const z = -inD + dep / 2;
-    box(c, 'tiangong', 'fang', w + 0.3, 0.2, dep + 0.2, 0, y0 + 0.1, z);
+    box(c, 'tiangong', 'cabFang', w + 0.3, 0.2, dep + 0.2, 0, y0 + 0.1, z);
     box(c, 'tiangong', 'cabinet', w, upH, dep - 0.3, 0, y0 + 0.2 + upH / 2, z);
-    box(c, 'tiangong', 'fang', w + 0.4, 0.14, dep + 0.2, 0, y0 + 0.27 + upH, z);
-    for (let k = 0; k <= 5; k++) box(c, 'tiangong', 'red', 0.09, upH, 0.09, -w / 2 + (k * w) / 5, y0 + 0.2 + upH / 2, z + dep / 2 - 0.12);
+    box(c, 'tiangong', 'cabFang', w + 0.4, 0.14, dep + 0.2, 0, y0 + 0.27 + upH, z);
+    for (let k = 0; k <= 5; k++) box(c, 'tiangong', 'cabRed', 0.09, upH, 0.09, -w / 2 + (k * w) / 5, y0 + 0.2 + upH / 2, z + dep / 2 - 0.12);
     const backEnd = XS[3] + 0.6 + 0.02;
     for (const sx of [1, -1]) {
       const a = v3(sx * (w / 2 + 0.15), y0 + 0.1, z), b = v3(sx * backEnd, y0 + 0.1, z);
       const m = a.clone().lerp(b, 0.5).setY(y0 + 0.45);
-      boxBetween(c, 'tiangong', 'fang', a, m, dep - 0.2, 0.12);
-      boxBetween(c, 'tiangong', 'fang', m, b, dep - 0.2, 0.12);
+      boxBetween(c, 'tiangong', 'cabFang', a, m, dep - 0.2, 0.12);
+      boxBetween(c, 'tiangong', 'cabFang', m, b, dep - 0.2, 0.12);
     }
   }
 
@@ -700,9 +698,26 @@ function* bojiaSteps(): Generator<void, BuiltModel, void> {
       q.setFromAxisAngle(UP, facing === 'z' ? (sign > 0 ? 0 : Math.PI) : (sign * Math.PI) / 2);
       c.add('wamian', 'ridgeTile', te, new THREE.Matrix4().compose(v3(pos[0], pos[1] + 0.03 + Yr, pos[2]), q, v3(k, k, k)));
     }
+    // 垂脊：比山花边往里收，从鸱吻背后顺前后坡下来，过了山花脚再往前一段，端头坐一个兽头（照片 03）；戗脊从垂脊外侧接出去到翼角
+    const [jiW, jiH, jiEnd, shouH] = SIZES.chuiji;
+    const slope = (pts: THREE.Vector3[], h: number) => {
+      const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
+      c.add('ji', 'slab', flipFaces(ridgeSweep(curve, jiW, 0.12, h, 1)));
+      c.add('ji', 'hui', flipFaces(ridgeSweep(curve, jiW + 0.1, -h, h + 0.06, 1)));
+      for (const g of capTiles(curve, jiW * 0.36, h + 0.08)) c.add('ji', 'cap', g);
+    };
     for (const pts of roof.hipRidges) {
-      const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + Yr + 0.06)), false, 'centripetal');
-      c.add('ji', 'ridgeTile', new THREE.TubeGeometry(curve, pts.length * 3, 0.18, 6, false));
+      const sx = Math.sign(pts[0].x), sz = Math.sign(pts[pts.length - 1].z);
+      const on = (x: number, u: number) => {
+        const p = warped(s.front(sx * x, u, sz));
+        return v3(p[0], p[1] + Yr, p[2]);
+      };
+      const u1 = 1 - jiEnd / spec.D;
+      slope(Array.from({ length: 15 }, (_, i) => on(XJI, 1 - (0.004 + ((1 - u1 - 0.004) * i) / 14))), jiH);
+      const foot = on(XJI, u1);
+      c.add('ji', 'shou', shouGeo(), new THREE.Matrix4().compose(v3(foot.x, foot.y - 0.05, foot.z + sz * 0.3), new THREE.Quaternion().setFromAxisAngle(UP, (-sz * Math.PI) / 2), v3(shouH, shouH, shouH)));
+      const hip = pts.slice(12).map((p) => v3(p.x, p.y + Yr - 0.14, p.z));
+      slope([on(XJI + jiW / 2, (spec.W - XJI - jiW / 2) / spec.D), ...hip], jiH * 0.75);
     }
     const r = RAFTER_R;
     const a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -755,7 +770,7 @@ function* bojiaSteps(): Generator<void, BuiltModel, void> {
           return v3(w[0], w[1] + Yr, w[2]);
         };
         const pts = [-0.012, 0.15, 0.4, 0.7, 0.98].map((v) => hip(v < 0 ? v : spec.uc * v));
-        run(pts, (p, qv) => boxBetween(c, 'jiaoliang', 'beam', p, qv, 0.22, jh));
+        run(pts, (p, qv) => boxBetween(c, 'jiaoliang', 'fang', p, qv, 0.22, jh));
       }
   }
   // 山花、悬鱼
@@ -766,14 +781,19 @@ function* bojiaSteps(): Generator<void, BuiltModel, void> {
   // 正脊、鸱吻
   {
     const [rh, ch] = SIZES.ridge;
-    const rTop2 = Y.ji + rh;
-    const h = rTop2 - ridgeY + 0.1;
-    box(c, 'ji', 'ridge', xg * 2 + 0.2, h, 0.38, 0, rTop2 - h / 2, 0);
-    box(c, 'ji', 'ridgeTile', xg * 2 + 0.2, 0.08, 0.48, 0, rTop2, 0);
-    const ky = ch / 1.72, kx = (ch * 0.62) / 1.76;
-    for (const sx of [1, -1])
-      for (const g of [earlyFinial(), chiweiFin()])
-        c.add('chiwei', 'chiwei', g, new THREE.Matrix4().compose(v3(sx * (xg + 0.1), ridgeY - 0.1, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
+    const top = Y.ji + rh, foot = ridgeY + 0.15; // foot 是鸱吻脚下，也是脊身最下一皮砖的底
+    const along = (half: number) => new THREE.LineCurve3(v3(-half, foot, 0), v3(half, foot, 0));
+    const line = along(XJI - (CHIWEI_BACK + 0.2) * ch); // 脊身到鸱吻的口边为止，脚下的线脚通到头
+    const h = top - foot;
+    c.add('ji', 'hui', flipFaces(ridgeSweep(along(XJI), 0.56, 0.3, -0.06, 1)));
+    c.add('ji', 'hui', flipFaces(ridgeSweep(along(XJI), 0.48, 0.05, 0.02, 1)));
+    c.add('ji', 'slab', flipFaces(ridgeSweep(line, 0.38, 0, h - 0.15, 1)));
+    c.add('ji', 'hui', flipFaces(ridgeSweep(line, 0.5, 0.15 - h, h - 0.08, 1)));
+    for (const g of capTiles(line, 0.12, h - 0.08)) c.add('ji', 'cap', g);
+    for (const sx of [1, -1]) {
+      const g = chiweiGeo();
+      c.add('chiwei', 'chiwei', sx > 0 ? flipFaces(g) : g, new THREE.Matrix4().compose(v3(sx * (XJI - CHIWEI_BACK * ch), foot, 0), new THREE.Quaternion(), v3(-sx * ch, ch, ch)));
+    }
   }
 
   yield;

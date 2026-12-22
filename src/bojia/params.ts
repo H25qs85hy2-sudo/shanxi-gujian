@@ -124,6 +124,8 @@ const EAVE = REACH + off;
 /** 山花那一榀屋架在次间、梢间之间的一缝上（推测），槫再伸出出际 */
 export const FRAME_X = XS[4];
 export const XG = FRAME_X + mm('chuji');
+/** 垂脊中线、鸱吻外缘：比山花边往里收（照片 03） */
+export const XJI = XG - mm('chuiji', 4);
 /** 山面下平槫：和前后檐一样，离橑风槫一架 */
 export const X_XIA = Wb + REACH - (zLiao - zXia);
 const Wr = Wb + EAVE;
@@ -150,6 +152,6 @@ export const SIZES = {
   pingliang: { h: up[0], t: up[1] }, chashou: [up[2], up[3]],
   ridge: list('ridge'), platform: list('platform'), wall: mm('wall'),
   fotan: P.fotan.value as Record<string, number[]>, fotanH: mm('fotanH'),
-  bizang: mm('bizang', 0), bizangH: list('bizangH'), door: list('door'),
+  bizang: mm('bizang', 0), bizangH: list('bizangH'), door: list('door'), men: list('men'), chuiji: list('chuiji'), shubian: list('shubian'), hengbian: list('hengbian'),
   rafterGap: mm('rafter', 1), chong: mm('chong'),
 };
