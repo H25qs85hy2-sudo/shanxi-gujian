@@ -201,7 +201,7 @@ export function derive(table: ModelTable) {
   const Dr = Db + EAVE;
   const ROOF: RoofSpec = {
     W: Wr, D: Dr, off, fly, slopeEave: segs[0][1], slopeRidge: segs[segs.length - 1][1], segs, rake: 0.42,
-    uc: 1, push: PUSH || undefined, gridOnTiles: PUSH > 0, uTop: 1, ring: false, lift: m('lift'), liftLen: Math.min(7, Dr * 0.45), tau: TAU, jp: 0,
+    uc: 1, push: PUSH || undefined, gridOnTiles: PUSH > 0 || has('qiangjiWa'), uTop: 1, ring: false, lift: m('lift'), liftLen: has('liftLen') ? m('liftLen') : Math.min(7, Dr * 0.45), tau: TAU, jp: 0,
     gable: null, eave: EAVE, eaveEnd: EAVE, tileRow: m('rafter', 2),
     glazeLen: has('jianbian') ? m('jianbian') : undefined,
     liftEase: has('liftEase') ? val('liftEase') : undefined,
@@ -971,9 +971,11 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     const s = roof.surface;
     const clamp = (v: number) => Math.min(1, Math.max(0, v));
     const ch = h.chong;
+    // 檐角往外冲的一段；起翘可以更长（参数表的 liftLen），两样分开算
+    const chLen = Math.min(7, spec.D * 0.45);
     const warp = (x: number, z: number): [number, number] => {
       const ax = Math.abs(x), az = Math.abs(z);
-      const fx = clamp((ax - (spec.W - spec.liftLen)) / spec.liftLen), fz = clamp((az - (spec.D - spec.liftLen)) / spec.liftLen);
+      const fx = clamp((ax - (spec.W - chLen)) / chLen), fz = clamp((az - (spec.D - chLen)) / chLen);
       return [x + Math.sign(x) * ch * fz * fz * fx, z + Math.sign(z) * ch * fx * fx * fz];
     };
     const warped = (p: number[]): number[] => {
