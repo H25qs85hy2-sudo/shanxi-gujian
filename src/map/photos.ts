@@ -2,6 +2,7 @@
 // 照片来自维基共享资源和 Flickr，授权允许转载（公有领域、CC0、CC BY、CC BY-SA），缩小后存在 public/photos/。
 // CC BY / BY-SA 要求署名：名片里不占位置，全屏看图时在说明里小字写。清单和授权由 scripts/check-data.mjs 检查。
 import './lightbox.css';
+import { holdFocus } from '../modal';
 import photosJson from '../../data/photos.json';
 
 export interface Photo {
@@ -150,7 +151,7 @@ export function wireGallery(root: HTMLElement) {
 // ---------- 全屏看图 ----------
 let box: HTMLElement | null = null;
 function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void) {
-  box?.remove();
+  if (box) return; // 已经开着
   const el = document.createElement('div');
   box = el;
   el.className = 'lightbox';
@@ -164,6 +165,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     <button type="button" class="lb-close" aria-label="关闭（Esc）">×</button>
     <div class="lb-cap"><p class="lb-title"></p><p class="lb-credit"></p></div>`;
   document.body.append(el);
+  const release = holdFocus(el);
   const img = el.querySelector('img')!;
   let i = start;
   let token = 0;
@@ -185,6 +187,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     el.remove();
     window.removeEventListener('keydown', key, true);
     if (box === el) box = null;
+    release();
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') close();

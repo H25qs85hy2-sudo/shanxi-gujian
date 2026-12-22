@@ -434,6 +434,7 @@ const listEl = $<HTMLOListElement>('#list');
 function update() {
   syncUrl();
   yearName.value = eraOfYear(state.year);
+  yearSlider.setAttribute('aria-valuetext', yearName.value);
   const states = pointStates();
   let shown = 0;
   let lit = 0;
@@ -445,6 +446,8 @@ function update() {
   lastStates = states;
   labelsVersion = -1;
   const filtered = Object.values(state).some((v) => v instanceof Set && v.size);
+  // 点筛选时读屏报一声还剩多少处；播放、拖时间轴时数字一直在变，不报
+  countEl.setAttribute('aria-live', playing !== null || document.activeElement === yearSlider ? 'off' : 'polite');
   countEl.textContent = filtered
     ? `筛出 ${shown} 处，其中 ${lit} 处在这个年份已经亮起`
     : `名录 ${units.length} 条（${units.length - MERGED} 处国保，另 ${MERGED} 项合并单列），${located.length} 条标在图上，现在亮着 ${lit} 处`;
@@ -683,7 +686,13 @@ function syncHash(id: string | null) {
   if (url.href !== location.href) history.replaceState(history.state, '', url);
 }
 
+/** 打开名片时焦点在哪：关掉后还回去。搜索框不还，手机上会弹出键盘 */
+let cardFrom: Element | null = null;
 function select(id: string | null) {
+  const at = document.activeElement;
+  if (id && !card.contains(at)) cardFrom = at === qInput ? null : at;
+  const back = !id && selected && (at === document.body || card.contains(at)) ? cardFrom : null;
+  if (back instanceof HTMLElement) queueMicrotask(() => back.isConnected && back.focus({ preventScroll: true }));
   selected = id;
   syncHash(id);
   view.setSelected(id);
@@ -1258,7 +1267,10 @@ document.addEventListener('pointerdown', (e) => {
   if (!credit.contains(e.target as Node)) openCredit(false);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') openCredit(false);
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  if (credit.classList.contains('open')) return openCredit(false);
+  // 名片开着就关名片；看照片、分享图、“建筑”下拉、搜索框里按的 Esc 归它们自己
+  if (selected && !document.querySelector('dialog[open], .nav-menu:focus-within, .nav-menu.open') && !(e.target as Element).closest?.('input')) select(null);
 });
 const panelEl = $<HTMLElement>('#panel');
 /**

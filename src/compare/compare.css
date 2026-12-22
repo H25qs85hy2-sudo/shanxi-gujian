@@ -92,7 +92,7 @@ main.cmp {
 }
 
 .cmp .chip[aria-pressed='true'] .n {
-  color: var(--on-dark-muted);
+  color: #f3dcd5;
 }
 
 .cmp .seg {

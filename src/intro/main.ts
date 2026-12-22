@@ -71,7 +71,7 @@ const shapes = F.shapes
     const ex = examples(s.form);
     return `<li>
       <img data-shape="${esc(s.form)}" alt="${esc(s.form)}顶示意" />
-      <h4>${esc(s.form)}</h4>
+      <h4 aria-level="3">${esc(s.form)}</h4>
       <p>${esc(s.text)}</p>
       <p class="in-ex">${ex.length ? `山西：${ex.map((u) => `<a href="./#${esc(u.id)}">${esc(u.label)}</a>`).join('、')}` : '<span class="todo">还没有整理山西的实例</span>'}</p>
     </li>`;

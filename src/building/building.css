@@ -2719,6 +2719,7 @@ html.bp-modal-on {
     right: 10px;
     bottom: auto;
     max-width: 70%;
+    padding-block: 5px;
   }
 
   .bp-hero,

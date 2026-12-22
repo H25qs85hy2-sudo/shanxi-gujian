@@ -91,7 +91,7 @@ const measureCover = (opts) =>
     const hard = [];
     const add = (sel, name) => document.querySelectorAll(sel).forEach((e) => vis(e) && hard.push({ name, r: rect(e) }));
     // 页头在电脑上是横贯的一条，图伸进它空着的地方不碍事；只查里面的印章、字标和导航
-    add('.site-header h1, .site-header nav a, .site-header nav button', '页头');
+    add('.site-header .site-name, .site-header nav a, .site-header nav button', '页头');
     add('.cover-title h2 > span:not(.cover-seal)', '标题字');
     add('.cover-seal', '印章');
     add('.cover-sub', '副题');

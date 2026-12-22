@@ -2,6 +2,7 @@
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
 import { buildingId, buildingUrl, useOwnUrl } from '../page-url';
+import { holdFocus } from '../modal';
 import '../style.css';
 import '../map/map.css';
 import './building.css';
@@ -809,6 +810,7 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
       <p class="bp-modal-cap">${sc.layer ? `亮起来的是：${esc(sc.layer)}层` : ''}</p>
     </div>`;
   document.body.append(el);
+  const release = holdFocus(el, from);
   const frame = el.querySelector('iframe')!;
   const stage = el.querySelector<HTMLElement>('.bp-modal-stage')!;
   const cap = el.querySelector<HTMLElement>('.bp-modal-cap')!;
@@ -836,7 +838,7 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
     removeEventListener('message', onMsg);
     removeEventListener('keydown', key, true);
     document.documentElement.classList.remove('bp-modal-on');
-    from.focus();
+    release();
   };
   const key = (e: KeyboardEvent) => {
     if (e.key !== 'Escape') return;

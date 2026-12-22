@@ -347,8 +347,9 @@
   font-weight: normal;
 }
 
-body:not(.by-basis) .nc-legend {
-  opacity: 0.6;
+/* 没按依据上色时只把色块压淡，说明文字照样要看得清 */
+body:not(.by-basis) .nc-legend i {
+  opacity: 0.5;
 }
 
 .nc-chip {

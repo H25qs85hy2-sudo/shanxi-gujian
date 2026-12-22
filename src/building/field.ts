@@ -4,6 +4,7 @@
 // 不另写内容：全用建筑页 JSON 的 onsite.items、方位图和 photos.json。方位一句只是把 at 的坐标换成方向和米数，
 // 没有 at 的看点不编站位。不用 GPS。离线：和建筑页共用离线资料包那一块（offline.ts），一次存下这一页、模型和全部照片。
 import { mountOffline } from './offline';
+import { holdFocus } from '../modal';
 import { openPhoto, sourceLink, type Photo } from '../map/photos';
 
 export interface FieldItem {
@@ -90,7 +91,6 @@ export function openField(o: FieldOptions) {
   const seen = new Set(saved.seen);
   const items = o.items;
   let i = Math.max(0, items.findIndex((it) => it.n === (o.start ?? saved.at ?? items[0].n)));
-  const from = document.activeElement as HTMLElement | null;
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   const el = document.createElement('div');
@@ -128,6 +128,7 @@ export function openField(o: FieldOptions) {
     </footer>
   </div>`;
   document.body.append(el);
+  const release = holdFocus(el);
   document.documentElement.classList.add('fd-open');
 
   const $ = <T extends Element>(s: string) => el.querySelector<T>(s)!;
@@ -207,7 +208,7 @@ export function openField(o: FieldOptions) {
       history.back();
     }
     o.onClose?.();
-    from?.focus();
+    release();
   };
   const onKey = (e: KeyboardEvent) => {
     if (document.querySelector('.lightbox')) return;

@@ -438,6 +438,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
 
   const canvas = document.createElement('canvas');
   canvas.className = 'terrain';
+  canvas.setAttribute('role', 'img');
+  canvas.setAttribute('aria-label', '山西国保立体地图。图上的点在右栏的搜索和精选建筑里都能打开');
   wrap.prepend(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));

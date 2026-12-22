@@ -17,7 +17,7 @@
   --ink: #2b2620;            /* 正文 */
   --ink-2: #3d342b;          /* 次一级的深色 */
   --muted: #736859;          /* 说明文字；宣纸底上约 4.8:1（2026-12-13 从 #7a6f62 加深，原来 4.3:1 小字不够） */
-  --faint: #a0947f;          /* 禁用、占位提示、按键提示；只有约 2.6:1，别拿它写要读的字 */
+  --faint: #a0947f;          /* 禁用的东西；只有约 2.6:1，别拿它写要读的字 */
   /* 线 */
   --line: #ddd3c3;
   --line-soft: #e9e2d5;
@@ -27,7 +27,7 @@
   --accent-deep: #7d2d22;
   --accent-tint: #f3e6d6;
   /* 赭石 */
-  --ochre: #b0682c;
+  --ochre: #a05c26;          /* 常写 11、12 像素的小字，纸底上约 4.5:1，别再调浅 */
   --ochre-line: #d9a774;
   /* 石青 */
   --qing: #2e5a6b;
@@ -295,15 +295,17 @@ body.embed > .site-header {
   display: none;
 }
 
-.site-header h1 {
+.site-name {
   margin: 0;
+  font-family: var(--font-serif);
+  font-weight: 700;
   flex-shrink: 0;
   white-space: nowrap;
   font-size: var(--fs-xl);
   letter-spacing: 0.2em;
 }
 
-.site-header h1 a {
+.site-name a {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -312,6 +314,28 @@ body.embed > .site-header {
 }
 
 /* 标志印章：盖在“观晋”两字左边，悬停时像刚盖上去那样轻轻一压 */
+.skip-link {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  z-index: 60;
+  padding: 6px 16px;
+  font-size: var(--fs-ui);
+  color: var(--on-dark);
+  text-decoration: none;
+  background: var(--accent);
+  border-radius: var(--r-md);
+  translate: -50% -80px;
+}
+
+.skip-link:focus {
+  translate: -50% 0;
+}
+
+main:focus {
+  outline: none;
+}
+
 .site-header .seal {
   width: 30px;
   height: 30px;
@@ -320,7 +344,7 @@ body.embed > .site-header {
   transition: scale var(--dur) var(--ease), filter var(--dur) var(--ease);
 }
 
-.site-header h1 a:hover .seal {
+.site-name a:hover .seal {
   scale: 0.94;
   filter: saturate(1.15);
 }
@@ -367,11 +391,11 @@ body.embed > .site-header {
     padding: 10px 14px;
   }
 
-  .site-header h1 {
+  .site-name {
     letter-spacing: 0.08em;
   }
 
-  .site-header h1 a {
+  .site-name a {
     gap: 8px;
   }
 
@@ -448,6 +472,11 @@ body.embed > .site-header {
   visibility: visible;
   translate: none;
   transition-delay: 0s;
+}
+
+.nav-menu.shut .nav-drop {
+  opacity: 0 !important;
+  visibility: hidden !important;
 }
 
 .nav-menu:focus-within .nav-caret,
@@ -1315,4 +1344,36 @@ html:has(.share-dialog[open]) {
   margin: 8px 0 0;
   color: var(--muted);
   font-size: var(--fs-sm);
+}
+
+/* 触屏上字小的链接、按钮：看着不变，能点到的范围往外放（至少 24 像素高，常用的约 40）。
+   新加的小控件不到 24 像素的写进来；相邻的别放到互相盖住 */
+@media (pointer: coarse) {
+  :is(.site-nav > a, .nav-menu > a, .credit-more, .cover-actions a, .cover-credits summary, .legend summary, .sheet-step, .ref a,
+    .cite-ref button, .bl-region-head a, .nc-back a, .bp-go, .refs summary) {
+    position: relative;
+  }
+
+  :is(.site-nav > a, .nav-menu > a, .credit-more, .cover-actions a, .cover-credits summary, .legend summary, .sheet-step, .ref a,
+    .cite-ref button, .bl-region-head a, .nc-back a, .bp-go, .refs summary, .ticks button, .nc-draw-tag)::after {
+    content: '';
+    position: absolute;
+    inset: -6px 0;
+  }
+
+  :is(.cover-actions a, .legend summary, .bl-region-head a, .nc-back a)::after {
+    inset: -10px -4px;
+  }
+
+  :is(.ref a, .cite-ref button)::after {
+    inset: -10px -9px;
+  }
+
+  :is(.sheet-step, .ticks button, .nc-draw-tag)::after {
+    inset: -6px -3px;
+  }
+
+  .src-list li {
+    margin-bottom: 7px;
+  }
 }
