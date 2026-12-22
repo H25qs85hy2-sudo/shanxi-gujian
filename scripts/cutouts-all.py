@@ -3,7 +3,7 @@
 #   python3 scripts/cutouts-all.py 临时目录 [只做这几张,逗号分开]
 #   node scripts/cutouts-webp.mjs 临时目录/png public/cutouts
 # 参数照 docs/sources.md“首页封面的建筑抠图”的第八版（多边形按原图百分数），另加现在定的细边轻影 --stroke 0.67 --shadow 0.6。
-# 原图：多数用仓库里的 public/photos；八张当初是从原始下载（分辨率更高）抠的，三张白描是本项目的示意渲染，
+# 原图：多数用仓库里的 public/photos；七张当初是从原始下载（分辨率更高）抠的，三张白描是本项目的示意渲染，
 # 都放在本机 refs/cutout-sources/（不进仓库：渲染图每张 4–9 MB）。用它们出的图和 2026-12-12 的线上版逐像素比过，只差 WebP 压缩的误差。
 import json, os, subprocess, sys, re
 TMP = sys.argv[1]
@@ -25,7 +25,7 @@ for key, v in bykey.items():
     m = re.search(r'^- .*（`%s`[^）]*）：(.*)$' % key, doc, re.M)
     line = m.group(1) if m else ''
     src = 'public/photos/' + v['photo'] if v.get('photo') else None
-    ORIG = {'yingxian': 'muta-7.jpg', 'huayan': 'huayan-f85.jpg', 'shanhua': 'sh-128.jpg', 'zhenguo': 'zhenguo-7.jpg', 'longmen': 'longmen-w08.jpg', 'yuhuang': 'yuhuang-8.jpg', 'guangsheng': 'feihong-f20.jpg', 'wutaishan': WUT, 'xuankong': 'xuankong-own.jpg'}
+    ORIG = {'yingxian': 'muta-7.jpg', 'shanhua': 'sh-128.jpg', 'zhenguo': 'zhenguo-7.jpg', 'longmen': 'longmen-w08.jpg', 'yuhuang': 'yuhuang-8.jpg', 'guangsheng': 'feihong-f20.jpg', 'wutaishan': WUT, 'xuankong': 'xuankong-own.jpg'}
     if key in ORIG: src = '%s/' % DL + ORIG[key]
     if ONLY and key not in ONLY: continue
     args = []
@@ -36,8 +36,8 @@ for key, v in bykey.items():
         args = ['--crop', '0.01,0.17,0.99,0.905', '--add', g(opt(line, '--add'), *c), '--keep', g(opt(line, '--keep'), *c)]
     elif key == 'dayun':
         args = ['--keep', opt(line, '--keep（比例）') or '0,0 0.93,0 0.93,0.553 0.812,0.572 0.812,0.86 0,0.86']
-    elif key == 'xuankong':
-        # 2026-12-17 起用作者自拍的原图，沿建筑轮廓手描、下面带一条峭壁，不用 Vision
+    elif key in ('xuankong', 'huayan'):
+        # 悬空寺用作者自拍的原图，沿建筑轮廓手描、下面带一条峭壁；华严寺沿两根旗杆以内手描。都不用 Vision
         args = ['--outline', f(opt(line, '--outline'))]
     elif key == 'qianfoan':
         src = R + '/qianfoan.png'

@@ -445,9 +445,19 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   });
   interface Other { p: Pin; box: Box; seg: Seg; name: Box | null }
   /** 图摆在候选 ci 的外框、引线、名字签。定格排布时点的位置和大小不变，按图、候选缓存起来（geomCache，排完清掉） */
-  type CandGeom = ReturnType<typeof geom> & { out: number; far: number };
+  type CandGeom = ReturnType<typeof geom> & { out: number; far: number; kx: number; ky: number };
   let geomCache: Map<Pin, CandGeom[]> | null = null;
-  const withOut = (g: ReturnType<typeof geom>): CandGeom => ({ ...g, ...outside(g.box) });
+  /**
+   * 手机上排到屏外的图，画的时候会收回屏内（placePins 的 fitShift）：计分也按收回以后的位置算（kx、ky 是收了多少）。
+   * 原来按屏外的位置算，320 宽的屏上华严寺排在上沿以外、收回来正好压着标题，整座被收起（2026-12-22，npm run visual 查出）
+   */
+  const withOut = (g: ReturnType<typeof geom>): CandGeom => {
+    const [kx, ky] = narrow.matches ? fitShift(g.box) : [0, 0];
+    if (!kx && !ky) return { ...g, ...outside(g.box), kx, ky };
+    const mv = (b: Box): Box => [b[0] + kx, b[1] + ky, b[2] + kx, b[3] + ky];
+    const seg: Seg = [g.seg[0], g.seg[1], g.seg[2] + kx, g.seg[3] + ky];
+    return { ...g, cx: g.cx + kx, cy: g.cy + ky, box: mv(g.box), seg, name: g.name && mv(g.name), ...outside(g.box), kx, ky };
+  };
   function candGeom(p: Pin, ci: number): CandGeom {
     const c = CANDS[ci];
     if (!geomCache) return withOut(geom(p, c.dx, c.dy, kOf(p), lhOf(p)));
@@ -538,7 +548,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   /** 把图 p 摆在候选 ci 的代价：撞别的图、小印、字、出屏、挡线头和前面的路、引线交叉、离得远、挪得远 */
   function cost(p: Pin, ci: number, others: Other[], ahead: readonly { x: number; y: number }[], from: [number, number] | null, move = 3) {
     const c = CANDS[ci];
-    const { box, seg, name, out, far } = candGeom(p, ci);
+    const { box, seg, name, out, far, kx, ky } = candGeom(p, ci);
     // 离自己的小印越远越贵：太远了读者对不上是哪一处（2026-12-17 从每圈 120 提到 200；矮窗口图缩小以后腾出了地方）
     let v = c.ring * 200 + c.turn * 0.6;
     // 图飘到省界外面远处（2026-12-19 作者：悬空寺、佛光寺、永乐宫的图在省界外、离得很远，太难看）重罚；
@@ -549,12 +559,14 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     // 图得待在自己那片地方（2026-12-19 作者截图：佛光寺的图挂在大同华严寺旁边、木塔挂到五台山一带，定格后引线淡，读者按图在哪认位置）：
     // 图的底边中点（读者按图本身认位置）离别家的小印比离自己的近，按近多少罚；那一家离自己的小印 45 像素以上（是另一处地方，
     // 不是平遥、镇国寺这种挨着的），再按压住两张图那么重罚，在别的片区更重。晋北八座挤在一小块，原来压图比挂错地方贵，图被推到大同旁边
-    const ax = p.gx + c.dx;
-    const ay = p.gy + c.dy - lhOf(p) - 6;
-    const own = Math.hypot(c.dx, c.dy - lhOf(p) - 6);
+    const ax = p.gx + c.dx + kx;
+    const ay = p.gy + c.dy - lhOf(p) - 6 + ky;
+    const own = Math.hypot(ax - p.gx, ay - p.gy);
     // 离自己的点太远也重罚（2026-12-19 作者：晋祠圣母殿该在中部太原，图却跑到西北，离点约 200 像素）：
     // 图底离点 50 像素以外每多一像素罚 20，旗舰罚 300（读者按旗舰的图认地方；挤的时候让 A 级的往旁边让）
     v += Math.max(0, own - 50) * (p.s ? 300 : 20);
+    // 旗舰离点 80 像素以上再加重罚：1366 × 820 的窗口里佛光寺的图落到了阳泉边上（2026-12-22；罚到 900 时宁可叠着，矮窗口里华严寺的签盖住善化寺）。手机上地方小，照旧
+    if (p.s && !narrow.matches) v += Math.max(0, own - 80) * 400;
     for (const o of others) {
       const d = Math.hypot(ax - o.p.gx, ay - o.p.gy);
       if (d >= own) continue;
@@ -682,9 +694,11 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     for (const p of order) p.cand = pick.cands.get(p)!;
     // 再推一把（2026-12-19）：逐张挑最好的位置会卡在“两张得一起换才更好”的地方：南禅寺在五台一带找不到空，
     // 往南让到太原，晋祠只好被挤到西北（作者指出）。排完再做一遍模拟退火：随机挑一张换个候选位置，
-    // 总代价低了就留，高了按温度有时也留（才跳得出来），几千次后取见过的最好的一组。随机数用固定的种子，每次排出来一样
+    // 总代价低了就留，高了按温度有时也留（才跳得出来），几千次后取见过的最好的一组。随机数用固定的种子，每次排出来一样。
+    // 只推一轮常停在不够好的摆法上，换一张抠图、差几个像素就排得大不一样：换四个种子各推一轮取最好的
+    // （电脑上每轮约 45 毫秒，手机上只有 8 座旗舰、更快；手机上试过八轮，没有更好，2026-12-22）
     {
-      let seed = 0x9e3779b9;
+      let seed = 0;
       const rand = () => {
         seed = (seed + 0x6d2b79f5) | 0;
         let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
@@ -739,22 +753,27 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         }
         return d;
       };
-      let cur = 0;
+      const first = new Map(order.map((q) => [q, q.cand]));
       let bestT = 0;
-      let bestMap = new Map(order.map((q) => [q, q.cand]));
+      let bestMap = first;
       const N = 12000;
-      for (let it = 0; it < N && order.length > 1; it++) {
-        const temp = 30000 * Math.pow(30 / 30000, it / N);
-        const q = order[Math.floor(rand() * order.length)];
-        const ci = rand() < 0.75 ? near[Math.floor(rand() * near.length)] : Math.floor(rand() * CANDS.length);
-        if (ci === q.cand) continue;
-        const d = delta(q, ci);
-        if (d < 0 || rand() < Math.exp(-d / temp)) {
-          q.cand = ci;
-          cur += d;
-          if (cur < bestT - 1e-6) {
-            bestT = cur;
-            bestMap = new Map(order.map((r) => [r, r.cand]));
+      for (const sd of [0x9e3779b9, 2, 4, 5]) {
+        seed = sd | 0;
+        for (const [q, c] of first) q.cand = c;
+        let cur = 0;
+        for (let it = 0; it < N && order.length > 1; it++) {
+          const temp = 30000 * Math.pow(30 / 30000, it / N);
+          const q = order[Math.floor(rand() * order.length)];
+          const ci = rand() < 0.75 ? near[Math.floor(rand() * near.length)] : Math.floor(rand() * CANDS.length);
+          if (ci === q.cand) continue;
+          const d = delta(q, ci);
+          if (d < 0 || rand() < Math.exp(-d / temp)) {
+            q.cand = ci;
+            cur += d;
+            if (cur < bestT - 1e-6) {
+              bestT = cur;
+              bestMap = new Map(order.map((r) => [r, r.cand]));
+            }
           }
         }
       }
