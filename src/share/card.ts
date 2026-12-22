@@ -1,3 +1,4 @@
+import { buildingUrl } from '../page-url';
 import qrcode from 'qrcode-generator';
 import { BATCH_DATES, sources, type Source, type Unit } from '../map/data';
 import { coverOf } from '../map/photos';
@@ -108,7 +109,7 @@ function drawQR(ctx: CanvasRenderingContext2D, url: string, y: number, ink: stri
 
 export async function drawShareCard({ unit, name, era, place, page }: ShareCard): Promise<Blob> {
   const cover = coverOf(unit.id);
-  const url = new URL(page ? `./building.html?id=${encodeURIComponent(page.id)}` : `./#${unit.id}`, location.href).href;
+  const url = page ? buildingUrl(page.id) : new URL(`./#${unit.id}`, location.href).href;
   const subtitle = [era, place, rankLabel(unit)].filter(Boolean).join(' · ');
   const { rows, bibliography, note } = cardContent(unit, place);
   const scan = page ? '扫码看完整建筑页' : '扫码在地图上看';

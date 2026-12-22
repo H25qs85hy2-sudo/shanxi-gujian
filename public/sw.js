@@ -94,10 +94,12 @@ self.addEventListener('fetch', (event) => {
   else return;
 
   // 查询串由页面自己读取。同一份 HTML 供不同建筑或模型模式共用。
-  const key = kind === 'pages' ? url.origin + url.pathname : request;
+  // 每座建筑自己的 building-<id>.html 只有页头和 building.html 不同，按同一份存取：没网时存过一座就都打得开
+  const pageId = /(^|\/)building-([\w-]+?)(\.html)?$/.exec(path)?.[2];
+  const key = kind === 'pages' ? url.origin + (pageId ? `${SCOPE_PATH}building.html` : url.pathname) : request;
   const cache = caches.open(cacheName(kind));
   // 页面：存了这一座资料包的，先用资料包里那一版（和它的脚本配套），再用普通缓存；其余先普通缓存、再资料包
-  const id = kind === 'pages' && /(^|\/)building\.html$/.test(path) ? url.searchParams.get('id') : null;
+  const id = kind !== 'pages' ? null : pageId ?? (/(^|\/)building\.html$/.test(path) ? url.searchParams.get('id') : null);
   const own = () => cache.then((store) => store.match(key)).catch(() => undefined);
   const bundled = () => matchBundle(key, id).catch(() => undefined);
   const cached = id ? bundled().then((hit) => hit ?? own()) : own().then((hit) => hit ?? bundled());

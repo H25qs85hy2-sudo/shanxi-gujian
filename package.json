@@ -13,6 +13,7 @@
     "check:links": "node scripts/check-links.mjs",
     "smoke": "node scripts/smoke.mjs",
     "visual": "node scripts/visual.mjs",
+    "og": "node scripts/og.mjs",
     "ao": "node scripts/ao-bake.mjs"
   },
   "dependencies": {

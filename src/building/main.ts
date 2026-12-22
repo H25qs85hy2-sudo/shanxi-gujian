@@ -1,6 +1,7 @@
 // 建筑页：S 级、A 级建筑一座一页，内容在 data/buildings/<id>.json，页面用 building.html?id=<id> 打开。
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
+import { buildingId, buildingUrl, useOwnUrl } from '../page-url';
 import '../style.css';
 import '../map/map.css';
 import './building.css';
@@ -112,7 +113,7 @@ function nearTier(c: Unit['curated']) {
 }
 const root = document.querySelector<HTMLElement>('#page')!;
 
-const id = new URLSearchParams(location.search).get('id') ?? '';
+const id = buildingId();
 // 导航“建筑”下拉里标出这一页
 document.querySelector(`.nav-col a[data-bid="${CSS.escape(id)}"]`)?.setAttribute('aria-current', 'page');
 const load = loaders[`../../data/buildings/${id}.json`];
@@ -120,6 +121,7 @@ const load = loaders[`../../data/buildings/${id}.json`];
 if (load)
   load().then(async (p) => {
     if (!p.plan && !p.plans && p.model && MODEL_PLAN_IDS.includes(p.model)) await loadModelPlans();
+    useOwnUrl(id);
     render(p);
   }).catch(() => {
     // 多半是没网：离线缓存里只有读过的页（public/sw.js），这一页的内容还没读过
@@ -478,7 +480,7 @@ function render(p: Page) {
   const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#card">名片</a>${sections
     .map(([sid, t]) => `<a href="#${sid}">${esc(t)}</a>`)
     .join('')}</nav>`;
-  const pageUrl = new URL(`./building.html?id=${encodeURIComponent(p.id)}`, location.href).href;
+  const pageUrl = buildingUrl(p.id);
   const printFooter = os ? `<footer class="bp-print-footer"><span>观晋｜看懂山西古建筑</span><span>${esc(pageUrl)}</span></footer>` : '';
   // 三句话之后的“接着读”（2026-12-14 按外部评估 5.2）：按读者想做什么，跳到这页已有的几节；
   // 每条下面的小字只取这页数据里已有的（故事题目、形制、看点数），不另写新内容
@@ -727,7 +729,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
       if (box.dataset.src) frame.addEventListener('load', done, { once: true });
       else
         addEventListener('message', function ok(e) {
-          if (e.source === frame.contentWindow && e.data?.type === 'model-ready') {
+          if (e.source === frame.contentWindow && (e.data?.type === 'model-ready' || e.data?.type === 'model-failed')) {
             done();
             removeEventListener('message', ok);
           }
@@ -822,6 +824,8 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
       if (sc.part) send({ cmd: 'part', part: sc.part });
       else send({ cmd: 'layer', layer: sc.layer ?? null });
       send({ cmd: 'tags', tags: sc.tags ?? [] });
+    } else if (d.type === 'model-failed') {
+      stage.classList.remove('loading', 'skeleton');
     } else if (d.type === 'model-part') {
       cap.textContent = d.name ? `亮起来的是：${d.name}（${d.layer}层）` : '';
     }
@@ -879,6 +883,7 @@ function wireMatch() {
         out.innerHTML = e.data.name ? `<b>${esc(e.data.name)}</b><span class="bp-match-layer">${esc(e.data.layer ?? '')}层</span>${e.data.desc ? `<br>${esc(e.data.desc)}` : ''}` : '';
         return;
       }
+      if (e.data?.type === 'model-failed') done();
       if (e.data?.type !== 'model-ready') return;
       ready = true;
       done();
@@ -1019,6 +1024,8 @@ function wireScrolly() {
       frames.get(id)?.classList.remove('loading', 'skeleton');
       if (d.precision) precision.set(id, `精度：${d.precision}`);
       if (id === shown) apply(current, true);
+    } else if (d.type === 'model-failed') {
+      frames.get(id)?.classList.remove('loading', 'skeleton');
     } else if (d.type === 'model-part' && id === shown) {
       cap.textContent = d.name ? `亮起来的是：${d.name}（${d.layer}层）` : '';
     }

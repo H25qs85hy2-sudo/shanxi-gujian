@@ -138,7 +138,7 @@ reveal(root, '.bp-sec > *');
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-era]')) {
     img.src = await renderThumb({ t: 0, g: 0, era: Number(img.dataset.era), dbl: 0, jp: 0, zj: 0 });
   }
-})();
+})().catch((e) => console.warn('示意小图没有画出来', e));
 
 // 佛光寺模型：点了才读；读好后横剖在一朵柱头铺作旁边，逐跳点亮（和建筑页拆结构第 3 条同一个画面）
 let frame: HTMLIFrameElement | null = null;

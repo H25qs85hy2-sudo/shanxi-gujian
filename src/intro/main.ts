@@ -218,7 +218,7 @@ reveal(root, '.bp-sec > *');
     const st: MorphState = { t: 0, g: 0, era: 0.4, dbl: 0, jp: 0, zj: 0, ...SHAPE_STATE[img.dataset.shape!] };
     img.src = await renderThumb(st);
   }
-})();
+})().catch((e) => console.warn('示意小图没有画出来', e));
 
 /** 嵌进来的模型页：点了才读；读好后启用旁边的按钮 */
 const frames: Record<string, HTMLIFrameElement | null> = { nanchan: null, foguang: null };

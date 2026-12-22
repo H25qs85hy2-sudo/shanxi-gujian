@@ -86,7 +86,7 @@ export function earlyBannerScript() {
   }
   return `(() => {
   const D = ${JSON.stringify(html).replace(/</g, '\\u003c')};
-  const h = D[new URLSearchParams(location.search).get('id')];
+  const h = D[new URLSearchParams(location.search).get('id') ?? /\\/building-([\\w-]+?)(?:\\.html)?$/.exec(location.pathname)?.[1]];
   const sk = document.querySelector('#page > .bp-skel');
   if (!h || !sk) return;
   sk.insertAdjacentHTML('beforebegin', h);

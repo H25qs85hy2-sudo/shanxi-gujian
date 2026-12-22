@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { catalog, earlyBannerScript, siteHeader } from './scripts/catalog.mjs';
+import { buildingPages, sitemap, withShareMeta } from './scripts/share-meta.mjs';
 
 const REGISTER_SW = `
 window.addEventListener('load', () => {
@@ -47,7 +48,7 @@ function site(): Plugin {
       const early = page === 'building' ? [{ tag: 'script', children: earlyBannerScript(), injectTo: 'body' as const }] : [];
       if (ctx.server) return { html: withIcon, tags: early };
       return {
-        html: withIcon,
+        html: withShareMeta(withIcon, page),
         tags: [
           { tag: 'script', attrs: { type: 'speculationrules' }, children: JSON.stringify(SPECULATION_RULES), injectTo: 'head' },
           { tag: 'script', children: REGISTER_SW, injectTo: 'head' },
@@ -65,6 +66,11 @@ function site(): Plugin {
         fileName: 'sw.js',
         source: source.replaceAll('__BUILD_VERSION__', version),
       });
+      // 每座建筑自己的一份页面（转发、搜索看得到各自的标题、说明、配图）和站点地图，见 scripts/share-meta.mjs
+      const page = (bundle as unknown as Out)['building.html'];
+      if (typeof page?.source !== 'string') throw new Error('没有找到构建好的 building.html，出不了每座建筑的页面');
+      for (const [fileName, source] of Object.entries(buildingPages(page.source))) this.emitFile({ type: 'asset', fileName, source });
+      this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() });
       this.emitFile({ type: 'asset', fileName: 'offline.json', source: JSON.stringify(offlineManifest(bundle as unknown as Out, version)) });
     } },
   };

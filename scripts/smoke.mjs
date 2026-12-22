@@ -1,7 +1,8 @@
-// 发版前的冒烟测试：用本机的 Chrome（不另外下载浏览器）把构建好的 dist/ 每一页打开一遍，查三件事：
+// 发版前的冒烟测试：用本机的 Chrome（不另外下载浏览器）把构建好的 dist/ 每一页打开一遍，查四件事：
 //   1. 控制台没有报错、页面脚本没有抛异常
 //   2. 桌面 1280、手机 375 和 320 像素宽下，页面不横向溢出
 //   3. 每个模型页嵌进 iframe（?bare）后，能发出 model-ready
+//   4. 关掉 WebGL 时，用到 3D 的页面给出说明（只跑这一项：npm run smoke -- no3d）
 // 用法：先 npm run build，再 npm run smoke。只跑一部分：npm run smoke -- building nanchan（按页名的一部分筛）
 // 不放进 npm run build：要开浏览器、读全部模型，要好几分钟。
 import { readdirSync } from 'node:fs';
@@ -12,13 +13,13 @@ import { chromium } from 'playwright-core';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const only = process.argv.slice(2);
-const PORT = 4179;
+const PORT = Number(process.env.SMOKE_PORT ?? 4179); // 分几份同时跑时，每份给一个端口
 
 const buildingIds = readdirSync(join(ROOT, 'data/buildings'))
   .filter((f) => f.endsWith('.json'))
   .map((f) => f.replace(/\.json$/, ''));
 const MODELS = ['nanchan', 'foguang', 'shengmudian', 'muta', 'bojia', 'huayandian', 'shanhuadian', 'sanqing', 'jiwang'];
-const PAGES = ['index.html', 'roof.html', 'intro.html', 'buildings.html', 'compare.html', 'topic.html', ...buildingIds.map((id) => `building.html?id=${id}`)];
+const PAGES = ['index.html', 'roof.html', 'intro.html', 'buildings.html', 'compare.html', 'topic.html', ...buildingIds.map((id) => `building-${id}.html`), 'building.html?id=nanchan'];
 const WIDTHS = [1280, 375, 320];
 /** 收集报错：脚本异常、控制台报错、请求失败（写出网址；控制台那句笼统的“Failed to load resource”不重复记） */
 function watch(page, errors) {
@@ -97,6 +98,41 @@ try {
     else console.log(`  ✓ model-ready（${((Date.now() - t0) / 1000).toFixed(1)} 秒，${ready.precision ?? '未写精度'}）`);
     for (const e of errors) fail(where, `控制台报错 ${e.slice(0, 200)}`);
     await ctx.close();
+  }
+
+  // ---------- 4：打不开 3D 的浏览器 ----------
+  // 关掉 WebGL 打开几页：要看得到说明，不能一直停在“正在读入”
+  if (pick('no3d')) {
+    const plain = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-3d-apis'] });
+    try {
+      const cases = [
+        ['foguang.html', '.no3d', null],
+        ['roof.html', '.no3d', null],
+        ['compare.html', '.cmp-wait', null],
+        ['index.html?map', '#map-hint', '平面示意图'],
+        ['building.html?id=foguang', '.bp-scrolly iframe', '.no3d'],
+        ['building.html?id=foguang', '.bp-scale-stage', '打不开 3D'],
+      ];
+      await Promise.all(cases.map(async ([path, sel, want]) => {
+        const where = `${path} 没有 3D`;
+        const page = await plain.newPage({ viewport: { width: 1280, height: 900 } });
+        await page.goto(base + path, { waitUntil: 'load', timeout: 60000 });
+        try {
+          const el = page.locator(sel).first();
+          if (path.startsWith('building')) await page.locator(sel.startsWith('.bp-scrolly') ? '.bp-scrolly' : sel).first().scrollIntoViewIfNeeded();
+          if (want === '.no3d') {
+            await el.contentFrame().locator('.no3d').waitFor({ timeout: 20000 });
+            await page.waitForFunction(() => !document.querySelector('.bp-stage-frame.open.loading'), null, { timeout: 2000 });
+          } else await (want || sel !== '.no3d' ? el.filter({ hasText: want ?? '打不开 3D' }) : el).waitFor({ timeout: 20000 });
+          console.log(`${where}\n  ✓ 有说明`);
+        } catch (e) {
+          fail(where, `没有看到说明（${sel}）：${String(e).split('\n')[0]}`);
+        }
+        await page.close();
+      }));
+    } finally {
+      await plain.close();
+    }
   }
 } finally {
   await browser.close();

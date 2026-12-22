@@ -62,6 +62,9 @@
 - **字体**：思源宋体（Noto Serif SC，SIL OFL）取自 npm 包 `@fontsource/noto-serif-sc`，400、700 两种粗细，按字符分片加载。`scripts/subset-font.mjs`（用 npm 包 `subset-font`）把每片里网站用不到的字去掉，生成 `src/fonts/`（不进仓库），`src/style.css` 顶上 `@import './fonts/serif.css'`。用到的字从 `data/`、`src/`、根目录 `.html` 里收，`npm run dev`、`npm run build` 都先跑它，所以加了新内容不用手动做；字体文件不内联进 CSS（`vite.config.ts` 的 `assetsInlineLimit`）。不用谷歌字体（大陆打不开）
 - **动效**（`src/style.css` 的“动效”一节）：页面之间不做过渡（2026-12-06 去掉了跨页面过渡 `@view-transition`：网慢时它把旧页面定格成一张图停一两秒，读者以为卡住了，别再加回来）；建筑页头图先放中图、大图下载好再换，淡入 0.4 秒；按钮按下用独立的 `scale` 属性、箭头链接悬停用 `translate`，不碰各处用来定位的 `transform`；滚到眼前再渐显用 `src/reveal.ts`（建筑页、古建入门、总目录；一打开就在第一屏里的不渐显）；读入中的占位用 `.skeleton`（建筑页骨架、轮播换图、3D 模型读入）。系统要求减少动效时都不做。常用控件的时长统一成五档变量（2026-12-13 按外部评估 7.1）：`--motion-press` 100 毫秒（按下）、`--motion-fast` 180（悬停、标签、小开关）、`--motion-normal` 280（换图、展开、高亮、引线）、`--motion-panel` 400（名片、侧栏、提示条进出）、`--motion-scene` 800（整块换场），缓动 `--ease`（常用）、`--ease-enter`（进场）、`--ease-exit`（退场）；新写的过渡只用这几档。封面开场、航线、地图飞行、点位涟漪是单独编排的，不套这几档；模型视角切换 0.8 秒（`viewer.ts`）
 - **手机（窄于 760 像素）**：建筑页、古建入门在 `building.css`、`intro.css` 末尾各有一段手机版式：多栏都改一栏，左侧目录改成正文顶上横着滑、贴顶的标签条（各节留 `scroll-margin-top`），读等级对比表每行改成小网格、出处挪到下一行。2026-12-06 按 375、320 像素宽逐页查过，23 个建筑页、古建入门、地图、屋顶变形器、总目录都不横向溢出。改版式后用窄窗口再查一遍
+- **转发和搜索**（`scripts/share-meta.mjs`，构建时由 `vite.config.ts` 调用）：抓取转发信息的程序多半不跑脚本，所以每座建筑另出一份 `building-<id>.html`，内容和 `building.html` 一样，只有标题、说明（名片前两句）、配图、规范网址不同。站内链接照旧写 `building.html?id=<id>`，页面读出来后地址栏换成前一种（`src/page-url.ts`；开发服务器里没有，仍是 `?id=`）；二维码、手卡也用前一种。其余页面的标题、说明取自各自 HTML。`sitemap.xml` 同时生成。线上地址写在 `SITE`，换域名改这一处。网站在 github.io 的子路径下，放 `robots.txt` 不起作用，站点地图要由作者到各搜索引擎的站长后台提交
+- **转发配图** `public/og/<id>.jpg`（1200×630）由 `npm run og` 画：照片取建筑页头图，署名印在图上，字居中（有的平台只截中间一块方形）；没有合用照片的用封面的示意线稿，图上写明是示意。图上的内容记在 `data/og.json`，名字、年代、封面照片、署名变了，`npm run check:data` 会提醒重画；新加建筑页缺图时检查不通过
+- **打不开 3D 时**（`src/no3d.ts`）：模型页、屋顶变形器、对比页的 3D 都经 `createStage`，建不起 WebGL 就在画布上写明原因和办法，并给外面的页面发 `model-failed`，收起“正在读入”；画到一半被浏览器收走时给“重新读入”。剪影、线稿失败用 `failText`。新加用到 WebGL 的地方要接上这两个之一
 - **离线缓存和预取**：`public/sw.js` 缓存站内资源。带哈希的 `assets/` 命中缓存就直接用；照片、贴图、地形和网站图标先用缓存，后台再更新，照片最多留 400 条，超出时删最早的。HTML 先走网络，约 3 秒没响应就试用同路径缓存，查询串由页面照常读取。改了 `sw.js` 后随站点重新构建部署，`vite.config.ts` 会写入新版本号。浏览器检查到更新后，新版本立即激活、清理旧版本的页面和脚本缓存并接管页面；照片、贴图、地形的缓存不跟版本走（每次发布都清就白缓存了），靠后台再验证更新。离线时只能打开读过的页面，没读过的建筑页显示“这一页没读出来”的说明（`src/building/main.ts`）。2026-12-10 实测：每秒 400 KB 下首页地形出来从约 15 秒缩到 7.5 秒，第二次打开约 0.1 秒。构建时还会注入预取规则：悬停同源页面链接时预取，建筑页、建筑总目录、古建入门还会预渲染。开发服务器不注册 Service Worker，也不注入预取规则。
 
 ## 4. 目录结构
@@ -144,6 +147,8 @@ scripts/
   check-links.mjs                 外链巡检（npm run check:links）
   subset-font.mjs                 字体子集：每片只留网站用到的字，输出 src/fonts/
   catalog.mjs                     建筑页目录和页头导航（构建时由 vite.config.ts 调用）
+  share-meta.mjs                  转发信息、每座建筑自己的页面、站点地图
+  og.mjs                          画转发配图到 public/og/（npm run og）
   seal.mjs                        标志印章的字形路径（页头、网站图标）
   import-guobao.mjs               由文物局名录网页和 Wikidata 查询结果生成 units.json（原始文件不进仓库）
   wikidata-shanxi-guobao.rq       Wikidata 查询语句

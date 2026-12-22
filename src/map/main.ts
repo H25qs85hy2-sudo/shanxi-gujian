@@ -872,7 +872,7 @@ window.addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
   const box = card.querySelector<HTMLElement>('.model-box');
   if (!box) return;
-  if (e.data?.type === 'model-ready') box.classList.remove('loading');
+  if (e.data?.type === 'model-ready' || e.data?.type === 'model-failed') box.classList.remove('loading');
   if (e.data?.type === 'model-interacted') box.classList.add('spun');
 });
 

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createScenery, skyTexture } from './scenery';
+import { showNo3d } from './no3d';
 import { chosen, currentTier, stepDown, TIER_SETTINGS, type Tier } from './quality';
 
 /**
@@ -9,7 +10,17 @@ import { chosen, currentTier, stepDown, TIER_SETTINGS, type Tier } from './quali
  * 单位约定：1 = 1 米。
  */
 export function createStage(canvas: HTMLCanvasElement) {
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  let renderer: THREE.WebGLRenderer;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  } catch (error) {
+    showNo3d(canvas);
+    throw error;
+  }
+  // 手机内存紧时浏览器会收走 WebGL，画面变空白；three.js 能在还回来时接着画，还没还之前说一声
+  let clearLost = () => {};
+  canvas.addEventListener('webglcontextlost', () => { clearLost = showNo3d(canvas, true); });
+  canvas.addEventListener('webglcontextrestored', () => clearLost());
   // 画质分档（src/quality.ts）：像素密度、阴影贴图分辨率按档定
   let tier: Tier = currentTier();
   let shadowCap = Infinity;

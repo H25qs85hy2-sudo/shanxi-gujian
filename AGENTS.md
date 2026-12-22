@@ -81,7 +81,7 @@
 
 分册里保留原来的节号（data.md 是 5.x 和 12.x，models.md 是 6.x，status.md 是 10.x、11），代码注释里写“见 AGENTS.md 5.7”的，在 data.md 里找。
 
-**页面一览**（详细说明和网址参数在 site.md）：地图首页 `index.html`（`src/map/`，先是封面，`./?map` 直接进地图）、屋顶变形器 `roof.html`、同比例对比 `compare.html`、专题“从唐到清” `topic.html`、建筑总目录 `buildings.html`、古建入门 `intro.html`、建筑页 `building.html?id=<id>`（S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao`）、九个模型页 `nanchan.html`、`foguang.html`、`shengmudian.html`、`muta.html`、`bojia.html`、`huayandian.html`、`shanhuadian.html`、`sanqing.html`、`jiwang.html`。线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
+**页面一览**（详细说明和网址参数在 site.md）：地图首页 `index.html`（`src/map/`，先是封面，`./?map` 直接进地图）、屋顶变形器 `roof.html`、同比例对比 `compare.html`、专题“从唐到清” `topic.html`、建筑总目录 `buildings.html`、古建入门 `intro.html`、建筑页 `building.html?id=<id>`（对外地址是 `building-<id>.html`；S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao`）、九个模型页 `nanchan.html`、`foguang.html`、`shengmudian.html`、`muta.html`、`bojia.html`、`huayandian.html`、`shanhuadian.html`、`sanqing.html`、`jiwang.html`。线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
 
 ---
 
@@ -99,9 +99,10 @@ npm run check:data  # 只跑数据检查
 npm run fonts       # 只做字体子集（src/fonts/）
 npm run build       # 数据检查 → 字体子集 → tsc --noEmit → vite build 到 dist/
 npm run preview     # 预览构建结果
-npm run smoke       # 冒烟测试：先 build，再用本机 Chrome 把每页在 1280、375、320 像素宽下打开，查报错、横向溢出、模型 model-ready（几分钟；加 -- 页名 只跑一部分）
+npm run smoke       # 冒烟测试：先 build，再用本机 Chrome 把每页在 1280、375、320 像素宽下打开，查报错、横向溢出、模型 model-ready、没有 WebGL 时的说明（几分钟；加 -- 页名 只跑一部分；分几份同时跑时每份设不同的 SMOKE_PORT）
 npm run visual      # 画面检查：封面关键画面压字和标签跳位、地图名字互压、九座模型取景出画，和上一次截图比（十分钟左右；先 build；加 -- cover / models / diff 只跑一部分）
 npm run check:links # 外链巡检：出处网址逐个访问，列出失效的（只出报告；加 -- --photos 连照片原图页一起查）
+npm run og          # 画转发配图到 public/og/（十几秒；加 -- 建筑页 id 只画一张；换了封面照片、名字、年代要重画，见 site.md“转发和搜索”）
 npm run ao          # 烘焙模型的环境光遮蔽到 public/ao/（要装 Blender；改了模型要重烘，加 -- 模型名 只烘一座，见 docs/agents/models.md 6.4）
 ```
 

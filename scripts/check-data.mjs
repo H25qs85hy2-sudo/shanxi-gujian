@@ -1,5 +1,6 @@
 // 构建前检查 data/：每条事实必须带出处（src，指向 data/sources.json）和类型（kind）。
 // 有一条不合格就退出码 1，npm run build 随之失败。
+import { cardSignature, ogCards } from './share-meta.mjs';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { REGIONS } from './regions.mjs';
 
@@ -412,6 +413,15 @@ for (const u of units) {
   const size = statSync(new URL('../AGENTS.md', import.meta.url)).size;
   if (size > 32 * 1024) err('AGENTS.md', `${size} 字节，超过 32 KiB：细节挪进 docs/agents/ 的分册`);
   else if (size > 28 * 1024) warnings.push(`AGENTS.md 已 ${size} 字节，快到 32 KiB 上限了：新内容写进 docs/agents/ 的分册`);
+}
+
+// 转发配图（npm run og）：缺了不行，内容变了提醒重画
+{
+  const drawn = JSON.parse(readFileSync(new URL('../data/og.json', import.meta.url), 'utf8'));
+  for (const c of ogCards()) {
+    if (!existsSync(new URL(`../public/og/${c.id}.jpg`, import.meta.url))) err(`public/og/${c.id}.jpg`, `缺转发配图：npm run og -- ${c.id}`);
+    else if (drawn[c.id] !== cardSignature(c)) warnings.push(`${c.name} 的转发配图旧了（名字、年代、封面照片或署名变过）：npm run og -- ${c.id}`);
+  }
 }
 
 if (errors.length) {

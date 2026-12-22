@@ -11,6 +11,7 @@ import { wireImageDialog } from '../share/ui';
 import { weather } from '../model/weathering';
 import { COMPARE_MODEL_IDS } from './ids';
 import { ENTRIES, type Entry, type ModelId } from './entries';
+import { failText } from '../no3d';
 import { dimensionsOf, renderSilhouette } from './silhouette';
 import { arrange, formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
 
@@ -248,7 +249,7 @@ async function draw() {
     if (ticket !== drawing) return;
     hide3d();
     flat.hidden = false;
-    flat.innerHTML = '<p class="cmp-wait">对比内容读入失败，请切换选项后重试。</p>';
+    flat.innerHTML = `<p class="cmp-wait">${failText('对比内容读入失败，请切换选项后重试。')}</p>`;
     legend.replaceChildren();
     console.error('同比例对比读入失败', error);
   } finally {

@@ -601,6 +601,37 @@ main {
   transition: opacity var(--motion-normal) var(--ease);
 }
 
+/* 3D 打不开、断掉时的说明（src/no3d.ts） */
+.no3d {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 16px;
+  text-align: center;
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+  background: var(--surface);
+}
+
+.no3d span {
+  max-width: 26em;
+}
+
+/* 3D 没起来时精度标签没有内容，别留个空框 */
+#precision:empty {
+  display: none;
+}
+
+.no3d b {
+  font-size: var(--fs-md);
+  color: var(--ink);
+}
+
 .stage-loading #stage {
   opacity: 0;
   transition: none; /* 藏起时不渐隐，免得那 0.4 秒里透出黑剪影；只在露出时渐显 */

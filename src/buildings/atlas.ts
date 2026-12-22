@@ -2,6 +2,7 @@
 // “同一组”就是总目录上方筛出来的那些（搜索词、想去 / 去过），换看法时不变。
 // 线稿和剪影都用各模型的生成程序现场照出来（剪影的照法和同比例对比页是同一个 renderSilhouette），
 // 没有模型的建筑照实写“还没有模型”，不拿通用的示意殿堂顶替。点了才读入这个文件和 three.js。
+import { failText } from '../no3d';
 import * as THREE from 'three';
 import type list from 'virtual:catalog';
 import { ENTRIES, type ModelId } from '../compare/entries';
@@ -105,12 +106,17 @@ function lineView(root: HTMLElement, items: Item[], alive: () => boolean) {
       let m: Built;
       try {
         m = await model(id);
+        if (!alive()) return;
+        if (!drawings.has(id)) drawings.set(id, inkDrawing(gl(), m.group, 300, ink));
       } catch (error) {
         console.error('线稿读入失败', id, error);
+        if (!alive()) return;
+        for (const art of root.querySelectorAll<HTMLElement>(`li[data-model="${id}"] .ba-art`)) {
+          art.classList.remove('skeleton');
+          art.innerHTML = `<p class="ba-wait">${failText('线稿没读出来，刷新再试。')}</p>`;
+        }
         continue;
       }
-      if (!alive()) return;
-      if (!drawings.has(id)) drawings.set(id, inkDrawing(gl(), m.group, 300, ink));
       const d = drawings.get(id)!;
       for (const li of root.querySelectorAll<HTMLElement>(`li[data-model="${id}"]`)) {
         const art = li.querySelector<HTMLElement>('.ba-art')!;
@@ -146,7 +152,7 @@ function shapeView(root: HTMLElement, items: Item[], alive: () => boolean) {
     }
     if (!alive()) return;
     if (!got.length) {
-      box.innerHTML = halls.length ? '<p class="ba-wait">剪影读入失败，请刷新再试。</p>' : '';
+      box.innerHTML = halls.length ? `<p class="ba-wait">${failText('剪影读入失败，请刷新再试。')}</p>` : '';
       return;
     }
     const draw = () => {
