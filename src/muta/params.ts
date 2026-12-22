@@ -109,8 +109,10 @@ export const SIZES = {
   wallOut: list('wallOut'), wallIn: list('wallIn'), dia: list('colDia'),
   eaveSlope: P.eaveSlope.value as number, roofSlope: P.roofSlope.value as number,
   tileRow: list('tile')[0], tau: list('tile')[1], rafterD: list('rafter')[0], rafterGap: list('rafter')[1],
-  lift: num('lift'), rail: num('rail'), bian: list('bian'), zao: num('zao'), fo: num('fo'), lean: list('lean'), sha: list('shaShape'),
+  lift: num('lift'), rail: num('rail'), chuang: list('chuang'), bian: list('bian'), bianDai: list('bianDai'), bianPos: list('bianPos'), zao: num('zao'), fo: num('fo'), lean: list('lean'), sha: list('shaShape'),
 };
+/** 各层的匾：宽、高、离面中、下沿离柱中、下沿比柱头高、上沿比下沿往外（米） */
+export const BIAN = (name: string) => dict('bianHeng', name).map((v) => v / 1000);
 /** 向东北偏多少（米），随高度 */
 export function drift(y: number): number {
   const [k, top] = SIZES.lean;

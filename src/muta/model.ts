@@ -4,23 +4,114 @@ import * as THREE from 'three';
 import { plastered } from '../roof/hall';
 import { photo } from '../roof/textures';
 import { Collector, LAYERS, UP, stagger, runSteps, runStepsAsync, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
-import { F, FUJIE, INNER, LANE, MODEL, PUPAI, PZ, RIDGE, SHA_IRON, SHA_SEAT, SIZES, T, T8, TIERS, TOP_TUAN, apo, drift, type Tier } from './params';
+import { BIAN, F, FUJIE, INNER, LANE, MODEL, NAMES, PUPAI, PZ, RIDGE, SHA_IRON, SHA_SEAT, SIZES, T, T8, TIERS, TOP_TUAN, apo, drift, type Tier } from './params';
 
-function board(text: string) {
+// ---------- 匾 ----------
+/**
+ * 各层的匾画在同一张图上，一次画完。位置和字按照片 01、05、14 认（2026-12-22，见 docs/sources.md）；
+ * 字是现成字体，不是原来的笔迹。text 空着的是照片上认不出字的。[参数表里的名字, 哪一面, 字, 蓝底]
+ */
+const BIANS: [string, number, string, boolean?][] = [
+  ['五层南', 0, '峻極神工'], ['四层南', 0, '天下奇觀'], ['四层南左', 0, ''], ['四层南右', 0, ''], ['二层南', 0, '天宮高聳'],
+  ['二层平坐南', 0, '正直'], ['副阶南', 0, '萬古觀瞻', true], ['三层东南', 1, '峻極于天'], ['四层东南', 1, '壯觀'],
+  ['副阶东南', 1, '奎光普照', true], ['二层东', 2, '慈光遠照'], ['三层东', 2, ''],
+];
+const BIAN_FONT = '"Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "STSong", serif';
+const BIAN_TEX = 1024;
+type Cell = [number, number, number, number];
+/** 横匾一块占一格，两列；底下一条留给“释迦塔”牌的牌面、牌带、牌首、牌舌 */
+const bianCell = (i: number): Cell => [(i % 2) * 512 + 4, Math.floor(i / 2) * 104 + 4, 504, 96];
+const TA: Record<'mian' | 'dai' | 'shou' | 'she', Cell> = { mian: [4, 636, 240, 374], dai: [256, 636, 60, 384], shou: [330, 636, 420, 76], she: [330, 724, 350, 72] };
+function boards() {
   const cv = document.createElement('canvas');
-  cv.width = 256;
-  cv.height = 512;
+  cv.width = cv.height = BIAN_TEX;
   const g = cv.getContext('2d')!;
-  g.fillStyle = '#a9a294';
-  g.fillRect(0, 0, 256, 512);
-  g.fillStyle = '#26211d';
-  g.font = '150px "Songti SC", "STSong", "SimSun", serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';
-  [...text].forEach((ch, i) => g.fillText(ch, 128, 95 + i * 160));
+  /** 旧木板：底色上横着或竖着几道深浅 */
+  const wood = ([x, y, w, h]: Cell, base: string, across: boolean) => {
+    g.fillStyle = base;
+    g.fillRect(x, y, w, h);
+    for (let i = 0; i < 26; i++) {
+      g.fillStyle = i % 3 ? 'rgba(70,58,44,0.07)' : 'rgba(255,250,235,0.08)';
+      const u = ((i * 37) % 100) / 100, l = 0.35 + ((i * 53) % 60) / 100, o = ((i * 71) % 100) / 100 * (1 - Math.min(l, 1));
+      if (across) g.fillRect(x + o * w, y + u * h, Math.min(l, 1) * w, 2);
+      else g.fillRect(x + u * w, y + o * h, 2, Math.min(l, 1) * h);
+    }
+  };
+  BIANS.forEach(([, , text, blue], i) => {
+    const c = bianCell(i), [x, y, w, h] = c;
+    wood(c, blue ? '#6f86ad' : '#a6a29a', true);
+    g.strokeStyle = blue ? '#57698a' : '#85796a';
+    g.lineWidth = 3;
+    g.strokeRect(x + 2, y + 2, w - 4, h - 4);
+    g.fillStyle = '#322e2b';
+    // 贴到匾上时格子会被拉成匾的宽高比，字先按反方向压好；从右往左读
+    const [bw, bh] = BIAN(BIANS[i][0]);
+    const squash = (w / h) / (bw / bh);
+    const chars = [...text].reverse();
+    g.strokeStyle = '#322e2b';
+    g.lineWidth = 2.5; // 匾上的字笔画粗，现成字体描一道边
+    chars.forEach((ch, j) => {
+      g.save();
+      g.translate(x + w * (chars.length === 2 ? 0.3 + j * 0.4 : 0.14 + j * 0.24), y + h * 0.53);
+      g.scale(squash, 1);
+      g.font = `bold ${Math.min(h * 0.8, (w * 0.225) / squash)}px ${BIAN_FONT}`; // 窄匾上的字别挤到边上
+      g.fillText(ch, 0, 0);
+      g.strokeText(ch, 0, 0);
+      g.restore();
+    });
+  });
+  // “释迦塔”牌：牌面竖写，两边小字只画成细线；四边云纹是一串小圆弧，靠透明裁出来
+  const [mx, my, mw, mh] = TA.mian;
+  wood(TA.mian, '#a6a29a', false);
+  g.fillStyle = 'rgba(50,46,43,0.35)';
+  for (const u of [0.06, 0.1, 0.14, 0.86, 0.9, 0.94]) for (let k = 0; k < 40; k++) g.fillRect(mx + u * mw, my + mh * (0.04 + k * 0.023), 2, 4);
+  g.fillStyle = '#322e2b';
+  g.strokeStyle = '#322e2b';
+  g.lineWidth = 4;
+  g.font = `bold 136px ${BIAN_FONT}`;
+  [...'釋迦塔'].forEach((ch, i) => {
+    g.fillText(ch, mx + mw / 2, my + mh * (0.18 + i * 0.32));
+    g.strokeText(ch, mx + mw / 2, my + mh * (0.18 + i * 0.32));
+  });
+  /** 一条云纹边：hem 是哪一侧做花边 */
+  const trim = ([x, y, w, h]: Cell, hem: 'right' | 'top' | 'bottom', n: number) => {
+    const d = 12, body: Cell = hem === 'right' ? [x, y, w - d, h] : hem === 'top' ? [x, y + d, w, h - d] : [x, y, w, h - d];
+    const scallop = (r: number) => {
+      for (let i = 0; i < n; i++) {
+        const u = (i + 0.5) / n;
+        g.beginPath();
+        if (hem === 'right') g.ellipse(x + w - d, y + u * h, r, h / n / 1.9, 0, 0, Math.PI * 2);
+        else g.ellipse(x + u * w, hem === 'top' ? y + d : y + h - d, w / n / 1.9, r, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    };
+    g.fillStyle = '#a4915f';
+    g.fillRect(...body);
+    scallop(d - 1);
+    g.fillStyle = '#a3a2ae';
+    scallop(d - 6);
+    if (hem === 'right') g.fillRect(x, y, w - d, h);
+    else g.fillRect(x, hem === 'top' ? y + d : y, w, h - d);
+  };
+  trim(TA.dai, 'right', 15);
+  trim(TA.shou, 'top', 9);
+  trim(TA.she, 'bottom', 9);
   const t = new THREE.CanvasTexture(cv);
   t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 4;
   return t;
+}
+/** 一块平板，贴图取那张图里的一格；flip 左右翻（左边的牌带花边朝左） */
+function boardPlane(w: number, h: number, [x, y, cw, ch]: Cell, flip = false) {
+  const g = new THREE.PlaneGeometry(w, h);
+  const uv = g.getAttribute('uv');
+  for (let i = 0; i < uv.count; i++) {
+    const u = flip ? 1 - uv.getX(i) : uv.getX(i);
+    uv.setXY(i, (x + u * cw) / BIAN_TEX, 1 - (y + (1 - uv.getY(i)) * ch) / BIAN_TEX);
+  }
+  return g;
 }
 
 // ---------- 材质 ----------
@@ -47,13 +138,14 @@ function makeMaterials() {
     under: new THREE.MeshStandardMaterial({ color: 0x635a51, roughness: 0.95, side: THREE.DoubleSide }),
     ridge: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.15), color: new THREE.Color(1.1, 1.08, 1.02) }),
     plaster: plastered(new THREE.Color(1.15, 1.05, 0.88), 'plastered_wall_04', 0.5, false),
-    redWall: plastered(new THREE.Color(0.95, 0.5, 0.42), 'red_plaster_weathered', 0.4, false),
+    // 红墙按照片 01 背阴处的色度调过（贴图本身偏橙，蓝要乘到 1 以上才是照片上的暗土红），见 docs/sources.md
+    redWall: plastered(new THREE.Color(0.96, 0.92, 1.25), 'red_plaster_weathered', 0.4, false),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.6, 0.6, false, 0.25, 0.45), color: new THREE.Color(1.35, 1.25, 1.05) }),
     pave: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 0.5, 0.5, false, 0.2, 0.6), color: new THREE.Color(1.35, 1.3, 1.15) }),
     iron: new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide }),
     gold: new THREE.MeshStandardMaterial({ color: 0xa8895c, roughness: 0.75 }),
     stone: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.6, 0.6), color: new THREE.Color(0.95, 0.9, 0.8) }),
-    board: new THREE.MeshStandardMaterial({ map: board('釋迦塔'), roughness: 0.8 }),
+    board: new THREE.MeshStandardMaterial({ map: boards(), roughness: 0.85, alphaTest: 0.5, side: THREE.DoubleSide }),
   };
 }
 type Mats = ReturnType<typeof makeMaterials>;
@@ -621,7 +713,8 @@ function* buildMutaSteps(): Generator<void, MutaModel, void> {
   const windows = (c: C, t: Tier) => {
     const a = (apo(t.foot) + apo(t.head)) / 2;
     const ci = (t.head - t.ming) / 2;
-    const sill = t.y + 0.75, lint = t.y + 1.95;
+    const [sillH, drop, win] = SIZES.chuang;
+    const sill = t.y + sillH, lint = t.top - drop;
     const top = t.top - LANE[0];
     for (const k of FACES) {
       const out = outOf(k);
@@ -630,9 +723,12 @@ function* buildMutaSteps(): Generator<void, MutaModel, void> {
         if (x1 - x0 > 0.02) boxBetween(c, 'ban', 'plank', p(x0, (y0 + y1) / 2), p(x1, (y0 + y1) / 2), 0.07, y1 - y0, out);
       };
       panel(-t.head / 2, t.head / 2, lint, top);
-      for (const [cx, w, mid] of [[0, t.ming, true], [-(t.ming + ci) / 2, ci, false], [(t.ming + ci) / 2, ci, false]] as const) {
-        const door = mid && k % 2 === 0;
-        const ww = door ? 1.5 : Math.min(1.5, w * 0.55);
+      // 明间：东南西北四面开门，斜着的四面并排两樘窗（照片 05、14）
+      const door4 = k % 2 === 0;
+      const mids: [number, number][] = door4 ? [[0, t.ming]] : [[-t.ming / 4, t.ming / 2], [t.ming / 4, t.ming / 2]];
+      for (const [cx, w, mid] of [...mids.map(([x, ww]) => [x, ww, true] as const), [-(t.ming + ci) / 2, ci, false], [(t.ming + ci) / 2, ci, false]] as const) {
+        const door = mid && door4;
+        const ww = door ? win : Math.min(win, w * (mid ? 0.65 : 0.55));
         panel(cx - w / 2, cx - ww / 2, t.y, lint);
         panel(cx + ww / 2, cx + w / 2, t.y, lint);
         if (!door) panel(cx - ww / 2, cx + ww / 2, t.y, sill);
@@ -696,14 +792,41 @@ function* buildMutaSteps(): Generator<void, MutaModel, void> {
     if (i < 4) eaveRoof(i * 2 + 1, t, apo(PZ[i].foot) + 0.2);
     yield;
   }
-  // 释迦塔匾：南面第三层檐下
+  // ---- 匾：下沿搁在柱头前面，上沿往外倾 ----
+  /** 第 k 面上一块斜挂的板：下沿中点在 (t, n, y)，上沿往外 tilt，返回以板心为原点的矩阵 */
+  const hang = (k: number, h: number, t: number, n: number, y: number, tilt: number) => {
+    const up = nrm(k).multiplyScalar(tilt / h).add(v3(0, Math.sqrt(1 - (tilt / h) ** 2), 0));
+    return new THREE.Matrix4().makeBasis(tan(k), up, new THREE.Vector3().crossVectors(tan(k), up)).setPosition(at(k, t, n, y).addScaledVector(up, h / 2));
+  };
+  const move = (m: THREE.Matrix4, x: number, y: number, z: number, rx = 0, ry = 0) =>
+    m.clone().multiply(new THREE.Matrix4().makeTranslation(x, y, z)).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rx, ry, 0)));
+  /** 名字 → 装在哪一段、柱头高、柱中离塔心 */
+  const seat = (name: string): [C, number, number] => {
+    if (name.startsWith('副阶')) return [parts[1], FUJIE.top, apo(FUJIE.head)];
+    const i = NAMES.indexOf(name.slice(0, 2));
+    return name.includes('平坐') ? [parts[i * 2], PZ[i - 1].top, apo(PZ[i - 1].head)] : [parts[i * 2 + 1], TIERS[i].top, apo(TIERS[i].head)];
+  };
+  BIANS.forEach(([name, k], i) => {
+    const [c, top, a] = seat(name);
+    const [w, h, t, n, y, tilt] = BIAN(name);
+    const m = hang(k, h, t, a + n, top + y, tilt);
+    c.add('bianHeng', 'board', boardPlane(w, h, bianCell(i)), move(m, 0, 0, 0.045), outOf(k));
+    c.add('bianHeng', 'rail', new THREE.BoxGeometry(w, h, 0.08), m, outOf(k));
+  });
   {
-    const t = TIERS[2];
-    const p = v3(0, t.top + 0.75, t.reach + 0.35);
-    const q = new THREE.Quaternion().setFromAxisAngle(v3(1, 0, 0), 0.22);
-    const m4 = new THREE.Matrix4().compose(p, q, v3(1, 1, 1));
-    parts[5].add('bian', 'rail', new THREE.BoxGeometry(SIZES.bian[1], SIZES.bian[0], 0.1), m4, [0, 1]);
-    parts[5].add('bian', 'board', new THREE.PlaneGeometry(SIZES.bian[1] - 0.3, SIZES.bian[0] - 0.3), m4.clone().multiply(new THREE.Matrix4().makeTranslation(0, 0, 0.06)), [0, 1]);
+    // “释迦塔”牌：牌面平，牌首、牌带、牌舌从四边往前撇。撇多少按照片 05 上看到的宽度估：牌带宽 0.39 米，正面只露约 0.18 米
+    const t = TIERS[2], c = parts[5];
+    const [h, w] = SIZES.bian;
+    const [sl, sw, dl, dw, tl, tw] = SIZES.bianDai;
+    const [n, y, tilt] = SIZES.bianPos;
+    const m = hang(0, h, 0, apo(t.head) + n, t.top + y, tilt);
+    const A = 1.1, ca = Math.cos(A), sa = Math.sin(A), o = outOf(0);
+    c.add('bian', 'rail', new THREE.BoxGeometry(w, h, 0.08), m, o);
+    c.add('bian', 'board', boardPlane(w, h, TA.mian), move(m, 0, 0, 0.045), o);
+    for (const s of [1, -1])
+      c.add('bian', 'board', boardPlane(dw, dl, TA.dai, s < 0), move(m, s * (w / 2 + (dw / 2) * ca), -(dl - h) / 2 + 0.06, 0.05 + (dw / 2) * sa, 0, -s * A), o);
+    c.add('bian', 'board', boardPlane(sl, sw, TA.shou), move(m, 0, h / 2 + (sw / 2) * ca, 0.05 + (sw / 2) * sa, A), o);
+    c.add('bian', 'board', boardPlane(tl, tw, TA.she), move(m, 0, -h / 2 - (tw / 2) * Math.cos(0.5), 0.05 + (tw / 2) * Math.sin(0.5), -0.5), o);
   }
 
   // ---- 塔顶 ----
