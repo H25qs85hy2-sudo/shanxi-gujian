@@ -150,7 +150,9 @@ export const SIZES = {
   lowBeam: (k: string, i: number) => ({ h: pair('lowerBeams', k)[0], t: pair('lowerBeams', k)[1], top: m('lowerBeamTop', i) }),
   chashou: list('chashou'), dingfu: list('dingfu'), wall: list('wall'),
   platformOut: list('platformOut'), platformH: m('platformH'), bridgeDrop: m('bridgeDrop'),
-  ridge: list('ridge'), chiwei: m('chiwei'), rafterGap: m('rafter', 1), xg: XG,
+  ridge: list('ridge'), chiwei: m('chiwei', 0), wenAt: m('chiwei', 1), huaji: list('huaji'), qiangji: list('qiangji'), shou: list('shou'),
+  /** 戗脊上的小兽：第一个离角、间距、戗兽离角 */
+  zouAt: (k: string) => dict('zoushouAt')[k].map((v) => v / 1000), rafterGap: m('rafter', 1), xg: XG,
   door: list('door'), shrine: list('shrine'), kan: list('kan'),
   cejiao: P.cejiao.value as number[], chong: list('chong'), long: list('long'), bian: list('bian'),
   qiao: list('qiaoSize'), qiaoZhu: m('qiaoZhu', 0), rail: m('rail'), railBridge: RAIL_B,

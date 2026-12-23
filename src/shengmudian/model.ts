@@ -2,9 +2,11 @@
 // 每个网格的 userData.part 指向参数表（data/models/shengmudian.json）里的构件类别。
 import * as THREE from 'three';
 import { buildRoof, type RoofGeometry } from '../roof/geometry';
-import { chiweiFin, earlyFinial, fishGeometry, plastered, tileEndGeometry, worldUV } from '../roof/hall';
+import { fishGeometry, plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { photo } from '../roof/textures';
 import type { RoofSpec } from '../roof/params';
+import { chuishouGeo, flipFaces, ridgeSweep, subCurve, taoshouGeo, zoushouGeo } from '../wudian/ornament';
+import { SHA_H, WEN_H, drip, flowerRidge, hipPanel, jisha, person, wen, wenSkin, type Bit } from './ornament';
 import {
   Collector, LAYERS, UP, box, boxBetween, controls, cylBetween, douGeo, seeded, tuofengGeo, uvScale, v3,
   type BuiltModel, type Layer, runSteps, runStepsAsync } from '../model/kit';
@@ -52,11 +54,16 @@ function makeMaterials() {
     floorIn: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 1.3, 1.3, false, 0.15, 0.6), color: new THREE.Color(1.5, 1.38, 1.18) }),
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.95, 0.94, 0.92), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.15, 1.13, 1.1), vertexColors: true }),
-    under: new THREE.MeshStandardMaterial({ color: 0x6d645a, roughness: 0.95, side: THREE.DoubleSide }),
+    // 望板、连檐刷暗红（照片 03、06）
+    under: new THREE.MeshStandardMaterial({ color: 0x44271f, roughness: 0.95, side: THREE.DoubleSide }),
     // 琉璃：绿剪边、垂脊绿，正脊黄绿
-    glaze: new THREE.MeshStandardMaterial({ color: 0x35695f, roughness: 0.4 }),
-    ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.9, 0.9, false, 0.2, 0.5), color: new THREE.Color(0x6b6a45).multiplyScalar(2) }),
-    chiwei: new THREE.MeshStandardMaterial({ color: 0x7a7748, roughness: 0.5, side: THREE.DoubleSide }),
+    glaze: new THREE.MeshStandardMaterial({ color: 0x40645e, roughness: 0.4 }),
+    ridge: new THREE.MeshStandardMaterial({ ...flowerRidge(), color: new THREE.Color(0.74, 0.74, 0.7), bumpScale: 3, roughness: 0.5 }),
+    hipFace: new THREE.MeshStandardMaterial({ ...hipPanel(), color: new THREE.Color(0.8, 0.8, 0.8), bumpScale: 2, roughness: 0.45 }),
+    chiwei: new THREE.MeshStandardMaterial({ ...wenSkin(), color: new THREE.Color(0.6, 0.64, 0.6), bumpScale: 2, roughness: 0.5, side: THREE.DoubleSide }),
+    // 走兽、垂兽：黄褐釉
+    shou: new THREE.MeshStandardMaterial({ color: 0x6e5039, roughness: 0.55, side: THREE.DoubleSide }),
+    qing: new THREE.MeshStandardMaterial({ color: 0x3f7266, roughness: 0.45, side: THREE.DoubleSide }),
     plaster: plastered(new THREE.Color(1.35, 1.28, 1.14), 'plastered_wall_04', 0.5, false),
     redWall: plastered(new THREE.Color(0.62, 0.4, 0.34), 'red_plaster_weathered', 0.4, false),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.75, 0.75, false, 0.25, 0.45), color: new THREE.Color(1.2, 1.12, 0.98) }),
@@ -689,7 +696,8 @@ function* shengmudianSteps(): Generator<void, BuiltModel, void> {
   for (const sx of [1, -1]) {
     const xi = sx * XS[5];
     const xt = sx * xXia;
-    for (const r of ['C', 'D', 'E'] as Row[]) boxBetween(c, 'dingfu', 'beam', v3(sx * (Wb + 0.9), dfTop - dfH / 2, ZS[r]), v3(xi, dfTop - dfH / 2, ZS[r]), dfT, dfH);
+    // 外端只伸到山面檐柱外 0.3 米：再往外屋面低于丁栿上皮，会冒出瓦面
+    for (const r of ['C', 'D', 'E'] as Row[]) boxBetween(c, 'dingfu', 'beam', v3(sx * (Wb + 0.3), dfTop - dfH / 2, ZS[r]), v3(xi, dfTop - dfH / 2, ZS[r]), dfT, dfH);
     for (const z of [ZS.C, ZS.D, ZS.E]) post(xt, z, dfTop, four.top - four.h, false);
     beamZ('dingfu', xt, R.zhong + 0.45, -R.zhong - 0.45, four);
     for (const s of [1, -1]) post(xt, s * R.shang, four.top, B('平梁').top - B('平梁').h);
@@ -896,7 +904,7 @@ function* shengmudianSteps(): Generator<void, BuiltModel, void> {
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colr, 3));
   };
   const clamp = (v: number) => Math.min(1, Math.max(0, v));
-  const roofOf = (spec: RoofSpec, Y: number, ch: number): RoofGeometry => {
+  const roofOf = (spec: RoofSpec, Y: number, ch: number, zou: number[]): RoofGeometry => {
     const roof = buildRoof(spec);
     const s = roof.surface;
     // 翼角冲出：越近角、越近檐口，越往外推
@@ -933,9 +941,50 @@ function* shengmudianSteps(): Generator<void, BuiltModel, void> {
       q.setFromAxisAngle(UP, facing === 'z' ? (sign > 0 ? 0 : Math.PI) : (sign * Math.PI) / 2);
       c.add('wamian', 'glaze', te, new THREE.Matrix4().compose(v3(pos[0], pos[1] + 0.03 + Y, pos[2]), q, v3(k, k, k)));
     }
+    const dg = drip();
+    const dw = spec.tileRow ?? 0.3;
+    for (const { pos, facing, sign } of roof.drips) {
+      const [x, y, z] = warped(pos);
+      q.setFromAxisAngle(UP, facing === 'z' ? (sign > 0 ? 0 : Math.PI) : (sign * Math.PI) / 2);
+      c.add('wamian', 'glaze', dg, new THREE.Matrix4().compose(v3(x, y + 0.02 + Y, z), q, v3(dw * 0.9, dw * 0.9, 0.35)));
+    }
     for (const pts of roof.hipRidges) {
-      const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + Y + 0.06)), false, 'centripetal');
-      c.add('ji', 'glaze', new THREE.TubeGeometry(curve, pts.length * 3, 0.19, 6, false));
+      // 琉璃脊（照片 01、03）：垂脊、戗脊两面有花，戗兽以外一段矮；pts 比瓦面高 0.14 米
+      const [hBack, hFront, w] = SIZES.qiangji;
+      const line = (l: THREE.Vector3[]) => new THREE.CatmullRomCurve3(l.map((p) => p.clone().setY(p.y + Y)), false, 'centripetal');
+      const strip = (curve: THREE.Curve<THREE.Vector3>, mat: MatKey, wide: number, y0: number, y1: number) => {
+        const g = flipFaces(ridgeSweep(curve, wide, -y0, y1, 1.4));
+        g.computeVertexNormals();
+        c.add('ji', mat, g);
+      };
+      const high = (curve: THREE.Curve<THREE.Vector3>) => {
+        const top = hBack - 0.14;
+        strip(curve, 'glaze', w + 0.12, -0.3, 0);
+        strip(curve, 'hipFace', w, 0, top - 0.09);
+        strip(curve, 'glaze', w + 0.08, top - 0.09, top - 0.04);
+        c.add('ji', 'glaze', new THREE.TubeGeometry(curve, 40, 0.1, 8, false), new THREE.Matrix4().makeTranslation(0, top - 0.06, 0));
+      };
+      const beast = (curve: THREE.Curve<THREE.Vector3>, geo: THREE.BufferGeometry, mat: MatKey, fromEnd: number, size: number, y: number) => {
+        const t = Math.max(0, 1 - fromEnd / curve.getLength());
+        const p = curve.getPointAt(t), d = curve.getTangentAt(t);
+        c.add('chuishou', mat, geo, new THREE.Matrix4().compose(v3(p.x, p.y + y, p.z), new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-d.z, d.x)), v3(size, size, size)));
+      };
+      const [chui, qiang, small] = SIZES.shou;
+      const nGable = pts.length - 15; // 前面几点是垂脊，后 15 点是戗脊
+      if (nGable > 0) {
+        const chuiji = line(pts.slice(0, nGable + 1));
+        high(chuiji);
+        for (const b of person(0, 0, 1)) beast(chuiji, b.geo, 'shou', 0.15, chui, hBack - 0.16);
+      }
+      const hip = line(pts.slice(nGable));
+      const [first, gap, atBeast] = zou;
+      const k0 = 1 - atBeast / hip.getLength();
+      high(subCurve(hip, 0, k0));
+      const front = subCurve(hip, k0, 1);
+      strip(front, 'glaze', w, -0.12, hFront - 0.24);
+      c.add('ji', 'glaze', new THREE.TubeGeometry(front, 30, 0.1, 8, false), new THREE.Matrix4().makeTranslation(0, hFront - 0.24, 0));
+      beast(hip, chuishouGeo(), 'qing', atBeast, qiang, hBack - 0.16);
+      for (let i = 0; i < 3; i++) beast(hip, zoushouGeo(), 'shou', first + i * gap, small, hFront - 0.16);
     }
     const r = RAFTER_R;
     const a = new THREE.Vector3(), b = new THREE.Vector3();
@@ -989,11 +1038,15 @@ function* shengmudianSteps(): Generator<void, BuiltModel, void> {
         };
         const pts = [-0.012, 0.15, 0.4, 0.7, 0.98].map((v) => hip(v < 0 ? v : spec.uc * v));
         run(pts, (p, qv) => boxBetween(c, 'jiaoliang', 'beam', p, qv, 0.24, jh));
+        // 套兽
+        const d = pts[0].clone().sub(pts[1]).setY(0).normalize();
+        const k = SIZES.shou[3];
+        c.add('chuishou', 'chiwei', taoshouGeo(), new THREE.Matrix4().compose(pts[0].clone().addScaledVector(d, 0.05).setY(pts[0].y - k * 0.45), new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-d.z, d.x)), v3(k, k, k)));
       }
     return roof;
   };
-  roofOf(ROOF_L, YL, SIZES.chong[1]);
-  const roofU = roofOf(ROOF_U, YU, SIZES.chong[0]);
+  roofOf(ROOF_L, YL, SIZES.chong[1], SIZES.zouAt('下檐'));
+  const roofU = roofOf(ROOF_U, YU, SIZES.chong[0], SIZES.zouAt('上檐'));
   // 围脊：副阶屋面贴着殿身柱的一道脊
   {
     const e = 0.2, y = LOW.meet + 0.42;
@@ -1009,17 +1062,24 @@ function* shengmudianSteps(): Generator<void, BuiltModel, void> {
   // 正脊、鸱吻、脊刹
   {
     const [rTop, cTop] = SIZES.ridge;
-    const h = rTop - ridgeY + 0.1;
-    box(c, 'ji', 'ridge', xg * 2 + 0.2, h, 0.36, 0, rTop - h / 2, 0);
-    box(c, 'ji', 'glaze', xg * 2 + 0.2, 0.08, 0.46, 0, rTop, 0);
-    const ch = SIZES.chiwei;
-    const ky = ch / 1.72, kx = (ch * 0.62) / 1.76;
+    const [hua, w] = SIZES.huaji;
+    const foot = rTop - hua; // 花脊底，下面是绿釉线脚
+    const ends = SIZES.wenAt - 0.3;
+    // 花脊：一段花纹长约为高的四倍
+    const face = flipFaces(ridgeSweep(new THREE.LineCurve3(v3(-ends, foot, 0), v3(ends, foot, 0)), w, 0, hua, hua * 4));
+    face.computeVertexNormals();
+    c.add('ji', 'ridge', face);
+    const under = foot - ridgeY + 0.1;
+    box(c, 'ji', 'glaze', SIZES.wenAt * 2 + 0.9, under, w + 0.1, 0, foot - under / 2, 0);
+    box(c, 'ji', 'glaze', SIZES.wenAt * 2 + 0.9, 0.09, w + 0.26, 0, foot - 0.045, 0);
+    box(c, 'ji', 'glaze', SIZES.wenAt * 2 + 0.9, 0.09, w + 0.22, 0, foot - under * 0.62, 0);
+    const put = (bits: Bit[], m4: THREE.Matrix4) => { for (const b of bits) c.add('chiwei', b.mat, b.geo, m4); };
+    const k = SIZES.chiwei / WEN_H;
+    // 龙吻的 x 正方向朝屋脊中央：北头那只转半圈
     for (const sx of [1, -1])
-      for (const g of [earlyFinial(), chiweiFin()])
-        c.add('chiwei', 'chiwei', g, new THREE.Matrix4().compose(v3(sx * (xg + 0.1), ridgeY - 0.1, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky)));
-    const fin: [number, number][] = [[0, 0], [0.42, 0], [0.42, 0.5], [0.2, 0.6], [0.28, 0.85], [0.2, 1.05], [0.26, 1.2], [0.1, 1.45], [0.04, 2.05], [0, 2.065]];
-    const k = (cTop - rTop) / 2.065;
-    c.add('chiwei', 'chiwei', new THREE.LatheGeometry(fin.map(([x, y]) => new THREE.Vector2(x, y * k)), 20), new THREE.Matrix4().makeTranslation(0, rTop, 0));
+      put(wen(), new THREE.Matrix4().compose(v3(sx * SIZES.wenAt, foot, 0), new THREE.Quaternion().setFromAxisAngle(UP, sx > 0 ? Math.PI : 0), v3(k, k, k)));
+    put(jisha(hua), new THREE.Matrix4().makeTranslation(0, rTop, 0).scale(v3(1, (cTop - rTop) / SHA_H, 1)));
+    for (const sx of [1, -1]) put(person(sx * 2.7, 0, 0.35), new THREE.Matrix4().makeTranslation(0, rTop, 0));
   }
 
   yield;
