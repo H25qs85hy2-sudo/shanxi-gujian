@@ -3,8 +3,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildRoof } from '../roof/geometry';
-import { chiweiFin, earlyFinial, fishGeometry, plastered, tileEndGeometry, worldUV } from '../roof/hall';
+import { plastered, tileEndGeometry, worldUV } from '../roof/hall';
 import { photo } from '../roof/textures';
+import { capTiles, flipFaces, extrude, ridgeSweep, subCurve, tileStack } from '../wudian/ornament';
+import { WEI, chiweiParts, xuanyu } from './ornament';
 import { stagger, runSteps, runStepsAsync } from '../model/kit';
 import {
   COLUMNS, Db, F, FEN, JI_TOP, LAYERS, MODEL, NIU_TOP, PING_IN, PING_TOP, RAFTER_R, REACH,
@@ -39,9 +41,13 @@ function makeMaterials() {
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.95, 0.94, 0.92), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.15, 1.13, 1.1), vertexColors: true }),
     ridge: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.55, 0.55), color: new THREE.Color(0x5c5a55).multiplyScalar(2.2) }),
+    // 屋脊：瓦条一层层平垒，顶上扣筒瓦（照片 01、02、05）
+    waStack: new THREE.MeshStandardMaterial({ ...tileStack(8), color: new THREE.Color(0.6, 0.6, 0.6), bumpScale: 2, roughness: 0.95 }),
+    waCap: new THREE.MeshStandardMaterial({ color: 0x4c4b48, roughness: 0.9, side: THREE.DoubleSide }),
+    waCap2: new THREE.MeshStandardMaterial({ color: 0x5f5e5a, roughness: 0.9, side: THREE.DoubleSide }),
     // 鸱尾：修缮时新做的灰陶（照片 02、05），不是琉璃
-    chiwei: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 1.2, 1.2), color: new THREE.Color(0x77736c).multiplyScalar(1.6), side: THREE.DoubleSide }),
-    under: new THREE.MeshStandardMaterial({ color: 0x6d645a, roughness: 0.95, side: THREE.DoubleSide }),
+    chiwei: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 1.2, 1.2), color: new THREE.Color(0x70726f).multiplyScalar(1.5), side: THREE.DoubleSide }),
+    under: new THREE.MeshStandardMaterial({ color: 0x55483d, roughness: 0.95, side: THREE.DoubleSide }),
     // 土红墙：照片 03 阳光下约 (140, 91, 74)，比纯红暗淡得多
     redWall: plastered(new THREE.Color(0.5, 0.4, 0.4), 'red_plaster_weathered', 0.4, false),
     // 栱眼壁：照片上是发黄的白灰
@@ -538,7 +544,7 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
   {
     const xg = ROOF.W - ROOF.uc * ROOF.D;
     const r = SIZES.tuanD / 2;
-    const ext = xg + 0.4;
+    const ext = xg + ROOF.chuji!.out - SIZES.bofeng[1] - 0.02; // 伸到博风板里皮
     const along = (part: string, z: number, top: number) =>
       cylBetween(c, part, 'beam', v3(-ext, top + T(-ext, z) - r, z), v3(ext, top + T(ext, z) - r, z), r);
     along('jituan', 0, JI_TOP);
@@ -732,6 +738,29 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
   const roof = buildRoof(ROOF);
   const s = roof.surface;
   const roofM = new THREE.Matrix4().makeTranslation(0, ROOF_Y, 0);
+  // 翼角冲出：越近角、越近檐口，越往外推（和圣母殿同一种算法）
+  const clamp = (v: number) => Math.min(1, Math.max(0, v));
+  const warp = (x: number, z: number): [number, number] => {
+    const { W, D, liftLen, uc } = ROOF, skirt = uc * D, ch = SIZES.chong;
+    const ax = Math.abs(x), az = Math.abs(z);
+    const fx = clamp((ax - (W - liftLen)) / liftLen), fz = clamp((az - (D - liftLen)) / liftLen);
+    const kx = clamp((ax - (W - skirt)) / skirt), kz = clamp((az - (D - skirt)) / skirt);
+    return [x + Math.sign(x) * ch * fz * fz * kx, z + Math.sign(z) * ch * fx * fx * kz];
+  };
+  const warped = (p: number[]): [number, number, number] => {
+    const [x, z] = warp(p[0], p[2]);
+    return [x, p[1], z];
+  };
+  for (const g of [roof.base, roof.ribs, roof.wood]) {
+    const pos = g.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const [x, z] = warp(pos.getX(i), pos.getZ(i));
+      pos.setX(i, x);
+      pos.setZ(i, z);
+    }
+  }
+  for (const pts of roof.hipRidges) for (const p of pts) [p.x, p.z] = warp(p.x, p.z);
+  for (const e of roof.tileEnds) e.pos = warped(e.pos);
   c.add('wamian', 'tile', roof.base, roofM);
   c.add('wamian', 'rib', roof.ribs, roofM);
   c.add('wamian', 'under', roof.wood, roofM);
@@ -746,29 +775,90 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
       c.add('wamian', 'rib', te, new THREE.Matrix4().compose(p, q, v3(1, 1, 1)));
     }
   }
-  // 垂脊、戗脊
-  for (const pts of roof.hipRidges) {
-    const curve = new THREE.CatmullRomCurve3(pts.map((p) => p.clone().setY(p.y + ROOF_Y)), false, 'centripetal');
-    c.add('ji', 'ridge', new THREE.TubeGeometry(curve, pts.length * 3, 0.16, 6, false));
-  }
-  // 正脊和鸱尾
-  const xg = s.xg;
-  const ridgeY = ROOF_Y + roof.topY;
+  // ---- 屋脊、鸱尾、博风板、悬鱼（照片 01、02、05） ----
   {
-    const h = SIZES.ridgeH;
-    box(c, 'ji', 'ridge', xg * 2 + 0.2, h, 0.32, 0, ridgeY + h / 2 - 0.12, 0);
+    /** 统一成不带索引、法线重算的几何体，才能合成一组 */
+    const put = (part: string, mat: MatKey, g0: THREE.BufferGeometry, m4?: THREE.Matrix4) => {
+      const g = g0.index ? g0.toNonIndexed() : g0;
+      g.deleteAttribute('color');
+      g.computeVertexNormals();
+      c.add(part, mat, g, m4);
+    };
+    const [hMid, hEnd, hChui, hQiang, jiW] = SIZES.ji;
+    const R = 0.075; // 脊顶筒瓦的半径，和屋面筒瓦差不多
+    const te = tileEndGeometry(0.56);
+    /** 一段瓦条脊：curve 在瓦面高度，h 是露出瓦面的高 */
+    const waji = (curve: THREE.Curve<THREE.Vector3>, h: number, below: number) => {
+      put('ji', 'waStack', flipFaces(ridgeSweep(curve, jiW, below, h - R, 1.6)));
+      const [dark, light] = capTiles(curve, R, h - R);
+      put('ji', 'waCap', dark);
+      put('ji', 'waCap2', light);
+    };
+    /** 脊头：一块立着的瓦头，顶上一个瓦当 */
+    const head = (curve: THREE.Curve<THREE.Vector3>, h: number, w: number) => {
+      const p = curve.getPointAt(1), d = curve.getTangentAt(1).setY(0).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(v3(0, 0, 1), d);
+      const at = (dy: number, k: number) => new THREE.Matrix4().compose(v3(p.x + d.x * k, p.y + dy, p.z + d.z * k), q, v3(1, 1, 1));
+      put('ji', 'waCap2', new THREE.BoxGeometry(w, h, 0.05), at(h / 2 - 0.06, 0.02));
+      c.add('wamian', 'rib', te, at(h - R, 0.05));
+    };
+    for (const pts of roof.hipRidges) {
+      const line = pts.map((p) => p.clone().setY(p.y + ROOF_Y - 0.14)); // 生成器给的线比瓦面高 0.14 米
+      const chui = new THREE.CatmullRomCurve3(line.slice(0, 13), false, 'centripetal');
+      waji(chui, hChui, 0.05);
+      head(chui, hChui, jiW + 0.06);
+      const qiang = new THREE.CatmullRomCurve3(line.slice(12), false, 'centripetal');
+      const cut = 1 - 0.38 / qiang.getLength(); // 戗脊收在檐角里面一点，角上只剩一垄筒瓦
+      const back = subCurve(qiang, 0, cut);
+      waji(back, hQiang, 0.05);
+      head(back, hQiang, jiW);
+      const a = qiang.getPointAt(cut - 0.02), b = qiang.getPointAt(1);
+      a.y += 0.05;
+      b.y += 0.05;
+      const { m4, len } = beamMatrix(a, b);
+      put('ji', 'waCap2', new THREE.CylinderGeometry(R, R, len, 12).rotateX(Math.PI / 2), m4);
+    }
+    const ridgeY = ROOF_Y + roof.topY;
+    const xe = s.xg + ROOF.chuji!.out;
+    const xr = xe - ROOF.chuji!.ridgeIn;
+    // 正脊中间低、两头高
+    waji(new THREE.CatmullRomCurve3(Array.from({ length: 17 }, (_, i) => {
+      const t = i / 8 - 1;
+      return v3(t * (xr - 0.2), ridgeY + (hEnd - hMid) * t * t, 0);
+    })), hMid, 0.15);
     const [ch, cw] = SIZES.chiwei;
-    const ky = ch / 1.72;
-    const kx = cw / 1.76;
+    const [bw, bt] = SIZES.bofeng;
+    const slopeAt = (u: number) => s.front(xe, u, 1);
+    const ue = (ROOF.W - xe) / ROOF.D;
+    const foot = slopeAt(ue)[1];
     for (const sx of [1, -1]) {
-      for (const g of [earlyFinial(), chiweiFin()]) {
-        const m4 = new THREE.Matrix4().compose(v3(sx * (xg + 0.05), ridgeY - 0.1, -0.18 * ky), new THREE.Quaternion(), v3(-sx * kx, ky, ky));
-        c.add('chiwei', 'chiwei', g, m4);
+      // 鸱尾外缘和垂脊外皮取齐，嘴朝屋脊中央
+      const wm = new THREE.Matrix4().compose(v3(sx * (xr + jiW / 2), ridgeY - 0.05, 0), new THREE.Quaternion().setFromAxisAngle(UP, sx > 0 ? Math.PI : 0), v3(cw / WEI.w, ch / WEI.h, 1));
+      for (const g of chiweiParts()) put('chiwei', 'chiwei', g, wm);
+      // 博风板：上沿贴着屋面底，下端埋进两山坡面
+      for (const sz of [1, -1]) {
+        const top: [number, number][] = [], low: [number, number][] = [];
+        for (let i = 0; i <= 16; i++) {
+          const [, y, z] = slopeAt(ue + (1 - ue) * (i / 16));
+          top.push([sz * z, y - 0.01]);
+          low.push([sz * z, Math.max(y - 0.01 - bw, foot - 0.08)]);
+        }
+        put('shanhua', 'board', extrude([...top, ...low.reverse()], bt), new THREE.Matrix4().makeRotationY(-Math.PI / 2).setPosition(sx * (xe - bt / 2), ROOF_Y, 0));
+        // 山面檐边的一排瓦头，盖住博风板上沿
+        const len = Math.hypot(ROOF.D * (1 - ue), roof.topY - foot);
+        const n = Math.round(len / 0.25);
+        for (let i = 0; i < n; i++) {
+          const [, y, z] = slopeAt(ue + (1 - ue) * ((i + 0.5) / n));
+          const g = new THREE.CylinderGeometry(R, R, 0.26, 10, 1, true).rotateZ(Math.PI / 2);
+          put('wamian', 'waCap2', g, new THREE.Matrix4().makeTranslation(sx * (xe - 0.05), y + 0.03 + ROOF_Y, sz * z));
+          c.add('wamian', 'rib', te, new THREE.Matrix4().compose(v3(sx * (xe + 0.08), y + 0.03 + ROOF_Y, sz * z), new THREE.Quaternion().setFromAxisAngle(UP, (sx * Math.PI) / 2), v3(0.9, 0.9, 1)));
+        }
       }
-      // 悬鱼
-      const fish = fishGeometry();
-      const m4 = new THREE.Matrix4().compose(v3(sx * (xg + 0.08), ridgeY - 0.25, 0), new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2), v3(0.8, 0.8, 0.8));
-      c.add('shanhua', 'board', fish, m4);
+      // 两块博风板接头处的压缝条，下面挂悬鱼
+      const yk = ridgeY - 0.01;
+      box(c, 'shanhua', 'board', 0.03, bw + 0.02, 0.1, sx * (xe + 0.012), yk - bw / 2, 0);
+      const k = SIZES.xuanyu;
+      put('shanhua', 'board', xuanyu(0.05), new THREE.Matrix4().compose(v3(sx * (xe - 0.02), yk - bw + 0.04, 0), new THREE.Quaternion().setFromAxisAngle(UP, Math.PI / 2), v3(k, k, 1)));
     }
   }
 
@@ -818,10 +908,12 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
       const top = r0 || s.frontTop(Math.abs(x));
       const xu = slant(x, ROOF.W, r0);
       for (const sz of [1, -1]) {
-        const ru = (u: number) => s.front(xu(u), u, sz, -tau - r);
+        const ru = (u: number) => warped(s.front(xu(u), u, sz, -tau - r));
         if (top > uf + 0.01) chain(ru, uf, top * 0.995, 8, rafterMatrices, r, r, X);
+        // 出际下面的椽：从戗脊到正脊
+        if (Math.abs(x) > s.xg && Math.abs(x) < s.xg + ROOF.chuji!.out - 0.12) chain((u) => s.front(x, u, sz, -tau - r), s.frontTop(Math.abs(x)), 0.995, 4, rafterMatrices, r, r, X);
         if (fly <= 0) continue;
-        const fu = (u: number) => s.front(xu(u), u, sz, -tau - fhh / 2);
+        const fu = (u: number) => warped(s.front(xu(u), u, sz, -tau - fhh / 2));
         chain(fu, 0.004, Math.min(top, uf * 2.2), 3, flyMatrices, fw, fhh, X);
       }
     }
@@ -832,10 +924,10 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
       const top = r0 || s.endTop(Math.abs(z));
       const zu = slant(z, D, r0);
       for (const sx of [1, -1]) {
-        const ru = (u: number) => s.end(u, zu(u), sx, -tau - r);
+        const ru = (u: number) => warped(s.end(u, zu(u), sx, -tau - r));
         if (top > uf + 0.01) chain(ru, uf, top * 0.995, 5, rafterMatrices, r, r, Z);
         if (fly <= 0) continue;
-        const fu = (u: number) => s.end(u, zu(u), sx, -tau - fhh / 2);
+        const fu = (u: number) => warped(s.end(u, zu(u), sx, -tau - fhh / 2));
         chain(fu, 0.004, Math.min(top, uf * 2.2), 3, flyMatrices, fw, fhh, Z);
       }
     }
@@ -844,7 +936,7 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
     for (const sx of [1, -1]) {
       for (const sz of [1, -1]) {
         const hip = (u: number) => {
-          const p = s.end(u, sz * D * (1 - u), sx, -tau - 2 * r - jh / 2);
+          const p = warped(s.end(u, sz * D * (1 - u), sx, -tau - 2 * r - jh / 2));
           return v3(p[0], p[1] + ROOF_Y, p[2]);
         };
         const pts = [hip(-0.012), hip(uc * 0.25), hip(uc * 0.6), hip(uc)];

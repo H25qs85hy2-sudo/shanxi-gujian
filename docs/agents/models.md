@@ -51,7 +51,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 
 ### 6.3 各模型的坐标约定（改模型前必看）
 
-- **南禅寺大殿**：柱网编号沿用论文，2–5 自西向东，B 是前檐（南），E 是后檐（北），C、D 在两山。屋顶复用 `src/roof/geometry.ts`。`model.ts` 还用它自己的一份小工具，以后可以改成用 `src/model/kit.ts`
+- **南禅寺大殿**：柱网编号沿用论文，2–5 自西向东，B 是前檐（南），E 是后檐（北），C、D 在两山。屋顶复用 `src/roof/geometry.ts`。歇山的出际用 `RoofSpec.chuji`（屋面伸出山花多远、垂脊往里收多少），给了它就不画生成器自带的薄博风板，博风、悬鱼、瓦条脊、鸱尾在 `model.ts` 和 `src/nanchan/ornament.ts` 里做；不给 `chuji` 的模型几何不变。`model.ts` 还用它自己的一份小工具，以后可以改成用 `src/model/kit.ts`
 - **佛光寺东大殿**：正面朝 +z（实物朝西），北端在 -x。柱号 B 前檐、C 前内柱、D 中缝、E 后内柱、F 后檐，0–7 自北向南。斗拱按 20.5 ÷ 21 压低、外跳向下斜，让橑檐槫落在实测的现状高度。瓦陇间距用 `RoofSpec.tileRow`
 - **晋祠圣母殿**：正面朝 +z（实物朝东），北端在 +x。柱号 A 前廊到 G 后廊，1–8 自南向北；殿身 B–F × 2–7，B3–B6 是不落地的童柱。斗拱用毫米。两层檐各一个 `RoofSpec`，下檐是 `ring`。屋顶的琉璃饰件在 `src/shengmudian/ornament.ts`（走兽、套兽借 `src/wudian/ornament.ts` 的）；山面木构的外端别高过屋面，改屋面厚薄后从高处看一眼有没有冒出瓦面
 - **应县木塔**：南面朝 +z，东面 +x，y = 0 是台基面。八个面从南面起向东编号 0–7，每面的局部坐标 t 顺墙、n 朝外。按 11 段收集构件（台基、一层连副阶、平坐和明层交替、塔顶），拆开时按段往上移。八角屋面在 `model.ts` 里自己生成，没用 `src/roof/geometry.ts`。倾斜用 `drift(y)` 移动顶点，页面上可切换现状、不倾斜、夸大十倍，都是示意。`ViewerConfig.shadowSpan` 放大阴影范围，`maxPolar` 放开仰视角。下昂压低檐口用参数 `angDrop`（推测）。匾的字和挂在哪面写在 `model.ts` 的 `BIANS`，大小位置在参数表的 `bianHeng`，都画在同一张贴图上；认不出字的留空板，不猜

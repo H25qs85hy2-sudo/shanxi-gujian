@@ -58,6 +58,11 @@ export interface RoofSpec {
   jp: number;
   /** 山花或山墙上部：位置和起始高度比例 */
   gable: { xf: number; ulo: number } | null;
+  /**
+   * 可选：歇山的出际。前后坡的上半截越过山花再往外伸 out 米；垂脊的中线比屋面边缘往里收 ridgeIn 米。
+   * 给了它就不画那张薄的博风板，由模型自己做
+   */
+  chuji?: { out: number; ridgeIn: number };
   /** 檐椽伸进檐口以内多远（前后檐、两山） */
   eave: number;
   eaveEnd: number;

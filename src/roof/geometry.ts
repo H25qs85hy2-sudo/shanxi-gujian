@@ -227,6 +227,10 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   const tileK = tileRow / TILE_ROW;
   const tileLen = TILE_LEN * tileK;
 
+  // 出际：屋面伸到 xe，垂脊在 xr；不给出际时都等于山花的位置
+  const xe = xg + (spec.chuji?.out ?? 0);
+  const xr = xe - (spec.chuji?.ridgeIn ?? 0);
+
   const base = new GridBuilder();
   const wood = new GridBuilder();
   const hasSkirt = uc > EPS;
@@ -264,6 +268,18 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
       // 前后坡的主体
       const main = (a: number, b: number) => s.front((a * 2 - 1) * xg, b * uTop, sz, dy);
       builder.add(32, mainRows, main, withUV ? (a, b) => lateralUV(main(a, b), b * uTop) : undefined);
+      if (spec.chuji) {
+        // 出际的一条：下端从戗脊起，上端到正脊
+        const ue = (W - xe) / D;
+        for (const sx of [1, -1]) {
+          const ext = (a: number, b: number) => {
+            const u = ue + b * (1 - ue);
+            const x0 = u < uc ? s.hipX(u) : xg;
+            return s.front(sx * (x0 + a * (xe - x0)), u, sz, dy);
+          };
+          builder.add(4, mainRows, ext, withUV ? (a, b) => lateralUV(ext(a, b), ue + b * (1 - ue)) : undefined);
+        }
+      }
       if (!hasSkirt) continue;
       // 前后坡伸到翼角的部分
       for (const sx of [1, -1]) {
@@ -303,7 +319,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
 
   // 博风板：沿三角形山面的两条斜边
   const hasGable = !ring && 1 - uc > EPS;
-  if (hasGable) {
+  if (hasGable && !spec.chuji) {
     for (const sx of [1, -1]) {
       for (const sz of [1, -1]) {
         wood.add(20, 1, (a, b) => {
@@ -346,7 +362,8 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   const kx = Math.floor((W - 0.08) / tileRow);
   for (let k = -kx; k <= kx; k++) {
     const x = k * tileRow;
-    const top = s.frontTop(Math.abs(x));
+    // 出际范围里的几垄越过戗脊，一直到正脊
+    const top = spec.chuji && Math.abs(x) < xr ? uTop : s.frontTop(Math.abs(x));
     if (top < 0.02) continue;
     for (const sz of [1, -1]) {
       addRib((u) => s.front(x, u, sz), top, du, 'x', k + sz * 1000, TILE_R * tileK);
@@ -385,18 +402,19 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   // 垂脊和戗脊：从正脊端头沿山面斜边下来，再沿角线到翼角
   const RIDGE_UP = 0.14;
   const hipRidges: THREE.Vector3[][] = [];
+  const ur = spec.chuji ? (W - xr) / D : uc; // 垂脊和戗脊相接的高度
   const lifted = ([x, y, z]: Vert) => new THREE.Vector3(x, y + RIDGE_UP, z);
   for (const sx of [1, -1]) {
     for (const sz of [1, -1]) {
       const pts: THREE.Vector3[] = [];
       if (hasGable) {
         const n = 12;
-        for (let i = 0; i < n; i++) pts.push(lifted(s.front(sx * xg, 1 - (i / n) * (1 - uc), sz)));
+        for (let i = 0; i < n; i++) pts.push(lifted(s.front(sx * xr, 1 - (i / n) * (1 - ur), sz)));
       }
       if (hasSkirt) {
         const n = 14;
         for (let i = 0; i <= n; i++) {
-          const u = uc * (1 - i / n);
+          const u = ur * (1 - i / n);
           pts.push(lifted(s.end(u, sz * D * (1 - u), sx)));
         }
       } else {

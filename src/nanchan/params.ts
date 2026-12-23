@@ -210,6 +210,7 @@ export const ROOF: RoofSpec = {
   tau: ROOF_T,
   jp: 0,
   gable: { xf: W - uc * D, ulo: uc },
+  chuji: { out: m('chuji', 0), ridgeIn: m('chuji', 1) },
   eave: EAVE, eaveEnd: EAVE,
 };
 /** 屋面原点（檐口高度）：让橑檐槫上皮正好在椽子底下 */
@@ -219,6 +220,11 @@ export const NIU_TOP = ROOF_Y + roofProfile(ROOF, EAVE / D) - ROOF_T - 2 * RAFTE
 
 // ---------- 其他 ----------
 export const SIZES = {
+  chong: m('chong'),
+  bofeng: [m('bofeng', 0), m('bofeng', 1)],
+  xuanyu: m('xuanyu'),
+  /** 屋脊：正脊中间高、两端高、垂脊高、戗脊高、厚 */
+  ji: [0, 1, 2, 3, 4].map((i) => m('ji', i)),
   platformH: m('platformH'),
   platformOut: m('platformOut'),
   yuetai: [m('yuetai', 0), m('yuetai', 1)],
@@ -235,7 +241,6 @@ export const SIZES = {
   liaoD: m('liaoD'),
   jiaoliang: [m('jiaoliang', 0), m('jiaoliang', 1)],
   rafterGap: m('rafterGap'),
-  ridgeH: m('ridgeH'),
   chiwei: [m('chiwei', 0), m('chiwei', 1)],
 };
 
