@@ -1158,10 +1158,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     // 竖线是平行的、画面却不是对着水平线居中，相当于镜头上下错开了一段
     if (q[7]) {
       camera.projectionMatrix.elements[9] = -q[7] * (boxH / ch);
-      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
+    // 第 7 个数：相机侧倾。OrbitControls 每次更新都把相机摆正，侧倾只能放进投影矩阵
+    if (q[6]) camera.projectionMatrix.multiply(new THREE.Matrix4().makeRotationZ(-q[6]));
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.position.set(q[0], q[1], q[2]);
-    const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(q[4], q[3], q[6], 'YXZ'));
+    const fwd = new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(q[4], q[3], 0, 'YXZ'));
     controls.target.copy(camera.position).addScaledVector(fwd, 10);
     controls.update();
     camera.up.set(0, 1, 0);
