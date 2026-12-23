@@ -93,7 +93,7 @@ src/
   roof/                           屋顶变形器和通用殿堂
     references.ts                 三个时代参照点的尺寸和出处：唐取佛光寺东大殿，宋取《营造法式》，清取《工程做法》
     params.ts                     由参照点算出模型尺寸
-    geometry.ts                   屋面和筒瓦（RoofSpec；segs 是分段直线举折，tileRow 是瓦陇间距）
+    geometry.ts                   屋面和筒瓦（RoofSpec；segs 是分段直线举折，tileRow 是瓦陇间距，tileRowEnd 是两山的，gaiwa 是盖瓦用板瓦时的宽、拱高、露出长，liftHip 是起翘沿戗脊收到多远）
     brackets.ts                   斗拱
     textures.ts                   门窗图案；photo() 读照片贴图，可降饱和度和对比度（降饱和在后台线程 desaturate.worker.ts 里做）
     hall.ts                       组装殿堂；鸱尾、瓦当等小件

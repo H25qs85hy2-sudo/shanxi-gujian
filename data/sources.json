@@ -333,6 +333,15 @@
     "publisher": "维基共享资源贡献者",
     "note": "存在 public/photos/foguang/，每张的原图链接、作者、授权见 data/photos.json。佛光寺模型里门窗、墙、台高、平闇高等没有测绘数字的部分，按这些照片估计比例，参数表里标“推测”。"
   },
+  "commons-foguang-roof": {
+    "title": "佛光寺东大殿屋顶照片两张（维基共享资源，没有放进本项目）",
+    "author": "Zhangzhugang；marroyo12",
+    "publisher": "维基共享资源",
+    "date": "2013；2017",
+    "url": "https://commons.wikimedia.org/wiki/File:Wutai_Foguang_Si_2013.08.28_10-55-56.jpg",
+    "accessed": "2026-12-23",
+    "note": "一张是 Zhangzhugang 2013 年 8 月 28 日用 200 毫米长焦拍的西北角（CC BY-SA 3.0），一张是 marroyo12 2017 年 9 月 26 日拍的南山面（CC BY 2.0，https://commons.wikimedia.org/wiki/File:DSF9140-3_(44229116381).jpg）。只在网页上看过、量过，没有下载。模型里瓦陇、起翘、垂兽、鸱吻侧影这些没有测绘数字的，按这两张反推拍摄位置后估计，参数表里标“推测”。"
+  },
   "zhang-2020": {
     "title": "佛光寺东大殿建筑、像设营造制度与空间关系研究",
     "author": "张荣、李玉敏、王帅、王一瑧、陈竹茵、王麒",

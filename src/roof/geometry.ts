@@ -40,7 +40,8 @@ export class RoofSurface {
   }
 
   height(u: number, corner: number) {
-    const { lift, liftEase } = this.spec;
+    const { lift, liftEase, liftHip, D } = this.spec;
+    if (liftHip) return roofProfile(this.spec, u) + lift * corner * corner * clamp01(1 - (u * D) / liftHip) ** 1.2;
     // 起翘往屋脊方向收回去。默认按 (1 − u)² 收，檐口一圈的坡度被减掉一块，翼角附近的屋面比视线还平，
     // 从地面看不见瓦；给了 liftEase（收到哪个 u 为止）就用 smoothstep：檐口处坡度不减，往里慢慢收
     if (liftEase) {
@@ -50,24 +51,25 @@ export class RoofSurface {
     return roofProfile(this.spec, u) + lift * corner * corner * (1 - u) * (1 - u);
   }
 
-  private cornerX(ax: number) {
-    const { W, liftLen } = this.spec;
-    return clamp01((ax - (W - liftLen)) / liftLen);
+  /** 离翼角多近（0–1）。默认按檐口的角算；给了 liftHip 就按同一高度的戗脊算，戗脊一路都是起翘最多的地方 */
+  private cornerX(ax: number, u: number) {
+    const { W, liftLen, liftHip } = this.spec;
+    return clamp01((ax - ((liftHip ? this.hipX(u) : W) - liftLen)) / liftLen);
   }
 
-  private cornerZ(az: number) {
-    const { D, liftLen } = this.spec;
-    return clamp01((az - (D - liftLen)) / liftLen);
+  private cornerZ(az: number, u: number) {
+    const { D, liftLen, liftHip } = this.spec;
+    return clamp01((az - ((liftHip ? D * (1 - u) : D) - liftLen)) / liftLen);
   }
 
   /** 前后坡上的一点 */
   front(x: number, u: number, sz: number, dy = 0): Vert {
-    return [x, this.height(u, this.cornerX(Math.abs(x))) + dy, sz * this.spec.D * (1 - u)];
+    return [x, this.height(u, this.cornerX(Math.abs(x), u)) + dy, sz * this.spec.D * (1 - u)];
   }
 
   /** 两山坡面上的一点 */
   end(u: number, z: number, sx: number, dy = 0): Vert {
-    return [sx * this.hipX(u), this.height(u, this.cornerZ(Math.abs(z))) + dy, z];
+    return [sx * this.hipX(u), this.height(u, this.cornerZ(Math.abs(z), u)) + dy, z];
   }
 
   /** 前后坡上，面阔位置 ax 处的屋面能爬到多高 */
@@ -125,7 +127,7 @@ class GridBuilder {
    * @param du 一节瓦在 u 上占多长
    * @param seed 决定每节瓦深浅的随机种子
    */
-  addRib(at: (u: number) => Vert, top: number, du: number, lateral: 'x' | 'z', seed: number, radius = TILE_R, from = 0, to = Infinity) {
+  addRib(at: (u: number) => Vert, top: number, du: number, lateral: 'x' | 'z', seed: number, radius = TILE_R, from = 0, to = Infinity, flat = 1) {
     const base = this.pos.length / 3;
     const ring = 4;
     let rings = 0;
@@ -134,7 +136,7 @@ class GridBuilder {
       for (let k = 0; k < ring; k++) {
         const a = (Math.PI * k) / (ring - 1);
         const side = radius * Math.cos(a);
-        const up = radius * Math.sin(a) + lift;
+        const up = radius * flat * Math.sin(a) + lift;
         if (lateral === 'x') this.pos.push(x + side, y + up, z);
         else this.pos.push(x, y + up, z + side);
         this.col.push(tone, tone, tone);
@@ -225,7 +227,10 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   // 瓦的大小：默认按明清的瓦，给了 tileRow（瓦陇间距）就整体放大缩小
   const tileRow = spec.tileRow ?? TILE_ROW;
   const tileK = tileRow / TILE_ROW;
-  const tileLen = TILE_LEN * tileK;
+  const tileLen = spec.gaiwa?.len ?? TILE_LEN * tileK;
+  const tileRowEnd = spec.tileRowEnd ?? tileRow;
+  const ribR = spec.gaiwa?.r ?? TILE_R * tileK;
+  const ribFlat = spec.gaiwa ? spec.gaiwa.h / spec.gaiwa.r : 1;
 
   // 出际：屋面伸到 xe，垂脊在 xr；不给出际时都等于山花的位置
   const xe = xg + (spec.chuji?.out ?? 0);
@@ -240,7 +245,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   // 底瓦面的贴图坐标：横向是面阔（或进深）方向的米数，纵向是沿坡的米数。
   // 照片里一列瓦正好落在两垄筒瓦之间
   const slope = (u: number) => u * D * SLOPE_K;
-  const lateralUV = (v: Vert, u: number): [number, number] => [v[0] / tileRow / PHOTO_COLS + 0.5 / PHOTO_COLS, slope(u) / tileLen / PHOTO_ROWS];
+  const lateralUV = (v: Vert, u: number, row = tileRow): [number, number] => [v[0] / row / PHOTO_COLS + 0.5 / PHOTO_COLS, slope(u) / tileLen / PHOTO_ROWS];
   for (const [builder, dy] of [[base, 0], [wood, -tau]] as const) {
     const withUV = builder === base;
     if (withUV && spec.gridOnTiles && uc === 1) {
@@ -299,7 +304,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
         };
         builder.add(24, skirtRows, side, withUV ? (a, b) => {
           const v = side(a, b);
-          return lateralUV([v[2], 0, 0], b * uc);
+          return lateralUV([v[2], 0, 0], b * uc, tileRowEnd);
         } : undefined);
       }
     }
@@ -354,9 +359,9 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   const ribsGlaze = new GridBuilder();
   const glazeN = spec.glazeLen ? Math.max(1, Math.round(spec.glazeLen / tileLen)) : 0;
   const addRib = (...a: Parameters<GridBuilder['addRib']>) => {
-    if (!glazeN) return ribs.addRib(...a);
-    ribsGlaze.addRib(a[0], a[1], a[2], a[3], a[4], a[5], 0, glazeN);
-    ribs.addRib(a[0], a[1], a[2], a[3], a[4], a[5], glazeN);
+    if (!glazeN) return ribs.addRib(a[0], a[1], a[2], a[3], a[4], a[5], 0, Infinity, ribFlat);
+    ribsGlaze.addRib(a[0], a[1], a[2], a[3], a[4], a[5], 0, glazeN, ribFlat);
+    ribs.addRib(a[0], a[1], a[2], a[3], a[4], a[5], glazeN, Infinity, ribFlat);
   };
   const tileEnds: EaveMark[] = [];
   const kx = Math.floor((W - 0.08) / tileRow);
@@ -366,18 +371,18 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
     const top = spec.chuji && Math.abs(x) < xr ? uTop : s.frontTop(Math.abs(x));
     if (top < 0.02) continue;
     for (const sz of [1, -1]) {
-      addRib((u) => s.front(x, u, sz), top, du, 'x', k + sz * 1000, TILE_R * tileK);
+      addRib((u) => s.front(x, u, sz), top, du, 'x', k + sz * 1000, ribR);
       tileEnds.push({ pos: s.front(x, 0, sz), facing: 'z', sign: sz });
     }
   }
   if (hasSkirt) {
-    const kz = Math.floor((D - 0.08) / tileRow);
+    const kz = Math.floor((D - 0.08) / tileRowEnd);
     for (let k = -kz; k <= kz; k++) {
-      const z = k * tileRow;
+      const z = k * tileRowEnd;
       const top = s.endTop(Math.abs(z));
       if (top < 0.02) continue;
       for (const sx of [1, -1]) {
-        addRib((u) => s.end(u, z, sx), top, du, 'z', k + sx * 3000, TILE_R * tileK);
+        addRib((u) => s.end(u, z, sx), top, du, 'z', k + sx * 3000, ribR);
         tileEnds.push({ pos: s.end(0, z, sx), facing: 'x', sign: sx });
       }
     }
@@ -391,9 +396,9 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
     for (const sz of [1, -1]) drips.push({ pos: s.front(x, 0, sz), facing: 'z', sign: sz });
   }
   if (hasSkirt) {
-    const kz = Math.floor((D - 0.08) / tileRow);
+    const kz = Math.floor((D - 0.08) / tileRowEnd);
     for (let k = -kz; k < kz; k++) {
-      const z = (k + 0.5) * tileRow;
+      const z = (k + 0.5) * tileRowEnd;
       if (s.endTop(Math.abs(z)) < 0.02) continue;
       for (const sx of [1, -1]) drips.push({ pos: s.end(0, z, sx), facing: 'x', sign: sx });
     }

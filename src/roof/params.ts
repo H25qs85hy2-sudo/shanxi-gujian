@@ -73,6 +73,12 @@ export interface RoofSpec {
   segs?: [number, number][];
   /** 可选：瓦陇中到中的间距（米），不给就用明清的 0.3 米。唐代的瓦大得多（佛光寺东大殿 0.525） */
   tileRow?: number;
+  /** 起翘沿戗脊（庑殿是垂脊）往上，收到离檐角多远（水平，米）为止；不给就按 (1 − u)² 收 */
+  liftHip?: number;
+  /** 两山坡面的瓦陇间距（米），不给就和前后坡一样 */
+  tileRowEnd?: number;
+  /** 盖瓦用板瓦的（仰合瓦）：半宽、拱高、一节露出的长（米）；不给就是半圆的筒瓦 */
+  gaiwa?: { r: number; h: number; len: number };
   /** 可选：起翘按 smoothstep 收，收到哪个 u 为止（见 RoofSurface.height） */
   liftEase?: number;
   /** 琉璃剪边：檐口一圈筒瓦沿坡多长（米）用琉璃；给了就把这几节筒瓦另出一份几何体（RoofGeometry.ribsGlaze） */

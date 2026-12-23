@@ -176,14 +176,16 @@ export const ROOF: RoofSpec = {
   segs,
   rake: 0.32,
   uc: 1, uTop: 1, ring: false,
-  lift: m('lift'),
-  // 翼角起翘从尽间里侧的柱缝开始
-  liftLen: W - Math.abs(XS[1]),
+  lift: m('lift', 0),
+  liftLen: m('lift', 1),
+  liftHip: m('lift', 2),
   tau: ROOF_T,
   jp: 0,
   gable: null,
   eave: EAVE, eaveEnd: EAVE,
-  tileRow: m('tileRow'),
+  tileRow: m('tileRow', 0),
+  tileRowEnd: m('tileRow', 1),
+  gaiwa: { r: m('gaiwa', 0) / 2, h: m('gaiwa', 1), len: m('gaiwa', 2) },
 };
 /** 屋面原点（檐口高度，相对拟合斜面的柱头）：让橑檐槫上皮正好在椽子底下 */
 export const ROOF_Y = COL_TOP + H.liao - roofProfile(ROOF, off / D) + ROOF_T + 2 * RAFTER_R;
@@ -210,7 +212,17 @@ export const SIZES = {
   liaoD: m('liaoD'),
   tuanD: m('tuanD'),
   rafterGap: m('rafterGap'),
-  ridgeLayers: num('ridgeH'),
+  chong: m('chong'),
+  /** 正脊、垂脊的瓦层数，每层厚 */
+  jiCeng: [num('ridgeH', 0), num('ridgeH', 1)],
+  jiW: m('jiW', 0),
+  ceng: m('jiW', 1),
+  qiangH: m('jiW', 2),
   chiwei: m('chiwei'),
+  huozhu: m('huozhu'),
+  /** 垂兽离檐角、垂兽高、走兽高、小塔高、套兽高 */
+  shou: [m('shou', 0), m('shou', 1), m('shou', 2), m('shou', 3), m('shou', 4)],
+  zoushouAt: (P.zoushouAt.value as number[]).map((v) => v / 1000),
+  jiaoliang: [m('jiaoliang', 0), m('jiaoliang', 1), m('jiaoliang', 2), m('jiaoliang', 3), m('jiaoliang', 4)],
   altar: [num('altar', 0) / 1000, num('altar', 1)],
 };
