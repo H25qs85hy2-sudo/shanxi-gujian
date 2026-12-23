@@ -62,6 +62,7 @@ try {
       console.log(`✗ ${name}\n${(r.stderr || r.stdout || '').split('\n').slice(-20).join('\n')}`);
       continue;
     }
+    if (process.env.AO_LOG) console.log((r.stdout ?? '').split('\n').filter((l) => /^(瓦面|  改后)/.test(l)).join('\n'));
     const pts = data.meshes.reduce((s, m) => s + m.vc * m.count, 0);
     console.log(`✓ ${name}：${pts} 个点，${(statSync(out).size / 1024).toFixed(0)} KB，${((Date.now() - t0) / 1000).toFixed(0)} 秒`);
   }

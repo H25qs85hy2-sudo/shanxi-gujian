@@ -108,6 +108,8 @@ export const SIZES = {
   plat: list('plat'), platLow: num('platLow'), yuetai: list('yuetai'),
   wallOut: list('wallOut'), wallIn: list('wallIn'), dia: list('colDia'),
   eaveSlope: P.eaveSlope.value as number, roofSlope: P.roofSlope.value as number,
+  /** 脊宽、垂脊高、贴着上层的一圈脊高、脊头小兽高、套兽高、瓦当径 */
+  ji: list('jiSize'),
   tileRow: list('tile')[0], tau: list('tile')[1], rafterD: list('rafter')[0], rafterGap: list('rafter')[1],
   lift: num('lift'), rail: num('rail'), chuang: list('chuang'), bian: list('bian'), bianDai: list('bianDai'), bianPos: list('bianPos'), zao: num('zao'), fo: num('fo'), lean: list('lean'), sha: list('shaShape'),
 };

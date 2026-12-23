@@ -214,7 +214,10 @@ export function derive(table: ModelTable) {
     Wb, Db, XS, ZS, NI, NR, ROWS, COLUMNS, LEVELS, kMaxAt, PUSH, pushZ, drop, DROP, cejF, cejS, F, NJ, T, PUPAI, LANE, PU_TOP, REACH, yLiao, beamBot,
     zR, yR, nT, TU, ROOF, YR, RAFTER_R, TAU, EAVE, bujian: { front: bj['前后檐'], side: bj['两山'] },
     beam, upper: { h: up[0], t: up[1], csH: up[2], csT: up[3] },
-    platform: list('platform'), wall: m('wall'), ridge: list('ridge'),
+    platform: list('platform'),
+    /** 月台：宽、深（从前檐柱中线量）、比台明低；正中上下用慢道（斜坡）还是踏道；有没有石栏杆 */
+    yuetai: has('yuetai') ? { v: list('yuetai'), ramp: has('mandao') ? list('mandao') : null, rail: has('shilan') ? list('shilan') : null } : null,
+    wall: m('wall'), ridge: list('ridge'),
     front: P.front.value as unknown as string[], back: P.back.value as unknown as string[],
     door: has('door') ? list('door') : [0], rafterGap: m('rafter', 1), chong: m('chong'),
     fotan: has('fotan') ? (P.fotan.value as Record<string, number[]>) : {},
@@ -704,11 +707,58 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     box(c, 'taiming', 'brick', x1 * 2 - 0.1, ph - 0.15, z1 * 2 - 0.1, 0, -ph / 2 - 0.075, 0);
     box(c, 'taiming', 'stone', x1 * 2, 0.15, z1 * 2, 0, -0.075, 0);
     box(c, 'taiming', 'floorIn', Wb * 2, 0.012, Db * 2, 0, 0.006, 0);
-    const steps = Math.max(2, Math.round(ph / 0.16));
+    const stair = (w: number, z0: number, top: number) => {
+      const steps = Math.max(2, Math.round(top / 0.16));
+      for (let s = 0; s < steps; s++) {
+        const hh = top * (1 - s / steps);
+        box(c, 'taiming', 'stone', w, hh, 0.32, 0, -ph + hh / 2, z0 + 0.32 * (s + 0.5));
+      }
+    };
     const sw = Math.min(XS[Math.ceil(NI / 2)] - XS[Math.floor(NI / 2) - 1] + 0.4, Wb);
-    for (let s = 0; s < steps; s++) {
-      const hh = ph * (1 - s / steps);
-      box(c, 'taiming', 'stone', sw, hh, 0.32, 0, -ph + hh / 2, z1 + 0.32 * (s + 0.5));
+    if (!h.yuetai) stair(sw, z1, ph);
+    else {
+      const [yw, yd, drop] = h.yuetai.v;
+      const zf = Db + yd;
+      const top = ph - drop;
+      const len = zf - z1;
+      const zc = z1 + len / 2;
+      box(c, 'yuetai', 'brick', yw - 0.1, top - 0.15, len - 0.05, 0, -ph + (top - 0.15) / 2, zc - 0.025);
+      box(c, 'yuetai', 'stone', yw, 0.15, len, 0, -drop - 0.075, zc);
+      box(c, 'yuetai', 'floorIn', yw - 1, 0.012, len - 0.5, 0, -drop + 0.006, zc - 0.25);
+      if (h.yuetai.ramp) {
+        // 慢道：砖铺的斜坡，两边压一条石
+        const [rw, rl] = h.yuetai.ramp;
+        const wedge = (mat: MatKey, w: number, x: number, up: number) => {
+          const g = new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(0, 0), new THREE.Vector2(rl, 0), new THREE.Vector2(0, top + up)]), { depth: w, bevelEnabled: false });
+          c.add('yuetai', mat, g.rotateY(-Math.PI / 2), new THREE.Matrix4().makeTranslation(x + w / 2, -ph, zf));
+        };
+        wedge('floorIn', rw - 0.6, 0, 0);
+        for (const k of [-1, 1]) wedge('stone', 0.35, k * (rw / 2 - 0.175), 0.02);
+      } else stair(sw, zf, top);
+      if (h.yuetai.rail) {
+        // 石栏杆：望柱、栏板、寻杖。月台两侧和前沿（正中留口）、台明前沿剩下的两段和两侧
+        const [rh, gap] = h.yuetai.rail;
+        const run = (x0: number, za: number, xb: number, zb: number, y: number) => {
+          const L = Math.hypot(xb - x0, zb - za);
+          const n = Math.max(1, Math.round(L / gap));
+          const turn = Math.atan2(xb - x0, zb - za);
+          const at = (t: number, yy: number) => new THREE.Matrix4().makeRotationY(turn).setPosition(x0 + (xb - x0) * t, yy, za + (zb - za) * t);
+          for (let i = 0; i <= n; i++) {
+            c.add('shilan', 'stone', new THREE.BoxGeometry(0.2, rh * 0.8, 0.2), at(i / n, y + rh * 0.4));
+            c.add('shilan', 'stone', new THREE.SphereGeometry(rh * 0.11, 12, 8), at(i / n, y + rh * 0.89));
+            if (i === n) break;
+            c.add('shilan', 'stone', new THREE.BoxGeometry(0.1, rh * 0.42, L / n - 0.2), at((i + 0.5) / n, y + rh * 0.21));
+            c.add('shilan', 'stone', new THREE.BoxGeometry(0.12, 0.1, L / n - 0.2), at((i + 0.5) / n, y + rh * 0.64));
+          }
+        };
+        const xe = yw / 2 - 0.15, ze = zf - 0.15;
+        for (const k of [-1, 1]) {
+          run(k * xe, z1 + 0.1, k * xe, ze, -drop);
+          run(k * (sw / 2 + 0.1), ze, k * xe, ze, -drop);
+          run(k * (yw / 2 + 0.1), z1 - 0.15, k * (x1 - 0.15), z1 - 0.15, 0);
+          run(k * (x1 - 0.15), -z1 + 0.15, k * (x1 - 0.15), z1 - 0.15, 0);
+        }
+      }
     }
     for (const [x0, z0, xx, zz] of Object.values(h.fotan).map((b) => b.map(mm))) {
       box(c, 'fotan', 'brick', xx - x0, h.fotanH - 0.1, zz - z0, (x0 + xx) / 2, (h.fotanH - 0.1) / 2, (z0 + zz) / 2);
@@ -1205,8 +1255,11 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
       }
       // 龙吻：高按 ridge[1]，不压扁
       const { body, sword } = dragonWen();
+      // 吻坐在脊座上：吻脚抬高 wenZuo，下面填一个同色的座
+      const wz = h.has('wenZuo') ? h.m('wenZuo') : 0;
       for (const sx of [1, -1]) {
-        const M2 = new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh, 0), new THREE.Quaternion(), v3(-sx * ky * 0.85, ky, ky));
+        const M2 = new THREE.Matrix4().compose(v3(sx * (xr + 0.1), rTop - hh + wz, 0), new THREE.Quaternion(), v3(-sx * ky * 0.85, ky, ky));
+        if (wz) box(c, 'chiwei', 'chiwei', 1.5, wz + 0.5, 0.5, sx * (xr - 0.6), rTop - hh + (wz - 0.5) / 2, 0);
         // 东头是镜像摆的，和上面一样先翻面；两头共用一份几何体，翻的是复制的
         c.add('chiwei', 'wen', sx > 0 ? flipFaces(body.clone()) : body, M2);
         c.add('chiwei', 'shou', sx > 0 ? flipFaces(sword.clone()) : sword, M2);

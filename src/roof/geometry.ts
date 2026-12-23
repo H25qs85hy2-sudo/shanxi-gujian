@@ -94,6 +94,8 @@ export class RoofSurface {
   }
 }
 
+const UP: Vert = [0, 1, 0];
+
 /** 把若干块参数化网格拼成一个几何体。每块内部法线平滑，块与块之间是折线。 */
 class GridBuilder {
   private pos: number[] = [];
@@ -101,9 +103,24 @@ class GridBuilder {
   private col: number[] = [];
   private uv: number[] = [];
 
-  /** @param uvFn 可选：给出每个点的贴图坐标（米） */
-  add(na: number, nb: number, fn: (a: number, b: number) => Vert, uvFn?: (a: number, b: number) => [number, number]) {
+  /** 从 from 起新加的三角形要朝 out 那一面：拿第 probe 个三角形看，反了就整批翻过来。
+   *  网页上瓦面是双面显示，反了也看不出，但烘焙明暗（scripts/ao-cycles.py）只算正面，反的瓦会烘成瓦里头的黑 */
+  private face(from: number, out: Vert, probe = 0) {
+    const { pos, idx } = this;
+    const t = from + probe * 3;
+    const [a, b, c] = [idx[t] * 3, idx[t + 1] * 3, idx[t + 2] * 3];
+    const e = [0, 1, 2].map((k) => pos[b + k] - pos[a + k]);
+    const f = [0, 1, 2].map((k) => pos[c + k] - pos[a + k]);
+    const d = (e[1] * f[2] - e[2] * f[1]) * out[0] + (e[2] * f[0] - e[0] * f[2]) * out[1] + (e[0] * f[1] - e[1] * f[0]) * out[2];
+    if (d >= 0) return;
+    for (let i = from; i < idx.length; i += 3) [idx[i + 1], idx[i + 2]] = [idx[i + 2], idx[i + 1]];
+  }
+
+  /** @param out 这一块朝哪面
+   *  @param uvFn 可选：给出每个点的贴图坐标（米） */
+  add(na: number, nb: number, out: Vert, fn: (a: number, b: number) => Vert, uvFn?: (a: number, b: number) => [number, number]) {
     const base = this.pos.length / 3;
+    const start = this.idx.length;
     for (let j = 0; j <= nb; j++) {
       for (let i = 0; i <= na; i++) {
         this.pos.push(...fn(i / na, j / nb));
@@ -117,6 +134,7 @@ class GridBuilder {
         this.idx.push(a, c, a + 1, a + 1, c, c + 1);
       }
     }
+    this.face(start, out, (Math.floor(nb / 2) * na + Math.floor(na / 2)) * 2);
   }
 
   /**
@@ -159,6 +177,7 @@ class GridBuilder {
       pushRing(at(u0), radius, 0.012, tone, cell, 0);
       pushRing(at(u1), radius * 0.84, -0.01, tone, cell, (u1 - u0) / du);
     }
+    const start = this.idx.length;
     for (let j = 0; j < rings - 1; j++) {
       // 相邻两节之间不连面，留出台阶
       if (j % 2 === 1) continue;
@@ -168,9 +187,16 @@ class GridBuilder {
         this.idx.push(a, c, a + 1, a + 1, c, c + 1);
       }
     }
-    // 每节瓦下端的截面，以及檐口的瓦当
+    // 中间一条面朝上
+    if (rings) this.face(start, [0, 1, 0], 2);
+    // 每节瓦下端的截面，以及檐口的瓦当：朝坡下
+    const ends = this.idx.length;
     for (let j = 0; j < rings; j += 2) {
       for (let k = 1; k < ring - 1; k++) this.idx.push(base + j * ring, base + j * ring + k, base + j * ring + k + 1);
+    }
+    if (rings) {
+      const lo = at(0), hi = at(top);
+      this.face(ends, [lo[0] - hi[0], 0, lo[2] - hi[2]]);
     }
   }
 
@@ -259,20 +285,20 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
           const x = Math.round((a * 2 - 1) * nx) * step, h = s.hipX(b);
           return s.front(Math.min(h, Math.max(-h, x)), b, sg, dy);
         };
-        builder.add(nx * 2, rows, fr, (a, b) => lateralUV(fr(a, b), b));
+        builder.add(nx * 2, rows, UP, fr, (a, b) => lateralUV(fr(a, b), b));
         const nz = Math.ceil(D / step);
         const en = (a: number, b: number) => {
           const z = Math.round((a * 2 - 1) * nz) * step, h = D * (1 - b);
           return s.end(b, Math.min(h, Math.max(-h, z)), sg, dy);
         };
-        builder.add(nz * 2, rows, en, (a, b) => lateralUV([en(a, b)[2], 0, 0], b));
+        builder.add(nz * 2, rows, UP, en, (a, b) => lateralUV([en(a, b)[2], 0, 0], b));
       }
       continue;
     }
     for (const sz of [1, -1]) {
       // 前后坡的主体
       const main = (a: number, b: number) => s.front((a * 2 - 1) * xg, b * uTop, sz, dy);
-      builder.add(32, mainRows, main, withUV ? (a, b) => lateralUV(main(a, b), b * uTop) : undefined);
+      builder.add(32, mainRows, UP, main, withUV ? (a, b) => lateralUV(main(a, b), b * uTop) : undefined);
       if (spec.chuji) {
         // 出际的一条：下端从戗脊起，上端到正脊
         const ue = (W - xe) / D;
@@ -282,7 +308,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
             const x0 = u < uc ? s.hipX(u) : xg;
             return s.front(sx * (x0 + a * (xe - x0)), u, sz, dy);
           };
-          builder.add(4, mainRows, ext, withUV ? (a, b) => lateralUV(ext(a, b), ue + b * (1 - ue)) : undefined);
+          builder.add(4, mainRows, UP, ext, withUV ? (a, b) => lateralUV(ext(a, b), ue + b * (1 - ue)) : undefined);
         }
       }
       if (!hasSkirt) continue;
@@ -292,7 +318,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
           const u = b * uc;
           return s.front(sx * (xg + a * (s.hipX(u) - xg)), u, sz, dy);
         };
-        builder.add(8, skirtRows, skirt, withUV ? (a, b) => lateralUV(skirt(a, b), b * uc) : undefined);
+        builder.add(8, skirtRows, UP, skirt, withUV ? (a, b) => lateralUV(skirt(a, b), b * uc) : undefined);
       }
     }
     if (hasSkirt) {
@@ -302,7 +328,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
           const u = b * uc;
           return s.end(u, (a * 2 - 1) * D * (1 - u), sx, dy);
         };
-        builder.add(24, skirtRows, side, withUV ? (a, b) => {
+        builder.add(24, skirtRows, UP, side, withUV ? (a, b) => {
           const v = side(a, b);
           return lateralUV([v[2], 0, 0], b * uc, tileRowEnd);
         } : undefined);
@@ -312,14 +338,14 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
 
   // 檐口的厚度
   for (const sz of [1, -1]) {
-    wood.add(32, 1, (a, b) => s.front((a * 2 - 1) * xg, 0, sz, -b * tau));
+    wood.add(32, 1, [0, 0, sz], (a, b) => s.front((a * 2 - 1) * xg, 0, sz, -b * tau));
     if (!hasSkirt) continue;
     for (const sx of [1, -1]) {
-      wood.add(8, 1, (a, b) => s.front(sx * (xg + a * (W - xg)), 0, sz, -b * tau));
+      wood.add(8, 1, [0, 0, sz], (a, b) => s.front(sx * (xg + a * (W - xg)), 0, sz, -b * tau));
     }
   }
   if (hasSkirt) {
-    for (const sx of [1, -1]) wood.add(24, 1, (a, b) => s.end(0, (a * 2 - 1) * D, sx, -b * tau));
+    for (const sx of [1, -1]) wood.add(24, 1, [sx, 0, 0], (a, b) => s.end(0, (a * 2 - 1) * D, sx, -b * tau));
   }
 
   // 博风板：沿三角形山面的两条斜边
@@ -327,7 +353,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
   if (hasGable && !spec.chuji) {
     for (const sx of [1, -1]) {
       for (const sz of [1, -1]) {
-        wood.add(20, 1, (a, b) => {
+        wood.add(20, 1, [sx, 0, 0], (a, b) => {
           const v = s.front(sx * xg, uc + a * (1 - uc), sz, 0.06 - b * spec.rake);
           v[0] += sx * 0.03;
           return v;
@@ -342,7 +368,7 @@ export function buildRoof(spec: RoofSpec): RoofGeometry {
     const { xf, ulo } = spec.gable;
     const fill = new GridBuilder();
     for (const sx of [1, -1]) {
-      fill.add(1, 20, (a, b) => {
+      fill.add(1, 20, [sx, 0, 0], (a, b) => {
         const v = s.front(sx * xf, ulo + b * (1 - ulo), 1, -0.02);
         v[0] -= sx * 0.04;
         v[2] *= 1 - 2 * a;

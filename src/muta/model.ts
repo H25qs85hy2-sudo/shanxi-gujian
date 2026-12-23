@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { plastered } from '../roof/hall';
 import { photo } from '../roof/textures';
 import { Collector, LAYERS, UP, stagger, runSteps, runStepsAsync, boxBetween, controls, cylBetween, douGeo, uvScale, v3, type BuiltModel, type Layer } from '../model/kit';
+import { SEAT, bowl, dishui, jishou, taoshou, wadang, xianglun } from './ornament';
 import { BIAN, F, FUJIE, INNER, LANE, MODEL, NAMES, PUPAI, PZ, RIDGE, SHA_IRON, SHA_SEAT, SIZES, T, T8, TIERS, TOP_TUAN, apo, drift, type Tier } from './params';
 
 // ---------- 匾 ----------
@@ -136,13 +137,15 @@ function makeMaterials() {
     tile: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(0.95, 0.94, 0.9), side: THREE.DoubleSide }),
     rib: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.2), color: new THREE.Color(1.2, 1.18, 1.12) }),
     under: new THREE.MeshStandardMaterial({ color: 0x635a51, roughness: 0.95, side: THREE.DoubleSide }),
-    ridge: new THREE.MeshStandardMaterial({ ...photo('grey_roof_tiles', 1, 1, false, 0.15), color: new THREE.Color(1.1, 1.08, 1.02) }),
+    // 屋脊外面抹了灰（照片 02、05、06），比瓦面浅
+    ridge: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.5, 0.5, false, 0.6), color: new THREE.Color(0.74, 0.71, 0.65) }),
+    waCap: new THREE.MeshStandardMaterial({ color: 0x67645c, roughness: 0.92, side: THREE.DoubleSide }),
     plaster: plastered(new THREE.Color(1.15, 1.05, 0.88), 'plastered_wall_04', 0.5, false),
     // 红墙按照片 01 背阴处的色度调过（贴图本身偏橙，蓝要乘到 1 以上才是照片上的暗土红），见 docs/sources.md
     redWall: plastered(new THREE.Color(0.96, 0.92, 1.25), 'red_plaster_weathered', 0.4, false),
     brick: new THREE.MeshStandardMaterial({ ...photo('brick_wall_08', 0.6, 0.6, false, 0.25, 0.45), color: new THREE.Color(1.35, 1.25, 1.05) }),
     pave: new THREE.MeshStandardMaterial({ ...photo('brick_floor_003', 0.5, 0.5, false, 0.2, 0.6), color: new THREE.Color(1.35, 1.3, 1.15) }),
-    iron: new THREE.MeshStandardMaterial({ color: 0x4a4038, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide }),
+    iron: new THREE.MeshStandardMaterial({ color: 0x34332f, roughness: 0.7, metalness: 0.15, side: THREE.DoubleSide }),
     gold: new THREE.MeshStandardMaterial({ color: 0xa8895c, roughness: 0.75 }),
     stone: new THREE.MeshStandardMaterial({ ...photo('plastered_wall_04', 0.6, 0.6), color: new THREE.Color(0.95, 0.9, 0.8) }),
     board: new THREE.MeshStandardMaterial({ map: boards(), roughness: 0.85, alphaTest: 0.5, side: THREE.DoubleSide }),
@@ -371,6 +374,8 @@ function setRing(c: C, side: number, ming: number, y: number, s: SetSpec, eave: 
 }
 
 // ---------- 屋面 ----------
+/** 瓦面照片是 16 列 × 10 行瓦：一列对一垄，一行露出约 0.32 米（和瓦陇间距差不多，照片上看不清接缝，是估的），平面上约 0.28 米 */
+const TILE_V = 2.8;
 interface RoofDef {
   /** 剖面：离塔心、高，从檐口往里 */
   prof: [number, number][];
@@ -415,7 +420,7 @@ function roof(c: C, def: RoofDef, rafters: THREE.Matrix4[], flies: THREE.Matrix4
           const A = p(i, j), B = p(i, j + 1), D = p(i + 1, j + 1), E = p(i + 1, j);
           for (const q of flip ? [A, D, B, A, E, D] : [A, B, D, A, D, E]) {
             pos.push(...q);
-            uv.push(q[0] * 0.5, q[2] * 0.5);
+            uv.push(q[0] / SIZES.tileRow / 16 + 0.5 / 16, (A0 - q[2]) / TILE_V);
           }
         }
       }
@@ -432,7 +437,7 @@ function roof(c: C, def: RoofDef, rafters: THREE.Matrix4[], flies: THREE.Matrix4
     for (let j = 0; j <= ns; j++) ed.push([A0 * T8 * ((j / ns) * 2 - 1), 0]);
     for (let j = 0; j < ns; j++) {
       const p = at(k, ed[j][0], A0 - 0.03, Y(ed[j][0], A0) - tau / 2), q = at(k, ed[j + 1][0], A0 - 0.03, Y(ed[j + 1][0], A0) - tau / 2);
-      boxBetween(c, 'wamian', 'under', p, q, 0.06, tau);
+      boxBetween(c, 'wamian', 'red', p, q, 0.06, tau);
     }
     // 筒瓦
     const half = A0 * T8;
@@ -447,21 +452,15 @@ function roof(c: C, def: RoofDef, rafters: THREE.Matrix4[], flies: THREE.Matrix4
         const [a, b] = [cuts[s], cuts[s + 1]];
         const ya = Y(t, Math.min(a, A0)), yb = Y(t, b);
         for (let r = 0; r < rs; r++) {
-          const f = (q: number, aa: number, yy: number) => [t + Math.cos((q * Math.PI) / rs) * R, yy + Math.sin((q * Math.PI) / rs) * R + 0.01, aa];
+          // 第四个数是贴图横坐标：一垄筒瓦取照片里一列瓦
+          const col = (((i * 7) % 16) + 16) % 16;
+          const f = (q: number, aa: number, yy: number) => [t + Math.cos((q * Math.PI) / rs) * R, yy + Math.sin((q * Math.PI) / rs) * R + 0.01, aa, (col + 0.12 + (0.76 * q) / rs) / 16];
           const P1 = f(r, a, ya), P2 = f(r + 1, a, ya), P3 = f(r + 1, b, yb), P4 = f(r, b, yb);
           for (const q of [P1, P3, P2, P1, P4, P3]) {
-            pos.push(...q);
-            uv.push(q[0], q[2]);
+            pos.push(q[0], q[1], q[2]);
+            uv.push(q[3], (A0 - q[2]) / TILE_V);
           }
         }
-        if (s === 0)
-          for (let r = 0; r < rs; r++) {
-            const f = (q: number) => [t + Math.cos((q * Math.PI) / rs) * R, ya + Math.sin((q * Math.PI) / rs) * R + 0.01, a];
-            for (const q of [[t, ya - 0.04, a], f(r), f(r + 1)]) {
-              pos.push(...q);
-              uv.push(q[0], q[1]);
-            }
-          }
       }
     }
     const g = new THREE.BufferGeometry();
@@ -469,11 +468,26 @@ function roof(c: C, def: RoofDef, rafters: THREE.Matrix4[], flies: THREE.Matrix4
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
     c.add('wamian', 'rib', g, faceMat(k));
-    // 垂脊、角梁
-    const hip = as.filter((a, i) => i === 0 || as[i - 1] - a > 1e-3).map((a) => at(k, a * T8, a, Y(a * T8, a) + 0.1));
-    for (let i = 0; i < hip.length - 1; i++) boxBetween(c, 'ji', 'ridge', hip[i], hip[i + 1], 0.2, 0.26);
-    const e0 = at(k, A0 * T8, A0, Y(A0 * T8, A0)).addScaledVector(nrm(k).add(nrm(k + 1)).normalize(), -0.05);
-    c.add('ji', 'ridge', new THREE.ConeGeometry(0.14, 0.5, 6), new THREE.Matrix4().makeTranslation(e0.x, e0.y + 0.42, e0.z));
+    // 瓦当、滴水（照片 05、06）
+    const M = faceMat(k), dang = wadang(SIZES.ji[5] / 2), shui = dishui(SIZES.tileRow - 0.06);
+    for (let i = -m; i <= m; i++) {
+      const t = i * SIZES.tileRow, td = t + SIZES.tileRow / 2;
+      c.add('wamian', 'waCap', dang, M.clone().multiply(new THREE.Matrix4().makeTranslation(t, Y(t, A0) + 0.035, A0 + 0.06)));
+      if (i < m) c.add('wamian', 'waCap', shui, M.clone().multiply(new THREE.Matrix4().makeTranslation(td, Y(td, A0), A0 + 0.01)));
+    }
+    // 垂脊：抹灰的脊身，顶上扣一道筒瓦，到檐角前停住，脊头蹲一只小兽
+    const [jw, jh, , hShou, hTao] = SIZES.ji;
+    const aEnd = A0 - 0.42;
+    const hipAt = (a: number, dy: number) => at(k, a * T8, a, Y(a * T8, a) + dy);
+    const ha = [aEnd, ...as.filter((a, i) => a < aEnd - 0.05 && (i === 0 || as[i - 1] - a > 1e-3))];
+    for (let i = 0; i < ha.length - 1; i++) {
+      boxBetween(c, 'ji', 'ridge', hipAt(ha[i], jh / 2 - 0.05), hipAt(ha[i + 1], jh / 2 - 0.05), jw, jh - 0.02);
+      cylBetween(c, 'ji', 'waCap', hipAt(ha[i], jh - 0.05), hipAt(ha[i + 1], jh - 0.05), 0.1);
+    }
+    const outDir = nrm(k).add(nrm(k + 1)).normalize();
+    const face = new THREE.Quaternion().setFromAxisAngle(UP, Math.atan2(-outDir.z, outDir.x));
+    c.add('jishou', 'waCap', jishou(hShou), new THREE.Matrix4().compose(hipAt(A0 - 0.2, 0.03), face, v3(1, 1, 1)));
+    c.add('jishou', 'waCap', taoshou(hTao), new THREE.Matrix4().compose(hipAt(A0, -tau - 0.2 - hTao / 2).addScaledVector(outDir, 0.03), face, v3(1, 1, 1)));
     const aw = Math.max(upTo, A1);
     const ja = [A0 + 0.02, ...as.filter((a, i) => a < A0 - 0.01 && a > aw + 0.01 && as[i - 1] - a > 1e-3), aw];
     const jp = ja.map((a) => at(k, a * T8, a, Y(Math.min(a, A0) * T8, Math.min(a, A0)) - tau - 0.16));
@@ -629,7 +643,7 @@ function* buildMutaSteps(): Generator<void, MutaModel, void> {
     roof(parts[idx], { prof: [[t.eave, yE], [t.reach, yL], [mid, yM], [inner, yT]], wall: t.head / 2 }, raf[idx].r, raf[idx].f, apo(t.head));
     hoop(parts[idx], 'liaoyan', 'fang', t.reach, t.liao - 0.13, F.caiT * MM, 0.26, 0.05);
     // 屋面贴着上层柱子的一道脊
-    hoop(parts[idx], 'ji', 'ridge', inner + 0.12, yT + 0.12, 0.26, 0.3);
+    hoop(parts[idx], 'ji', 'ridge', inner + 0.12, yT + SIZES.ji[2] / 2 - 0.05, 0.26, SIZES.ji[2]);
     return yT;
   };
 
@@ -853,22 +867,29 @@ function* buildMutaSteps(): Generator<void, MutaModel, void> {
       c.add(part, mat, g, new THREE.Matrix4().makeTranslation(0, y, 0));
     };
     const s = SHA_SEAT;
-    lathe('shazuo', 'brick', [[1.75, -0.2], [1.72, s * 0.3], [1.75, s * 0.42], [2.05, s * 0.66], [2.1, s * 0.74], [1.55, s * 0.78], [1.6, s * 0.95], [1.4, s], [0, s]], RIDGE, 8);
     const [rb, rs] = SIZES.sha;
-    const h = SHA_IRON;
-    const pr: [number, number][] = [[0, 0], [1.35, 0], [1.5, 0.22], [1.1, 0.42], [0.95, 0.55], [rb * 0.92, 0.9], [rb, 1.5], [rb * 0.95, 2.0], [rb * 0.72, 2.4], [0.8, 2.5]];
-    for (let i = 0; i < 5; i++) pr.push([0.7, 2.55 + i * 0.33], [1.08 - i * 0.03, 2.62 + i * 0.33], [1.08 - i * 0.03, 2.78 + i * 0.33], [0.7, 2.85 + i * 0.33]);
-    pr.push([0.95, 4.25], [1.05, 4.4], [0.12, 4.55], [0.12, 4.65]);
-    lathe('tasha', 'iron', pr, RIDGE + s, 24);
-    const ball = (r: number, y: number) => c.add('tasha', 'iron', new THREE.SphereGeometry(r, 18, 12), new THREE.Matrix4().makeTranslation(0, RIDGE + s + y, 0));
-    // 镂空的圆球：三道圈
-    for (let i = 0; i < 4; i++) c.add('tasha', 'iron', new THREE.TorusGeometry(rs, 0.05, 6, 28), new THREE.Matrix4().makeRotationY((i * Math.PI) / 4).setPosition(0, RIDGE + s + 5.4, 0));
-    ball(0.34, 5.4);
-    lathe('tasha', 'iron', [[0.1, 4.6], [0.09, h - 0.3], [0, h - 0.3]], RIDGE + s, 10);
-    ball(0.3, 6.5);
-    for (const [y, r] of [[6.95, 0.5], [7.5, 0.22], [7.95, 0.28], [8.4, 0.22]] as const) lathe('tasha', 'iron', [[0, y], [r, y + 0.04], [r, y + 0.1], [0, y + 0.2]], RIDGE + s, 16);
-    ball(0.17, 8.85);
-    lathe('tasha', 'iron', [[0.12, h - 0.6], [0.1, h - 0.3], [0, h]], RIDGE + s, 10);
+    const h = SHA_IRON, y0 = RIDGE + s;
+    lathe('shazuo', 'brick', SEAT, RIDGE, 8);
+    lathe('tasha', 'iron', bowl(s, rb), RIDGE, 24);
+    lathe('tasha', 'iron', xianglun(2.55, 4.3), y0, 24);
+    // 镂空的圆球：一根根竖条弯成
+    const yq = 5.4;
+    for (let i = 0; i < 6; i++) c.add('tasha', 'iron', new THREE.TorusGeometry(rs, 0.035, 5, 28), new THREE.Matrix4().makeRotationY((i * Math.PI) / 6).setPosition(0, y0 + yq, 0));
+    lathe('tasha', 'iron', [[0.09, 4.3], [0.07, h - 0.4], [0, h]], y0, 10);
+    // 往上：一弯月牙托一颗珠，再几颗小珠、一片圆盘
+    c.add('tasha', 'iron', new THREE.TorusGeometry(0.42, 0.05, 6, 14, Math.PI * 0.8), new THREE.Matrix4().makeRotationZ(Math.PI * 1.1).setPosition(0, y0 + 6.98, 0));
+    for (const [y, r] of [[6.85, 0.24], [7.6, 0.17], [8.65, 0.15], [9.15, 0.1]] as const) c.add('tasha', 'iron', new THREE.SphereGeometry(r, 14, 10), new THREE.Matrix4().makeTranslation(0, y0 + y, 0));
+    lathe('tasha', 'iron', [[0, 8.08], [0.3, 8.1], [0.3, 8.14], [0, 8.16]], y0, 14);
+    // 八条铁链，从相轮顶拉到各条垂脊靠近檐角处（照片 14、02），中间略垂
+    const aL = t.eave * 0.86;
+    const [p0, p1] = [TOP_TUAN[0], [t.eave, TOP_TUAN[0][1] - (t.eave - TOP_TUAN[0][0]) * SIZES.eaveSlope]];
+    const yL = p0[1] + ((p0[0] - aL) / (p0[0] - p1[0])) * (p1[1] - p0[1]) + SIZES.tau + SIZES.ji[1] + 0.2;
+    for (const k of FACES) {
+      const out = nrm(k).add(nrm(k + 1)).normalize();
+      const a = out.clone().multiplyScalar(1.05).setY(y0 + 4.25), b = at(k, aL * T8, aL, yL);
+      const mid = a.clone().add(b).multiplyScalar(0.5).add(v3(0, -0.7, 0));
+      c.add('tasha', 'iron', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(a, mid, b), 16, 0.02, 4));
+    }
   }
   yield;
 

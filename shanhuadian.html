@@ -45,7 +45,10 @@
 
         <section>
           <h3>和实拍照片对照</h3>
-          <p class="desc nc-small">还没做：照片 <code>shanhua/01.jpg</code> 是斜着拍的近景，叠合校验留到下一版。</p>
+          <p class="desc nc-small">把模型叠在照片上，按照片里柱子的位置反推出拍摄位置，看檐口、屋脊、斗拱对不对得上。转动模型时照片自动收起。</p>
+          <div class="nc-seg nc-photos" role="group" aria-label="对照照片">
+            <button type="button" data-photo="01">正面斜看</button>
+          </div>
           <div class="nc-photo-ctl" hidden>
             <div class="row"><label for="photo-op">照片透明度</label><output id="photo-op-out">50%</output></div>
             <input type="range" id="photo-op" min="0" max="1" step="0.01" value="0.5" />
@@ -58,7 +61,7 @@
         </section>
 
         <section class="sources">
-          <p>这座殿没有找到测绘数字。材广 260 毫米、椽架平长 2250–2540 毫米取自王一臻、徐怡涛《辽代建筑营造“大尺”与尺度构成研究》（《故宫博物院院刊》2023 年第 12 期）转引的陈明达数据；“广七间、深五间、外檐双杪计心、中间四缝省去部分内柱”取自梁思成《中国建筑史》；十架椽、减去中间两排八根内柱、补间斜栱、生起取自网上游记和学习笔记（转述郭黛姮等书，原书没读到）。全部参数和出处在仓库的 <code>data/models/shanhuadian.json</code>。</p><p>各间面阔、柱高、举高、出檐都是按《营造法式》和照片推测的，只能看个大概，所以标“示意”。殿内藻井、平棋、金代塑像没有做。</p>
+          <p>这座殿没有找到测绘数字。材广 260 毫米、椽架平长 2250–2540 毫米取自王一臻、徐怡涛《辽代建筑营造“大尺”与尺度构成研究》（《故宫博物院院刊》2023 年第 12 期）转引的陈明达数据；“广七间、深五间、外檐双杪计心、中间四缝省去部分内柱”取自梁思成《中国建筑史》；十架椽、减去中间两排八根内柱、补间斜栱、生起取自网上游记和学习笔记（转述郭黛姮等书，原书没读到）。全部参数和出处在仓库的 <code>data/models/shanhuadian.json</code>。</p><p>各间面阔、柱高、举高、出檐都是按《营造法式》和照片推测的，只能看个大概，所以标“示意”。月台的边沿照片没拍到，宽、深也是估的。殿内藻井、平棋、金代塑像没有做。</p>
         </section>
       </aside>
     </main>

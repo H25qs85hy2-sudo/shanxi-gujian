@@ -959,7 +959,7 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
     if (!geo) continue;
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, mats[b.mat]);
-    mesh.userData = { part: b.part, out: b.out };
+    mesh.userData = { part: b.part, mat: b.mat, out: b.out };
     layers[MODEL.parts[b.part].layer].add(mesh);
     meshes.push(mesh);
   }

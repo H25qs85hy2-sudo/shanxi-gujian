@@ -134,6 +134,10 @@ export function exportForBake(meshes: AnyMesh[]) {
     const total = vc * (inst ? m.count : 1);
     return {
       part: String(m.userData.part ?? ''),
+      // 瓦有照片贴图，望板、封边是素色：烘焙时补“埋住的点”只管瓦
+      tile: !!((m.userData.material ?? m.material) as THREE.MeshStandardMaterial).map,
+      // 底瓦那一层（各模型的材质名都叫 tile）
+      sheet: m.userData.mat === 'tile',
       inst,
       count: inst ? m.count : 1,
       vc,
@@ -161,7 +165,7 @@ export function exportForBake(meshes: AnyMesh[]) {
     count: out.length,
     mesh: (i: number) => {
       const o = out[i];
-      return { part: o.part, inst: o.inst, count: o.count, vc: o.vc, idx: b64(o.idx), p: b64(o.p), n: b64(o.n), end: o.end ? b64(o.end) : null };
+      return { part: o.part, tile: o.tile, sheet: o.sheet, inst: o.inst, count: o.count, vc: o.vc, idx: b64(o.idx), p: b64(o.p), n: b64(o.n), end: o.end ? b64(o.end) : null };
     },
   };
 }

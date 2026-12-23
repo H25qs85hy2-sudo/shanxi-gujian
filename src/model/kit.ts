@@ -135,7 +135,7 @@ export class Collector<M extends string> {
       if (!geo) continue;
       geo.computeVertexNormals();
       const mesh = new THREE.Mesh(geo, mats[b.mat]);
-      mesh.userData = b.jump ? { part: b.part, out: b.out, jump: b.jump } : { part: b.part, out: b.out };
+      mesh.userData = b.jump ? { part: b.part, mat: b.mat, out: b.out, jump: b.jump } : { part: b.part, mat: b.mat, out: b.out };
       out.push(mesh);
     }
     return out;
