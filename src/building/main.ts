@@ -337,7 +337,7 @@ function render(p: Page) {
         )
         .join('')}</tbody></table>${compareLink}</div>`
     : '';
-  // 有模型、而且拆结构的文字里写了 scene：做成滚动讲解，左边一条条读，右边模型固定在屏幕上跟着换
+  // 有模型、而且拆结构的文字里写了 scene：做成滚动讲解，模型铺满整屏固定住，卡片浮在上面一条条往上走
   const scrolly = models.length > 0 && (k.structure?.facts ?? []).some((x) => x.scene);
   // 剖开看的条目不写视角，镜头由剖切摆
   const sceneAttr = (sc: Scene | undefined) => `data-scene="${esc(JSON.stringify({ model: models[0].id, ...(sc?.cut ? {} : { view: 'corner' }), ...sc }))}"`;
@@ -353,9 +353,10 @@ function render(p: Page) {
         </div>
         <div class="bp-stage">
           ${models.map((md) => `<div class="bp-stage-frame" data-model="${esc(md.id)}" data-title="${esc(md.title || p.name)}"${md === models[0] ? '' : ' hidden'}><button type="button" class="bp-model-open">读入 3D 模型<small>要读入不少贴图，比较占内存</small></button></div>`).join('')}
+          <div class="bp-stage-lane"></div>
           <div class="bp-stage-top"><span class="bp-stage-title"></span><span class="bp-stage-prec" hidden></span></div>
           <p class="bp-stage-cap" aria-live="polite"></p>
-          <a class="bp-stage-full" href="./${esc(models[0].id)}.html">全屏打开，点构件看尺寸&nbsp;→</a>
+          <p class="bp-stage-links"><a class="bp-stage-full" href="./${esc(models[0].id)}.html">打开模型页，点构件看尺寸&nbsp;→</a><a class="bp-stage-skip" href="#${p.onsite ? 'onsite' : 'practical'}">下一节&nbsp;↓</a></p>
         </div>
       </div></div>`
     : k.structure
@@ -858,9 +859,16 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
 }
 
 /**
- * 拆结构的滚动讲解：读到哪一条，右边的模型（?bare 模式的模型页）就照这一条的 scene 换视角、藏层、拆开、高亮。
- * 模型在快滚到这一节时才读入；省流量模式下等读者点按钮。
+ * 读入一座模型要占住主线程零点几秒到一秒多；拆结构讲解的镜头正在走时开始读，画面会顿一下。
+ * 等最近一次换画面过去一秒半（镜头 0.8 秒走完、标签也出来了）再读
  */
+let lastMove = -Infinity;
+function whenStill(fn: () => void) {
+  const wait = lastMove + 1500 - performance.now();
+  if (wait > 0) setTimeout(() => whenStill(fn), wait);
+  else fn();
+}
+
 // 实拍和模型左右拖着比：快滚到才读入模型（省流量时等读者点），换照片发 { cmd: 'photo' }
 function wireMatch() {
   const fig = root.querySelector<HTMLElement>('.bp-match');
@@ -904,7 +912,7 @@ function wireMatch() {
     const io = new IntersectionObserver((es) => {
       if (es.some((e) => e.isIntersecting)) {
         io.disconnect();
-        load();
+        whenStill(load);
       }
     }, { rootMargin: '400px 0px' });
     io.observe(stage);
@@ -952,6 +960,10 @@ function wireGradeShapes() {
   }
 }
 
+/**
+ * 拆结构的滚动讲解：模型（?bare 模式的模型页）铺满整屏固定住，读到哪一条，就照这一条的 scene 换视角、藏层、拆开、高亮。
+ * 卡片压着的那一边量出来告诉模型，取景时让开。模型在快滚到这一节时才读入；省流量模式下等读者点按钮。
+ */
 function wireScrolly() {
   const box = root.querySelector<HTMLElement>('.bp-scrolly');
   if (!box) return;
@@ -983,6 +995,28 @@ function wireScrolly() {
   for (const [id, f] of frames) f.querySelector('button')?.addEventListener('click', () => load(id));
 
   const send = (id: string, msg: Record<string, unknown>) => iframes.get(id)?.contentWindow?.postMessage(msg, location.origin);
+  // 铺满窗口宽：正文左边还有目录一栏，往左挪多少要量；宽度不含滚动条
+  const stage = box.querySelector<HTMLElement>('.bp-stage')!;
+  const lane = box.querySelector<HTMLElement>('.bp-stage-lane')!;
+  const links = box.querySelector<HTMLElement>('.bp-stage-links')!;
+  const topBox = box.querySelector<HTMLElement>('.bp-stage-top')!;
+  const inset = { left: 0, bottom: 0 };
+  /** 量一遍版面；卡片占的地方变了返回 true */
+  const layout = () => {
+    box.style.setProperty('--off', `${-box.parentElement!.getBoundingClientRect().left}px`);
+    box.style.setProperty('--full', `${document.documentElement.clientWidth}px`);
+    // 卡片占的那一条（.bp-stage-lane）：桌面在左边，手机、窄窗在下面，连同压在它上沿的“正在讲”、链接那一排
+    const wide = lane.offsetHeight === stage.clientHeight;
+    const next = { left: wide ? lane.offsetWidth : 0, bottom: wide ? 0 : lane.offsetHeight + links.offsetHeight + 12 };
+    const changed = Math.abs(next.left - inset.left) > 8 || Math.abs(next.bottom - inset.bottom) > 8;
+    if (changed) Object.assign(inset, next);
+    // “读入 3D 模型”的按钮、“正在读入”也居中在没被卡片压着的空处
+    stage.style.setProperty('--in-left', `${inset.left}px`);
+    stage.style.setProperty('--in-bottom', `${inset.bottom}px`);
+    return changed;
+  };
+  layout();
+
   const apply = (sc: Scene, now = false) => {
     const id = sc.model ?? shown;
     if (id !== shown) {
@@ -997,6 +1031,11 @@ function wireScrolly() {
     full.href = `./${id}.html`;
     cap.textContent = sc.layer ? `正在讲：${sc.layer}层` : '';
     if (!ready.has(id)) return;
+    lastMove = performance.now();
+    // 右上角的名字签、精度签也压着画面，构件标签别摆到它们底下
+    const tr = topBox.getBoundingClientRect();
+    const sr = stage.getBoundingClientRect();
+    send(id, { cmd: 'inset', ...inset, badge: [sr.right - tr.left, tr.bottom - sr.top] });
     send(id, { cmd: 'hide', layers: sc.hide ?? [] });
     send(id, { cmd: 'explode', k: sc.explode ?? 0 });
     // 剖开看时镜头由剖切自己摆到正对剖面处，不另换视角
@@ -1008,13 +1047,26 @@ function wireScrolly() {
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
     send(id, { cmd: 'jumps', on: !!sc.jumps });
   };
+  let settle = 0;
   const activate = (el: HTMLElement) => {
     if (el.classList.contains('on')) return;
-    for (const s of steps) s.classList.toggle('on', s === el);
+    lastMove = performance.now();
+    const at = steps.indexOf(el);
+    steps.forEach((s, i) => {
+      s.classList.toggle('on', i === at);
+      s.classList.toggle('past', i < at);
+    });
     const sc = JSON.parse(el.dataset.scene!) as Scene;
     // 模型里看不到的那几条：模型复原成整座、不高亮，视角不动
     current = Object.keys(sc).length ? sc : { model: shown };
-    apply(current);
+    // 一口气滚过好几条时只摆最后停下的那条，镜头不跟着乱跳
+    clearTimeout(settle);
+    settle = window.setTimeout(() => {
+      apply(current);
+      // 下一条换另一座模型（华严寺）：提前一条开始读，免得到了那儿对着空屏等
+      const next = steps[at + 1] && (JSON.parse(steps[at + 1].dataset.scene!) as Scene).model;
+      if (next && next !== shown && ready.has(shown)) whenStill(() => load(next));
+    }, ready.has(shown) ? 90 : 0);
   };
 
   window.addEventListener('message', (e) => {
@@ -1029,24 +1081,47 @@ function wireScrolly() {
       if (id === shown) apply(current, true);
     } else if (d.type === 'model-failed') {
       frames.get(id)?.classList.remove('loading', 'skeleton');
+      // 一开始就打不开 3D：不留一整屏空的，收回成一条条文字，上面一块说明。画到一半断掉的不收，还能重新读入
+      if (!ready.size) box.classList.add('no-model');
     } else if (d.type === 'model-part' && id === shown) {
       cap.textContent = d.name ? `正在讲：${d.name}（${d.layer}层）` : '';
     }
   });
 
-  // 读到哪一条：取屏幕中间那条线碰到的；窄屏时模型压在屏幕上半截，线挪到模型下面
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) if (e.isIntersecting) activate(e.target as HTMLElement);
-    },
-    { rootMargin: matchMedia('(max-width: 900px)').matches ? '-66% 0px -30% 0px' : '-45% 0px -50% 0px' },
-  );
+  // 读到哪一条：离阅读线最近的那张卡片。桌面的线在屏幕正中，手机、窄窗在下面那条卡片区的正中；
+  // 滚得再快、停在两张之间，也总有一张亮着
+  const readLine = () => (inset.bottom ? stage.getBoundingClientRect().bottom - lane.offsetHeight / 2 : innerHeight / 2);
+  const pick = () => {
+    const view = box.getBoundingClientRect();
+    if (view.bottom < 0 || view.top > innerHeight) return;
+    const line = readLine();
+    let best = steps[0];
+    let least = Infinity;
+    for (const s of steps) {
+      const r = s.getBoundingClientRect();
+      const away = Math.max(r.top - line, line - r.bottom, 0);
+      if (away < least) [least, best] = [away, s];
+    }
+    if (best) activate(best);
+  };
+  let frame = 0;
+  const onScroll = () => (frame ||= requestAnimationFrame(() => ((frame = 0), pick())));
+  addEventListener('scroll', onScroll, { passive: true });
+  addEventListener('resize', () => {
+    if (layout()) apply(current, true);
+    onScroll();
+  });
+  /** 点了、用键盘走到别的卡片：把它滚到阅读线上 */
+  const goto = (s: HTMLElement) => {
+    if (s.classList.contains('on')) return;
+    const r = s.getBoundingClientRect();
+    scrollBy({ top: r.top + r.height / 2 - readLine(), behavior: still ? 'auto' : 'smooth' });
+  };
   for (const s of steps) {
-    io.observe(s);
     s.addEventListener('click', (e) => {
-      if (!(e.target as Element).closest('.cite-ref, .cite-card')) activate(s);
+      if (!(e.target as Element).closest('.cite-ref, .cite-card')) goto(s);
     });
-    s.addEventListener('focus', () => activate(s));
+    s.addEventListener('focus', () => s.matches(':focus-visible') && goto(s));
   }
   if (steps[0]) activate(steps[0]);
 

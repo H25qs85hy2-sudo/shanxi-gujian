@@ -40,12 +40,12 @@
 .nc-views {
   position: absolute;
   top: 14px;
-  left: 16px;
+  left: calc(16px + var(--in-left, 0px)); /* --in-*：建筑页拆结构里卡片压着的那几边（viewer.ts 的 inset 指令） */
   z-index: 1;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  max-width: calc(100% - 32px);
+  max-width: calc(100% - 32px - var(--in-left, 0px));
   gap: 2px;
   padding: 4px;
   color: var(--ink-2);
@@ -799,9 +799,9 @@ html.mini main {
 
 .nc-guide-note {
   position: absolute;
-  left: 12px;
+  left: calc(12px + var(--in-left, 0px));
   right: 12px;
-  bottom: 54px; /* 让开建筑页压在模型框底下的“正在讲”“全屏打开” */
+  bottom: max(54px, var(--in-bottom, 0px) + 4px); /* 让开建筑页压在模型框底下的“正在讲”“打开模型页” */
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--muted);
@@ -1172,7 +1172,7 @@ body:not(.bare) .nc-split-tag {
 .nc-draw-inset {
   position: absolute;
   top: 66px; /* 让开左上角的视角条 */
-  left: 10px;
+  left: calc(16px + var(--in-left, 0px));
   z-index: 3;
   margin: 0;
   padding: 8px 6px 6px;
@@ -1202,7 +1202,7 @@ body:not(.bare) .nc-split-tag {
 
 /* 斗拱逐跳点亮的说明（2026-12-15）：压在木构上也要读得清，衬一块纸色底 */
 .nc-jump-note {
-  left: 50%;
+  left: calc(50% + var(--in-left, 0px) / 2);
   right: auto;
   translate: -50% 0;
   width: max-content;
@@ -1227,7 +1227,7 @@ body:not(.bare) .nc-split-tag {
 @media (max-width: 520px) {
   .nc-jump-note:not([hidden]) {
     display: block;
-    bottom: 46px; /* 让开建筑页压在框底的“全屏打开” */
+    bottom: max(46px, var(--in-bottom, 0px) + 4px); /* 让开建筑页压在框底的“打开模型页” */
     font-size: var(--fs-2xs);
   }
 }

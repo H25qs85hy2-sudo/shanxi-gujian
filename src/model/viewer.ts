@@ -111,6 +111,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // 出场时一层层搭起来（assemble.ts）：只在完整页面，每座每次访问放一遍
   const ENTERED = `guanjin-enter-${cfg.name}`;
   const ENTER = !MINI && !BARE && !STILL && !query.has('photo') && sessionStorage.getItem(ENTERED) !== '1';
+  // 建筑页拆结构的滚动讲解（?bare&layermap）：画面铺满整屏，滚轮、手指上下划都留给页面滚动
   const LAYERMAP = BARE && query.has('layermap');
   if (query.has('embed') || MINI || BARE) document.body.classList.add('embed');
   if (BARE) {
@@ -167,7 +168,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
 
   // ---------- 视角 ----------
   const pose = cfg.pose;
-  let flight: { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; orbit?: [THREE.Spherical, THREE.Spherical] } | null = null;
+  type Flight = { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; orbit?: [THREE.Spherical, THREE.Spherical] };
+  let flight: Flight | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
     // 视角切换 0.8 秒（2026-12-13 按外部评估 7.1：600–900 毫秒看得出方向，又不拖）；中途拖动立即接管
@@ -183,7 +185,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     camera.updateProjectionMatrix();
     if (k >= 1) flight = null;
   });
-  controls.addEventListener('start', () => (flight = null));
+  /** 手指刚碰到画面时打断的那次飞行：原来是要上下滚页面的话，接着飞完 */
+  let cutShort: { flight: Flight | null; moved: boolean } | null = null;
+  controls.addEventListener('start', () => {
+    cutShort = { flight, moved: userMoved };
+    flight = null;
+  });
   if (!MINI && !BARE && !query.has('nohint')) {
     const hint = $('.hint');
     hint.classList.add('nc-hint');
@@ -240,13 +247,16 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     let top = edge;
     let bottom = edge;
     const bar = document.querySelector<HTMLElement>('.nc-views');
-    const wr = canvas.getBoundingClientRect();
-    if (bar && bar.offsetParent && wr.height) {
+    const cr = canvas.getBoundingClientRect();
+    const wr = { top: cr.top + stage.inset.top, bottom: cr.bottom - stage.inset.bottom, height: cr.height - stage.inset.top - stage.inset.bottom };
+    if (bar && bar.offsetParent && wr.height > 0) {
       const br = bar.getBoundingClientRect();
       // 视角条盖在画面上沿（完整页面、讲解）就按它的下沿让，盖在下沿（地图名片小窗）就按它的上沿让
       if (br.bottom > wr.top && br.top < wr.top + wr.height / 3) top = Math.max(top, (2 * (br.bottom - wr.top + 6)) / wr.height);
       else if (br.top < wr.bottom && br.bottom > wr.bottom - wr.height / 3) bottom = Math.max(bottom, (2 * (wr.bottom - br.top + 6)) / wr.height);
     }
+    // 滚动讲解：桌面上画面底下压着“正在讲”、链接和一行图注（手机上那一排已经算在 inset 里）
+    if (LAYERMAP && wr.height > 0 && !stage.inset.bottom) bottom = Math.max(bottom, 168 / wr.height);
     return { x: edge, top, bottom };
   }
   function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number, lift = false): { p: THREE.Vector3; t: THREE.Vector3 } {
@@ -1020,6 +1030,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // 讲内柱、檐柱时两类各标一根，读者看得出哪几根是内柱。标签往画面外侧放，免得两个挤在一起
   type Tag = { el: HTMLElement; line: SVGLineElement; dot: SVGCircleElement; text: HTMLElement; obj: THREE.Mesh; local: THREE.Vector3 };
   let tags: Tag[] = [];
+  /** 外面的页面压在右上角的名字签有多宽多高 */
+  let badge: [number, number] = [0, 0];
   function setTags(list: { part?: unknown; col?: unknown }[]) {
     for (const t of tags) t.el.remove();
     tags = [];
@@ -1070,7 +1082,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   stage.beforeRender.push(() => {
     if (!autoTag || autoTag.done || flight || ramp || photoOn || performance.now() - autoTag.since < 120) return;
     autoTag.done = true;
-    const found = whereSeen(stage.renderer, model, camera, autoTag.part, cut?.axis ? cut.contains : undefined);
+    // 镜头刚到位的这一帧，朝向要等轨道控制稍后更新，先摆正再找
+    camera.lookAt(controls.target);
+    camera.updateMatrixWorld();
+    const found = whereSeen(stage, model, autoTag.part, cut?.axis ? cut.contains : undefined);
     if (found) addTag(autoTag.part, found.obj, found.obj.worldToLocal(found.point.clone()));
   });
   stage.beforeRender.push(() => {
@@ -1078,6 +1093,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     const w = wrapEl.clientWidth;
     const h = wrapEl.clientHeight;
     const placed: { x: number; y: number; w: number }[] = [];
+    const io = stage.inset;
+    const art = drawing?.el.classList.contains('nc-draw-inset') ? drawing.el : null;
     for (const t of tags) {
       const show = !photoOn && !!t.obj.parent?.visible && !!t.obj.parent?.parent?.visible;
       t.obj.updateWorldMatrix(true, false);
@@ -1094,8 +1111,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       // 画面左半边的往左上标，右半边的往右上标；出了画面或和前面已放的标签撞上，依次试另一侧、拉高一档、放到下方
       const box = (dx: number, dy: number) => ({ x: dx < 0 ? x + dx - lw : x + dx, y: y + dy - 12, w: lw });
       const hits = (b: { x: number; y: number; w: number }) =>
-        b.x < 6 || b.x + b.w > w - 6 || b.y < 64 || b.y > h - 30 || /* 顶上 64 像素是视角条 */ placed.some((q) => b.x < q.x + q.w + 6 && q.x < b.x + b.w + 6 && Math.abs(b.y - q.y) < 30);
-      const side = x < w / 2 ? -1 : 1;
+        b.x < io.left + 6 || b.x + b.w > w - io.right - 6 || b.y < io.top + 64 || b.y > h - io.bottom - 30 || /* 顶上 64 像素是视角条 */
+        (b.x + b.w > w - badge[0] - 6 && b.y < badge[1] + 6) ||
+        (!!art && b.x < art.offsetLeft + art.offsetWidth + 6 && b.y < art.offsetTop + art.offsetHeight + 6) ||
+        placed.some((q) => b.x < q.x + q.w + 6 && q.x < b.x + b.w + 6 && Math.abs(b.y - q.y) < 30);
+      const side = x < (w + io.left - io.right) / 2 ? -1 : 1;
       let dx = side * 56;
       let dy = -44;
       search: for (const s of [side, -side])
@@ -1587,7 +1607,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
@@ -1641,6 +1661,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
       setCut(d.axis, k);
     } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
+    else if (d.cmd === 'inset') {
+      // { cmd: 'inset', left, right, top, bottom, badge: [宽, 高] } 画面哪几边被外面的卡片压着（像素）：取景和画面上的控件都让开；
+      // badge 是外面压在右上角的名字签，构件标签不摆到它底下
+      const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
+      const next = { left: n(d.left), right: n(d.right), top: n(d.top), bottom: n(d.bottom) };
+      stage.setInset(next);
+      for (const [k, v] of Object.entries(next)) wrapEl.style.setProperty(`--in-${k}`, `${v}px`);
+      if (Array.isArray(d.badge)) badge = [n(d.badge[0]), n(d.badge[1])];
+    }
     else if (d.cmd === 'tags') {
       const list = Array.isArray(d.tags) ? d.tags : [];
       if (list.length || !autoTag) setTags(list);
@@ -1790,11 +1819,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     clearTimeout(miniIdle);
     if (ms && !tour.active) miniIdle = window.setTimeout(() => stage.setRunning(false), ms);
   }
-  if (MINI) {
-    stage.setShadowCap(2048);
-    controls.enablePan = false;
-    // 普通滚轮留给名片滚动；触控板捏合（浏览器里是按着 Ctrl 的滚轮）才缩放
-    controls.enableZoom = false;
+  /** 关了滚轮缩放以后，触控板捏合（浏览器里是按着 Ctrl 的滚轮）仍能缩放 */
+  function pinchZoom(after?: () => void) {
     const offset = new THREE.Vector3();
     canvas.addEventListener(
       'wheel',
@@ -1804,11 +1830,38 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         offset.copy(camera.position).sub(controls.target);
         const d = THREE.MathUtils.clamp(offset.length() * Math.exp(e.deltaY * 0.01), controls.minDistance, controls.maxDistance);
         camera.position.copy(controls.target).add(offset.setLength(d));
-        kickMini(800);
-        tell('model-interacted');
+        after?.();
       },
       { passive: false },
     );
+  }
+  // 滚动讲解里模型占着整屏：滚轮、手指上下划要能滚动页面，不然读者停在模型上就走不动了。
+  // 左右划转模型，触控板捏合（浏览器里是按着 Ctrl 的滚轮）、双指缩放
+  if (LAYERMAP) {
+    controls.enableZoom = false;
+    controls.enablePan = false;
+    canvas.style.touchAction = 'pan-y';
+    pinchZoom();
+    // enableZoom 滚轮和双指共用一个开关：手指按着的时候才打开。监听放在外层捕获，赶在轨道控制自己处理之前
+    wrapEl.addEventListener('pointerdown', (e) => (controls.enableZoom = e.pointerType === 'touch'), true);
+    for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(t, () => (controls.enableZoom = false));
+    canvas.addEventListener('pointercancel', () => {
+      if (!cutShort) return;
+      const f = cutShort.flight;
+      userMoved = cutShort.moved;
+      cutShort = null;
+      if (f) flight = { ...f, p0: camera.position.clone(), t0: controls.target.clone(), f0: camera.fov, start: performance.now(), orbit: undefined };
+    });
+  }
+  if (MINI) {
+    stage.setShadowCap(2048);
+    controls.enablePan = false;
+    // 普通滚轮留给名片滚动
+    controls.enableZoom = false;
+    pinchZoom(() => {
+      kickMini(800);
+      tell('model-interacted');
+    });
     // 不动的时候停下渲染：拖动、飞到预设视角、贴图读完时跑一阵
     controls.addEventListener('start', () => {
       kickMini(600000);

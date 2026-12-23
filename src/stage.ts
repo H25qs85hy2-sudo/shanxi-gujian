@@ -108,12 +108,21 @@ export function createStage(canvas: HTMLCanvasElement) {
   rim.position.set(36, 30, -52);
   scene.add(rim);
 
+  /** 画布四边被压住的宽度（像素） */
+  const inset = { left: 0, right: 0, top: 0, bottom: 0 };
   function resize() {
     const { clientWidth, clientHeight } = canvas.parentElement ?? canvas;
     if (clientWidth === 0 || clientHeight === 0) return;
     renderer.setSize(clientWidth, clientHeight, false);
-    camera.aspect = clientWidth / clientHeight;
-    camera.updateProjectionMatrix();
+    // 有一边被外面的页面压着（建筑页拆结构的讲解卡片）：相机按剩下的空处取景，画面仍铺满整块画布
+    const w = clientWidth - inset.left - inset.right;
+    const h = clientHeight - inset.top - inset.bottom;
+    if (w > 80 && h > 80 && (w !== clientWidth || h !== clientHeight)) camera.setViewOffset(w, h, -inset.left, -inset.top, clientWidth, clientHeight);
+    else {
+      camera.clearViewOffset();
+      camera.aspect = clientWidth / clientHeight;
+      camera.updateProjectionMatrix();
+    }
   }
   window.addEventListener('resize', resize);
   // 容器本身变大变小（比如地图页拖动分隔线）时也要跟着改
@@ -160,6 +169,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     const off = Math.max(0, camera.position.distanceTo(controls.target) - 60);
     fog.near = fogBase.near + off;
     fog.far = fogBase.far + off;
+    // 展台的地也跟着铺大：木塔拆开时镜头退到两百多米外，地还是半径 160 米就露出近处那条圆边，像个飘着的盘子
+    museumFloor.scale.setScalar(1 + off / 60);
   });
   let fade: { from: LightState; to: LightState; t0: number; sky: { bg: THREE.Texture; env: THREE.Texture }; swapped: boolean } | null = null;
   beforeRender.push(() => {
@@ -243,6 +254,12 @@ export function createStage(canvas: HTMLCanvasElement) {
     renderer,
     controls,
     beforeRender,
+    /** 画布哪几边被压着（像素），取景让开它们 */
+    inset: inset as Readonly<typeof inset>,
+    setInset(next: Partial<typeof inset>) {
+      Object.assign(inset, next);
+      resize();
+    },
     /** 换光线；instant 时不渐变 */
     setLight(name: keyof typeof LIGHTS, instant = false) {
       fade = { from: read(), to: LIGHTS[name], t0: instant ? -1e9 : performance.now(), sky: skyOf(name), swapped: false };

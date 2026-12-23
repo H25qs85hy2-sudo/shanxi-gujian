@@ -16,6 +16,7 @@ iframe.contentWindow.postMessage({ cmd: 'tour', on: true }, location.origin);   
 iframe.contentWindow.postMessage({ cmd: 'tags', tags: [{ part: 'neizhu', col: 'C2' }] }, location.origin); // 指明标哪几个代表构件（不写就自己标一个）；剖开时取剖面后 4 米内露出的那一榀
 iframe.contentWindow.postMessage({ cmd: 'guides', names: ['bays', 'depth'] }, location.origin); // 讲解标注（区块、尺寸线、编号），名字见参数表 guides，[] 取消
 iframe.contentWindow.postMessage({ cmd: 'photo', id: '03', split: true }, location.origin); // 摆到这张照片的机位（photoPoses），左右拖着比；split: false 是叠合，id: null 收起
+iframe.contentWindow.postMessage({ cmd: 'inset', left: 460, bottom: 0, badge: [150, 80] }, location.origin); // 画面哪几边被外面的卡片压着（像素），取景和控件让开；badge 是压在右上角的名字签的宽高
 iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);              // 斗拱逐跳点亮（ViewerConfig.jumps 有的模型，现在只有佛光寺）
 ```
 
@@ -93,7 +94,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 - 取景时地面不占太多（`viewer.ts` 的 `framed`，2026-12-16，外部评估 6.1）：正面、斜看两个视角装下整座以后，地平线以下超过画面 34% 时，镜头不动、看的中心往上抬，到地面 30% 为止；抬头后下方台基左右撑开，只在竖长的框里（宽高比小于 0.75）沿视线再退、最多远两成，横的框里不退、宁可少抬（退了整座变小，整条路径对比时看出来的）；整座的中心不压到画面 62% 以下。窄框里（手机讲解）原来镜头退到院子外，下半截全是龟裂的土，现在多给天空。俯瞰、檐下、殿内和照片机位不动
 - 阴影用 `PCFShadowMap`（`stage.ts`；three 0.18x 起 `PCFSoftShadowMap` 已弃用，写它会报警告并自动退回，2026-12-13 改成直接写）
 - 模型页面板里有“光线”：上午（默认）、清晨、黄昏三种，切换时约一秒半渐变，天空颜色和环境光一起换（`src/stage.ts` 的 `setLight`，天色在 `src/scenery.ts` 的 `SKIES`）。都是示意的光，太阳方向不对应实际朝向；照片叠合仍按默认的上午光看
-- 陈列模式（2026-12-13 作者定）：建筑页拆结构讲解、故事“在模型里看”、古建入门里嵌的模型默认是陈列（iframe 带 `&look=museum`；建筑页网址加 `?look=nature` 换回自然场景对照）；独立模型页、地图名片默认仍是自然场景（照片对照按上午光校过），“光线”里第四项“陈列”可切，网址加 `?look=museum` 一打开就是。去掉天、山、树和院子，换成宣纸暖灰渐变的底、哑光的地（只留接触阴影），主光偏正面、补光提亮、背后加一道轮廓光，环境反射换成 three 自带的 `RoomEnvironment`（`stage.ts` 的 `museum`）。不改建筑尺寸、现状和精度说明。雾的远近（陈列 70–190 米、自然 140–420 米）按大殿定，镜头离看的中心超过 60 米时整段往后推同样的距离（`stage.ts` 的 `fogBase`，2026-12-15）：原来木塔拆开、看全塔时镜头退到一两百米，整座塔落进雾里只剩淡影（建筑页拆结构第 2 条）
+- 陈列模式（2026-12-13 作者定）：建筑页拆结构讲解、故事“在模型里看”、古建入门里嵌的模型默认是陈列（iframe 带 `&look=museum`；建筑页网址加 `?look=nature` 换回自然场景对照）；独立模型页、地图名片默认仍是自然场景（照片对照按上午光校过），“光线”里第四项“陈列”可切，网址加 `?look=museum` 一打开就是。去掉天、山、树和院子，换成宣纸暖灰渐变的底、哑光的地（只留接触阴影），主光偏正面、补光提亮、背后加一道轮廓光，环境反射换成 three 自带的 `RoomEnvironment`（`stage.ts` 的 `museum`）。不改建筑尺寸、现状和精度说明。雾的远近（陈列 70–190 米、自然 140–420 米）按大殿定，镜头离看的中心超过 60 米时整段往后推同样的距离（`stage.ts` 的 `fogBase`，2026-12-15），陈列的圆形展台也跟着铺大，不露出近处那条圆边：原来木塔拆开、看全塔时镜头退到一两百米，整座塔落进雾里只剩淡影（建筑页拆结构第 2 条）
 - 拆开时上面的层先动、一层层往下错开（`src/model/kit.ts` 的 `stagger`，南禅寺、木塔也用它），模型追着滑块或指令的目标值平滑走过去；对照照片时直接合拢
 - 完整页面的“拆开”（`src/model/apart.ts`，`?bare`、`?mini` 不用）：控制条在画面底下，“拆开 / 合拢”按钮让目标值自己走 1.8 秒（滑块跟着走，减少动效时一步到位），滑块可以停在中间。
   - 镜头跟着退到刚好装下整座，方向不变；只记“比合拢时退了几倍、抬了多少”，读者中途自己转、缩放都不打架，合拢时按同样的倍数还回来。看的中心能不抬就不抬：台基留在原处，屋顶往上长。动手拆之前整座不在画面里（凑近看斗拱、站在殿里）、剖着、单独看一层时，镜头不跟

@@ -1,6 +1,7 @@
 // 被讲的构件露在画面的哪里：给它拉引线写名字时，落点要在看得见的那一片当中，不能落在棱角上，更不能指着挡在前面的别的构件。
 // 按包围盒、顶点去猜都不准（同类构件常合成一大块，转圈排、隔墙挡），所以照实画一张小图来找。
 import * as THREE from 'three';
+import type { createStage } from '../stage';
 import type { BuiltModel } from './kit';
 
 /** 小图宽（像素） */
@@ -10,8 +11,11 @@ const W = 180;
  * 从现在的镜头看出去，这类构件露得最整、又靠近画面当中的那一点（世界坐标）；画面里看不到时返回 null。
  * keep：剖切时留下的那一侧
  */
-export function whereSeen(renderer: THREE.WebGLRenderer, model: BuiltModel, camera: THREE.PerspectiveCamera, part: string, keep?: (p: THREE.Vector3) => boolean) {
-  const H = Math.max(40, Math.round(W / camera.aspect));
+export function whereSeen({ renderer, camera, inset }: ReturnType<typeof createStage>, model: BuiltModel, part: string, keep?: (p: THREE.Vector3) => boolean) {
+  const { clientWidth: cw, clientHeight: ch } = renderer.domElement;
+  const H = Math.max(40, Math.round((W * ch) / cw));
+  // 没被卡片压着的那一块（-1 到 1）：在它里面找，离它的正中越近越好
+  const free = { x0: (2 * inset.left) / cw - 1, x1: 1 - (2 * inset.right) / cw, y0: (2 * inset.bottom) / ch - 1, y1: 1 - (2 * inset.top) / ch };
   // 剖切面跟着构件自己的材质走
   const clippingPlanes = (model.meshes[0]?.userData.material as THREE.Material | undefined)?.clippingPlanes ?? null;
   const flat = (color: number) => new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, clippingPlanes, toneMapped: false, fog: false });
@@ -23,13 +27,13 @@ export function whereSeen(renderer: THREE.WebGLRenderer, model: BuiltModel, came
   const clear = renderer.getClearColor(new THREE.Color());
   const alpha = renderer.getClearAlpha();
   const rt = new THREE.WebGLRenderTarget(W, H);
-  const px = new Uint8Array(W * H * 4);
+  const rgba = new Uint8Array(W * H * 4);
   try {
     renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(rt);
     renderer.clear();
     renderer.render(model.group, camera);
-    renderer.readRenderTargetPixels(rt, 0, 0, W, H, px);
+    renderer.readRenderTargetPixels(rt, 0, 0, W, H, rgba);
   } finally {
     renderer.setRenderTarget(target);
     renderer.setClearColor(clear, alpha);
@@ -44,7 +48,7 @@ export function whereSeen(renderer: THREE.WebGLRenderer, model: BuiltModel, came
   for (let y = 0; y < H; y++)
     for (let x = 0; x < W; x++) {
       const i = (y * W + x) * 4;
-      if (px[i] > 200 && px[i + 1] < 50 && px[i + 2] > 200) d[y * W + x] = Math.min(250, 1 + Math.min(at(x - 1, y), at(x, y - 1), at(x - 1, y - 1), at(x + 1, y - 1)));
+      if (rgba[i] > 200 && rgba[i + 1] < 50 && rgba[i + 2] > 200) d[y * W + x] = Math.min(250, 1 + Math.min(at(x - 1, y), at(x, y - 1), at(x - 1, y - 1), at(x + 1, y - 1)));
     }
   let best = -Infinity;
   const spot = new THREE.Vector2();
@@ -53,12 +57,15 @@ export function whereSeen(renderer: THREE.WebGLRenderer, model: BuiltModel, came
       const k = y * W + x;
       if (!d[k]) continue;
       d[k] = Math.min(d[k], 1 + Math.min(at(x + 1, y), at(x, y + 1), at(x + 1, y + 1), at(x - 1, y + 1)));
-      const nx = ((x + 0.5) / W) * 2 - 1;
-      const ny = ((y + 0.5) / H) * 2 - 1;
+      const px = ((x + 0.5) / W) * 2 - 1;
+      const py = ((y + 0.5) / H) * 2 - 1;
+      const nx = ((px - free.x0) / (free.x1 - free.x0)) * 2 - 1;
+      const ny = ((py - free.y0) / (free.y1 - free.y0)) * 2 - 1;
+      if (Math.abs(nx) > 1 || Math.abs(ny) > 1) continue;
       // 四边留出放名字的地方；顶上还有视角条
       const edge = Math.max(0, Math.abs(nx) - 0.8, ny - 0.7, -ny - 0.8) * 6;
       const score = (0.6 * d[k]) / (d[k] + 1) - Math.hypot(nx, ny) * 0.6 - edge;
-      if (score > best) (best = score), spot.set(nx, ny);
+      if (score > best) (best = score), spot.set(px, py);
     }
   if (best === -Infinity) return null;
   const ray = new THREE.Raycaster();

@@ -1847,22 +1847,38 @@ button.bp-tl-tick {
   display: inline-block;
 }
 
-/* ---------- 拆结构的滚动讲解：左边一条条读，右边模型固定在屏幕上 ---------- */
+/* ---------- 拆结构的滚动讲解：模型铺满整屏固定住，卡片浮在上面一条条往上走 ---------- */
 .bp-scrolly {
+  --card: clamp(300px, 27vw, 400px);
+  --gut: clamp(24px, 4vw, 72px);
   display: grid;
-  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
-  gap: 28px;
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
+  /* --off、--full 由 main.ts 量出来：正文左边有目录一栏，要往左挪到窗口边 */
+  width: var(--full, 100vw);
+  margin-left: var(--off, 0);
 }
 
 .bp-steps {
-  /* 最后一条也能滚到屏幕中间 */
-  padding-bottom: 30vh;
+  position: relative;
+  z-index: 2;
+  grid-area: 1 / 1;
+  width: var(--card);
+  margin-left: var(--gut);
+  /* 模型一占满屏，第一张卡片正在屏幕中间；最后一张也在中间时才放开 */
+  padding: calc(50vh - 50px) 0;
+  pointer-events: none; /* 卡片之间的空处仍能拖动底下的模型 */
+}
+
+.bp-steps > .todo {
+  padding: 12px 16px;
+  background: var(--surface);
+  border-radius: var(--r);
 }
 
 .bp-step {
   position: relative;
-  margin: 0 0 18vh;
+  margin: 0 0 54vh; /* 一张在正中时，上一张、下一张都在屏幕外 */
   padding: 16px 18px 16px 20px;
   background: var(--surface);
   border: 1px solid var(--line-soft);
@@ -1870,11 +1886,12 @@ button.bp-tl-tick {
   border-radius: var(--r);
   opacity: 0.5;
   cursor: pointer;
+  pointer-events: auto;
   transition: opacity var(--motion-normal) var(--ease), border-color var(--motion-normal) var(--ease), box-shadow var(--motion-normal) var(--ease), transform var(--motion-normal) var(--ease);
 }
 
-.bp-step:first-child {
-  margin-top: 4vh;
+.bp-step:last-child {
+  margin-bottom: 0;
 }
 
 .bp-step.on {
@@ -1882,6 +1899,7 @@ button.bp-tl-tick {
   border-left-color: var(--accent);
   box-shadow: var(--shadow-2);
   transform: translateX(4px);
+  cursor: auto;
 }
 
 .bp-step p {
@@ -1910,18 +1928,31 @@ button.bp-tl-tick {
 
 .bp-stage {
   position: sticky;
-  top: 24px;
-  height: min(calc(100vh - 48px), 720px);
+  z-index: 1;
+  top: 0;
+  grid-area: 1 / 1;
+  height: 100vh;
   overflow: hidden;
   background: var(--line-soft);
-  border: 1px solid var(--line);
-  border-radius: var(--r-lg);
-  box-shadow: var(--shadow-1);
+}
+
+/* 卡片占的那一条，main.ts 量它的大小告诉模型取景时让开；桌面只用来量，不挡鼠标 */
+.bp-stage-lane {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--gut) + var(--card) + 20px);
+  pointer-events: none;
 }
 
 .bp-stage-frame {
   position: absolute;
   inset: 0;
+}
+
+.bp-stage-frame > .bp-model-open,
+.bp-stage-frame > .bp-loading {
+  box-sizing: border-box;
+  padding: 0 0 var(--in-bottom, 0) var(--in-left, 0); /* 让开卡片（main.ts 的 layout 量的） */
 }
 
 .bp-stage-frame[hidden] {
@@ -1944,8 +1975,8 @@ button.bp-tl-tick {
 
 .bp-stage-top {
   position: absolute;
-  top: 12px;
-  right: 12px;
+  top: 16px;
+  right: 16px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -1955,7 +1986,7 @@ button.bp-tl-tick {
 
 .bp-stage-top span,
 .bp-stage-cap:not(:empty),
-.bp-stage-full {
+.bp-stage-links a {
   padding: 4px 10px;
   font-size: var(--fs-xs);
   color: var(--ink-2);
@@ -1975,9 +2006,9 @@ button.bp-tl-tick {
 
 .bp-stage-cap {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
-  max-width: calc(100% - 210px);
+  left: calc(var(--gut) + var(--card) + 20px);
+  bottom: 16px;
+  max-width: calc(100% - var(--gut) - var(--card) - 320px);
   margin: 0;
   pointer-events: none;
 }
@@ -1993,40 +2024,134 @@ button.bp-tl-tick {
   }
 }
 
-.bp-stage-full {
+.bp-stage-links {
   position: absolute;
-  right: 12px;
-  bottom: 12px;
+  right: 16px;
+  bottom: 16px;
+  display: flex;
+  gap: 8px;
+  margin: 0;
+}
+
+.bp-stage-links a {
   color: var(--accent);
   text-decoration: none;
 }
 
-.bp-stage-full:hover {
+.bp-stage-links a:hover {
   background: var(--paper);
 }
 
+/* 打不开 3D 的设备：收回成一条条文字，上面留一块说明 */
+.bp-scrolly.no-model {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+  width: auto;
+  margin-left: 0;
+}
+
+.bp-scrolly.no-model .bp-stage {
+  position: relative;
+  order: -1;
+  top: 0;
+  height: 200px;
+  border-radius: var(--r-lg);
+}
+
+.bp-scrolly.no-model .bp-stage > :not(.bp-stage-frame) {
+  display: none;
+}
+
+.bp-scrolly.no-model .bp-steps {
+  width: auto;
+  margin: 0;
+  padding: 0;
+}
+
+.bp-scrolly.no-model .bp-step {
+  max-width: none;
+  margin: 0 0 12px;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.bp-scrolly.no-model .bp-step-hint {
+  display: none;
+}
+
+/* 窄窗、手机：卡片在画面下面一条里走，模型在上面；读过的卡片往上走时收掉，不压着模型 */
 @media (max-width: 900px) {
-  .bp-scrolly {
-    grid-template-columns: minmax(0, 1fr);
+  .bp-stage-lane {
+    inset: auto 0 0;
+    width: auto;
+    height: 42vh;
   }
 
-  .bp-stage {
-    grid-row: 1;
-    top: 8px;
-    z-index: 2;
-    height: 46vh;
+  .bp-steps {
+    width: auto;
+    margin: 0 12px;
+    padding: 62vh 0 12vh;
   }
 
   .bp-step {
-    margin-bottom: 24vh;
+    max-width: 560px;
+    margin: 0 auto 32vh;
+  }
+
+  .bp-step.on {
+    transform: none;
+  }
+
+  .bp-step.past {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .bp-stage-cap {
+    left: 12px;
+    bottom: calc(42vh + 8px);
+    max-width: calc(100% - 210px);
+  }
+
+  .bp-stage-links {
+    right: 12px;
+    bottom: calc(42vh + 8px);
   }
 }
 
-/* 手机上目录条吸在页顶（约 45 像素高），模型框吸在它下面，不被盖住视角条 */
+/* 手机上目录条吸在页顶（约 45 像素高），模型接在它下面。高度按地址栏收起后的算，免得底下露一截；
+   卡片那一条按地址栏展开时的算，收起、展开时模型不跟着跳 */
 @media (max-width: 760px) {
   .bp-stage {
-    top: 53px;
-    height: min(46vh, calc(100svh - 120px));
+    top: 45px;
+    height: calc(100vh - 45px);
+    height: calc(100lvh - 45px);
+  }
+
+  .bp-stage-lane {
+    height: calc(42svh + 100lvh - 100svh);
+    /* 手指在卡片这一条上下划，滚的是页面 */
+    pointer-events: auto;
+  }
+
+  .bp-stage-cap,
+  .bp-stage-links {
+    bottom: calc(42svh + 100lvh - 100svh + 8px);
+  }
+
+  .bp-steps {
+    padding: 62svh 0 12svh;
+  }
+
+  .bp-step {
+    margin-bottom: 32svh;
+  }
+
+  /* 目录条一直在页顶，用不着“下一节” */
+  .bp-stage-skip {
+    display: none;
   }
 }
 
@@ -2034,6 +2159,7 @@ button.bp-tl-tick {
 @media (max-width: 520px) {
   .bp-stage-top {
     top: 62px;
+    right: 10px;
   }
 }
 
