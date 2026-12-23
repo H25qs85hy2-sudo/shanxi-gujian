@@ -1062,6 +1062,13 @@
   display: none;
 }
 
+/* 手机、平板没有键盘，不提示“/” */
+@media (hover: none) {
+  .q-key {
+    display: none;
+  }
+}
+
 .q-pop {
   position: absolute;
   left: 24px;

@@ -31,6 +31,7 @@
 
 - `roof.html?embed`：去掉站点页头，模型在上、三步面板在下排成几栏（嵌在古建入门、专题、建筑页示意 3D 里）；整页高度用 `postMessage` 报给外面（`{ type: 'embed-height', h }`），外面的页面调 `src/embed-height.ts` 的 `fitEmbedHeights()` 把框撑到这么高，不在框里再滚（2026-12-18）
 - `roof.html?form=歇山&era=0.50&dbl=1`：进去就摆好形制、时代和重檐（地图名片里的“到屋顶变形器认形制”按钮用它）
+- 模型页 `?enter=b`、模型页和建筑页 `?dim=b`：等作者定的样片，见 models.md
 - 模型页 `?embed`：嵌在建筑页里，去掉页头和返回链接
 - 模型页 `?mini`：嵌在地图名片里，只能转和缩放，有视角按钮；阴影贴图减半，不动时停止渲染
 - 模型页凡是嵌在别的页面里（`?bare`、`?embed`、`?mini`），画面滚出视野就停止渲染、滚回来接着画（`viewer.ts` 末尾，iframe 里的 `IntersectionObserver` 按顶层窗口算可见，2026-12-13）
@@ -118,6 +119,9 @@ src/
     viewer.ts                     模型查看器：视角、拆开、点构件、看依据、照片叠合；embed/mini/bare 模式和 postMessage
     cut.ts                        剖切
     tour.ts                       自动导览“带我看一遍”：按参数表生成路线、播放
+    apart.ts                      完整模型页的拆开：镜头跟着退、层名标在旁边
+    assemble.ts                   样片 ?enter=b：出场时一层层搭起来
+    spotlight.ts                  样片 ?dim=b：讲解时其余褪成素坯
     layerdraw.ts                  分层线稿：把模型全拆开照成轴测墨线，点一层亮一层
     linework.ts                   整座的轴测线稿（总目录图鉴的“线稿”）
   nanchan/ foguang/ shengmudian/ muta/ bojia/

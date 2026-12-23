@@ -203,7 +203,18 @@ function treeBelt(rand: () => number): THREE.InstancedMesh {
       });
     }
   }
-  const mesh = new THREE.InstancedMesh(geo, crownMat, spots.length);
+  // 镜头退到这圈树外面时（木塔拆开、手机竖屏看大殿），镜头和建筑之间的几丛会挡在前面：越往外退，这几丛越缩，直到不见
+  const mat = crownMat.clone();
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      '#include <begin_vertex>',
+      `#include <begin_vertex>
+      vec2 beltAt = instanceMatrix[3].xz;
+      transformed *= 1.0 - smoothstep(0.3, 0.55, dot(normalize(beltAt), normalize(cameraPosition.xz + 1e-4))) * smoothstep(105.0, 130.0, length(cameraPosition.xz));`,
+    );
+  };
+  mat.customProgramCacheKey = () => 'tree-belt';
+  const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
   const m = new THREE.Matrix4();
   spots.forEach((p, i) => {
     // 杨树：树冠细高，离地一截（树干远了看不见）

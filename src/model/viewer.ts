@@ -14,6 +14,9 @@ import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { aoStrength, applyAo, exportForBake, loadAo, prepare } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
+import { createApart, extremes } from './apart';
+import { createAssemble } from './assemble';
+import { createSpotlight } from './spotlight';
 
 export type View = 'front' | 'corner' | 'eave' | 'inside' | 'top';
 export interface Pose {
@@ -104,6 +107,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const MINI = query.has('mini');
   // 嵌在古建入门里（?bare）：去掉右边的面板，拆开、高亮由外面的页面发消息控制
   const BARE = query.has('bare');
+  // 样片（等作者看过再定）：?dim=b 讲到哪里、其余褪成素坯；?enter=b 出场时一层层搭起来
+  const ENTER = query.get('enter') === 'b' && !MINI && !BARE && !STILL && !query.has('photo');
   const LAYERMAP = BARE && query.has('layermap');
   if (query.has('embed') || MINI || BARE) document.body.classList.add('embed');
   if (BARE) {
@@ -119,6 +124,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   }
 
   const canvas = $<HTMLCanvasElement>('#stage');
+  const wrapEl = $('.stage-wrap');
   const stage = createStage(canvas);
   const { camera, controls, scene } = stage;
   // 环境光遮蔽（src/model/ao.ts）：Blender 烘好的，按顶点读进来。大块面先细分，和烘焙时同一套顶点。
@@ -126,6 +132,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const AO = query.get('ao') ?? 'on';
   if (AO !== 'none') prepare(model.meshes);
   scene.add(model.group);
+  const spot = query.get('dim') === 'b' ? createSpotlight(model, STILL) : null;
+  if (spot) stage.beforeRender.push(spot.tick);
+  /** 点亮一类构件（写了 colId 就只亮那一根柱） */
+  const lightPart = (part: string | null, colId: string | null) => {
+    if (spot) spot.set(part ? (m) => (m.userData.part === part && (!colId || m.userData.col === colId) ? 1 : 0) : null);
+    else model.highlight(part, colId);
+  };
+  let entering: ReturnType<typeof createAssemble> | null = null;
 
   if (cfg.shadowSpan) {
     const s = cfg.shadowSpan;
@@ -172,11 +186,16 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   if (!MINI && !BARE && !query.has('nohint')) {
     const hint = $('.hint');
     hint.classList.add('nc-hint');
+    // 手机、平板没有滚轮和右键
+    if (matchMedia('(hover: none)').matches) hint.textContent = '拖动旋转 · 双指缩放 · 点构件看名称';
     function dismissHint() {
       hint.classList.add('is-dismissed');
       controls.removeEventListener('start', dismissHint);
     }
     controls.addEventListener('start', dismissHint);
+    // 动手拆了也收起，别压着台基
+    wrapEl.addEventListener('input', dismissHint, { once: true });
+    wrapEl.addEventListener('click', (e) => (e.target as HTMLElement).closest('.nc-apart button') && dismissHint());
   }
   function flyTo(p: THREE.Vector3, t: THREE.Vector3, fov: number, around = false) {
     if (STILL) {
@@ -202,6 +221,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // 拆开程度：exNow 是眼下的，exTo 是要去的（下面“拆开、分层”里用；取景要按拆开到位后的大小算，放在这里先声明）
   let exNow = 0;
   let exTo = 0;
+  // 按“拆开 / 合拢”按钮时，目标值自己从头走到尾（滑块跟着走），两秒左右看完一层层分开
+  let ramp: { from: number; to: number; start: number } | null = null;
+  // 模型还在拆、镜头已经按拆到位后的大小飞过去了：拆完之前镜头等着，不再跟
+  let apartHold = false;
 
   // ---------- 自动取景（2026-12-13） ----------
   // 预设视角是按某个窗口比例调的；窗口窄了（建筑页里的竖框、名片小窗），两头屋檐、边柱会被切掉。
@@ -224,25 +247,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       else if (br.top < wr.bottom && br.bottom > wr.bottom - wr.height / 3) bottom = Math.max(bottom, (2 * (wr.bottom - br.top + 6)) / wr.height);
     }
     return { x: edge, top, bottom };
-  }
-  /** 几何体在 ±x、±y、±z 和水平四个斜向上最靠外的顶点序号（按构件自己的坐标，算一次存着） */
-  const extremeCache = new WeakMap<THREE.BufferGeometry, number[]>();
-  function extremes(g: THREE.BufferGeometry) {
-    let hit = extremeCache.get(g);
-    if (hit) return hit;
-    const pos = g.getAttribute('position');
-    const dirs = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1], [1, 0, -1], [-1, 0, 1], [-1, 0, -1]];
-    const best = dirs.map(() => -Infinity);
-    hit = dirs.map(() => 0);
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-      for (let k = 0; k < dirs.length; k++) {
-        const d = dirs[k][0] * x + dirs[k][1] * y + dirs[k][2] * z;
-        if (d > best[k]) [best[k], hit[k]] = [d, i];
-      }
-    }
-    extremeCache.set(g, hit);
-    return hit;
   }
   function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number, lift = false): { p: THREE.Vector3; t: THREE.Vector3 } {
     // 从看得见的那几层的构件顶点里均匀抽样（最多约 2 万个点）；用外接长方体的角会把庑殿顶上角算宽，退得过远
@@ -381,6 +385,29 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     }
     return best;
   }
+  // 完整页面上拆开时镜头跟着退、层名标在旁边（apart.ts）；建筑页讲解、地图名片有自己的取景
+  let apartBar: HTMLElement | null = null;
+  const apart =
+    MINI || BARE
+      ? null
+      : createApart({
+          camera,
+          controls,
+          model,
+          wrap: wrapEl,
+          baseMax: cfg.maxDistance,
+          pick: (layer) => pinLayer(layer),
+          edges() {
+            const { x, top, bottom } = safeEdges();
+            const wr = canvas.getBoundingClientRect();
+            // 画面底下：拆开的控制条，导览时换成字幕条
+            const foot = tour.active ? wrapEl.parentElement!.querySelector('.nc-tour') : apartBar;
+            const fr = foot?.getBoundingClientRect();
+            const low = fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
+            // 右边留一列层名；窄屏让不出这么宽，层名压着檐角一点
+            return { left: x, right: Math.max(x, Math.min(0.24, 200 / wr.width)), top, bottom: Math.max(bottom, low) };
+          },
+        });
   let lastView: View | null = null;
   let userMoved = false;
   controls.addEventListener('start', () => (userMoved = true));
@@ -390,7 +417,27 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     let t = t0;
     // 名片里的小窗比完整页面窄，室外几个视角往后退，台基、月台才框得全
     if (MINI && v !== 'inside' && v !== 'eave') p.sub(t).multiplyScalar(cfg.miniBack ?? 1.45).add(t);
-    if (OUTDOOR.includes(v)) ({ p, t } = framed(p, t, fov, v !== 'top'));
+    const goal = ramp?.to ?? exTo;
+    apart?.begin(false);
+    apartHold = false;
+    if (OUTDOOR.includes(v)) {
+      if (apart && (goal > 0.02 || exNow !== goal)) {
+        // 先按合拢时取景，再从那里退到拆开后装得下；合拢时镜头按原路回来
+        const k0 = exNow;
+        const keep = exTo;
+        exTo = exNow = 0;
+        model.explode(0);
+        ({ p, t } = framed(p, t, fov, v !== 'top'));
+        if (goal > 0.02) {
+          model.explode(goal);
+          ({ p, t } = apart.pose(p, t, fov, goal));
+        }
+        exTo = keep;
+        exNow = k0;
+        model.explode(k0);
+        apartHold = k0 !== goal;
+      } else ({ p, t } = framed(p, t, fov, v !== 'top'));
+    }
     // 窄框里要装下整座得退得比参数表的最远距离还远（圣母殿斜看连着殿前飞梁）：放宽到刚好装下，不然轨道控制会把镜头拽回来、切掉一截
     controls.maxDistance = Math.max(cfg.maxDistance, p.distanceTo(t) * 1.02);
     lastView = v;
@@ -434,6 +481,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   markToolTitle(explodeTitle, 'explode');
   explode.classList.add('nc-range');
   updateRange(explode);
+  // 完整页面：滑块搬到画面底下，旁边一个“拆开 / 合拢”按钮，手不用离开模型
+  let apartGo: HTMLButtonElement | null = null;
+  if (apart) {
+    apartBar = document.createElement('div');
+    apartBar.className = 'nc-apart';
+    apartBar.setAttribute('role', 'group');
+    apartBar.setAttribute('aria-label', '拆开模型');
+    apartBar.innerHTML = `<button type="button">${icon('explode')}<span>拆开</span></button>`;
+    explode.setAttribute('aria-label', '拆开程度');
+    apartBar.append(explode, explodeOut);
+    wrapEl.append(apartBar);
+    apartGo = apartBar.querySelector('button')!;
+  }
   // 拖滑块、外面页面发指令时，模型不是一下跳到位，而是追着目标值走（约半秒），配合各层错开先后，看得出一层层飞出去
   let cut: ReturnType<typeof createCut> | undefined;
   let exLast = performance.now();
@@ -441,23 +501,60 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     exNow = k;
     model.explode(k);
     cut?.updateBounds();
+    if (!flight && !apartHold) apart?.follow(k);
+    if (k === exTo && !ramp) apartHold = false;
   };
-  function setExplodeTarget(k: number, instant = STILL) {
+  function aimExplode(k: number, instant: boolean) {
     explode.value = String(k);
     exTo = Number(explode.value);
     updateRange(explode);
     if (instant) setExplode(exTo);
     explodeOut.textContent = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
+    if (apartGo) apartGo.querySelector('span')!.textContent = (ramp?.to ?? exTo) > 0.5 ? '合拢' : '拆开';
+  }
+  function setExplodeTarget(k: number, instant = STILL) {
+    ramp = null;
+    aimExplode(k, instant);
+  }
+  /** 读者动手拆之前：整座都在画面里，镜头才跟着退；凑近看斗拱、站在殿里、剖开、单独看一层时不拽走 */
+  function armApart() {
+    if (!apart || exNow !== exTo || ramp) return;
+    apart.begin(!cut?.axis && !photoOn && !focus && (!!flight || apart.whole()));
+  }
+  /** 正在飞去某个视角（或飞到了、模型还没拆完）时动手拆：按拆到位后的大小重新飞 */
+  function reaim() {
+    if (apart && (flight || apartHold) && lastView && OUTDOOR.includes(lastView)) goTo(lastView);
   }
   explode.addEventListener('input', () => {
     const k = Number(explode.value);
     tour.stop();
+    explode.value = String(k); // 导览停下时会把滑块放回导览前的位置
+    armApart();
     setExplodeTarget(k);
+    reaim();
+  });
+  apartGo?.addEventListener('click', () => {
+    tour.stop();
+    armApart();
+    const to = (ramp?.to ?? exTo) > 0.5 ? 0 : 1;
+    if (STILL) setExplodeTarget(to);
+    else {
+      ramp = { from: exTo, to, start: performance.now() };
+      aimExplode(exTo, false);
+    }
+    reaim();
   });
   stage.beforeRender.push(() => {
     const now = performance.now();
     const dt = Math.min(0.1, (now - exLast) / 1000);
     exLast = now;
+    if (ramp) {
+      const k = Math.min(1, (now - ramp.start) / 1800);
+      const to = ramp.from + (ramp.to - ramp.from) * k * k * (3 - 2 * k);
+      const done = k >= 1;
+      aimExplode(done ? ramp.to : to, false);
+      if (done) ramp = null;
+    }
     if (exNow === exTo) return;
     const next = exNow + (exTo - exNow) * (1 - Math.exp(-dt * 6));
     setExplode(Math.abs(exTo - next) < 0.002 ? exTo : next);
@@ -468,6 +565,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   markToolTitle(layerSection.querySelector('h3')!, 'layers');
   layerSection.append(layerBox);
   explodeSection.after(layerSection);
+  if (apart) explodeSection.remove();
 
   // 按钮记住所选的层。单独看一层时只暂时改模型，退出后按按钮还原。
   const layerButtons = new Map<Layer, HTMLButtonElement>();
@@ -515,6 +613,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   function setCut(axis: CutAxis | null, k: number) {
     if (axis && photoOn) setPhoto(null);
     const changed = axis !== (cut?.axis ?? null);
+    if (axis && changed) apart?.begin(false);
     if (axis) cut ??= createCut(stage, model, STILL, cfg.cutFrameSkip);
     cutK = k;
     cut?.set(axis, k);
@@ -619,7 +718,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         woodSkyOcc.value = 0;
         // 遮蔽是按合拢、各层都在的样子算的：拆开、藏层、剖开时淡掉
         stage.beforeRender.push(() => {
-          const whole = LAYERS.every((l) => model.layers[l].visible) && !cut?.axis;
+          const whole = LAYERS.every((l) => model.layers[l].visible) && !cut?.axis && (!entering || entering.done);
           const target = whole ? Math.max(0, 1 - exNow / 0.12) : 0;
           aoStrength.value += (target - aoStrength.value) * 0.2;
           if (Math.abs(target - aoStrength.value) < 0.005) aoStrength.value = target;
@@ -711,7 +810,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   let highlightedLayer: Layer | null = null;
   function restoreHighlight() {
     if (highlightedLayer) lightLayer(highlightedLayer);
-    else model.highlight(partHighlighted ? current : null, currentCol);
+    else lightPart(partHighlighted ? current : null, currentCol);
   }
   function previewLayer(layer: Layer | null) {
     const want = layer ?? pinnedLayer;
@@ -739,7 +838,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   function showPart(part: string | null, colId: string | null) {
     previewedLayer = null;
     if (part && pinnedLayer) (pinnedLayer = null), syncDraw();
-    model.highlight(part, colId);
+    lightPart(part, colId);
     current = part;
     currentCol = colId;
     partHighlighted = part !== null;
@@ -871,7 +970,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
 
   // ---------- 引线标注 ----------
   // 点到构件时，从点到的地方拉一条线到旁边，写构件名。点记在构件自己的坐标里，拆开、转动时跟着走
-  const wrapEl = $('.stage-wrap');
   const callout = document.createElement('div');
   callout.className = 'nc-callout';
   callout.hidden = true;
@@ -1019,13 +1117,22 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   wrapEl.append(jumpNote);
   const CN = ['一', '两', '三', '四', '五', '六', '七', '八'];
   let jumpTimer = 0;
+  const lightJumps = (k: number) => {
+    if (!spot) model.lightJumps?.(k);
+    else if (!k) restoreHighlight(); // 下一步要亮的层可能已经先亮了，别一起清掉
+    else
+      spot.set((m) => {
+        const j = m.userData.jump as number | undefined;
+        return !j || j > k ? 0 : j === k ? 1 : 0.5;
+      });
+  };
   function setJumps(on: boolean) {
     clearTimeout(jumpTimer);
     const seq = cfg.jumps ?? [];
     if (!on || !seq.length || !model.lightJumps) {
       if (jumpNote.hidden) return;
       jumpNote.hidden = true;
-      model.lightJumps?.(0);
+      lightJumps(0);
       // 逐跳的镜头凑在一朵斗拱跟前；关掉时还剖着（佛光寺讲解下一条接着横剖看梁架），剖切方向没变不会自己挪镜头，
       // 这里飞回正对剖面的位置（2026-12-16 整条路径对比时看出来的：读到梁架那条，画面还停在斗拱特写）
       if (cut?.axis && cfg.jumpsPose) {
@@ -1044,7 +1151,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     // 第 1 到 n 跳各亮 1.6 秒，出全以后停 3 秒，再从头来；减少动效时直接全亮
     let k = STILL ? seq.length : 1;
     const step = () => {
-      model.lightJumps!(k);
+      lightJumps(k);
       // 按顺序数成几段：两跳华栱、两跳下昂；铺作数 = 跳数 + 3（《营造法式》总铺作次序，古建入门“读等级”讲过）
       const runs: [string, number][] = [];
       for (const s of seq.slice(0, k)) {
@@ -1139,7 +1246,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const photoCtl = $('.nc-photo-ctl');
   const photoOp = $<HTMLInputElement>('#photo-op');
   markToolTitle(photoCtl.closest('section')!.querySelector('h3')!, 'photo');
-  const wrap = $('.stage-wrap');
+  const wrap = wrapEl;
   const BASE_FOV = camera.fov;
   let photoOn: string | null = null;
   const photoOf = (id: string) => photosOf(MODEL.unitId).find((x) => x.file.endsWith(`/${id}.jpg`))!;
@@ -1170,6 +1277,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   }
   function setPhoto(id: string | null) {
     photoOn = id;
+    if (apartBar) apartBar.hidden = !!id;
+    if (id) apart?.begin(false);
     overlay.hidden = credit.hidden = photoCtl.hidden = !id;
     if (!id) setSplit(false);
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.setAttribute('aria-pressed', String(b.dataset.photo === id));
@@ -1321,6 +1430,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
 
   // ---------- 导览和嵌入页共用的高亮、取景 ----------
   function lightLayer(layer: Layer | null) {
+    if (spot) {
+      spot.set(layer ? (m) => (MODEL.parts[m.userData.part]?.layer === layer ? 1 : 0) : null);
+      return;
+    }
     for (const mesh of model.meshes) {
       const on = layer !== null && MODEL.parts[mesh.userData.part]?.layer === layer;
       for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as THREE.MeshStandardMaterial[]) {
@@ -1346,7 +1459,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     if (p !== camera.position) flyTo(p, t, camera.fov);
   }
   function goToTourView(view: View, split: number) {
-    if (split === 0 && (camera.aspect >= 1 || view === 'inside' || view === 'eave')) {
+    if ((apart && split > 0 && OUTDOOR.includes(view)) || (split === 0 && (camera.aspect >= 1 || view === 'inside' || view === 'eave'))) {
       goTo(view);
       return;
     }
@@ -1371,7 +1484,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     showButton: !MINI && !BARE,
     onStart() {
       previewedLayer = null;
-      beforeTourExplode = exTo;
+      beforeTourExplode = ramp?.to ?? exTo;
+      apart?.begin(false);
       clearTimeout(fitTimer);
       if (cut?.axis) setCut(null, cutK);
       if (photoOn) setPhoto(null);
@@ -1386,6 +1500,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     },
     onStop(finished) {
       flight = null;
+      apart?.begin(false);
       restoreHighlight();
       if (finished) {
         endFocus(false);
@@ -1395,6 +1510,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       } else {
         restoreLayers();
         if (focus) for (const l of LAYERS) model.layers[l].visible = l === focus.layer;
+        // 导览前是拆开的：恢复时镜头也跟着退，屋顶不顶出画面
+        if (apart && beforeTourExplode > exNow) apart.begin(apart.whole());
         setExplodeTarget(beforeTourExplode, true);
         model.group.updateMatrixWorld(true);
       }
@@ -1432,6 +1549,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         if (hovered === layer || button.matches(':focus-visible')) previewLayer(layer);
       });
     }
+  }
+  if (apart) {
+    // 层名：拆到两三成才淡入；剖开、照片对照、单独看一层时不标
+    const fade = THREE.MathUtils.smoothstep;
+    stage.beforeRender.push(() => {
+      const on = !cut?.axis && !photoOn && !focus ? fade(exNow, 0.12, 0.4) : 0;
+      apart.placeNames((i) => (entering && !entering.done ? entering.nameAlpha(apart.stack[i]) : on));
+    });
   }
   stage.beforeRender.push(tour.tick);
   canvas.addEventListener('pointerdown', () => tour.stop(), { capture: true });
@@ -1519,6 +1644,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     })
     .then(() => {
+      if (ENTER && apart) enter(apart.stack);
       wrap.classList.remove('stage-loading', 'skeleton');
       const start = query.get('photo');
       if (start && PHOTO_POSES[start]) {
@@ -1580,6 +1706,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       if (!MINI && (!BARE || (LAYERMAP && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420))) {
         const layerOf = (m: THREE.Object3D) => MODEL.parts[m.userData.part]?.layer;
         const make = () => {
+          // 线稿要把模型全拆开照一次，等搭完再照
+          if (entering && !entering.done) {
+            setTimeout(make, 400);
+            return;
+          }
           if (BARE) {
             drawing = drawLayers(stage.renderer, model, layerOf, exNow, 164, { hover() {}, pick() {} }, true);
             drawing.el.classList.add('nc-draw-inset');
@@ -1596,6 +1727,36 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
         'requestIdleCallback' in window ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300);
       }
     });
+
+  // ---------- 出场：一层层搭起来（样片，src/model/assemble.ts） ----------
+  function enter(stack: Parameters<typeof createAssemble>[1]) {
+    const run = createAssemble(model, stack, camera, controls);
+    entering = run;
+    aoStrength.value = 0;
+    woodSkyOcc.value = 1;
+    wrapEl.classList.add('nc-entering');
+    const skip = document.createElement('button');
+    skip.type = 'button';
+    skip.className = 'nc-focus-pill nc-skip';
+    skip.textContent = '跳过';
+    wrapEl.append(skip);
+    // 转模型：镜头交给读者，剩下的快快落完；点任何按钮、按键：立刻搭完，再做那件事
+    const onDown = (e: Event) => (e.target === canvas ? run.hurry() : run.finish());
+    const onKey = () => run.finish();
+    const evs = ['pointerdown', 'wheel'] as const;
+    for (const ev of evs) window.addEventListener(ev, onDown, { capture: true, passive: true });
+    window.addEventListener('keydown', onKey, { capture: true });
+    const tick = () => {
+      run.tick();
+      if (!run.done) return;
+      stage.beforeRender.splice(stage.beforeRender.indexOf(tick), 1);
+      for (const ev of evs) window.removeEventListener(ev, onDown, { capture: true });
+      window.removeEventListener('keydown', onKey, { capture: true });
+      skip.remove();
+      wrapEl.classList.remove('nc-entering');
+    };
+    stage.beforeRender.unshift(tick);
+  }
 
   // 调试用：在控制台里看模型
   Object.assign(window, { [cfg.name]: { model, camera, controls, goTo } });

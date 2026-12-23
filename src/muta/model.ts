@@ -956,6 +956,7 @@ function* buildMutaSteps(): Generator<void, MutaModel, void> {
   const box3 = new THREE.Box3().setFromObject(group);
   return {
     group, layers, meshes, height: box3.max.y, ...ctl,
+    tiers: ['台基', '一层', '二层平坐', '二层', '三层平坐', '三层', '四层平坐', '四层', '五层平坐', '五层', '塔顶'],
     // 木塔太高，按层拆：五个明层、四个暗层、塔顶依次往上移
     explode(k: number) {
       for (const mesh of meshes) {

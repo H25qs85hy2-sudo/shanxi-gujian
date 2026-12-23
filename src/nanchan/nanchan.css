@@ -271,44 +271,44 @@
 }
 
 /* 两个滑块共用同一根细轨道，填色跟到圆钮中心。 */
-.nc-panel .nc-range {
+:is(.nc-panel, .nc-apart) .nc-range {
   --thumb: 16px;
   --range-fill: calc(var(--thumb) / 2 + (100% - var(--thumb)) * var(--range-progress));
   margin-top: 8px;
 }
 
-.nc-panel .nc-range::-webkit-slider-runnable-track {
+:is(.nc-panel, .nc-apart) .nc-range::-webkit-slider-runnable-track {
   background: linear-gradient(to right, var(--accent) var(--range-fill), var(--line) 0);
 }
 
-.nc-panel .nc-range::-moz-range-track {
+:is(.nc-panel, .nc-apart) .nc-range::-moz-range-track {
   background: linear-gradient(to right, var(--accent) var(--range-fill), var(--line) 0);
 }
 
-.nc-panel .nc-range::-webkit-slider-thumb {
+:is(.nc-panel, .nc-apart) .nc-range::-webkit-slider-thumb {
   margin-top: -6px;
   border-color: var(--accent);
   background: var(--surface);
   transition: scale var(--dur) var(--ease);
 }
 
-.nc-panel .nc-range::-moz-range-thumb {
+:is(.nc-panel, .nc-apart) .nc-range::-moz-range-thumb {
   box-sizing: border-box;
   border-color: var(--accent);
   background: var(--surface);
   transition: scale var(--dur) var(--ease);
 }
 
-.nc-panel .nc-range:disabled {
+:is(.nc-panel, .nc-apart) .nc-range:disabled {
   cursor: default;
 }
 
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .nc-panel .nc-range:enabled:hover::-webkit-slider-thumb {
+  :is(.nc-panel, .nc-apart) .nc-range:enabled:hover::-webkit-slider-thumb {
     scale: 1.12;
   }
 
-  .nc-panel .nc-range:enabled:hover::-moz-range-thumb {
+  :is(.nc-panel, .nc-apart) .nc-range:enabled:hover::-moz-range-thumb {
     scale: 1.12;
   }
 }
@@ -876,7 +876,7 @@ html.mini main {
 .nc-focus-pill {
   position: absolute;
   left: 50%;
-  bottom: 44px;
+  bottom: calc(44px + var(--apart-h, 0px));
   z-index: 3;
   padding: 6px 14px;
   font: inherit;
@@ -1056,7 +1056,7 @@ body:not(.bare) .nc-split-tag {
 .nc-exits {
   position: absolute;
   left: 50%;
-  bottom: 44px;
+  bottom: calc(44px + var(--apart-h, 0px));
   z-index: 6;
   display: flex;
   flex-wrap: wrap;
@@ -1077,7 +1077,7 @@ body:not(.bare) .nc-split-tag {
 }
 
 .stage-wrap:has(.nc-focus-pill:not([hidden], .nc-exit)) .nc-exits {
-  bottom: 84px;
+  bottom: calc(84px + var(--apart-h, 0px));
 }
 
 .nc-touring .nc-exits {
@@ -1230,4 +1230,153 @@ body:not(.bare) .nc-split-tag {
     bottom: 46px; /* 让开建筑页压在框底的“全屏打开” */
     font-size: var(--fs-2xs);
   }
+}
+
+/* ---------- 拆开：控制条在画面底下，层名标在模型旁边（src/model/apart.ts） ---------- */
+.nc-apart {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  width: min(27rem, 100% - 24px);
+  padding: 5px 14px 5px 5px;
+  color: var(--ink-2);
+  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 90%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  translate: -50% 0;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.nc-apart[hidden],
+.nc-touring .nc-apart {
+  display: none;
+}
+
+.nc-apart button {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 4px 14px 4px 10px;
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--on-dark);
+  background: var(--accent);
+  border: 0;
+  border-radius: var(--r-btn);
+  cursor: pointer;
+}
+
+.nc-apart button:hover {
+  background: var(--accent-deep);
+}
+
+.nc-apart button .icon .a {
+  stroke: currentColor;
+}
+
+.nc-apart .nc-range {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+}
+
+.nc-apart output {
+  flex: none;
+  min-width: 4em;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  text-align: right;
+}
+
+/* 操作提示、退出按钮叠在控制条上面 */
+.stage-wrap:has(> .nc-apart:not([hidden])) {
+  --apart-h: 26px;
+}
+
+.stage-wrap:has(> .nc-apart) .nc-hint {
+  left: 50%;
+  right: auto;
+  bottom: 72px;
+  translate: -50% 0;
+}
+
+.nc-names {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nc-names[hidden] {
+  display: none;
+}
+
+.nc-names svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.nc-names polyline {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  opacity: 0.75;
+}
+
+.nc-names circle {
+  fill: var(--ink-2);
+}
+
+.nc-names span {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 6px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border-radius: var(--r-sm);
+}
+
+.nc-names .can {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.nc-names .can:hover {
+  color: var(--on-dark);
+  background: var(--accent);
+}
+
+/* 出场：一层层搭起来的几秒里收起提示和控制条（样片 ?enter=b） */
+.nc-apart {
+  transition: opacity var(--motion-panel) var(--ease-enter);
+}
+
+.nc-entering .nc-apart,
+.nc-entering .nc-hint {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.nc-entering .nc-skip {
+  bottom: 20px;
 }

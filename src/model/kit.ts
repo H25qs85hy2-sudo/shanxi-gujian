@@ -350,4 +350,6 @@ export interface BuiltModel {
   /** 逐跳点亮（只有给斗拱标了跳号的模型有） */
   lightJumps?(k: number): void;
   height: number;
+  /** 按段拆、不按层拆的模型（木塔）：从下往上每段的名字，网格的 userData.tier 是第几段 */
+  tiers?: string[];
 }

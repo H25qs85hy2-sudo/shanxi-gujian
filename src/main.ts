@@ -17,6 +17,9 @@ if (new URLSearchParams(location.search).has('embed')) {
   reportEmbedHeight();
 }
 
+// 手机、平板没有滚轮
+if (matchMedia('(hover: none)').matches) $('.hint').textContent = '拖动旋转 · 双指缩放';
+
 const stage = createStage($<HTMLCanvasElement>('#stage'));
 const hall = new Hall();
 stage.scene.add(hall.group);
