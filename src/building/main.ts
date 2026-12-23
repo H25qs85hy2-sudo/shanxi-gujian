@@ -76,9 +76,7 @@ interface Page {
 /** 滚动讲解里模型的一个画面：只是演示，不是事实，不要出处 */
 // 讲解和故事里的模型默认用陈列模式（2026-12-13 作者定）：拆结构是看构件，天、山、树、院子只会分心。
 // 网址带 look=nature 时换回自然场景，方便对照
-const PAGE_QUERY = new URLSearchParams(location.search);
-// dim=b：讲解时其余褪成素坯的样片，原样传给模型
-const LOOK = (PAGE_QUERY.get('look') === 'nature' ? '' : '&look=museum') + (PAGE_QUERY.get('dim') === 'b' ? '&dim=b' : '');
+const LOOK = new URLSearchParams(location.search).get('look') === 'nature' ? '' : '&look=museum';
 
 interface Scene {
   /** 一页几个模型时写是哪个（models 里的 id），不写就是第一个 */
@@ -809,7 +807,7 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
   el.innerHTML = `<div class="bp-modal-box">
       <div class="bp-modal-head"><p>${esc(title)}<small></small></p><a href="./${esc(sc.model)}.html">打开完整模型&nbsp;→</a><button type="button" class="bp-modal-close" aria-label="关闭（Esc）">×</button></div>
       <div class="bp-modal-stage loading skeleton"><iframe src="./${esc(sc.model)}.html?bare&nohint${LOOK}" title="${esc(title)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p></div>
-      <p class="bp-modal-cap">${sc.layer ? `亮起来的是：${esc(sc.layer)}层` : ''}</p>
+      <p class="bp-modal-cap">${sc.layer ? `正在讲：${esc(sc.layer)}层` : ''}</p>
     </div>`;
   document.body.append(el);
   const release = holdFocus(el, from);
@@ -832,7 +830,7 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
     } else if (d.type === 'model-failed') {
       stage.classList.remove('loading', 'skeleton');
     } else if (d.type === 'model-part') {
-      cap.textContent = d.name ? `亮起来的是：${d.name}（${d.layer}层）` : '';
+      cap.textContent = d.name ? `正在讲：${d.name}（${d.layer}层）` : '';
     }
   };
   const close = () => {
@@ -997,7 +995,7 @@ function wireScrolly() {
     prec.hidden = !precision.has(id);
     prec.textContent = precision.get(id) ?? '';
     full.href = `./${id}.html`;
-    cap.textContent = sc.layer ? `亮起来的是：${sc.layer}层` : '';
+    cap.textContent = sc.layer ? `正在讲：${sc.layer}层` : '';
     if (!ready.has(id)) return;
     send(id, { cmd: 'hide', layers: sc.hide ?? [] });
     send(id, { cmd: 'explode', k: sc.explode ?? 0 });
@@ -1032,7 +1030,7 @@ function wireScrolly() {
     } else if (d.type === 'model-failed') {
       frames.get(id)?.classList.remove('loading', 'skeleton');
     } else if (d.type === 'model-part' && id === shown) {
-      cap.textContent = d.name ? `亮起来的是：${d.name}（${d.layer}层）` : '';
+      cap.textContent = d.name ? `正在讲：${d.name}（${d.layer}层）` : '';
     }
   });
 

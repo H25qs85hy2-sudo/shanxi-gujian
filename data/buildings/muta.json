@@ -352,6 +352,9 @@
           "scene": {
             "view": "corner",
             "explode": 0.6,
+            "hide": [
+              "墙门窗"
+            ],
             "layer": "柱"
           },
           "kind": "史料记载",

@@ -283,27 +283,6 @@ export function controls(
     colorBy(m: 'material' | 'basis') {
       for (const mesh of meshes) mesh.material = m === 'basis' ? mesh.userData.basisMaterial : mesh.userData.material;
     },
-    highlight(part: string | null, colId: string | null = null) {
-      for (const mesh of meshes) {
-        const on = part !== null && mesh.userData.part === part && (!colId || mesh.userData.col === colId);
-        for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as THREE.MeshStandardMaterial[]) {
-          mat.emissive.set(on ? 0xffb347 : 0x000000);
-          mat.emissiveIntensity = on ? 0.55 : 0;
-        }
-      }
-    },
-    /** 逐跳点亮：第 1 到 k 跳亮起，第 k 跳最亮，之前的淡一些；k = 0 全灭（只动带跳号的构件） */
-    lightJumps(k: number) {
-      for (const mesh of meshes) {
-        const j = mesh.userData.jump as number | undefined;
-        if (!j) continue;
-        const on = j <= k;
-        for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as THREE.MeshStandardMaterial[]) {
-          mat.emissive.set(on ? 0xffb347 : 0x000000);
-          mat.emissiveIntensity = on ? (j === k ? 0.6 : 0.22) : 0;
-        }
-      }
-    },
   };
 }
 
@@ -346,9 +325,6 @@ export interface BuiltModel {
   meshes: (THREE.Mesh | THREE.InstancedMesh)[];
   explode(k: number): void;
   colorBy(mode: 'material' | 'basis'): void;
-  highlight(part: string | null, colId?: string | null): void;
-  /** 逐跳点亮（只有给斗拱标了跳号的模型有） */
-  lightJumps?(k: number): void;
   height: number;
   /** 按段拆、不按层拆的模型（木塔）：从下往上每段的名字，网格的 userData.tier 是第几段 */
   tiers?: string[];

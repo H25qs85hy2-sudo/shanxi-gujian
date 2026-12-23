@@ -46,7 +46,8 @@ startViewer({
         // 从东南角看，和照片 03 的方向一样
         return { p: new THREE.Vector3(-27, H + 5, 36), t: new THREE.Vector3(0, H + 6.5, 0) };
       case 'eave':
-        return { p: new THREE.Vector3(-6, H + 1.7, Do + 6.5), t: new THREE.Vector3(-8.6, H + 6.2, Do - 1.5) };
+        // 对着次间柱头那朵铺作：讲解里的平昂在它上面，窄框里也要在画面当中
+        return { p: new THREE.Vector3(XS[2] + 2.1, H + 1.7, Do + 6.5), t: new THREE.Vector3(XS[2] - 0.5, H + 6.2, Do - 1.5) };
       case 'inside':
         return { p: new THREE.Vector3(-4.2, H + 1.7, 2.2), t: new THREE.Vector3(2.5, H + 9, -3), fov: 66 };
       case 'top':

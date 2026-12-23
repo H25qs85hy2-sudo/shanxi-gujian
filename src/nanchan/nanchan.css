@@ -801,7 +801,7 @@ html.mini main {
   position: absolute;
   left: 12px;
   right: 12px;
-  bottom: 54px; /* 让开建筑页压在模型框底下的“亮起来的是”“全屏打开” */
+  bottom: 54px; /* 让开建筑页压在模型框底下的“正在讲”“全屏打开” */
   margin: 0;
   font-size: var(--fs-xs);
   color: var(--muted);
@@ -1366,7 +1366,7 @@ body:not(.bare) .nc-split-tag {
   background: var(--accent);
 }
 
-/* 出场：一层层搭起来的几秒里收起提示和控制条（样片 ?enter=b） */
+/* 出场：一层层搭起来的几秒里收起提示和控制条 */
 .nc-apart {
   transition: opacity var(--motion-panel) var(--ease-enter);
 }

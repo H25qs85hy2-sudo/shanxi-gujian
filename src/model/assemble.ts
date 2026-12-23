@@ -1,4 +1,4 @@
-// 模型出场：从台基开始一层层搭起来（样片 ?enter=b）。先立柱，再落枋、斗拱、梁架，铺椽铺瓦，最后砌墙装门窗：
+// 模型出场：从台基开始一层层搭起来。先立柱，再落枋、斗拱、梁架，铺椽铺瓦，最后砌墙装门窗：
 // 木构架先立起来、墙不承重，正好是这类建筑的搭法。减少动效、小窗、讲解框、照片对照时不做。
 import * as THREE from 'three';
 import type { BuiltModel, Layer } from './kit';
@@ -49,11 +49,10 @@ export function createAssemble(model: BuiltModel, stack: StackUnit[], camera: TH
   for (const m of moves) m.obj.visible = false;
 
   // 镜头从偏一点、远一点的地方慢慢推到预设的位置
-  const p1 = camera.position.clone();
   const t1 = controls.target.clone();
   // 往正面那一侧偏：树都种在后方和两侧，镜头不会从树跟前过
-  const swing = p1.x < t1.x ? 0.38 : -0.38;
-  const s1 = new THREE.Spherical().setFromVector3(p1.clone().sub(t1));
+  const swing = camera.position.x < t1.x ? 0.38 : -0.38;
+  const s1 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(t1));
   let steer = true;
   let clock = 0;
   let rate = 1;
@@ -95,6 +94,11 @@ export function createAssemble(model: BuiltModel, stack: StackUnit[], camera: TH
     hurry() {
       steer = false;
       rate = 9;
+    },
+    /** 窗口大小变了，已经按新比例重新取过景：推到新的位置去 */
+    retarget() {
+      t1.copy(controls.target);
+      s1.setFromVector3(camera.position.clone().sub(t1));
     },
     /** 立刻搭完 */
     finish() {

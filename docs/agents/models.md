@@ -7,13 +7,13 @@
 
 ```js
 iframe.contentWindow.postMessage({ cmd: 'explode', k: 0.6 }, location.origin);              // 拆开程度 0–1
-iframe.contentWindow.postMessage({ cmd: 'layer', layer: '铺作' }, location.origin);          // 高亮一层，null 取消
-iframe.contentWindow.postMessage({ cmd: 'part', part: '构件 key' }, location.origin);        // 高亮一类构件，null 取消
+iframe.contentWindow.postMessage({ cmd: 'layer', layer: '铺作' }, location.origin);          // 讲这一层：它留本色，其余褪成素坯，null 取消
+iframe.contentWindow.postMessage({ cmd: 'part', part: '构件 key' }, location.origin);        // 讲一类构件，并标出名字，null 取消
 iframe.contentWindow.postMessage({ cmd: 'view', view: 'front' }, location.origin);           // front / corner / eave / inside / top；加 now: true 不飞，直接到
 iframe.contentWindow.postMessage({ cmd: 'hide', layers: ['屋面', '椽'] }, location.origin);   // 藏起这几层，其余都显示
 iframe.contentWindow.postMessage({ cmd: 'cut', axis: 'x', k: 0.5 }, location.origin);       // 剖切：x 横剖、z 纵剖、y 平剖，k 是位置 0–1；axis: null 取消
 iframe.contentWindow.postMessage({ cmd: 'tour', on: true }, location.origin);              // 自动导览“带我看一遍”：开始 / 停止
-iframe.contentWindow.postMessage({ cmd: 'tags', tags: [{ part: 'neizhu', col: 'C2' }] }, location.origin); // 代表构件拉引线写名字；剖开时取剖面后 4 米内露出的那一榀
+iframe.contentWindow.postMessage({ cmd: 'tags', tags: [{ part: 'neizhu', col: 'C2' }] }, location.origin); // 指明标哪几个代表构件（不写就自己标一个）；剖开时取剖面后 4 米内露出的那一榀
 iframe.contentWindow.postMessage({ cmd: 'guides', names: ['bays', 'depth'] }, location.origin); // 讲解标注（区块、尺寸线、编号），名字见参数表 guides，[] 取消
 iframe.contentWindow.postMessage({ cmd: 'photo', id: '03', split: true }, location.origin); // 摆到这张照片的机位（photoPoses），左右拖着比；split: false 是叠合，id: null 收起
 iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);              // 斗拱逐跳点亮（ViewerConfig.jumps 有的模型，现在只有佛光寺）
@@ -100,9 +100,9 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
   - 拆着的时候换正面、斜看、俯瞰：先按合拢时取景，再从那里退到装得下；导览最后一站也走这条
   - 层名标在模型右边一列，细线指到每层最靠右的一带里最高的一点（柱子指柱头，墙指墙头），拆到两三成才淡入，点一下等于在线稿上点那一层。木塔按段拆，标的是段名（`BuiltModel.tiers`）。右边给层名留的空最多占画面 12%，窄屏上层名会压着檐角一点
 - 面板分两层（2026-12-14，外部评估 6.4，`viewer.ts` 的“面板分常用、专业两层”）：常用是分层（木塔还有倾斜）和点构件的说明，拆开在画面底下；剖切、光线、看依据、照片对照收进折起的“更多工具”，这次会话里展开过就一直展开（`sessionStorage` 的 `guanjin-model-pro`），陈列模式、网址带 `?photo` 时直接展开。剖开、照片对照、看依据颜色时画面下方各有一个退出按钮（`.nc-exits`，“正在横剖 · 退出”等），和“回到整座”、导览的退出一样都在画面上
-- 两个样片，作者还没定，默认不开（网址参数）：
-  - `?enter=b`（`src/model/assemble.ts`，只在完整页面）：贴图读好后从台基搭起来，先立柱，再落额枋、铺作、梁架、槫、椽、屋面，最后升起墙和门窗；木塔一段段往上落。约五秒，镜头从偏一点、远一点的地方推到斜看，正在落的那层标名字。转模型时镜头交给读者、剩下的快快落完，点任何按钮、按键立刻搭完。减少动效、带 `?photo` 时不做
-  - `?dim=b`（`src/model/spotlight.ts`，模型页和建筑页都能加）：讲到哪里，哪里保持本色并补一点光（越深的提得越多），其余褪成素坯、只留明暗，替掉现在罩的那层黄光。试过只压暗其余的，殿内、檐下黑成一片，不行
+- 出场（`src/model/assemble.ts`，只在完整页面）：贴图读好后从台基搭起来，先立柱，再落额枋、铺作、梁架、槫、椽、屋面，最后升起墙和门窗；木塔一段段往上落。约五秒，镜头从偏一点、远一点的地方推到斜看，正在落的那层标名字。转模型时镜头交给读者、剩下的快快落完，点任何按钮、按键立刻搭完。每座每次访问只放一遍（`sessionStorage` 的 `guanjin-enter-<模型名>`），减少动效、带 `?photo` 时不做；要再看一遍就开新标签页
+- 讲到哪里，哪里留本色（`src/model/spotlight.ts`，所有模式都用）：被讲的保持自己的颜色和纹理、补一点光（越深的提得越多），其余褪成素坯、只留明暗。屋面不补光，灰瓦本来就认得出。只有灰的、深浅又和素坯差不多的石作（栏杆、佛坛、柱础）带一点暖色，不然混在里面。别再给被讲的罩颜色（盖住本色），也别只压暗其余的（殿内、檐下黑成一片）
+- 讲一类构件（`part` 指令）、又没用 `tags` 指明标哪几个时，`?bare` 里自己拉一条引线写名字（`viewer.ts` 的 `tagPart`、`src/model/seen.ts`）：等镜头停稳，照一张小图找出这类构件露在画面哪里，落点放在露出来那一片的当中，换了视角再找一次。画面里看不到这类构件就不标，所以讲解里没出名字，说明机位没选对
 - 分层线稿（`src/model/layerdraw.ts`，2026-12-14，外部评估 6.5）：面板“分层”的勾选列表上面有一张全拆开的轴测线稿，不另画，是贴图读好后空闲时把这座模型全拆开、层距再拉大一倍、从左前上方正投影照三遍（每层编号、法线、深度）描成墨线：层的轮廓粗墨线，层里的折线淡线，右边一列层名带引线。鼠标停在一层上（或层名上）模型里预演亮起这层；点了亮着不灭，再点取消；勾选列表悬停、藏层也反映到线稿上（藏起的层淡掉、层名划掉）；点模型构件时取消。木塔按层段拆，线稿里各层是一圈圈交错的。`?mini` 不做，`?bare` 只在带 `layermap` 时做小图（见 site.md 的网址参数）。照一次约 150–220 毫秒
 - 点构件后面板里：名字、一句说明、“单独看某层，凑近看”（别的层都藏起来，镜头飞到点中的地方；画面下方有“回到整座”）、`partPhotos` 里的实拍照片（点了全屏看，带署名）；尺寸和出处收在“尺寸和依据”里，默认折叠
 - 点构件时从点到的地方拉一条引线写构件名（`viewer.ts` 的“引线标注”），点记在构件自己的坐标里，拆开、转动时跟着走

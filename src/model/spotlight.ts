@@ -1,17 +1,28 @@
-// 讲到哪里，哪里保持本来的颜色和纹理，其余褪成素坯、只留明暗（样片 ?dim=b）。
-// 现在的做法是给被讲的构件罩一层黄光，木头、瓦的本色和纹理就看不见了；单纯压暗其余的，殿内、檐下会黑成一片。
+// 讲到哪里，哪里保持本来的颜色和纹理，其余褪成素坯、只留明暗。
+// 不给被讲的构件罩颜色（木头、瓦的本色和纹理就看不见了），也不单纯压暗其余的（殿内、檐下会黑成一片）。
 import * as THREE from 'three';
 import type { BuiltModel } from './kit';
 
 /** 素坯的颜色：像没上色的泥坯，原来深的地方仍深一点，认得出构件 */
 const CLAY = 'vec3(0.56, 0.535, 0.485) * (0.55 + 0.8 * spotL)';
 
-/** 被讲的部分像有盏灯照着：颜色不变，深的木头提亮些（不然比素坯还暗，显不出来），浅的几乎不动 */
-const LAMP = '1.0 + lamp * mix(0.9, 0.05, smoothstep(0.03, 0.3, spotL))';
+/**
+ * 被讲的部分像有盏灯照着：深的木头提亮些（不然比素坯还暗，显不出来），浅的几乎不动，颜色不变。
+ * 只有本来就灰、深浅又和素坯差不多的（石栏杆、佛坛、柱础）带一点灯光的暖色，否则混在素坯里认不出来。
+ * 屋面不照：灰瓦本来就比素坯深，一眼认得出，照了反而不像瓦
+ */
+const LAMP = `
+  vec3 litC = diffuseColor.rgb * (1.0 + lamp * mix(0.9, 0.05, smoothstep(0.03, 0.3, spotL)));
+  float litL = dot(litC, vec3(0.2126, 0.7152, 0.0722));
+  float hi = max(litC.r, max(litC.g, litC.b));
+  float sat = (hi - min(litC.r, min(litC.g, litC.b))) / max(hi, 1e-4);
+  float alike = (1.0 - smoothstep(0.2, 0.45, sat)) * (1.0 - smoothstep(0.35, 0.85, abs(log(max(litL, 1e-4) / dot(clay, vec3(0.2126, 0.7152, 0.0722))))));
+  litC = mix(litC, vec3(1.75, 0.86, 0.36) * litL, 0.6 * lamp * alike);`;
 
-export function createSpotlight(model: BuiltModel, still: boolean) {
+export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part: string) => boolean) {
   // 每个网格的材质是自己的一份（kit.ts），各带一个 0–1 的量：0 原样，1 完全退后
   const lamp = { value: 0 };
+  const off = { value: 0 };
   let lampTo = 0;
   const items = model.meshes.map((mesh) => {
     const uniform = { value: 0 };
@@ -22,12 +33,14 @@ export function createSpotlight(model: BuiltModel, still: boolean) {
       mat.onBeforeCompile = (shader, renderer) => {
         prev.call(mat, shader, renderer);
         shader.uniforms.recede = uniform;
-        shader.uniforms.lamp = lamp;
+        shader.uniforms.lamp = unlit(mesh.userData.part) ? off : lamp;
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float recede;\nuniform float lamp;').replace(
           '#include <metalnessmap_fragment>',
           `#include <metalnessmap_fragment>
           float spotL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          diffuseColor.rgb = mix(diffuseColor.rgb * (${LAMP}), ${CLAY}, recede);`,
+          vec3 clay = ${CLAY};
+          ${LAMP}
+          diffuseColor.rgb = mix(litC, clay, recede);`,
         );
       };
       mat.customProgramCacheKey = () => `${prevKey()}|spot`;

@@ -345,10 +345,7 @@
           "text": "大雄宝殿的柱子平放在石础上，没有埋进地里。论文作者认为，地震时柱脚能滑动、摇摆，再回到原位附近。",
           "scene": {
             "model": "huayandian",
-            "view": "front",
-            "hide": [
-              "墙门窗"
-            ],
+            "view": "inside",
             "part": "zhuchu"
           },
           "kind": "学界推断",
@@ -390,11 +387,7 @@
           "text": "薄伽教藏殿里是方格平棋：外槽一圈搁在乳栿上，内槽高出一材一栔，露出一段四椽栿。平棋以上的梁架，1933 年调查时没来得及看。",
           "scene": {
             "model": "bojia",
-            "view": "corner",
-            "hide": [
-              "屋面",
-              "椽"
-            ],
+            "view": "inside",
             "part": "pingqi"
           },
           "kind": "史料记载",

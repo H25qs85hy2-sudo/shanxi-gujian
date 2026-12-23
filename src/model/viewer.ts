@@ -16,6 +16,7 @@ import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, typ
 import { createTour, type TourStop } from './tour';
 import { createApart, extremes } from './apart';
 import { createAssemble } from './assemble';
+import { whereSeen } from './seen';
 import { createSpotlight } from './spotlight';
 
 export type View = 'front' | 'corner' | 'eave' | 'inside' | 'top';
@@ -107,8 +108,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const MINI = query.has('mini');
   // 嵌在古建入门里（?bare）：去掉右边的面板，拆开、高亮由外面的页面发消息控制
   const BARE = query.has('bare');
-  // 样片（等作者看过再定）：?dim=b 讲到哪里、其余褪成素坯；?enter=b 出场时一层层搭起来
-  const ENTER = query.get('enter') === 'b' && !MINI && !BARE && !STILL && !query.has('photo');
+  // 出场时一层层搭起来（assemble.ts）：只在完整页面，每座每次访问放一遍
+  const ENTERED = `guanjin-enter-${cfg.name}`;
+  const ENTER = !MINI && !BARE && !STILL && !query.has('photo') && sessionStorage.getItem(ENTERED) !== '1';
   const LAYERMAP = BARE && query.has('layermap');
   if (query.has('embed') || MINI || BARE) document.body.classList.add('embed');
   if (BARE) {
@@ -132,13 +134,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const AO = query.get('ao') ?? 'on';
   if (AO !== 'none') prepare(model.meshes);
   scene.add(model.group);
-  const spot = query.get('dim') === 'b' ? createSpotlight(model, STILL) : null;
-  if (spot) stage.beforeRender.push(spot.tick);
+  // 讲到哪里，哪里留本色，其余褪成素坯（spotlight.ts）
+  const spot = createSpotlight(model, STILL, (part) => MODEL.parts[part]?.layer === '屋面');
+  stage.beforeRender.push(spot.tick);
   /** 点亮一类构件（写了 colId 就只亮那一根柱） */
-  const lightPart = (part: string | null, colId: string | null) => {
-    if (spot) spot.set(part ? (m) => (m.userData.part === part && (!colId || m.userData.col === colId) ? 1 : 0) : null);
-    else model.highlight(part, colId);
-  };
+  const lightPart = (part: string | null, colId: string | null) =>
+    spot.set(part ? (m) => (m.userData.part === part && (!colId || m.userData.col === colId) ? 1 : 0) : null);
   let entering: ReturnType<typeof createAssemble> | null = null;
 
   if (cfg.shadowSpan) {
@@ -411,7 +412,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   let lastView: View | null = null;
   let userMoved = false;
   controls.addEventListener('start', () => (userMoved = true));
+  /** 讲解时自己标名字的那类构件（见 tagPart） */
+  let autoTag: { part: string; since: number; done: boolean } | null = null;
   function goTo(v: View, animate = true) {
+    if (autoTag) tagPart(autoTag.part);
     const { p: p0, t: t0, fov = 32 } = pose(v);
     let p = p0;
     let t = t0;
@@ -454,6 +458,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     frameSize = size;
     if (first || userMoved || flight || photoOn || !lastView || !OUTDOOR.includes(lastView)) return;
     goTo(lastView, false);
+    if (entering && !entering.done) entering.retarget();
   }).observe(canvas);
   if (!MINI) $('.nc-views').insertAdjacentHTML('afterbegin', icon('view'));
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
@@ -1018,6 +1023,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   function setTags(list: { part?: unknown; col?: unknown }[]) {
     for (const t of tags) t.el.remove();
     tags = [];
+    autoTag = null;
     for (const item of list) {
       const part = typeof item.part === 'string' && MODEL.parts[item.part] ? item.part : null;
       if (!part) continue;
@@ -1045,14 +1051,28 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
           local = near.reduce((best, v) => (v.distanceToSquared(c) < best.distanceToSquared(c) ? v : best));
         }
       }
-      const el = document.createElement('div');
-      el.className = 'nc-callout nc-tag';
-      el.innerHTML = `<svg aria-hidden="true"><line /><circle r="3.5" /></svg><span></span>`;
-      el.querySelector('span')!.textContent = MODEL.parts[part].name;
-      wrapEl.append(el);
-      tags.push({ el, line: el.querySelector('line')!, dot: el.querySelector('circle')!, text: el.querySelector('span')!, obj, local });
+      addTag(part, obj, local);
     }
   }
+  function addTag(part: string, obj: THREE.Mesh, local: THREE.Vector3) {
+    const el = document.createElement('div');
+    el.className = 'nc-callout nc-tag';
+    el.innerHTML = `<svg aria-hidden="true"><line /><circle r="3.5" /></svg><span></span>`;
+    el.querySelector('span')!.textContent = MODEL.parts[part].name;
+    wrapEl.append(el);
+    tags.push({ el, line: el.querySelector('line')!, dot: el.querySelector('circle')!, text: el.querySelector('span')!, obj, local });
+  }
+  // 讲一类构件、又没指明标哪几个时，自己标一个：等镜头停稳，在看得见的那一片当中落点（seen.ts）；镜头换了视角再找一次
+  function tagPart(part: string) {
+    setTags([]);
+    autoTag = { part, since: performance.now(), done: false };
+  }
+  stage.beforeRender.push(() => {
+    if (!autoTag || autoTag.done || flight || ramp || photoOn || performance.now() - autoTag.since < 120) return;
+    autoTag.done = true;
+    const found = whereSeen(stage.renderer, model, camera, autoTag.part, cut?.axis ? cut.contains : undefined);
+    if (found) addTag(autoTag.part, found.obj, found.obj.worldToLocal(found.point.clone()));
+  });
   stage.beforeRender.push(() => {
     if (!tags.length) return;
     const w = wrapEl.clientWidth;
@@ -1117,9 +1137,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   wrapEl.append(jumpNote);
   const CN = ['一', '两', '三', '四', '五', '六', '七', '八'];
   let jumpTimer = 0;
+  /** 亮到第 k 跳：第 k 跳全亮，前面几跳褪一半；0 是关掉 */
   const lightJumps = (k: number) => {
-    if (!spot) model.lightJumps?.(k);
-    else if (!k) restoreHighlight(); // 下一步要亮的层可能已经先亮了，别一起清掉
+    if (!k) restoreHighlight(); // 下一步要亮的层可能已经先亮了，别一起清掉
     else
       spot.set((m) => {
         const j = m.userData.jump as number | undefined;
@@ -1129,7 +1149,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   function setJumps(on: boolean) {
     clearTimeout(jumpTimer);
     const seq = cfg.jumps ?? [];
-    if (!on || !seq.length || !model.lightJumps) {
+    if (!on || !seq.length) {
       if (jumpNote.hidden) return;
       jumpNote.hidden = true;
       lightJumps(0);
@@ -1430,18 +1450,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
 
   // ---------- 导览和嵌入页共用的高亮、取景 ----------
   function lightLayer(layer: Layer | null) {
-    if (spot) {
-      spot.set(layer ? (m) => (MODEL.parts[m.userData.part]?.layer === layer ? 1 : 0) : null);
-      return;
-    }
-    for (const mesh of model.meshes) {
-      const on = layer !== null && MODEL.parts[mesh.userData.part]?.layer === layer;
-      for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as THREE.MeshStandardMaterial[]) {
-        if (!mat) continue;
-        mat.emissive.set(on ? 0xffb347 : 0x000000);
-        mat.emissiveIntensity = on ? 0.45 : 0;
-      }
-    }
+    spot.set(layer ? (m) => (MODEL.parts[m.userData.part]?.layer === layer ? 1 : 0) : null);
   }
   let fitTimer = 0;
   function fitPose(p: THREE.Vector3, t: THREE.Vector3, fov: number): Pose {
@@ -1584,6 +1593,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       else if (d.on === false) tour.stop();
       return;
     }
+    // 外面的页面来指挥了：出场还没放完就立刻搭完，免得和它抢镜头
+    entering?.finish();
     if (['explode', 'layer', 'part', 'hide', 'cut', 'view', 'photo'].includes(d.cmd)) tour.stop();
     // { cmd: 'photo', id: '03', split: true } 摆到这张照片的机位、左右拖着比；id 为 null 收起
     if (d.cmd === 'photo') {
@@ -1608,12 +1619,16 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       partHighlighted = false;
       highlightedLayer = d.layer && LAYERS.includes(d.layer) ? d.layer : null;
       lightLayer(highlightedLayer);
+      setTags([]);
       syncDraw();
     } else if (d.cmd === 'part') {
       lightLayer(null);
       const part = d.part && MODEL.parts[d.part] ? d.part : null;
       highlightedLayer = null;
       showPart(part, null);
+      // 讲一类构件时拉一条引线写名字；这一步自己指明了标哪几个的（tags 不空），后面换成那几个
+      if (BARE && part) tagPart(part);
+      else setTags([]);
       syncDraw();
       // 建筑页的滚动讲解要在画面上写出高亮的是什么
       if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null });
@@ -1626,7 +1641,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
       setCut(d.axis, k);
     } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
-    else if (d.cmd === 'tags') setTags(Array.isArray(d.tags) ? d.tags : []);
+    else if (d.cmd === 'tags') {
+      const list = Array.isArray(d.tags) ? d.tags : [];
+      if (list.length || !autoTag) setTags(list);
+    }
     else if (d.cmd === 'jumps') setJumps(!!d.on);
     else if (d.cmd === 'guides') setGuides(Array.isArray(d.names) ? d.names.filter((n): n is string => typeof n === 'string') : []);
   });
@@ -1644,7 +1662,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     })
     .then(() => {
-      if (ENTER && apart) enter(apart.stack);
+      if (ENTER && apart) {
+        sessionStorage.setItem(ENTERED, '1');
+        enter(apart.stack);
+      }
       wrap.classList.remove('stage-loading', 'skeleton');
       const start = query.get('photo');
       if (start && PHOTO_POSES[start]) {
@@ -1728,7 +1749,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
       }
     });
 
-  // ---------- 出场：一层层搭起来（样片，src/model/assemble.ts） ----------
+  // ---------- 出场：一层层搭起来（src/model/assemble.ts） ----------
   function enter(stack: Parameters<typeof createAssemble>[1]) {
     const run = createAssemble(model, stack, camera, controls);
     entering = run;

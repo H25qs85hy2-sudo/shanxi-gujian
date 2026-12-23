@@ -330,8 +330,6 @@ export interface NanchanModel {
   explode(k: number): void;
   /** 着色：材质或依据 */
   colorBy(mode: 'material' | 'basis'): void;
-  /** 高亮一类构件（null 取消） */
-  highlight(part: string | null, colId?: string | null): void;
   /** 地面以上的总高（到鸱尾顶） */
   height: number;
 }
@@ -1010,7 +1008,6 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
   for (const mesh of layers['屋面'].children as THREE.Mesh[]) if ((mesh.material as THREE.MeshStandardMaterial).map) mesh.castShadow = false;
 
   const box3 = new THREE.Box3().setFromObject(group);
-  let mode: 'material' | 'basis' = 'material';
 
   return {
     group,
@@ -1034,18 +1031,7 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
       });
     },
     colorBy(m) {
-      mode = m;
       for (const mesh of meshes) mesh.material = m === 'basis' ? mesh.userData.basisMaterial : mesh.userData.material;
-    },
-    highlight(part, colId = null) {
-      for (const mesh of meshes) {
-        const on = part !== null && mesh.userData.part === part && (!colId || mesh.userData.col === colId);
-        for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as THREE.MeshStandardMaterial[]) {
-          mat.emissive.set(on ? 0xffb347 : 0x000000);
-          mat.emissiveIntensity = on ? 0.55 : 0;
-        }
-      }
-      void mode;
     },
   };
 }
