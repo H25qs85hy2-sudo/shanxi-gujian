@@ -10,6 +10,7 @@ import { wireShare } from '../share/ui';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
 import { icon, type IconName } from '../icons';
 import { createCover, wantCover } from './cover';
+import { prefetchModel, stopPrefetch } from './prefetch';
 import { setupSplitter } from './splitter';
 import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
 import { createStand } from './stand';
@@ -713,6 +714,7 @@ function select(id: string | null) {
   selected = id;
   syncHash(id);
   stand.pick(id);
+  stopPrefetch();
   view.setSelected(id);
   hover(null, 0, 0);
   labelsVersion = -1;
@@ -863,13 +865,16 @@ function select(id: string | null) {
       f.src = `./${model}.html?mini`;
       f.title = `${u.name}三维复原模型`;
       box.prepend(f);
+      stopPrefetch(true);
     } else mountTurntable(box, { kind: 'hall', state: t3!.state });
   };
   unmountTurntable();
   // 模型页读入要占住主线程一两秒：等镜头飞到、建筑立稳了再读，不然飞到半路画面就断了
   if (spinFig && !spinFig.hidden) {
-    if (first3d && view === terrainView && !STILL_MOTION) stand.after(() => selected === u.id && show3d(), 3600);
-    else show3d();
+    if (first3d && view === terrainView && !STILL_MOTION) {
+      void prefetchModel(model);
+      stand.after(() => selected === u.id && show3d(), 3600);
+    } else show3d();
   }
   for (const tab of card.querySelectorAll<HTMLButtonElement>('.media-tabs [data-tab]')) {
     tab.addEventListener('click', () => {
