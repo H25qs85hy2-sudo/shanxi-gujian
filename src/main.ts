@@ -1,9 +1,10 @@
+import * as THREE from 'three';
 import './style.css';
 import { reportEmbedHeight } from './embed-height';
 import { createStage, scrollThrough, ZOOM_KEY } from './stage';
 import { Hall } from './roof/hall';
 import { ERA_REFS, SOURCES, nearestRef, type EraRef } from './roof/references';
-import { effective, eraName, eraReadout, formDesc, formName, formParts, type MorphState } from './roof/params';
+import { computeDims, effective, eraName, eraReadout, formDesc, formName, formParts, type MorphState } from './roof/params';
 
 const $ = <T extends HTMLElement>(selector: string) => {
   const el = document.querySelector<T>(selector);
@@ -20,16 +21,18 @@ if (new URLSearchParams(location.search).has('embed')) {
 // 手机、平板没有滚轮
 const TOUCH = matchMedia('(hover: none)').matches;
 const EMBED = document.body.classList.contains('roof-embed');
-if (EMBED) $('.hint').classList.add('nc-hint'); // 嵌着时画面小，提示压在地面上看不清，垫一层底
-if (TOUCH) $('.hint').textContent = EMBED ? '左右划转动 · 双指缩放' : '拖动旋转 · 双指缩放';
-else if (EMBED) $('.hint').textContent = `拖动旋转 · ${ZOOM_KEY} 加滚轮缩放`;
+if (TOUCH) $('.hint').textContent = '拖动旋转 · 双指缩放';
 
 const stage = createStage($<HTMLCanvasElement>('#stage'));
-// 嵌在长页面里时，滚轮、上下划留给页面滚动
-if (EMBED) {
+/** 整页要往下滚的时候（嵌在长页面里、手机上画面在上操作在下），滚轮、手指上下划留给页面 */
+function pageScrolls() {
   if (TOUCH) stage.controls.enablePan = false;
   scrollThrough(stage.renderer.domElement, stage.camera, stage.controls);
+  $('.hint').textContent = TOUCH ? '左右划转动 · 双指缩放' : `拖动旋转 · ${ZOOM_KEY} 加滚轮缩放`;
 }
+const stacked = matchMedia('(max-width: 760px)'); // 和 style.css 里手机版式的断点一致
+if (EMBED || stacked.matches) pageScrolls();
+else stacked.addEventListener('change', pageScrolls, { once: true });
 const hall = new Hall();
 stage.scene.add(hall.group);
 // 开发时把舞台挂到 window 上，方便在控制台里摆相机、对照照片检查模型
@@ -83,9 +86,34 @@ function readState(): MorphState {
   };
 }
 
+/**
+ * 画面又窄又高时（平板、手机竖着），照默认的镜头两边檐角会出画：放宽镜头，左右装得下整座，上下多露些天和地。
+ * 按进来时的机位算，不管读者转到哪、放大多少；够宽时不动。不用退远：竖着的平板要退到两百多米，屋顶会糊进雾里
+ */
+const BASE_FOV = stage.camera.fov;
+const EYE = stage.camera.position.clone();
+const LOOK = stage.controls.target.clone().sub(EYE).normalize();
+const SIDE = LOOK.clone().cross(stage.camera.up).normalize();
+function fitView(state: MorphState) {
+  const d = computeDims(state);
+  const out = d.gallery + Math.max(d.eave, d.platformOut) + 0.4; // 出檐从柱心量；翼角再冲出一点
+  const p = new THREE.Vector3();
+  let tan = 0;
+  for (const x of [-1, 1]) for (const z of [-1, 1]) for (const y of [0, d.yEave]) {
+    p.set(x * (d.Wb + out), y, z * (d.Db + out)).sub(EYE);
+    tan = Math.max(tan, Math.abs(p.dot(SIDE)) / p.dot(LOOK));
+  }
+  const fov = Math.max(BASE_FOV, 2 * THREE.MathUtils.radToDeg(Math.atan((tan * 1.025) / stage.camera.aspect)));
+  if (Math.abs(fov - stage.camera.fov) < 0.01) return;
+  stage.camera.fov = fov;
+  stage.camera.updateProjectionMatrix();
+}
+new ResizeObserver(() => fitView(readState())).observe($('.stage-wrap'));
+
 function render() {
   const state = readState();
   hall.update(state);
+  fitView(state);
 
   const { base, extras } = formParts(state);
   $('#form-name').textContent = formName(state);
