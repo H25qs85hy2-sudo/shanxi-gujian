@@ -15,15 +15,39 @@ export function stopPrefetch(soft = false) {
   job = null;
 }
 
+/** 读者开了省流量就不提前下；开发服务器上脚本没打包，也用不着 */
+const skip = () => import.meta.env.DEV || !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+/** 读完整个响应，浏览器才会存进缓存 */
+const load = (url: string, signal: AbortSignal, priority: RequestPriority) => fetch(url, { signal, priority }).then((r) => r.arrayBuffer());
+
+/** 大贴图已经下好几套（九座模型共用，这次打开网页只下一遍） */
+let full = 0;
+
+/**
+ * 小窗的模型出来以后，把完整模型页用的大贴图也下好：小窗自己用的是缩小的一套，不先下，点“拆开完整模型”就要多等几秒。
+ * 一次两套：半路点进去时，下完的几套就能用上，不至于每张都只下了一半。
+ */
+export async function prefetchFull() {
+  if (skip() || full >= TEXTURES.length) return;
+  stopPrefetch();
+  const mine = (job = new AbortController());
+  try {
+    while (job === mine && full < TEXTURES.length) {
+      const two = TEXTURES.slice(full, full + 2);
+      await Promise.all(two.flatMap((t) => ['diff', 'nor', 'arm'].map((k) => load(`./textures/${t}_${k}.jpg`, mine.signal, 'low'))));
+      full += two.length;
+    }
+  } catch {
+    // 停下或没下到都不要紧：完整模型页打开时自己会再去要
+  }
+}
+
 export async function prefetchModel(model: string) {
   stopPrefetch();
-  // 读者开了省流量就不提前下；开发服务器上脚本没打包，也用不着
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (import.meta.env.DEV || saveData) return;
+  if (skip()) return;
   const mine = (job = new AbortController());
   const { signal } = mine;
-  // 读完整个响应，浏览器才会存进缓存
-  const get = (url: string, priority: RequestPriority) => fetch(url, { signal, priority }).then(async (r) => (await r.arrayBuffer(), r));
+  const get = (url: string, priority: RequestPriority) => load(url, signal, priority);
   try {
     const page = await fetch(`./${model}.html?mini`, { signal });
     const html = await page.text();

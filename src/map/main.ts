@@ -10,7 +10,7 @@ import { wireShare } from '../share/ui';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
 import { icon, type IconName } from '../icons';
 import { createCover, wantCover } from './cover';
-import { prefetchModel, stopPrefetch } from './prefetch';
+import { prefetchFull, prefetchModel, stopPrefetch } from './prefetch';
 import { setupSplitter } from './splitter';
 import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
 import { createStand } from './stand';
@@ -927,6 +927,7 @@ window.addEventListener('message', (e) => {
   const box = card.querySelector<HTMLElement>('.model-box');
   if (!box) return;
   if (e.data?.type === 'model-ready' || e.data?.type === 'model-failed') box.classList.remove('loading');
+  if (e.data?.type === 'model-ready' && e.source === box.querySelector('iframe')?.contentWindow) void prefetchFull();
   if (e.data?.type === 'model-interacted') box.classList.add('spun');
 });
 
