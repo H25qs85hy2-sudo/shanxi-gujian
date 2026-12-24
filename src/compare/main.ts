@@ -9,6 +9,7 @@ import { units } from '../map/data';
 import type { ModelTable } from '../model/kit';
 import { wireImageDialog } from '../share/ui';
 import { weather } from '../model/weathering';
+import { holdPhotos, photosReady, releasePhotos } from '../roof/textures';
 import { COMPARE_MODEL_IDS } from './ids';
 import { ENTRIES, type Entry, type ModelId } from './entries';
 import { failText } from '../no3d';
@@ -84,7 +85,11 @@ function shapeOf(e: Entry, { group, box }: Model, side: Side): Shape {
 // 网址参数：?ids=nanchan,foguang 先选好这几座；&side=side 侧面；&mode=overlay 叠在一起（建筑页、古建入门链过来时用）
 const qs = new URLSearchParams(location.search);
 // ?embed：嵌在专题页里，去掉站点页头（和 roof.html?embed 一样）
-if (qs.has('embed')) document.body.classList.add('embed');
+if (qs.has('embed')) {
+  document.body.classList.add('embed');
+  // 里面的链接在外面整页打开，不在小框里套一层
+  document.head.insertAdjacentHTML('beforeend', '<base target="_top">');
+}
 const qIds = (qs.get('ids') ?? '').split(',').filter((id): id is ModelId => Object.hasOwn(ENTRIES, id));
 // 手机上三座以上并排会挤成一小条，没指定摆法时叠在一起
 const crowded = matchMedia('(max-width: 639px)').matches && (qIds.length || DEFAULT.length) > 2;
@@ -253,6 +258,14 @@ function paint(pieces: Piece[], move: number) {
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+// 剪影用不上贴图，切到 3D 再读；要用的生成程序先一起取来，免得一座座等。人先站出来
+if (state.look === 'flat') {
+  holdPhotos();
+  paint([], 0);
+}
+for (const id of state.picked) ENTRIES[id].load().catch(() => {}); // 取不到时 draw 里会再试、再报
+
+let opened = false;
 let drawing = 0;
 async function draw() {
   if (!infos.length) return;
@@ -262,11 +275,8 @@ async function draw() {
   tintsOf(list);
   const label = look === '3d' ? '正在读入模型' : '正在按模型画剪影';
   // 第一次画：先只有一个人，读好一座立起一座
-  const opening = look === 'flat' && !scene;
-  if (opening) {
-    flat.hidden = false;
-    paint([], 0);
-  }
+  const opening = look === 'flat' && !opened;
+  opened = true;
   let last = performance.now() - BEAT / 2;
   stage.classList.add('loading');
   try {
@@ -290,6 +300,10 @@ async function draw() {
       }
     }
     if (look === '3d') {
+      releasePhotos();
+      stage.dataset.wait = '正在读入贴图……';
+      await Promise.race([photosReady(), pause(15000)]);
+      if (ticket !== drawing) return;
       if (!stage3d) {
         const { createStage } = await import('../stage');
         if (ticket !== drawing) return;

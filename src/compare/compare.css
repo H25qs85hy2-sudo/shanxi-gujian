@@ -523,6 +523,10 @@ main.cmp .cmp-stage {
   color: var(--muted);
 }
 
+.cmp-note a {
+  color: var(--accent);
+}
+
 @media (max-width: 760px) {
   main.cmp {
     --stage-h: clamp(320px, calc(100svh - 348px), 560px);

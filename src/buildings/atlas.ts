@@ -13,6 +13,7 @@ import { parseEra } from '../map/era';
 import { bands } from '../building/timeline';
 import type { ModelTable } from '../model/kit';
 import { inkDrawing } from '../model/linework';
+import { holdPhotos } from '../roof/textures';
 
 type Item = (typeof list)[number];
 export type AtlasView = 'line' | 'shape' | 'map' | 'era';
@@ -35,6 +36,7 @@ const built = new Map<ModelId, Promise<Built>>();
 let queue: Promise<unknown> = Promise.resolve();
 function model(id: ModelId): Promise<Built> {
   if (!built.has(id)) {
+    holdPhotos(); // 剪影、线稿只要形状，贴图不读
     const e = ENTRIES[id];
     // 一座一座建，免得几座同时建把主线程占满
     const p = (queue = queue.then(async () => {

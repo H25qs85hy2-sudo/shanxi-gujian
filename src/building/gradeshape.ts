@@ -7,6 +7,7 @@ import { ENTRIES, type ModelId } from '../compare/entries';
 import { formatMeters, PERSON, PERSON_BODY, PERSON_WIDTH, type Shape } from '../compare/layout';
 import { renderSilhouette } from '../compare/silhouette';
 import type { ModelTable } from '../model/kit';
+import { holdPhotos } from '../roof/textures';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
@@ -18,6 +19,7 @@ interface Got {
 }
 
 async function shoot(ids: ModelId[]): Promise<Got[]> {
+  holdPhotos(); // 剪影只要形状，贴图不读
   const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
   try {
     const out: Got[] = [];

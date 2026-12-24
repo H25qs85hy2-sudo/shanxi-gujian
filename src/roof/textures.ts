@@ -128,7 +128,24 @@ export function photo(name: string, repeatX: number, repeatY: number, rotate = f
  * 底下共用一份图像（THREE.TextureSource，原名 Source；three.js 按它 和采样参数共用显卡上的同一张贴图）。
  * 读入仍走 DefaultLoadingManager，模型页“贴图都读好再露出来”照旧（src/model/viewer.ts）。
  */
+/**
+ * 只要形状的地方（同比例对比、总目录、读等级的剪影）用不上照片，一座殿却要读一两兆：
+ * 先 holdPhotos()，之后要的照片只记下来不读；要看 3D 时 releasePhotos() 再一起读，photosReady() 等它们读完。
+ */
+let held: (() => void)[] | null = null;
+export function holdPhotos() {
+  held ??= [];
+}
+export function releasePhotos() {
+  const waiting = held;
+  held = null;
+  waiting?.forEach((start) => start());
+}
+export const photosReady = () => Promise.all([...sharedImages.values()].map((s) => s.settled));
+
 interface SharedImage {
+  /** 读完了，或者读不到 */
+  settled: Promise<void>;
   source: THREE.TextureSource<HTMLImageElement | HTMLCanvasElement | ImageData | null>;
   ready: boolean;
   users: THREE.Texture[];
@@ -138,16 +155,19 @@ function shared(url: string, saturation: number, contrast: number) {
   const key = `${url}|${saturation}|${contrast}`;
   let s = sharedImages.get(key);
   if (!s) {
-    const entry: SharedImage = { source: new THREE.TextureSource(null), ready: false, users: [] };
+    let settle!: () => void;
+    const entry: SharedImage = { source: new THREE.TextureSource(null), ready: false, users: [], settled: new Promise((r) => { settle = r; }) };
     sharedImages.set(key, entry);
     const done = (data: HTMLImageElement | HTMLCanvasElement | ImageData) => {
       entry.source.data = data;
       entry.ready = true;
       for (const t of entry.users) t.needsUpdate = true;
       entry.users.length = 0;
+      settle();
     };
-    const onMain = () => new THREE.ImageLoader().load(url, (image) => done(saturation < 1 || contrast < 1 ? desaturated(image, saturation, contrast) : image));
-    if (saturation < 1 || contrast < 1) {
+    const onMain = () => new THREE.ImageLoader().load(url, (image) => done(saturation < 1 || contrast < 1 ? desaturated(image, saturation, contrast) : image), undefined, settle);
+    const start = () => {
+      if (saturation >= 1 && contrast >= 1) return void onMain();
       // 要降饱和的交给后台线程（读图、解码、逐像素算都不占主线程）；后台线程用不了就照旧在主线程上做。
       // 读入计数另记一项，等算好才算读完，模型页“贴图都读好再露出来”照旧
       const manager = THREE.DefaultLoadingManager;
@@ -162,7 +182,9 @@ function shared(url: string, saturation: number, contrast: number) {
           queueMicrotask(() => manager.itemEnd(key));
         }
       });
-    } else onMain();
+    };
+    if (held) held.push(start);
+    else start();
     s = entry;
   }
   const texture = new THREE.Texture();
