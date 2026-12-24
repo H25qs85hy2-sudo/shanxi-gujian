@@ -1,11 +1,13 @@
 import qrcode from 'qrcode-generator';
-import { arrange, formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, tintFor, type Mode, type Shape, type Side } from './layout';
+import { arrange, formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, type Mode, type Shape, type Side } from './layout';
 
 interface ComparisonItem {
   name: string;
   era: string;
   precision: string;
   shape: Shape;
+  /** 颜色变量名，和页面上一样 */
+  tint: string;
 }
 
 const WIDTH = 1080;
@@ -101,8 +103,13 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
   // 所有剪影和人共用一个比例，画面需同时容下最高和最宽的摆法。
   const scale = Math.min(CONTENT / spanW, (ground - 254) / spanH);
   const left = (WIDTH - spanW * scale) / 2;
-  const tints = items.map((_, n) => variable(tintFor(n)));
-  items.forEach(({ shape, precision }, n) => {
+  const tints = items.map(({ tint }) => variable(tint));
+  // 叠在一起时大的先画、淡，小的后画、实，和页面上一样
+  const area = ({ shape }: ComparisonItem) => shape.w * shape.h;
+  const order = items.map((_, n) => n);
+  if (overlay) order.sort((a, b) => area(items[b]) - area(items[a]));
+  order.forEach((n, depth) => {
+    const { shape, precision } = items[n];
     const w = shape.w * scale;
     const h = shape.h * scale;
     mask.width = Math.ceil(w);
@@ -113,8 +120,7 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
     maskCtx.fillStyle = tints[n];
     maskCtx.fillRect(0, 0, mask.width, mask.height);
     ctx.save();
-    ctx.globalAlpha = opacityFor(overlay, precision);
-    if (overlay) ctx.globalCompositeOperation = 'multiply';
+    ctx.globalAlpha = opacityFor(overlay, precision, items.length > 1 ? depth / (items.length - 1) : 1);
     ctx.drawImage(mask, left + lefts[n] * scale, ground - h, w, h);
     ctx.restore();
   });

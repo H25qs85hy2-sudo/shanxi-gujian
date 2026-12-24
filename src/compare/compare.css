@@ -6,57 +6,54 @@ body.bp-page {
 }
 
 main.cmp {
+  --base: 54px; /* 地面线离画面底多高，scene.ts 按名字签排几行来定 */
+  --stage-h: clamp(340px, calc(100svh - 256px), 820px);
   display: block;
-  max-width: 1180px;
+  max-width: 1440px;
   margin: 0 auto;
-  padding: 40px 32px 80px;
+  padding: 28px 32px 80px;
 }
 
+/* 标题和画法排一行，好让剪影在第一屏里看全 */
 .cmp-head {
-  position: relative;
-  padding: 16px 0 32px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 14px 32px;
+  margin-bottom: 16px;
 }
 
-/* 页头下的短分隔线：建筑页、古建入门是同一套（building.css），这一页没读入它，这里再写一次 */
-.cmp-head::after {
-  content: '';
-  position: absolute;
-  bottom: 0;
-  left: 0;
-  width: 72px;
-  height: 1px;
-  background: var(--line-strong);
+.cmp-title {
+  flex: 1 1 360px;
 }
 
 .cmp-head h1 {
-  margin: 0 0 16px;
-  font-size: var(--fs-4xl);
+  margin: 0 0 8px;
+  font-size: var(--fs-3xl);
   letter-spacing: 0.16em;
 }
 
 .cmp-lead {
-  max-width: 46em;
   margin: 0;
-  font-size: var(--fs-read);
-  line-height: 1.8;
+  font-size: var(--fs-ui);
+  line-height: 1.7;
   color: var(--ink-2);
 }
 
 /* ---------- 选择 ---------- */
-.cmp-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px 24px;
-  margin: 28px 0 16px;
-}
-
 .cmp-picks {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 8px;
-  flex: 1 1 520px;
+  margin-top: 14px;
+}
+
+.cmp-picks-label {
+  margin-right: 4px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
 }
 
 .cmp-opts {
@@ -67,7 +64,7 @@ main.cmp {
 }
 
 .cmp .chip {
-  padding: 5px 12px;
+  padding: 5px 10px;
   font: inherit;
   font-family: var(--font-ui);
   font-size: var(--fs-ui);
@@ -126,13 +123,8 @@ main.cmp {
 /* ---------- 舞台 ---------- */
 main.cmp .cmp-stage {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: flex-end;
-  min-height: 300px;
+  height: var(--stage-h);
   margin: 0;
-  padding: 40px 16px 0;
   overflow: hidden;
   background: var(--surface);
   border: 1px solid var(--line);
@@ -141,10 +133,11 @@ main.cmp .cmp-stage {
 
 .cmp-wait {
   margin: auto;
+  padding: 0 24px;
   color: var(--muted);
 }
 
-.cmp-stage.loading > * {
+.cmp-stage.is-3d.loading > * {
   opacity: 0.35;
   transition: opacity var(--dur) var(--ease);
 }
@@ -152,56 +145,264 @@ main.cmp .cmp-stage {
 .cmp-stage.loading::after {
   content: attr(data-wait);
   position: absolute;
-  top: 12px;
-  left: 16px;
-  font-size: var(--fs-sm);
+  top: 10px;
+  right: 14px;
+  font-size: var(--fs-xs);
   color: var(--muted);
 }
 
-.cmp-canvas {
-  position: relative;
-  flex-shrink: 0;
+/* ---------- 剪影（scene.ts） ----------
+ * 位置以米为单位写在元素上，乘每米多少像素 --k。--k 和各元素的米数都登记成能过渡的变量，
+ * 换选择、换摆法时一起滑过去；开场镜头往后退也只是 --k 变小。不认 @property 的浏览器直接跳到位 */
+@property --k {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+/* 整组左边（人站的地方）离画面左边多远 */
+@property --off {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 0px;
+}
+
+@property --base {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 54px;
+}
+
+@property --x {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --w {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --h {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+.cmp-scene {
+  --move: 0ms;
+  position: absolute;
+  inset: 0;
+  transition: --k var(--move) var(--ease), --off var(--move) var(--ease), --base var(--move) var(--ease);
 }
 
 .cmp-shape {
   position: absolute;
-  bottom: 0;
+  bottom: var(--base);
+  left: calc(var(--off) + var(--x) * var(--k));
+  width: calc(var(--w) * var(--k));
+  height: calc(var(--h) * var(--k));
   background: var(--tint);
   mask-size: 100% 100%;
   -webkit-mask-size: 100% 100%;
-  transition: left var(--motion-panel) var(--ease), width var(--motion-panel) var(--ease), height var(--motion-panel) var(--ease);
+  clip-path: inset(0);
+  transition: --x var(--move) var(--ease), --w var(--move) var(--ease), --h var(--move) var(--ease),
+    opacity var(--motion-normal) var(--ease), background var(--motion-normal) var(--ease), clip-path var(--move) var(--ease);
 }
 
-.cmp-canvas.overlay .cmp-shape {
-  mix-blend-mode: multiply;
+/* 新来的从地面往上立起来；起步的位置不要过渡 */
+.cmp-shape.is-new {
+  clip-path: inset(100% 0 0);
+  transition: none;
 }
 
-.cmp-tag {
-  position: absolute;
-  bottom: -26px;
-  translate: -50% 0;
-  font-size: var(--fs-xs);
-  color: var(--ink-2);
-  white-space: nowrap;
+.cmp-shape.out {
+  opacity: 0 !important;
 }
 
 .cmp-person {
   position: absolute;
-  bottom: 0;
+  bottom: var(--base);
+  left: var(--off);
+  width: calc(0.6 * var(--k));
+  height: calc(1.7 * var(--k));
   fill: var(--accent);
 }
 
 .cmp-ground {
-  height: 34px;
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--base);
+  background: var(--paper);
   border-top: 2px solid var(--ink-2);
-  max-width: 100%;
+}
+
+/* 高度线 */
+.cmp-rule-set {
+  position: absolute;
+  inset: 0;
+  animation: cmp-rule-in var(--motion-panel) var(--ease) both;
+}
+
+.cmp-rule-set.out {
+  opacity: 0;
+  animation: none;
+  transition: opacity var(--motion-panel) var(--ease);
+}
+
+@keyframes cmp-rule-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.cmp-rule-set i {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--base) + var(--m) * var(--k));
+  left: 0;
+  border-top: 1px solid var(--line-soft);
+}
+
+.cmp-rule-set span {
+  position: absolute;
+  bottom: 1px;
+  left: 14px;
+  font-style: normal;
+  font-family: var(--font-ui);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+/* 名字和高：并排时在脚下 */
+.cmp-tag {
+  position: absolute;
+  bottom: calc(var(--base) - 8px);
+  left: calc(var(--off) + var(--x) * var(--k));
+  z-index: 5;
+  font-size: var(--fs-xs);
+  line-height: 1.4;
+  color: var(--ink-2);
+  text-align: center;
+  white-space: nowrap;
+  translate: -50% calc(100% + var(--lane, 0) * 40px);
+  transition: --x var(--move) var(--ease), --h var(--move) var(--ease), opacity var(--motion-normal) var(--ease);
+}
+
+.cmp-tag b {
+  display: block;
+  color: var(--ink);
+}
+
+.cmp-tag small {
+  font-family: var(--font-ui);
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+.cmp-tag.is-person b {
+  color: var(--accent);
+}
+
+.cmp-tag.is-new,
+.cmp-tag.lost {
+  opacity: 0;
+}
+
+.cmp-tag.is-new {
+  transition: none;
+}
+
+.cmp-tag .sw {
+  display: none;
+}
+
+/* 叠在一起：名字签在右边，一条细线连回自己的屋脊 */
+.cmp-scene.overlay .cmp-tag:not(.is-person) {
+  bottom: calc(var(--base) + var(--h) * var(--k) + var(--lift));
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+  padding-left: 22px;
+  translate: 0 50%;
+}
+
+.cmp-scene.overlay .cmp-tag:not(.is-person)::before {
+  content: '';
+  position: absolute;
+  top: calc(50% + var(--lift));
+  right: 100%;
+  width: calc((var(--reach) + 3) * var(--k));
+  border-top: 1px dashed var(--tint);
+  opacity: 0.7;
+}
+
+.cmp-scene.overlay .cmp-tag:not(.is-person)::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 18px;
+  height: calc(var(--lift) + 1px);
+  background: linear-gradient(to bottom right, transparent calc(50% - 0.7px), var(--tint) 50%, transparent calc(50% + 0.7px));
+  opacity: 0.7;
+}
+
+.cmp-scene.overlay .is-person {
+  bottom: 24px;
+}
+
+.cmp-scene.overlay .is-person b {
+  display: none;
+}
+
+/* 手机：并排只写名字；叠在一起时名字在左上角列成一叠，高度线的字让到右边 */
+.cmp-scene.phone:not(.overlay) .cmp-tag {
+  font-size: var(--fs-2xs);
+  translate: -50% calc(100% + var(--lane, 0) * 18px);
+}
+
+.cmp-scene.phone:not(.overlay) .cmp-tag small {
+  display: none;
+}
+
+.cmp-scene.phone.overlay .cmp-tag:not(.is-person) {
+  top: calc(12px + var(--row) * 21px);
+  bottom: auto;
+  left: 12px;
+  gap: 5px;
+  align-items: center;
+  padding: 0;
+  translate: none;
+}
+
+.cmp-scene.phone.overlay .cmp-tag:not(.is-person)::before,
+.cmp-scene.phone.overlay .cmp-tag:not(.is-person)::after {
+  display: none;
+}
+
+.cmp-scene.phone.overlay .sw {
+  display: block;
+  width: 9px;
+  height: 9px;
+  background: var(--tint);
+  border-radius: var(--r-xs);
+}
+
+.cmp-scene.phone.overlay .cmp-rule-set span {
+  right: 10px;
+  left: auto;
 }
 
 /* ---------- 3D ---------- */
 .cmp-flat {
+  position: relative;
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  height: 100%;
 }
 
 .cmp-flat[hidden],
@@ -209,14 +410,10 @@ main.cmp .cmp-stage {
   display: none;
 }
 
-main.cmp .cmp-stage.is-3d {
-  padding: 0;
-}
-
 .cmp-3d {
   position: relative;
   width: 100%;
-  height: max(380px, 62vh);
+  height: 100%;
 }
 
 .cmp-3d canvas {
@@ -328,20 +525,21 @@ main.cmp .cmp-stage.is-3d {
 
 @media (max-width: 760px) {
   main.cmp {
-    padding: 24px 16px 56px;
+    --stage-h: clamp(320px, calc(100svh - 348px), 560px);
+    padding: 20px 16px 56px;
+  }
+
+  /* 并排时宽度先用完，剪影矮，画面跟着矮一些 */
+  main.cmp .cmp-stage.is-row {
+    height: min(var(--stage-h), 340px);
+  }
+
+  .cmp-title {
+    flex-basis: 100%;
   }
 
   .cmp-head h1 {
     font-size: var(--fs-2xl);
-  }
-
-  main.cmp .cmp-stage {
-    min-height: 220px;
-    padding: 32px 8px 0;
-  }
-
-  .cmp-tag {
-    font-size: var(--fs-2xs);
   }
 
   .cmp-legend .go {
@@ -351,10 +549,11 @@ main.cmp .cmp-stage.is-3d {
 }
 
 /* ?embed：嵌在专题页里（2026-12-15），标题和说明外面的页面已经写了，不放；四边留白收窄 */
-body.embed .cmp-head {
+body.embed .cmp-title {
   display: none;
 }
 
 body.embed main.cmp {
+  --stage-h: clamp(260px, calc(100svh - 420px), 420px);
   padding: 16px 16px 24px;
 }

@@ -13,7 +13,8 @@ import { COMPARE_MODEL_IDS } from './ids';
 import { ENTRIES, type Entry, type ModelId } from './entries';
 import { failText } from '../no3d';
 import { dimensionsOf, renderSilhouette } from './silhouette';
-import { arrange, formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
+import { formatMeters, PERSON, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
+import { createScene, type Piece } from './scene';
 
 const DEFAULT: ModelId[] = ['nanchan', 'foguang', 'shengmudian', 'muta'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
@@ -54,7 +55,8 @@ const built = new Map<ModelId, Promise<Model>>();
 
 function model(e: Entry) {
   if (!built.has(e.id)) {
-    built.set(e.id, e.build().then(({ group }) => ({ group, box: new THREE.Box3().setFromObject(group) })).catch((error) => {
+    // 分段建：开场时前一座正在立起来，整段建会卡住动画
+    built.set(e.id, e.buildAsync().then(({ group }) => ({ group, box: new THREE.Box3().setFromObject(group) })).catch((error) => {
       built.delete(e.id);
       throw error;
     }));
@@ -72,7 +74,8 @@ function shapeOf(e: Entry, { group, box }: Model, side: Side): Shape {
   const cached = shapes.get(key);
   if (cached) return cached;
   renderer ??= new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
-  const shape = renderSilhouette(renderer, group, box, side);
+  // 小殿单独看时放得很大，照细一点（大的由 silhouette.ts 限在 2048 像素里）
+  const shape = renderSilhouette(renderer, group, box, side, 72);
   shapes.set(key, shape);
   return shape;
 }
@@ -83,13 +86,29 @@ const qs = new URLSearchParams(location.search);
 // ?embed：嵌在专题页里，去掉站点页头（和 roof.html?embed 一样）
 if (qs.has('embed')) document.body.classList.add('embed');
 const qIds = (qs.get('ids') ?? '').split(',').filter((id): id is ModelId => Object.hasOwn(ENTRIES, id));
+// 手机上三座以上并排会挤成一小条，没指定摆法时叠在一起
+const crowded = matchMedia('(max-width: 639px)').matches && (qIds.length || DEFAULT.length) > 2;
 const state = {
   picked: new Set(qIds.length ? qIds : DEFAULT),
   side: (qs.get('side') === 'side' ? 'side' : 'front') as Side,
-  mode: (qs.get('mode') === 'overlay' ? 'overlay' : 'row') as Mode,
+  mode: (qs.get('mode') === 'overlay' || (crowded && qs.get('mode') !== 'row') ? 'overlay' : 'row') as Mode,
   /** 剪影还是 3D */
   look: (qs.get('look') === '3d' ? '3d' : 'flat') as 'flat' | '3d',
 };
+
+/** 每座的颜色：留在画面上的不变，新来的用还没人用的那个（只有五色，超过五座才重复） */
+const tints = new Map<ModelId, number>();
+function tintsOf(list: Info[]) {
+  for (const id of [...tints.keys()]) if (!list.some((i) => i.e.id === id)) tints.delete(id);
+  for (const { e } of list) {
+    if (tints.has(e.id)) continue;
+    const used = [...tints.values()];
+    let n = 0;
+    while (used.includes(n)) n++;
+    tints.set(e.id, n);
+  }
+}
+const tintOf = (id: ModelId) => tintFor(tints.get(id) ?? 0);
 
 function syncUrl() {
   const url = new URL(location.href);
@@ -106,12 +125,11 @@ const effectiveMode = () => state.look === '3d' ? 'row' : state.mode;
 
 root.innerHTML = `
   <header class="cmp-head">
-    <h1>同比例对比</h1>
-    <p class="cmp-lead">把本站做的几座模型按<b>同一比例</b>摆在一起：谁大谁小、屋顶平还是陡、出檐深还是浅，一眼就看得出。剪影是直接拿模型照出来的，所以只和模型一样准——“依据图纸复原”的按已发表的测绘尺寸做，“示意”的有不少是推测，看个大概。旁边站着一个 ${PERSON} 米高的人做参照。</p>
-  </header>
-  <section class="cmp-tools" aria-label="选择和画法">
-    <div class="cmp-picks" id="picks" role="group" aria-label="选哪几座"></div>
-    <div class="cmp-opts">
+    <div class="cmp-title">
+      <h1>同比例对比</h1>
+      <p class="cmp-lead">几座建筑按<b>同一比例</b>站在一起，谁高谁矮、屋顶平还是陡，一眼看得出。左边那个人高 ${PERSON} 米。</p>
+    </div>
+    <div class="cmp-opts" role="group" aria-label="画法">
       <div class="seg" role="group" aria-label="剪影还是 3D">
         <button type="button" data-look="flat" aria-pressed="${state.look === 'flat'}">剪影</button>
         <button type="button" data-look="3d" aria-pressed="${state.look === '3d'}">3D</button>
@@ -126,10 +144,12 @@ root.innerHTML = `
       </div>
       <button type="button" class="share-trigger" id="save-comparison" disabled>保存对比图</button>
     </div>
-  </section>
-  <figure class="cmp-stage" id="cmp-stage" aria-live="polite"><div class="cmp-flat" id="cmp-flat"><p class="cmp-wait">正在读入模型……</p></div></figure>
+  </header>
+  <figure class="cmp-stage" id="cmp-stage"><div class="cmp-flat" id="cmp-flat"></div></figure>
+  <div class="cmp-picks" id="picks" role="group" aria-label="选哪几座"><span class="cmp-picks-label">换几座来比</span></div>
   <ol class="cmp-legend" id="legend"></ol>
-  <p class="cmp-note">宽、高按模型量：宽是正面（或侧面）屋檐最外两端的距离，高从地面量到屋脊（塔量到塔刹）顶，都含台基。应县木塔按现状画了倾斜（示意）。模型的每个尺寸、依据和出处，在各模型页点构件看。</p>
+  <p class="cmp-note">剪影是直接拿模型照出来的，所以只和模型一样准：“依据图纸复原”的按已发表的测绘尺寸做，“示意”的有不少是推测，看个大概。</p>
+  <p class="cmp-note">宽、高按模型量：宽是正面（或侧面）屋檐最外两端的距离，高从地面量到屋脊（塔量到塔刹）顶，都含台基。应县木塔按现状画了倾斜（示意）；常见的高 67.31 米和近年的测绘对不上，这里按测绘，说明见<a href="./building.html?id=muta">木塔建筑页</a>。模型的每个尺寸、依据和出处，在各模型页点构件看。</p>
 `;
 
 const picksEl = document.getElementById('picks')!;
@@ -142,12 +162,12 @@ const selected = () => infos.filter((i) => state.picked.has(i.e.id));
 
 Promise.all(COMPARE_MODEL_IDS.map((id) => infoOf({ id, ...ENTRIES[id] }))).then((list) => {
   infos = list.sort((a, b) => a.year - b.year);
-  picksEl.innerHTML = infos
+  picksEl.insertAdjacentHTML('beforeend', infos
     .map(
       (i) =>
         `<button type="button" class="chip" data-id="${i.e.id}" aria-pressed="${state.picked.has(i.e.id)}">${esc(i.name)}<span class="n">${esc(i.precision === '示意' ? '示意' : String(i.year))}</span></button>`,
     )
-    .join('');
+    .join(''));
   for (const b of picksEl.querySelectorAll<HTMLButtonElement>('[data-id]')) {
     b.addEventListener('click', () => {
       const id = b.dataset.id as ModelId;
@@ -182,7 +202,7 @@ wireImageDialog(save, {
       const m = await model(e);
       if (!isOpen()) return;
       const shape = shapeOf(e, m, side);
-      items.push({ name, era, precision, shape });
+      items.push({ name, era, precision, shape, tint: tintOf(e.id) });
     }
     return drawComparison(items, side, mode, url.href);
   },
@@ -197,6 +217,7 @@ function syncButtons() {
   }
   for (const x of document.querySelectorAll<HTMLButtonElement>('[data-look]')) x.setAttribute('aria-pressed', String(x.dataset.look === state.look));
   stage.classList.toggle('is-3d', state.look === '3d');
+  stage.classList.toggle('is-row', state.look === 'flat' && state.mode === 'row');
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-side], [data-mode], [data-look]')) {
   b.addEventListener('click', () => {
@@ -210,24 +231,63 @@ for (const b of document.querySelectorAll<HTMLButtonElement>('[data-side], [data
 }
 syncButtons();
 
+// ---------- 剪影的画面（scene.ts） ----------
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** 开场一座座立起来：镜头每退一步的时间，和两座之间至少隔多久，毫秒 */
+const STEP = 950;
+const BEAT = 800;
+/** 一座立起来以后，等它走完大半再建下一座的模型：建模型占着主线程，动画会顿 */
+const SETTLE = 420;
+/** 换选择、换摆法时滑过去的时间 */
+const SLIDE = 600;
+let scene: ReturnType<typeof createScene> | null = null;
+/** 眼前画着的一组，改窗口大小时照它重排 */
+let shown: Piece[] = [];
+function paint(pieces: Piece[], move: number) {
+  if (!scene) {
+    flat.replaceChildren();
+    scene = createScene(flat);
+  }
+  shown = pieces;
+  scene.show(pieces, { overlay: state.mode === 'overlay', side: state.side === 'front' ? '正面' : '侧面', move: STILL ? 0 : move });
+}
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
 let drawing = 0;
 async function draw() {
   if (!infos.length) return;
   const ticket = ++drawing;
   const list = selected();
   const { side, look } = state;
-  const overlay = effectiveMode() === 'overlay';
+  tintsOf(list);
   const label = look === '3d' ? '正在读入模型' : '正在按模型画剪影';
+  // 第一次画：先只有一个人，读好一座立起一座
+  const opening = look === 'flat' && !scene;
+  if (opening) {
+    flat.hidden = false;
+    paint([], 0);
+  }
+  let last = performance.now() - BEAT / 2;
   stage.classList.add('loading');
   try {
     const loaded: { i: Info; m: Model }[] = [];
-    const silhouettes: { i: Info; s: Shape }[] = [];
+    const silhouettes: (Piece & { i: Info })[] = [];
     for (const [k, i] of list.entries()) {
       stage.dataset.wait = `${label}（${k + 1} / ${list.length}）……`;
       const m = await model(i.e);
       if (ticket !== drawing) return; // 读的时候又换了选择
       if (look === '3d') loaded.push({ i, m });
-      else silhouettes.push({ i, s: shapeOf(i.e, m, side) });
+      else {
+        silhouettes.push({ i, id: i.e.id, name: i.name, precision: i.precision, s: shapeOf(i.e, m, side), tint: tintOf(i.e.id) });
+        if (!opening) continue;
+        const wait = last + BEAT - performance.now();
+        if (wait > 0 && !STILL) await pause(wait);
+        if (ticket !== drawing) return;
+        last = performance.now();
+        paint([...silhouettes], STEP);
+        if (k < list.length - 1 && !STILL) await pause(SETTLE);
+        if (ticket !== drawing) return;
+      }
     }
     if (look === '3d') {
       if (!stage3d) {
@@ -243,12 +303,14 @@ async function draw() {
     } else {
       hide3d();
       flat.hidden = false;
-      layout(silhouettes, side, overlay);
+      paint(silhouettes, SLIDE);
+      fillLegend(silhouettes, true);
     }
   } catch (error) {
     if (ticket !== drawing) return;
     hide3d();
     flat.hidden = false;
+    scene = null;
     flat.innerHTML = `<p class="cmp-wait">${failText('对比内容读入失败，请切换选项后重试。')}</p>`;
     legend.replaceChildren();
     console.error('同比例对比读入失败', error);
@@ -257,34 +319,11 @@ async function draw() {
   }
 }
 
-/** 摆放：并排时从左到右（人在最左），叠在一起时都以中线对齐 */
-function layout(got: { i: Info; s: Shape }[], side: Side, overlay: boolean) {
-  const { lefts, spanW, spanH } = arrange(got.map(({ s }) => s), overlay);
-  const box = stage.getBoundingClientRect();
-  const maxH = Math.min(520, Math.max(260, window.innerHeight * 0.55));
-  // 每米多少像素：宽、高都放得下
-  const k = Math.min((box.width - 32) / spanW, maxH / spanH);
-  const px = (m: number) => `${(m * k).toFixed(1)}px`;
-  const figs = got
-    .map(({ i, s }, n) => {
-      const left = lefts[n];
-      return `<div class="cmp-shape" style="left:${px(left)};width:${px(s.w)};height:${px(s.h)};--tint:var(${tintFor(n)});opacity:${opacityFor(overlay, i.precision)};mask-image:url(${s.url});-webkit-mask-image:url(${s.url})" role="img" aria-label="${esc(i.name)}${side === 'front' ? '正面' : '侧面'}剪影，宽 ${formatMeters(s.w)} 米、高 ${formatMeters(s.h)} 米"></div>${
-        overlay ? '' : `<span class="cmp-tag" style="left:${px(left + s.w / 2)}">${esc(i.name)}</span>`
-      }`;
-    })
-    .join('');
-  flat.innerHTML = `<div class="cmp-canvas${overlay ? ' overlay' : ''}" style="width:${px(spanW)};height:${px(spanH)}">
-      <svg class="cmp-person" viewBox="0 0 30 85" style="left:0;width:${px(PERSON_WIDTH)};height:${px(PERSON)}" aria-label="${PERSON} 米高的人" role="img"><circle cx="15" cy="7" r="7"/><path d="${PERSON_BODY}"/></svg>
-      ${figs}
-    </div><div class="cmp-ground" style="width:${px(spanW)}"></div>`;
-  fillLegend(got, true);
-}
-
 function fillLegend(got: { i: Info; s: Dimensions }[], hasTints: boolean) {
   legend.innerHTML = got
     .map(
-      ({ i, s }, n) => `<li>
-        ${hasTints ? `<i class="sw" style="background:var(${tintFor(n)})"></i>` : ''}
+      ({ i, s }) => `<li>
+        ${hasTints ? `<i class="sw" style="background:var(${tintOf(i.e.id)})"></i>` : ''}
         <b>${esc(i.name)}</b><span class="era">${esc(i.era)}</span>
         <span class="tag${i.precision === '示意' ? '' : ' tag-model'}">${esc(i.precision)}</span>
         <span class="dim">宽 ${formatMeters(s.w)} 米 · 高 ${formatMeters(s.h)} 米</span>
@@ -314,16 +353,25 @@ function make3d(createStage: typeof import('../stage').createStage) {
   const holder = new THREE.Group();
   st.scene.add(holder);
   const labels = box.querySelector<HTMLElement>('.cmp-3d-labels')!;
-  let tags: { el: HTMLElement; at: THREE.Vector3 }[] = [];
+  let tags: { el: HTMLElement; at: THREE.Vector3; w: number; h: number }[] = [];
   const v = new THREE.Vector3();
   st.beforeRender.push(() => {
     const w = box.clientWidth;
     const h = box.clientHeight;
-    for (const t of tags) {
+    const spots = tags.map((t) => {
       v.copy(t.at).project(st.camera);
       const off = v.z > 1 || Math.abs(v.x) > 1.1 || Math.abs(v.y) > 1.1;
       t.el.style.opacity = off ? '0' : '1';
-      t.el.style.translate = `${((v.x + 1) / 2) * w}px ${((1 - v.y) / 2) * h}px`;
+      return { t, off, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+    });
+    // 名字挤在一起时，画面里靠下的不动，上面的往上让
+    const done: typeof spots = [];
+    for (const s of spots.sort((a, b) => b.y - a.y)) {
+      if (!s.off) {
+        for (const d of done) if (Math.abs(s.x - d.x) < (s.t.w + d.t.w) / 2 + 2 && s.y > d.y - d.t.h - 2) s.y = d.y - d.t.h - 2;
+        done.push(s);
+      }
+      s.t.el.style.translate = `${s.x}px ${s.y}px`;
     }
   });
   return {
@@ -350,7 +398,7 @@ function make3d(createStage: typeof import('../stage').createStage) {
         el.className = 'cmp-3d-tag';
         el.textContent = i.name;
         labels.append(el);
-        tags.push({ el, at: new THREE.Vector3(x + widths[n] / 2, b.max.y + 1.5, 0) });
+        tags.push({ el, at: new THREE.Vector3(x + widths[n] / 2, b.max.y + 1.5, 0), w: el.offsetWidth, h: el.offsetHeight });
         x += widths[n] + gap;
       });
       person.position.x = -span / 2 - 2.5;
@@ -367,7 +415,7 @@ function make3d(createStage: typeof import('../stage').createStage) {
         o.position.setLength(S * 2);
       });
       const cam = st.camera;
-      const fit = Math.max((span / 2 + 6) / Math.tan(((cam.fov * cam.aspect) / 2) * (Math.PI / 180)), (H * 0.6) / Math.tan((cam.fov / 2) * (Math.PI / 180)));
+      const fit = Math.max((span / 2 + 6) / Math.tan(((cam.fov * cam.aspect) / 2) * (Math.PI / 180)), (H * 0.72) / Math.tan((cam.fov / 2) * (Math.PI / 180)));
       const dist = fit * 1.15;
       const fog = st.scene.fog as THREE.Fog;
       fog.near = dist * 1.2;
@@ -390,7 +438,13 @@ function hide3d() {
 }
 
 let resizeTimer = 0;
+let lastWidth = window.innerWidth;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
-  resizeTimer = window.setTimeout(() => infos.length && draw(), 150);
+  resizeTimer = window.setTimeout(() => {
+    if (scene && !flat.hidden) paint(shown, 0);
+    // 3D 重新取景会把读者转好的角度放回去：手机收起地址栏只变高，不算
+    else if (state.look === '3d' && window.innerWidth !== lastWidth) draw();
+    lastWidth = window.innerWidth;
+  }, 100);
 });

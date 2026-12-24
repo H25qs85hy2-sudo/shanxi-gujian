@@ -7,6 +7,17 @@ import type { Shape, Side } from './layout';
 const PPM = 36;
 const MAX_SHAPE_PX = 2048;
 
+/** 墙头和阑额、瓦和椽之间有几厘米的缝，正对着看会透光，剪影上成了一道白线：上下各补这么多，米 */
+const SEAM = 0.025;
+function seal(src: HTMLCanvasElement, px: number) {
+  const out = document.createElement('canvas');
+  out.width = src.width;
+  out.height = src.height;
+  const ctx = out.getContext('2d')!;
+  for (let d = -px; d <= px; d++) ctx.drawImage(src, 0, d);
+  return out;
+}
+
 /** 从地面到模型顶，宽度取观察方向对应的水平轴。单位为米。 */
 export function dimensionsOf(box: THREE.Box3, side: Side) {
   return { w: side === 'front' ? box.max.x - box.min.x : box.max.z - box.min.z, h: box.max.y };
@@ -33,7 +44,7 @@ export function renderSilhouette(renderer: THREE.WebGLRenderer, group: THREE.Obj
   try {
     scene.add(group);
     renderer.render(scene, cam);
-    return { url: renderer.domElement.toDataURL('image/png'), w, h };
+    return { url: seal(renderer.domElement, Math.max(1, Math.round(SEAM * ppm))).toDataURL('image/png'), w, h };
   } finally {
     scene.remove(group);
     parent?.add(group);
