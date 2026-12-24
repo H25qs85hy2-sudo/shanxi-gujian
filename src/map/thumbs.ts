@@ -80,7 +80,25 @@ export function renderThumb(state: MorphState): Promise<string> {
       const dist = r / Math.tan((camera.fov * Math.PI) / 360);
       camera.position.copy(center).add(new THREE.Vector3(0.62, 0.3, 0.78).normalize().multiplyScalar(dist));
       camera.lookAt(center.x, center.y - size.y * 0.04, center.z);
+      // 悬山、硬山、攒尖、重檐比庑殿高，照上面这样摆，台基最前面的角会掉出画面：整个画面往上挪一点，不够就再退远一点
+      const ends = () => {
+        camera.updateMatrixWorld();
+        const y = (px: number, py: number, pz: number) => new THREE.Vector3(px, py, pz).project(camera).y;
+        return {
+          lo: Math.min(...[box.min.x, box.max.x].flatMap((x) => [box.min.z, box.max.z].map((z) => y(x, box.min.y, z)))),
+          hi: Math.max(...[-0.32, 0, 0.32].map((k) => y(center.x + size.x * k, box.max.y, center.z))),
+        };
+      };
+      const EDGE = 0.92;
+      let e = ends();
+      for (let i = 0; i < 6 && e.hi - e.lo > EDGE * 2; i++) {
+        camera.position.sub(center).multiplyScalar(1.05).add(center);
+        camera.lookAt(center.x, center.y - size.y * 0.04, center.z);
+        e = ends();
+      }
+      if (e.lo < -EDGE) camera.setViewOffset(TW, TH, 0, ((-EDGE - e.lo) * TH) / 2, TW, TH);
       renderer.render(scene, camera);
+      camera.clearViewOffset(); // 相机和名片里的转台共用
       return renderer.domElement.toDataURL('image/png');
     })();
     cache.set(k, p);

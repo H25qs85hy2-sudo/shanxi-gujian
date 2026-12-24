@@ -18,9 +18,17 @@ if (new URLSearchParams(location.search).has('embed')) {
 }
 
 // 手机、平板没有滚轮
-if (matchMedia('(hover: none)').matches) $('.hint').textContent = '拖动旋转 · 双指缩放';
+const TOUCH = matchMedia('(hover: none)').matches;
+const EMBED = document.body.classList.contains('roof-embed');
+if (EMBED) $('.hint').classList.add('nc-hint'); // 嵌着时画面小，提示压在地面上看不清，垫一层底
+if (TOUCH) $('.hint').textContent = EMBED ? '左右划转动 · 双指缩放' : '拖动旋转 · 双指缩放';
 
 const stage = createStage($<HTMLCanvasElement>('#stage'));
+// 嵌在长页面里时，上下划留给页面滚动，左右划才转屋顶
+if (TOUCH && EMBED) {
+  stage.controls.enablePan = false;
+  stage.renderer.domElement.style.touchAction = 'pan-y';
+}
 const hall = new Hall();
 stage.scene.add(hall.group);
 // 开发时把舞台挂到 window 上，方便在控制台里摆相机、对照照片检查模型

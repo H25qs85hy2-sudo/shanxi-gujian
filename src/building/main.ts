@@ -14,13 +14,14 @@ const focusStyle = (f: Photo['focus']) =>
   [f?.banner && `--focus:${focusPos(f.banner)}`, (f?.mobile ?? f?.banner) && `--focus-m:${focusPos(f.mobile ?? f.banner)}`].filter(Boolean).join(';');
 import type { MorphState } from '../roof/params';
 import { morphHref, thumbFor } from '../map/thumbspec';
+import { photoPoster } from './poster';
+import { scaleFigure, wireScaleFigure } from './scalefig';
 import { MODEL_PLAN_IDS, hasPlan, loadModelPlans, planSvg, type PlanSpec } from './plan';
 import { reveal } from '../reveal';
 import { nearby } from '../map/geo';
 import { wireShare } from '../share/ui';
 import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
-import type { ModelId } from '../compare/entries';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 import { timelineBlock, wireTimeline } from './timeline';
 import { icon } from '../icons';
@@ -107,10 +108,6 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // 对读者写“旗舰”“标准”，不写 S、A（2026-12-13 按外部评估 4.4，和地图、总目录一致）
 const TIER_NAMES: Record<string, string> = { S: '旗舰', A: '标准' };
-/** 对照的模型读出来之前先摆的实拍照片，带署名 */
-const matchPoster = (x: ReturnType<typeof photosOf>[number]) =>
-  `<img class="bp-match-poster" loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + x.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(x.caption)}" />
-  <p class="bp-match-credit">照片：${esc(x.caption)} · ${esc(x.author)} · ${esc(x.license)}${x.source ? ` · <a href="${esc(x.source)}" target="_blank" rel="noopener">原图</a>` : ''}</p>`;
 /** 附近国保列表里的层级小印：只标旗舰、标准；没定级的按建议层级写“（建议）” */
 function nearTier(c: Unit['curated']) {
   const t = c?.tier ?? c?.suggested;
@@ -323,11 +320,7 @@ function render(p: Page) {
   const selfShape = compareIds[0];
   const gradeShapes =
     g?.withModel && selfShape && COMPARE_MODELS.has(g.withModel)
-      ? `<figure class="bp-scale" data-ids="${esc(selfShape)},${esc(g.withModel)}" data-mode="row">
-        <div class="bp-scale-head"><span class="bp-scale-title">同一比例 · 正面</span><span class="bp-scale-modes" role="group" aria-label="摆法"><button type="button" data-mode="row" aria-pressed="true" disabled>并排</button><button type="button" data-mode="overlay" aria-pressed="false" disabled>叠在一起</button></span></div>
-        <div class="bp-scale-stage skeleton"><button type="button" class="bp-scale-load">照出两座的剪影</button></div>
-        <figcaption>两座的正面剪影，由复原模型照出来，宽从翼角量到翼角；左边是一个 1.7 米高的人，“示意”的模型画得淡一些。<a href="./compare.html?ids=${esc(selfShape)},${esc(g.withModel)}">到同比例对比里看侧面、换别的建筑&nbsp;→</a></figcaption>
-      </figure>`
+      ? scaleFigure(selfShape, g.withModel)
       : '';
   const gradeKey = g
     ? `<div class="bp-key" id="key-grade"><h3><span>二</span>读等级</h3>
@@ -406,7 +399,7 @@ function render(p: Page) {
         <p class="bp-match-prec" hidden></p>
         <a class="bp-go" href="./${esc(model)}.html">到模型页看机位怎么定、差多少&nbsp;→</a>
       </figcaption>
-      <div class="bp-match-stage skeleton" style="aspect-ratio:${shots[0].w} / ${shots[0].h};--ar:${(shots[0].w / shots[0].h).toFixed(3)}">${matchPoster(shots[0])}<button type="button" class="bp-model-open">读入对照</button></div>
+      <div class="bp-match-stage skeleton" style="aspect-ratio:${shots[0].w} / ${shots[0].h};--ar:${(shots[0].w / shots[0].h).toFixed(3)}">${photoPoster(shots[0])}<button type="button" class="bp-model-open">读入对照</button></div>
     </figure>`;
   };
   const onsite = os
@@ -751,7 +744,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
     });
 
   wireScrolly();
-  wireGradeShapes();
+  wireScaleFigure();
   wireMatch(unit.id);
   wireTimeline(root);
   for (const b of root.querySelectorAll<HTMLButtonElement>('.bp-story-3d'))
@@ -945,42 +938,11 @@ function wireMatch(unitId: string) {
       if (!frame || stage.classList.contains('loading')) {
         const shot = photosOf(unitId).find((x) => x.file.endsWith(`/${want}.jpg`));
         stage.querySelectorAll('.bp-match-poster, .bp-match-credit').forEach((el) => el.remove());
-        if (shot) stage.insertAdjacentHTML('afterbegin', matchPoster(shot));
+        if (shot) stage.insertAdjacentHTML('afterbegin', photoPoster(shot));
       }
       if (!frame) load();
       else if (ready) frame.contentWindow!.postMessage({ cmd: 'photo', id: want, split: true }, location.origin);
     });
-  }
-}
-
-/** 读等级的同比例剪影：快滚到才读入 three.js 和两座模型（省流量时等读者点） */
-function wireGradeShapes() {
-  const fig = document.querySelector<HTMLElement>('.bp-scale');
-  if (!fig) return;
-  const stage = fig.querySelector<HTMLElement>('.bp-scale-stage')!;
-  let started = false;
-  const load = () => {
-    if (started) return;
-    started = true;
-    stage.innerHTML = '<p class="bp-scale-wait">正在照剪影…</p>';
-    const ids = fig.dataset.ids!.split(',') as [ModelId, ModelId];
-    // 手机上并排太小，默认叠在一起
-    if (innerWidth < 760) {
-      fig.dataset.mode = 'overlay';
-      for (const o of fig.querySelectorAll<HTMLButtonElement>('[data-mode]')) o.setAttribute('aria-pressed', String(o.dataset.mode === 'overlay'));
-    }
-    void import('./gradeshape').then(({ drawGradeShapes }) => drawGradeShapes(fig, ids));
-  };
-  stage.querySelector('button')!.addEventListener('click', load);
-  const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
-  if (!saveData && 'IntersectionObserver' in window) {
-    const io = new IntersectionObserver((es) => {
-      if (es.some((e) => e.isIntersecting)) {
-        io.disconnect();
-        load();
-      }
-    }, { rootMargin: '600px 0px' });
-    io.observe(stage);
   }
 }
 

@@ -21,36 +21,6 @@
 }
 
 /* 唐、宋、清三张示意小图 */
-.tp-thumbs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 16px 0 6px;
-  padding: 0;
-  list-style: none;
-}
-
-.tp-thumbs img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
-  background: var(--line-soft);
-  border-radius: var(--r);
-}
-
-.tp-thumbs b {
-  display: block;
-  margin-top: 6px;
-  font-size: var(--fs-lg);
-}
-
-.tp-thumbs small {
-  display: block;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-
 .tp-scroll {
   overflow-x: auto;
 }
@@ -112,9 +82,6 @@
 @media (max-width: 760px) {
   .tp-keys {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .tp-thumbs {
-    gap: 8px;
   }
   .tp-era td small {
     display: none;

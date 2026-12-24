@@ -123,6 +123,7 @@
 - `review` 必填；每条文字有 `kind`、`src`、`where`
 - `form.shapes[].form` 只能是那七种形制
 - `structure.terms` 是“常见名词”（页内锚点 `#terms`，建筑页“三把钥匙”开头链过来）：分组写，每组 `items` 是 `[名词, 解释]`，整组共用一个出处。只收《营造法式》里有说明的词；乳栿这类书里只列名字没有解释的，在用到的页面上随文说明
+- `form.shapes[]` 的山西实例按名片里各单体的 `form` 自动列，去处见 site.md“古建入门的画面”
 - `grade.count.parts` 里的构件要在 `models/foguang.json` 里；`structure.layers` 里的 `[层, 构件]` 要在 `models/nanchan.json` 里，而且层要对上
 
 ### 5.8.1 写法统一（正文、对比表、名片都照这个）

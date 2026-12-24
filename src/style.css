@@ -1199,6 +1199,94 @@ body.roof-embed .hint {
   right: 16px;
 }
 
+/* 嵌在手机上：画面和三步操作排在同一屏里，拖滑块时看得见屋顶在变；说明、数字、出处都收到操作下面。
+   框撑到整页高，框里没有滚动，贴不住画面，只能靠排序 */
+@media (max-width: 620px) {
+  body.roof-embed main {
+    grid-template-rows: clamp(210px, 32svw + 110px, 280px) auto;
+  }
+
+  body.roof-embed .panel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 10px;
+    padding: 12px 16px 18px;
+  }
+
+  body.roof-embed .panel :is(section, .result) {
+    display: contents;
+  }
+
+  body.roof-embed .panel :is(section, .result) > * {
+    grid-column: 1 / -1;
+    order: 9;
+  }
+
+  body.roof-embed .panel > h2 {
+    grid-column: 1;
+    order: 1;
+    margin: 0;
+    font-size: var(--fs-read);
+  }
+
+  body.roof-embed .result > .result-name {
+    grid-column: 2;
+    order: 1;
+    margin: 0;
+    font-size: var(--fs-lg);
+    text-align: right;
+  }
+
+  body.roof-embed .result > :is(.result-label, .result-parts:empty) {
+    display: none;
+  }
+
+  body.roof-embed .result > .result-parts {
+    order: 1;
+    min-height: 0;
+    text-align: right;
+  }
+
+  body.roof-embed .panel section > h3 {
+    margin: 10px 0 4px;
+  }
+
+  body.roof-embed .panel section:nth-of-type(1) > :is(h3, .forms, .form-track, .ridge-track) {
+    order: 2;
+  }
+
+  body.roof-embed .panel section:nth-of-type(2) > :is(h3, .switch) {
+    order: 3;
+  }
+
+  body.roof-embed .panel section:nth-of-type(3) > :is(h3, .row, #era, .ticks) {
+    order: 4;
+  }
+
+  body.roof-embed .panel section > .switch {
+    grid-column: auto;
+    align-items: start;
+    margin-top: 0;
+    padding: 8px 10px;
+  }
+
+  body.roof-embed .panel section > .row {
+    display: none; /* 时代的名字已经写在滑块底下 */
+  }
+
+  body.roof-embed .panel input[type='range'] {
+    margin-top: 4px;
+  }
+
+  body.roof-embed .panel .sw-desc {
+    font-size: var(--fs-2xs);
+    line-height: 1.4;
+  }
+
+  body.roof-embed .panel > .sources {
+    order: 10;
+  }
+}
+
 /* 攒尖：从庑殿缩短正脊的第二根滑块 */
 .ridge-track {
   margin-top: 12px;

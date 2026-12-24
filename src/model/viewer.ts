@@ -127,6 +127,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const ENTER = !MINI && !BARE && !STILL && !query.has('photo') && sessionStorage.getItem(ENTERED) !== '1';
   // 建筑页拆结构的滚动讲解（?bare&layermap）：画面铺满整屏，滚轮、手指上下划都留给页面滚动
   const LAYERMAP = BARE && query.has('layermap');
+  // 嵌在长页面里（?bare&flow，古建入门）：上下划、滚轮留给页面滚动，左右划才转模型，按住 Ctrl 或 ⌘ 的滚轮才缩放
+  const TOUCH = matchMedia('(hover: none)').matches;
+  const FLOW = LAYERMAP || (BARE && query.has('flow'));
   if (query.has('embed') || MINI || BARE) document.body.classList.add('embed');
   if (BARE) {
     document.documentElement.classList.add('bare');
@@ -201,11 +204,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     cutShort = { flight, moved: userMoved };
     flight = null;
   });
+  // 手机、平板没有滚轮和右键
+  if (TOUCH && !MINI) $('.hint').textContent = `${FLOW ? '左右划转动' : '拖动旋转'} · 双指缩放 · 点构件看名称`;
+  else if (FLOW) $('.hint').textContent = `拖动旋转 · ${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} 加滚轮缩放 · 点构件看名称`;
+  if (!MINI && !query.has('nohint')) $('.hint').classList.add('nc-hint');
   if (!MINI && !BARE && !query.has('nohint')) {
     const hint = $('.hint');
-    hint.classList.add('nc-hint');
-    // 手机、平板没有滚轮和右键
-    if (matchMedia('(hover: none)').matches) hint.textContent = '拖动旋转 · 双指缩放 · 点构件看名称';
     function dismissHint() {
       hint.classList.add('is-dismissed');
       controls.removeEventListener('start', dismissHint);
@@ -1850,8 +1854,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       (e) => {
         if (!e.ctrlKey && !e.metaKey) return;
         e.preventDefault();
+        // 捏合一次只有几，鼠标滚轮一格有一百多：封个顶，一格约六分之一
         offset.copy(camera.position).sub(controls.target);
-        const d = THREE.MathUtils.clamp(offset.length() * Math.exp(e.deltaY * 0.01), controls.minDistance, controls.maxDistance);
+        const d = THREE.MathUtils.clamp(offset.length() * Math.exp(THREE.MathUtils.clamp(e.deltaY, -18, 18) * 0.01), controls.minDistance, controls.maxDistance);
         camera.position.copy(controls.target).add(offset.setLength(d));
         after?.();
       },
@@ -1860,7 +1865,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
   // 滚动讲解里模型占着整屏：滚轮、手指上下划要能滚动页面，不然读者停在模型上就走不动了。
   // 左右划转模型，触控板捏合（浏览器里是按着 Ctrl 的滚轮）、双指缩放
-  if (LAYERMAP) {
+  if (FLOW) {
     controls.enableZoom = false;
     controls.enablePan = false;
     canvas.style.touchAction = 'pan-y';

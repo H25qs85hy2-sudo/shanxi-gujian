@@ -10,6 +10,7 @@
   letter-spacing: 0.16em;
 }
 
+/* 三把钥匙：图在上、字在下 */
 .in-keys {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -24,7 +25,8 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: 12px;
-  padding: 14px 18px;
+  height: 100%;
+  padding: 18px 18px 16px;
   font-size: var(--fs-lg);
   color: var(--ink);
   text-decoration: none;
@@ -51,6 +53,20 @@
 }
 
 .in-keys small {
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.in-keys img {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: min(clamp(180px, 34svh, 300px), 26vw);
+  margin-bottom: 14px;
+  object-fit: contain;
+}
+
+.in-keys-note {
+  margin: 10px 0 0;
   font-size: var(--fs-sm);
   color: var(--muted);
 }
@@ -126,8 +142,47 @@
   margin-top: 10px;
 }
 
+/* 模型框：读出来之前先摆实拍照片（样式和建筑页“照片和模型对上号”共用，在 building.css） */
 .in-model {
-  height: 460px;
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: min(460px, calc(100svh - 48px));
+}
+
+.in-model .bp-model-open {
+  gap: 2px;
+}
+
+/* 唐、宋、清三张示意小图（专题“从唐到清”也用） */
+.tp-thumbs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 16px 0 6px;
+  padding: 0;
+  list-style: none;
+}
+
+.tp-thumbs img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
+  background: var(--line-soft);
+  border-radius: var(--r);
+}
+
+.tp-thumbs b {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--fs-lg);
+}
+
+.tp-thumbs small {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--muted);
 }
 
 /* 模型在左，按钮和说明在右 */
@@ -199,13 +254,10 @@
   list-style: none;
 }
 
-/* 拆结构：九层说明都展开，读得全（2026-12-18 体检：原来收成一行加省略号、还要在小框里滚）；
-   电脑上右栏比模型高，模型停在屏幕上跟着读 */
-@media (min-width: 761px) {
-  #struct-box {
-    position: sticky;
-    top: 24px;
-  }
+/* 拆结构：九层说明都展开，读得全；右栏比模型高，模型停在屏幕上跟着读 */
+#struct-box {
+  position: sticky;
+  top: 24px;
 }
 
 .in-layers li {
@@ -311,12 +363,80 @@
   color: var(--accent);
 }
 
-/* 手机（窄于 760 像素）：三把钥匙、形制小图、拆结构都排成一栏或两栏 */
+/* 窄窗口、平板竖着：模型在上、说明在下，说明那一栏才不会挤成几个字一行。
+   模型矮一些：停在上面时，底下还要留出大半屏给名字和说明 */
+@media (max-width: 1000px) {
+  .in-count,
+  .in-struct {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .in-count .in-model,
+  .in-struct .in-model {
+    height: clamp(220px, 38svh, 400px);
+  }
+
+  #struct-box {
+    top: 0;
+    z-index: 2;
+  }
+}
+
+/* 手机（窄于 760 像素）：三把钥匙、形制小图都排成一栏或两栏 */
 @media (max-width: 760px) {
   .in-keys,
-  .in-struct,
   .in-two {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* 手机上图在右、字在左，三张第一屏都看得到 */
+  .in-keys {
+    gap: 10px;
+  }
+
+  .in-keys a {
+    grid-template-columns: auto minmax(0, 1fr) 40%;
+    grid-template-rows: 1fr auto auto 1fr;
+    padding: 10px 12px 10px 14px;
+  }
+
+  .in-keys img {
+    grid-column: 3;
+    grid-row: 1 / -1;
+    height: 112px;
+    margin: 0;
+  }
+
+  .in-keys b {
+    grid-row: 2 / span 2;
+  }
+
+  .in-keys span {
+    grid-column: 2;
+    grid-row: 2;
+  }
+
+  .in-keys small {
+    grid-column: 2;
+    grid-row: 3;
+  }
+
+  /* 点了打开以后才停住：满宽贴在目录条下面，名字和说明从它底下走 */
+  #struct-box {
+    position: relative;
+  }
+
+  #struct-box.open {
+    position: sticky;
+    top: 44px; /* 目录条的高 */
+    margin: 0 -16px;
+    border-right: 0;
+    border-left: 0;
+    border-radius: 0;
+  }
+
+  .tp-thumbs {
+    gap: 8px;
   }
 
   .in-shapes {

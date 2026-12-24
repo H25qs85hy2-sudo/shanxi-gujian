@@ -1080,7 +1080,7 @@ button.bp-tl-tick {
   font-size: var(--fs-sm);
 }
 
-/* 模型读出来之前先摆第一张实拍，读好了淡出成左右对照 */
+/* 模型读出来之前先摆第一张实拍，读好了淡出成左右对照（古建入门的两个模型框 .in-model 也用） */
 .bp-match-poster {
   position: absolute;
   inset: 0;
@@ -1089,7 +1089,7 @@ button.bp-tl-tick {
   object-fit: cover;
 }
 
-.bp-match-stage .bp-match-credit {
+:is(.bp-match-stage, .in-model) .bp-match-credit {
   position: absolute;
   right: 8px;
   bottom: 8px;
@@ -1106,7 +1106,7 @@ button.bp-tl-tick {
   color: inherit;
 }
 
-.bp-match-stage .bp-model-open {
+:is(.bp-match-stage, .in-model) .bp-model-open {
   position: relative;
   width: auto;
   height: auto;
@@ -1130,7 +1130,7 @@ button.bp-tl-tick {
   box-shadow: var(--shadow-1);
 }
 
-.bp-match-stage iframe {
+:is(.bp-match-stage, .in-model) iframe {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -1139,7 +1139,7 @@ button.bp-tl-tick {
   transition: opacity 0.6s var(--ease);
 }
 
-.bp-match-stage.loading > .bp-loading {
+:is(.bp-match-stage, .in-model).loading > .bp-loading {
   inset: 8px auto auto 8px;
   padding: 3px 10px;
   font-size: var(--fs-xs);
@@ -1148,7 +1148,7 @@ button.bp-tl-tick {
   border-radius: var(--r-sm);
 }
 
-.bp-match-stage:not(.loading) .bp-loading {
+:is(.bp-match-stage, .in-model):not(.loading) .bp-loading {
   display: none;
 }
 

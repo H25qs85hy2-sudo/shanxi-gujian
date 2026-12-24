@@ -5,6 +5,9 @@ import '../style.css';
 import '../map/map.css';
 import '../building/building.css';
 import './intro.css';
+import catalog from 'virtual:catalog';
+import { photoPoster } from '../building/poster';
+import { scaleFigure, wireScaleFigure } from '../building/scalefig';
 import { fitEmbedHeights } from '../embed-height';
 import intro from '../../data/intro.json';
 import nanchanPage from '../../data/buildings/nanchan.json';
@@ -12,9 +15,11 @@ import foguangPage from '../../data/buildings/foguang.json';
 import nanchanModel from '../../data/models/nanchan.json';
 import foguangModel from '../../data/models/foguang.json';
 import { units, type Unit } from '../map/data';
+import { photosOf } from '../map/photos';
 import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
 import type { MorphState } from '../roof/params';
+import { ERA_REFS } from '../roof/references';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 
 fitEmbedHeights();
@@ -30,6 +35,12 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 const root = document.querySelector<HTMLElement>('#page')!;
 const NC = nanchanModel.parts as Record<string, ModelPart>;
 const FG = foguangModel.parts as Record<string, ModelPart>;
+
+/** 模型框：先摆一张实拍（带署名），点了、或电脑上快滚到时读入模型 */
+const modelBox = (id: string, which: string, name: string, unitId: string, photo: string) => {
+  const shot = photosOf(unitId).find((x) => x.file.endsWith(`/${photo}.jpg`));
+  return `<div class="in-frame in-model" id="${id}">${shot ? photoPoster(shot) : ''}<button type="button" class="bp-model-open" data-open="${which}">打开${name}模型<small>要读入不少贴图，比较占内存</small></button></div>`;
+};
 
 const cite = createCitations();
 const fact = (f: Citation & { text: string }) => `<p>${cite.text(f)}</p>`;
@@ -55,7 +66,9 @@ function examples(form: string) {
       const b = u.curated!.buildings!.find((x) => x.form?.value.includes(form))!;
       const unitName = u.name.replace(/（.*）/, '');
       const bName = b.name.replace(/（.*）/, '');
-      return { id: u.id, label: unitName.endsWith(bName) ? unitName : `${unitName}${bName}` };
+      // 正好是这座殿的建筑页（一页讲两座殿的华严寺，两座都算）就直接打开；没有的到地图上看名片
+      const page = catalog.find((c) => c.unitId === u.id && (c.buildingId === b.id || c.models.length > 1));
+      return { href: page ? `./building.html?id=${page.id}` : `./#${u.id}`, label: unitName.endsWith(bName) ? unitName : `${unitName}${bName}` };
     });
 }
 const SHAPE_STATE: Record<string, Partial<MorphState>> = {
@@ -73,7 +86,7 @@ const shapes = F.shapes
       <img data-shape="${esc(s.form)}" alt="${esc(s.form)}顶示意" />
       <h4 aria-level="3">${esc(s.form)}</h4>
       <p>${esc(s.text)}</p>
-      <p class="in-ex">${ex.length ? `山西：${ex.map((u) => `<a href="./#${esc(u.id)}">${esc(u.label)}</a>`).join('、')}` : '<span class="todo">还没有整理山西的实例</span>'}</p>
+      <p class="in-ex">${ex.length ? `山西：${ex.map((u) => `<a href="${esc(u.href)}">${esc(u.label)}</a>`).join('、')}` : '<span class="todo">还没有整理山西的实例</span>'}</p>
     </li>`;
   })
   .join('');
@@ -82,12 +95,14 @@ const formSec = add(
   '认形制：先看屋顶',
   `<p class="bp-lead">${esc(F.lead)}</p>
   <ul class="in-shapes">${shapes}</ul>
-  <p class="in-small"><span class="tag">示意</span>小图用屋顶变形器的示意殿堂画，不是哪一座建筑。${cite.text(F.shapesSrc)}</p>
+  <p class="in-small"><span class="tag">示意</span>小图用屋顶变形器的示意殿堂画，不是哪一座建筑。${cite.text(F.shapesSrc)}点殿名看它的建筑页，还没有建筑页的到地图上看名片。</p>
   <h3>动手拖一拖</h3>
   <p>前四种其实是连续变过去的：拖“基本形”滑块，看山面从多高开始变成三角形。再拖“时代”滑块看屋面和斗拱怎么变。</p>
   <div class="in-frame in-roof"><iframe src="./roof.html?embed" title="屋顶变形器" loading="lazy"></iframe></div>
   <h3>屋面陡不陡，斗拱大不大</h3>
   <p class="bp-lead">${esc(F.era.lead)}</p>
+  <ol class="tp-thumbs">${ERA_REFS.map((r) => `<li><img data-era="${r.at}" alt="${esc(r.name)}的示意殿堂" /><b>${esc(r.name)}</b><small>${esc(r.basis)}</small></li>`).join('')}</ol>
+  <p class="in-small"><span class="tag">示意</span>三张都是屋顶变形器的示意殿堂，同样七间、同样庑殿顶，只换了时代的尺寸，不是哪一座建筑的复原。</p>
   ${F.era.facts.map(fact).join('')}
   ${onsite(F.onsite)}`,
 );
@@ -107,7 +122,7 @@ const gradeSec = add(
   <h3>斗拱出几跳</h3>
   ${fact(G.puzuo)}
   <div class="in-count">
-    <div class="in-frame in-model" id="count-box"><button type="button" class="bp-model-open" data-open="foguang">打开佛光寺东大殿模型<small>要读入不少贴图，比较占内存</small></button></div>
+    ${modelBox('count-box', 'foguang', '佛光寺东大殿', foguangPage.unitId, '06')}
     <div class="in-count-side">
       <p>${esc(G.count.text)}</p>
       <div class="in-btns" role="group" aria-label="高亮构件">${G.count.parts
@@ -118,11 +133,11 @@ const gradeSec = add(
   </div>
   <h3>两座唐代殿放在一起</h3>
   <p>${esc(G.compare)}</p>
+  ${scaleFigure('nanchan', 'foguang')}
   <table class="bp-grade"><thead><tr><th></th><th>南禅寺大殿</th><th>${esc(NG.with)}</th></tr></thead><tbody>${NG.rows
     .map((r) => `<tr><th scope="row">${citationKind(r)}${esc(r.label)}</th><td>${esc(r.a)}</td><td>${esc(r.b)}${cite.ref(r)}</td></tr>`)
     .join('')}</tbody></table>
   <p class="in-note">${esc(G.note)}</p>
-  <p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=nanchan,foguang&mode=overlay">把这两座按同一比例摆在一起看&nbsp;→</a></p>
   ${onsite(G.onsite)}`,
 );
 
@@ -136,7 +151,7 @@ const structSec = add(
   `<p class="bp-lead">${esc(S.lead)}</p>
   <p>${esc(S.how)}</p>
   <div class="in-struct">
-    <div class="in-frame in-model" id="struct-box"><button type="button" class="bp-model-open" data-open="nanchan">打开南禅寺大殿模型<small>要读入不少贴图，比较占内存</small></button></div>
+    ${modelBox('struct-box', 'nanchan', '南禅寺大殿', nanchanPage.unitId, '02')}
     <div class="in-struct-side">
       <div class="row"><label for="in-explode">拆开</label><output id="in-explode-out">合拢</output></div>
       <input type="range" id="in-explode" min="0" max="1" step="0.01" value="0" disabled />
@@ -186,14 +201,18 @@ const biblio = add(
     <p>${esc(intro.review)}发现说法有错，或者有更好的出处，请<a href="${esc(issue)}" target="_blank" rel="noopener">在 GitHub 上提一条勘误</a>（需要 GitHub 账号），写明哪一条、应该是什么、依据是什么。</p></div>`,
 );
 
+// 三把钥匙各配一张图，照自南禅寺、佛光寺的复原模型（scripts/intro-keys.mjs 画的）
+const keyArt = (n: number, w: number, h: number, alt: string) =>
+  `<img src="${import.meta.env.BASE_URL}intro/key-${n}.webp" width="${w}" height="${h}" alt="${alt}" />`;
 const hero = `<header class="in-hero" id="top">
   <h1>古建入门</h1>
   <p class="bp-lead">${esc(intro.lead)}</p>
   <ol class="in-keys">
-    <li><a href="#form"><b>一</b>认形制<small>什么顶，哪个时代</small></a></li>
-    <li><a href="#grade"><b>二</b>读等级<small>开几间，用多大的材，出几跳</small></a></li>
-    <li><a href="#structure"><b>三</b>拆结构<small>柱、斗拱、梁、槫、椽怎么叠起来</small></a></li>
+    <li><a href="#form">${keyArt(1, 720, 447, '南禅寺大殿的线稿，屋顶涂成朱砂色')}<b>一</b><span>认形制</span><small>什么顶，哪个时代</small></a></li>
+    <li><a href="#grade">${keyArt(2, 720, 289, '南禅寺大殿和佛光寺东大殿的正面剪影，同一比例叠在一起')}<b>二</b><span>读等级</span><small>开几间，用多大的材，出几跳</small></a></li>
+    <li><a href="#structure">${keyArt(3, 720, 908, '南禅寺大殿一层层拆开的线稿，斗拱那一层涂成朱砂色')}<b>三</b><span>拆结构</span><small>柱、斗拱、梁、槫、椽怎么叠起来</small></a></li>
   </ol>
+  <p class="in-keys-note">三张图照自本站的复原模型：都是南禅寺大殿；第二张后面的灰影是佛光寺东大殿，同一比例。</p>
   <p class="bp-review">${esc(intro.review)}<a href="#errata">我发现了错误</a></p>
 </header>`;
 const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#top">开头</a>${sections
@@ -206,16 +225,17 @@ cite.wire(root, (button) => {
   if (layer) {
     markLayer(layer);
     structPart.textContent = '';
-    send('nanchan', { cmd: 'layer', layer });
+    showLayer(layer);
   }
 });
 reveal(root, '.bp-sec > *');
+wireScaleFigure();
 
 // ---------- 交互 ----------
-// 形制小图：一张张排队画，共用一个离屏画布
+// 形制和时代的小图：一张张排队画，共用一个离屏画布
 (async () => {
-  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-shape]')) {
-    const st: MorphState = { t: 0, g: 0, era: 0.4, dbl: 0, jp: 0, zj: 0, ...SHAPE_STATE[img.dataset.shape!] };
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-shape], img[data-era]')) {
+    const st: MorphState = { t: 0, g: 0, era: Number(img.dataset.era ?? 0.4), dbl: 0, jp: 0, zj: 0, ...SHAPE_STATE[img.dataset.shape!] };
     img.src = await renderThumb(st);
   }
 })().catch((e) => console.warn('示意小图没有画出来', e));
@@ -229,11 +249,37 @@ for (const b of root.querySelectorAll<HTMLButtonElement>('[data-open]')) {
   b.addEventListener('click', () => {
     const which = b.dataset.open!;
     const box = b.parentElement!;
-    box.classList.add('open');
-    // 古建入门里数出跳、拆结构都是看构件，和建筑页讲解一样用陈列模式（2026-12-13）
-    box.innerHTML = `<iframe src="./${which}.html?bare&look=museum" title="${NAMES[which]}三维模型"></iframe>`;
-    frames[which] = box.querySelector('iframe');
+    box.classList.add('open', 'loading');
+    b.remove();
+    // 照片留到模型读好再撤。数出跳、拆结构都是看构件，和建筑页讲解一样用陈列模式；flow：手机上在模型上下划仍能翻页
+    box.insertAdjacentHTML('beforeend', `<iframe src="./${which}.html?bare&look=museum&flow" title="${NAMES[which]}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`);
+    const frame = (frames[which] = box.querySelector('iframe')!);
+    // 没等到模型的消息时的兜底
+    frame.addEventListener('load', () => setTimeout(() => unveil(which), 20000), { once: true });
   });
+}
+/** 模型读好（或读不出、由它自己写明原因）：撤掉照片 */
+function unveil(which: string) {
+  const box = frames[which]?.parentElement;
+  if (!box?.classList.contains('loading')) return;
+  box.classList.remove('loading');
+  box.querySelector('.bp-match-credit')?.remove();
+  setTimeout(() => box.querySelector('.bp-match-poster')?.remove(), 700);
+}
+// 电脑上快滚到时自己读入；手机、平板怕占内存，省流量时怕费流量，都等读者点
+const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+if (!saveData && !matchMedia('(hover: none)').matches) {
+  const near = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        near.unobserve(e.target);
+        e.target.querySelector<HTMLButtonElement>('[data-open]')?.click();
+      }
+    },
+    { rootMargin: '400px 0px' },
+  );
+  for (const box of root.querySelectorAll('.in-model')) near.observe(box);
 }
 const countBox = root.querySelector<HTMLElement>('#count-box')!;
 const structBox = root.querySelector<HTMLElement>('#struct-box')!;
@@ -247,6 +293,7 @@ window.addEventListener('message', (e) => {
   const which = Object.keys(frames).find((k) => frames[k]?.contentWindow === e.source);
   if (!which) return;
   const d = e.data as { type: string; part?: string | null; name?: string; layer?: string; desc?: string };
+  if (d.type === 'model-ready' || d.type === 'model-failed') unveil(which);
   if (d.type === 'model-ready' && !ready.has(which)) {
     ready.add(which);
     if (which === 'foguang') {
@@ -256,7 +303,7 @@ window.addEventListener('message', (e) => {
       explode.disabled = false;
       // 读好之前点过的层、拖过的滑块，补发一次
       const cur = structBox.parentElement!.querySelector<HTMLButtonElement>('[data-layer][aria-pressed="true"]');
-      send('nanchan', { cmd: 'layer', layer: cur?.dataset.layer ?? null });
+      showLayer(cur?.dataset.layer ?? null);
       send('nanchan', { cmd: 'explode', k: Number(explode.value) });
     }
   }
@@ -279,7 +326,23 @@ for (const b of countBox.parentElement!.querySelectorAll<HTMLButtonElement>('[da
   });
 }
 
-// 拆结构：点层名高亮那一层；没打开模型时先打开
+// 拆结构：点层名高亮那一层；没打开模型时先打开。
+// 藏在屋顶底下的几层，合着的时候亮了也看不见：先把压在上面的揭掉。拆开以后各层自己露出来了，就都放回去
+const COVERED: Record<string, string[]> = { 梁架: ['屋面', '椽'], 槫: ['屋面', '椽'], 椽: ['屋面'] };
+let shownLayer: string | null = null;
+let lifted = '';
+function uncover() {
+  if (!ready.has('nanchan')) return; // 读好时会再来一次
+  const layers = Number(explode.value) < 0.3 ? (COVERED[shownLayer ?? ''] ?? []) : [];
+  if (layers.join() === lifted) return;
+  lifted = layers.join();
+  send('nanchan', { cmd: 'hide', layers });
+}
+function showLayer(layer: string | null) {
+  shownLayer = layer;
+  uncover();
+  send('nanchan', { cmd: 'layer', layer });
+}
 function markLayer(layer: string | null) {
   for (const o of structBox.parentElement!.querySelectorAll<HTMLButtonElement>('[data-layer]')) {
     const on = o.dataset.layer === layer;
@@ -294,12 +357,13 @@ for (const b of structBox.parentElement!.querySelectorAll<HTMLButtonElement>('[d
     markLayer(layer);
     structPart.textContent = '';
     if (!frames.nanchan) structBox.querySelector<HTMLButtonElement>('[data-open]')?.click();
-    send('nanchan', { cmd: 'layer', layer });
+    showLayer(layer);
   });
 }
 explode.addEventListener('input', () => {
   const k = Number(explode.value);
   send('nanchan', { cmd: 'explode', k });
+  uncover();
   explodeOut.textContent = k < 0.02 ? '合拢' : k > 0.98 ? '全部拆开' : '拆开中';
 });
 

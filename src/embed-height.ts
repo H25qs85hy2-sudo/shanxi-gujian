@@ -8,7 +8,11 @@ export function fitEmbedHeights() {
     const d = e.data as { type?: string; h?: number } | null;
     if (d?.type !== 'embed-height' || !d.h) return;
     for (const f of document.querySelectorAll('iframe'))
-      if (f.contentWindow === e.source && f.parentElement) f.parentElement.style.height = `${Math.ceil(d.h)}px`;
+      if (f.contentWindow === e.source && f.parentElement) {
+        // 边框算在框高里，要补上：少这两像素，框里就能滚两像素，手指在画面上一划先被它接走，页面不动
+        const box = f.parentElement;
+        box.style.height = `${Math.ceil(d.h) + box.offsetHeight - box.clientHeight}px`;
+      }
   });
 }
 
