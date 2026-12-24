@@ -6,6 +6,7 @@ import './models.css';
 import models from 'virtual:models';
 import sizes from '../../data/model-shapes.json';
 import { prefetchModel } from '../map/prefetch';
+import { touches } from '../model/hull';
 import { formatMeters, PERSON, PERSON_BODY, PERSON_WIDTH } from '../compare/layout';
 
 type Id = keyof typeof sizes;
@@ -14,6 +15,8 @@ const LIST = models as Item[];
 const FIRST: Id = 'muta';
 /** 窄屏：名字横排在上面（和 models.css 的断点一致） */
 const NARROW = matchMedia('(max-width: 960px)');
+/** 手机横过来：字在左上，模型用中间整条高度 */
+const LYING = matchMedia('(max-width: 960px) and (max-height: 480px)');
 const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.getElementById('page')!;
@@ -23,6 +26,7 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 root.innerHTML = `
   <div class="md-stage" id="stage"><div class="md-ghost" id="ghost" aria-hidden="true"></div><p class="md-wait" aria-hidden="true">正在读入模型…</p></div>
+  <div class="md-mist" aria-hidden="true"></div>
   <div class="md-title">
     <h1 id="name" aria-live="polite"></h1>
     <p class="md-seal" id="era"></p>
@@ -45,12 +49,39 @@ const ghost = $('ghost');
 const row = $('row');
 const linkOf = (id: Id) => row.querySelector<HTMLAnchorElement>(`[data-id="${id}"]`)!;
 
-/** 台上空出来放模型的地方：左边让开竖排名字，下面让开那一排剪影 */
+// 页头浮在画面上，名字从它下面排起（很窄的手机上导航会折成两行）
+const header = document.querySelector<HTMLElement>('.site-header')!;
+const headerHeight = () => root.style.setProperty('--hd', `${header.offsetHeight}px`);
+headerHeight();
+
+/** 台上空出来放模型的地方：左边让开竖排名字，右边让开滑轨，下面让开那一排剪影；上面不让页头，塔刹、屋脊从标志和导航中间升上去 */
 function insets() {
   const s = stage.getBoundingClientRect();
+  const bottom = Math.round(s.bottom - row.getBoundingClientRect().top);
+  if (LYING.matches) return { left: Math.round(root.querySelector('.md-title')!.getBoundingClientRect().right + 8), right: 110, top: 6, bottom };
   const wide = !NARROW.matches;
   const side = wide ? Math.round(Math.min(220, s.width * 0.14)) : 0;
-  return { left: side, right: side, top: wide ? 0 : Math.round($('links').getBoundingClientRect().bottom - s.top + 6), bottom: Math.round(s.bottom - row.getBoundingClientRect().top) };
+  // 左下角尺寸那几行：月台伸到这边的（三清殿、善化寺），取景时绕开
+  const f = $('facts').getBoundingClientRect();
+  const corner = wide ? [Math.round(f.right - s.left), Math.round(f.top - s.top)] : undefined;
+  return { corner, left: side, right: side, top: wide ? 10 : Math.round($('links').getBoundingClientRect().bottom - s.top + 6), bottom };
+}
+
+// ---------- 模型放大、转动后碰到字 ----------
+// 名字、尺寸淡出；页头和链接还要能点，垫一层纸色。模型缩回去就复原
+const YIELD: [HTMLElement, string][] = [
+  ...['.md-title', '.md-facts'].map((s): [HTMLElement, string] => [root.querySelector(s)!, 'md-off']),
+  ...[...header.querySelectorAll<HTMLElement>('.site-name, .site-header > p, .site-nav'), $('links')].map((el): [HTMLElement, string] => [el, 'md-back']),
+];
+/** 台上这一座最近一次报来的外轮廓；它还没显出来时先记着，不动字 */
+let hull: [number, number][] = [];
+function giveWay() {
+  const s = stage.getBoundingClientRect();
+  const page = (frame?.classList.contains('on') ? hull : []).map(([x, y]): [number, number] => [x + s.left, y + s.top]);
+  for (const [el, cls] of YIELD) {
+    const r = el.getBoundingClientRect();
+    el.classList.toggle(cls, r.width > 0 && touches(page, r));
+  }
 }
 
 interface Box { x: number; y: number; w: number; h: number }
@@ -60,8 +91,11 @@ function guess(id: Id): Box {
   const i = insets();
   const s = stage.getBoundingClientRect();
   const [aw, ah] = [s.width - i.left - i.right, s.height - i.top - i.bottom];
-  const k = Math.min((aw * 0.8) / w, (ah * 0.72) / h);
-  return { x: i.left + (aw - w * k) / 2, y: i.top + ah * 0.84 - h * k, w: w * k, h: h * k };
+  // 四边让出的比例、上下富余怎么分，和模型的取景一致（viewer.ts 的 safeEdges、fitPlinth）
+  const [side, foot] = NARROW.matches && !LYING.matches ? [0.94, 0.05] : [0.98, 0.02];
+  const room = ah * (1 - foot - 0.015);
+  const k = Math.min((aw * side) / w, room / h);
+  return { x: i.left + (aw - w * k) / 2, y: i.top + ah * (1 - foot) - (room - h * k) * 0.38 - h * k, w: w * k, h: h * k };
 }
 function place(b: Box) {
   ghost.style.width = `${b.w}px`;
@@ -119,6 +153,8 @@ function show(id: Id) {
 
   // 旧的一座先淡出，再从页面上拿掉，显存里只留一座
   const old = frame;
+  hull = [];
+  giveWay();
   old?.classList.remove('on');
   if (old) setTimeout(() => old.remove(), STILL ? 0 : 260);
   const up = rise(id);
@@ -156,10 +192,18 @@ function show(id: Id) {
     stage.classList.remove('loading');
     f.classList.add('on');
     ghost.classList.add('gone');
+    giveWay();
     await wait(STILL ? 0 : 520);
     if (my === turn) send({ cmd: 'view', view: 'corner', now: STILL, ms: 1700 });
   });
 }
+
+addEventListener('message', (e) => {
+  if (e.data?.type === 'model-outline' && e.origin === location.origin && e.source === frame?.contentWindow) {
+    hull = e.data.points;
+    giveWay();
+  }
+});
 
 row.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-id]');
@@ -186,6 +230,7 @@ row.addEventListener('keydown', (e) => {
 });
 let settle = 0;
 addEventListener('resize', () => {
+  headerHeight();
   if (current && stage.classList.contains('loading')) place(guess(current));
   clearTimeout(settle);
   settle = window.setTimeout(() => frame?.contentWindow?.postMessage({ cmd: 'inset', ...insets() }, location.origin), 120);

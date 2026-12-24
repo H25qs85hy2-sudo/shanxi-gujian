@@ -1,12 +1,46 @@
-/* 模型总页：整页一屏，模型铺在后面，名字、尺寸、剪影压在上面 */
+/* 模型总页：整页一屏，模型铺满（页头后面也是），页头、名字、尺寸、剪影压在上面 */
 .md-page {
   height: 100svh;
   overflow: hidden;
 }
 
+/* 页头浮在画面上：没有底色和下边线；空着的地方点得到后面的模型 */
+.md-page .site-header {
+  position: absolute;
+  inset: 0 0 auto;
+  background: none;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
+
+.md-page .site-header > * {
+  pointer-events: auto;
+}
+
+/* 模型碰到字：名字、尺寸让开，页头和链接垫一层纸色 */
+.md-title,
+.md-facts {
+  transition: opacity var(--motion-panel) var(--ease);
+}
+
+.md-off {
+  opacity: 0;
+}
+
+.md-page :is(.site-name, .site-header > p, .site-nav, .md-links) {
+  border-radius: var(--r-sm);
+  transition: background-color var(--motion-panel) var(--ease), box-shadow var(--motion-panel) var(--ease);
+}
+
+.md-page .md-back {
+  --back: color-mix(in srgb, var(--paper) 86%, transparent);
+  background-color: var(--back);
+  box-shadow: 0 0 0 6px var(--back);
+}
+
 .md {
-  /* 剪影一米画多少像素：塔最高约占屏高六分之一，九座连名字一行排得下 */
-  --m: min(calc(17svh / 66), calc((100vw - 260px) / 400));
+  /* 剪影一米画多少像素：塔最高约占屏高七分之一，九座连名字一行排得下 */
+  --m: min(calc(14svh / 66), calc((100vw - 260px) / 400));
   --row-pad: 14px;
   position: relative;
   display: block;
@@ -34,6 +68,15 @@
 .md-frame.on {
   opacity: 1;
   transition: opacity 620ms var(--ease-enter);
+}
+
+/* 剪影那一排后面的地面：模型放大伸下来时在这里淡掉，剪影和名字始终看得清 */
+.md-mist {
+  position: absolute;
+  inset: auto 0 0;
+  height: calc(var(--m) * 66 + 71px);
+  background: linear-gradient(transparent, #edebe6 44px);
+  pointer-events: none;
 }
 
 /* 从下面升上来的剪影 */
@@ -88,7 +131,7 @@
 /* 名字竖排，旁边一枚年代签，和建筑页头图一个样子 */
 .md-title {
   position: absolute;
-  top: clamp(24px, 5svh, 52px);
+  top: calc(var(--hd, 68px) + clamp(12px, 3.4svh, 36px));
   left: clamp(24px, 4.4vw, 72px);
   display: flex;
   align-items: flex-start;
@@ -270,13 +313,33 @@
   }
 }
 
+/* 窗口不太宽：精度换到第二行，不碰到台基 */
+@media (min-width: 961px) and (max-width: 1180px) {
+  .md-title h1 {
+    font-size: min(var(--fs-hero), calc(47svh / (var(--len, 6) * 1.2)));
+  }
+
+  .md-facts {
+    flex-wrap: wrap;
+    row-gap: 5px;
+    width: 15em;
+    bottom: calc(var(--m) * 66 + 78px);
+  }
+
+  .md-facts i:last-of-type {
+    width: 100%;
+    height: 0;
+    margin: 0;
+  }
+}
+
 @media (max-width: 960px) {
   .md {
     --m: calc(15svh / 66);
   }
 
   .md-title {
-    top: 16px;
+    top: calc(var(--hd, 58px) + 10px);
     left: 16px;
     align-items: center;
     gap: 10px;
@@ -297,14 +360,14 @@
   }
 
   .md-facts {
-    top: 58px;
+    top: calc(var(--hd, 58px) + 50px);
     bottom: auto;
     left: 16px;
     font-size: var(--fs-sm);
   }
 
   .md-links {
-    top: 88px;
+    top: calc(var(--hd, 58px) + 85px);
     right: auto;
     bottom: auto;
     left: 16px;
@@ -328,7 +391,31 @@
   }
 
   .md-links {
-    top: 54px;
+    top: calc(var(--hd, 58px) + 48px);
+  }
+}
+
+@media (max-width: 360px) {
+  .md-title {
+    white-space: nowrap;
+  }
+
+  .md-title h1 {
+    font-size: var(--fs-xl);
+    letter-spacing: 0;
+  }
+
+  .md-links {
+    gap: 12px;
+  }
+}
+
+/* 手机横过来：字靠左，模型从页头中间升上去 */
+@media (max-width: 960px) and (max-height: 480px) {
+  .md-links {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
   }
 }
 

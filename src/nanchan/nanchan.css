@@ -1610,24 +1610,141 @@ body:not(.bare) .nc-split-tag {
   bottom: 20px;
 }
 
-/* 模型总页的陈列台（?bare&plinth）：只留“拆开”一条，让开压在下面的剪影 */
+/* 模型总页的陈列台（?bare&plinth）：没有视角条。滑轨竖在右边，往上推，一层层往上升；
+   字和线底下垫一点纸色，模型放大到它后面时还看得清 */
 .plinth .nc-views {
   display: none;
 }
 
 .plinth .nc-apart {
-  bottom: calc(var(--in-bottom, 0px) + 8px);
+  --len: min(27svh, 250px);
+  right: clamp(24px, 4.4vw, 72px);
+  bottom: calc(var(--in-bottom, 0px) + 62px);
+  left: auto;
+  flex-direction: column-reverse;
+  gap: 8px;
+  width: 84px;
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  translate: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 横着的滑杆转了九十度：占的地方按转完的算 */
+.plinth .nc-apart .nc-range {
+  flex: none;
+  width: var(--len);
+  margin: calc((var(--len) - 24px) / 2) calc((84px - var(--len)) / 2);
+  rotate: -90deg;
+  touch-action: none;
+}
+
+.plinth .nc-range::-webkit-slider-runnable-track {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.plinth .nc-range::-moz-range-track {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent);
+}
+
+.plinth .nc-apart output {
+  min-width: 0;
+  padding: 0 6px;
+  line-height: 22px;
+  color: var(--muted);
+  text-align: center;
+  background: color-mix(in srgb, var(--surface) 60%, transparent);
+  border-radius: var(--r-sm);
 }
 
 .plinth .stage-wrap .nc-hint {
-  top: calc(var(--in-top, 0px) + 14px);
-  bottom: auto;
+  top: auto;
+  right: auto;
+  bottom: calc(var(--in-bottom, 0px) + 50px);
+  left: clamp(24px, 4.4vw, 72px);
   width: max-content;
   max-width: none;
+  padding: 0;
   white-space: nowrap;
   background: none;
   border: 0;
   box-shadow: none;
+  translate: none;
+}
+
+/* 窄屏没有地方放竖的：按钮挪到右上、和链接一行；拆开以后底下才出一条细滑轨 */
+@media (min-width: 961px) and (max-width: 1180px) {
+  .plinth .stage-wrap .nc-hint {
+    bottom: calc(var(--in-bottom, 0px) + 68px);
+  }
+}
+
+@media (max-width: 960px) {
+  .plinth .nc-apart {
+    inset: 0;
+    display: block;
+    width: auto;
+    pointer-events: none;
+  }
+
+  .plinth .nc-apart button {
+    position: absolute;
+    top: calc(var(--in-top, 0px) - 34px);
+    right: 16px;
+    min-height: 34px;
+    pointer-events: auto;
+  }
+
+  .plinth .nc-apart output {
+    display: none;
+  }
+
+  .plinth .nc-apart .nc-range {
+    position: absolute;
+    right: 32px;
+    bottom: calc(var(--in-bottom, 0px) + 4px);
+    left: 32px;
+    width: auto;
+    margin: 0;
+    rotate: none;
+    pointer-events: auto;
+    transition: opacity var(--motion-panel) var(--ease), visibility var(--motion-panel);
+  }
+
+  .plinth .nc-apart:not(.open) .nc-range {
+    opacity: 0;
+    visibility: hidden;
+  }
+
+  .plinth .stage-wrap .nc-hint {
+    bottom: calc(var(--in-bottom, 0px) + 8px);
+    left: 50%;
+    translate: -50% 0;
+  }
+}
+
+/* 手机横过来：太矮，只留按钮 */
+@media (max-height: 480px) and (max-width: 960px) {
+  .plinth .nc-apart button {
+    top: 68px;
+  }
+
+  .plinth .nc-apart .nc-range {
+    display: none;
+  }
+}
+
+@media (max-width: 360px) {
+  .plinth .nc-apart button .icon {
+    display: none;
+  }
+
+  .plinth .nc-apart button {
+    padding-inline: 14px;
+  }
 }
 
 @media (max-height: 640px) and (max-width: 960px) {

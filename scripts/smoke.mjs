@@ -115,6 +115,9 @@ try {
         return f.length === 1 && f[0].classList.contains('on') && f[0].getAttribute('src').includes(want);
       }, `/${id}.html`, { timeout: 60000 }).catch(() => null);
       if (!ok) fail('models.html', `换到 ${id} 后 60 秒没显出来`);
+      // 模型放大后碰到字，字才淡出；刚打开时不该碰到
+      await page.waitForTimeout(400);
+      if (await page.locator('.md-off').count()) fail('models.html', `${id} 刚打开就压到名字或尺寸`);
     }
     for (const e of errors) fail('models.html 换座', `控制台报错 ${e.slice(0, 200)}`);
     await ctx.close();

@@ -15,7 +15,8 @@ import { useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
-import { createApart, extremes } from './apart';
+import { createApart, extremes, uprightRange } from './apart';
+import { convexHull, touches } from './hull';
 import { createAssemble } from './assemble';
 import { whereSeen } from './seen';
 import { setupSide } from './side';
@@ -263,6 +264,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const OUTDOOR: readonly View[] = ['front', 'corner', 'top'];
   const probe = new THREE.PerspectiveCamera();
   /** 画面四边要让出的比例（NDC，-1 到 1）：留边，再让开压在画面上的视角条 */
+  /** 陈列台的滑轨是不是横在模型底下（窄屏，又不是横过来的手机；和 nanchan.css 的断点一致） */
+  const railBelow = () => canvas.clientWidth <= 960 && canvas.clientHeight > 480;
+  /** 陈列台左下角那几行字占的地方（NDC）：外面告诉的尺寸那几行（inset 的 corner），加上操作提示 */
+  let corner: [number, number] | null = null;
+  function cornerText() {
+    if (!corner || railBelow()) return null;
+    const hint = $('.hint').getBoundingClientRect();
+    const w = canvas.clientWidth - stage.inset.left - stage.inset.right;
+    const h = canvas.clientHeight - stage.inset.top - stage.inset.bottom;
+    const right = Math.max(corner[0], hint.right) + 8;
+    const top = Math.min(corner[1], hint.top || Infinity) - 8;
+    return { left: -9, right: ((right - stage.inset.left) / w) * 2 - 1, top: -9, bottom: 1 - ((top - stage.inset.top) / h) * 2 };
+  }
   function safeEdges() {
     const edge = 0.1;
     let top = edge;
@@ -278,8 +292,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     // 滚动讲解：桌面上画面底下压着“正在讲”、链接和一行图注（手机上那一排已经算在 inset 里）
     if (LAYERMAP && wr.height > 0 && !stage.inset.bottom) bottom = Math.max(bottom, 168 / wr.height);
-    // 陈列台：让开画面底下“拆开”那一条
-    if (PLINTH && apartBar && wr.height > 0) bottom = Math.max(bottom, (2 * (wr.bottom - apartBar.getBoundingClientRect().top + 14)) / wr.height);
+    // 陈列台：尽量装满。滑轨竖在右边，不占上下；窄屏拆开后底下有一条细滑轨
+    if (PLINTH) return !railBelow() ? { x: 0.02, top: 0.03, bottom: 0.04 } : { x: 0.06, top: 0.03, bottom: 0.1 };
     return { x: edge, top, bottom };
   }
   // 拖分隔线、收起面板时每帧都要取一次景，模型没变，只是画面宽窄在变：第一次挑出各个方向最靠外的一两百个点，后面几十帧只看它们
@@ -356,15 +370,79 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (exTo !== k0) model.explode(k0);
     return corners;
   }
+  /**
+   * 陈列台：一屏只有这一座，整座的外框（连飞梁、月台）左右居中、装满空处；上下有富余时多留在上面，拆开往上升。
+   * 别处看的是殿身，不用这个：圣母殿殿前的飞梁会把殿身挤到一边
+   */
+  function fitPlinth(all: THREE.Vector3[], p: THREE.Vector3, t: THREE.Vector3, fov: number): { p: THREE.Vector3; t: THREE.Vector3 } {
+    const pts = outermost(all);
+    const m = safeEdges();
+    const [w, h] = [2 - 2 * m.x, 2 - m.top - m.bottom];
+    const back = p.clone().sub(t);
+    const d0 = back.length();
+    back.normalize();
+    const look = t.clone();
+    const v = new THREE.Vector3();
+    /** 从 look 往后退 d 看过去的外框 */
+    const box = (d: number) => {
+      probe.position.copy(look).addScaledVector(back, d);
+      probe.lookAt(look);
+      probe.updateMatrixWorld();
+      let [x0, x1, y0, y1] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const c of pts) {
+        v.copy(c).project(probe);
+        if (v.z > 1) return null;
+        [x0, x1, y0, y1] = [Math.min(x0, v.x), Math.max(x1, v.x), Math.min(y0, v.y), Math.max(y1, v.y)];
+      }
+      return { x0, x1, y0, y1 };
+    };
+    const right = new THREE.Vector3(back.z, 0, -back.x).normalize();
+    const up = new THREE.Vector3().crossVectors(back, right);
+    const T = Math.tan((fov * Math.PI) / 360);
+    /** 退到 d 时把外框摆正：左右居中，上下的富余有多少（rise）留在下面 */
+    const settle = (d: number, rise: number) => {
+      const b = box(d);
+      if (!b) return;
+      const want = -1 + m.bottom + (h - (b.y1 - b.y0)) * rise;
+      look.addScaledVector(right, ((b.x0 + b.x1) / 2) * T * camera.aspect * d).addScaledVector(up, (b.y0 - want) * T * d);
+    };
+    let d = d0;
+    for (let n = 0; n < 8; n++) {
+      // 先只看大小装不装得下，再把中心挪正；近大远小，挪了要再量，几遍就稳了
+      let [near, far] = [d0 * 0.3, d0 * 4];
+      for (let i = 0; i < 14; i++) {
+        const mid = (near + far) / 2;
+        const b = box(mid);
+        if (b && b.x1 - b.x0 <= w && b.y1 - b.y0 <= h) far = mid;
+        else near = mid;
+      }
+      d = far;
+      settle(d, 0.38);
+    }
+    // 左下角有字（尺寸、操作提示）：碰到了先往上提，还不够再退一点
+    const text = cornerText();
+    const free = (dd: number) => {
+      box(dd);
+      return !text || !touches(convexHull(pts.map((c) => (v.copy(c).project(probe), [v.x, v.y]))), text);
+    };
+    const [d1, look1] = [d, look.clone()];
+    for (const back1 of [1, 1.05, 1.1, 1.16, 1.22])
+      for (const rise of [0.38, 0.55, 0.72, 0.9]) {
+        d = d1 * back1;
+        for (let n = 0; n < 4; n++) settle(d, rise);
+        if (free(d)) return { p: look.clone().addScaledVector(back, d), t: look };
+      }
+    return { p: look1.clone().addScaledVector(back, d1), t: look1 };
+  }
   function fitPoints(corners: THREE.Vector3[], p: THREE.Vector3, t: THREE.Vector3, fov: number, lift: boolean): { p: THREE.Vector3; t: THREE.Vector3 } {
     probe.fov = fov;
     probe.aspect = camera.aspect;
     probe.near = camera.near;
     probe.far = camera.far;
     probe.updateProjectionMatrix();
+    if (PLINTH) return fitPlinth(corners, p, t, fov);
     const dir = p.clone().sub(t);
-    // 陈列台：一屏只有这一座，近到刚好装满；别处不比作者调好的远近更近
-    const d0 = dir.length() * (PLINTH ? 0.55 : 1);
+    const d0 = dir.length();
     dir.normalize();
     const m = safeEdges();
     const v = new THREE.Vector3();
@@ -459,6 +537,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
   // 完整页面上拆开时镜头跟着退、层名标在旁边（apart.ts）；建筑页讲解、地图名片有自己的取景
   let apartBar: HTMLElement | null = null;
+  function apartEdges() {
+    const { x, top, bottom } = safeEdges();
+    const cr = canvas.getBoundingClientRect();
+    const wr = { bottom: cr.bottom - stage.inset.bottom, height: cr.height - stage.inset.top - stage.inset.bottom, width: cr.width - stage.inset.left - stage.inset.right };
+    // 画面底下：拆开的控制条，导览时换成字幕条
+    const foot = tour.active ? wrapEl.parentElement!.querySelector('.nc-tour') : apartBar;
+    const fr = foot?.getBoundingClientRect();
+    const low = !PLINTH && fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
+    // 右边留一列层名；窄屏让不出这么宽，层名压着檐角一点
+    return { left: x, right: Math.max(x, Math.min(0.24, 200 / wr.width)), top, bottom: Math.max(bottom, low) };
+  }
   const apart =
     MINI || (BARE && !PLINTH)
       ? null
@@ -469,17 +558,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
           wrap: wrapEl,
           baseMax: cfg.maxDistance,
           pick: (layer) => pinLayer(layer),
-          edges() {
-            const { x, top, bottom } = safeEdges();
-            const cr = canvas.getBoundingClientRect();
-            const wr = { bottom: cr.bottom - stage.inset.bottom, height: cr.height - stage.inset.top - stage.inset.bottom, width: cr.width - stage.inset.left - stage.inset.right };
-            // 画面底下：拆开的控制条，导览时换成字幕条
-            const foot = tour.active ? wrapEl.parentElement!.querySelector('.nc-tour') : apartBar;
-            const fr = foot?.getBoundingClientRect();
-            const low = fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
-            // 右边留一列层名；窄屏让不出这么宽，层名压着檐角一点
-            return { left: x, right: Math.max(x, Math.min(0.24, 200 / wr.width)), top, bottom: Math.max(bottom, low) };
-          },
+          edges: apartEdges,
+          span: () =>
+            PLINTH
+              ? { head: railBelow() ? stage.inset.top + 14 : 70, foot: stage.inset.bottom + (railBelow() ? 42 : 12) }
+              : { head: 70, foot: (canvas.clientHeight * apartEdges().bottom) / 2 + 16 },
         });
   let lastView: View | null = null;
   let userMoved = false;
@@ -611,6 +694,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     apartBar.append(explode, explodeOut);
     wrapEl.append(apartBar);
     apartGo = apartBar.querySelector('button')!;
+    if (PLINTH) uprightRange(explode);
+    showState();
   }
   // 拖滑块、外面页面发指令时，模型不是一下跳到位，而是追着目标值走（约半秒），配合各层错开先后，看得出一层层飞出去
   let cut: ReturnType<typeof createCut> | undefined;
@@ -622,12 +707,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (!flight && !apartHold) apart?.follow(k);
     if (k === exTo && !ramp) apartHold = false;
   };
+  function showState() {
+    const state = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
+    explode.setAttribute('aria-valuetext', state);
+    // 陈列台的滑轨竖着，字在它上头：合拢时写怎么用
+    explodeOut.textContent = PLINTH && exTo < 0.02 ? '往上推' : state;
+  }
   function aimExplode(k: number, instant: boolean) {
     explode.value = String(k);
     exTo = Number(explode.value);
     updateRange(explode);
     if (instant) setExplode(exTo);
-    explodeOut.textContent = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
+    showState();
+    apartBar?.classList.toggle('open', (ramp?.to ?? exTo) > 0.02);
     if (apartGo) apartGo.querySelector('span')!.textContent = (ramp?.to ?? exTo) > 0.5 ? '合拢' : '拆开';
   }
   function setExplodeTarget(k: number, instant = STILL) {
@@ -1729,7 +1821,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
@@ -1793,12 +1885,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     else if (d.cmd === 'inset') {
       // { cmd: 'inset', left, right, top, bottom, badge: [宽, 高] } 画面哪几边被外面的卡片压着（像素）：取景和画面上的控件都让开；
-      // badge 是外面压在右上角的名字签，构件标签不摆到它底下
+      // badge 是外面压在右上角的名字签，构件标签不摆到它底下；corner: [右, 上] 是陈列台左下角那几行字的右边和上边，取景时绕开
       const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
       const next = { left: n(d.left), right: n(d.right), top: n(d.top), bottom: n(d.bottom) };
       stage.setInset(next);
       for (const [k, v] of Object.entries(next)) wrapEl.style.setProperty(`--in-${k}`, `${v}px`);
       if (Array.isArray(d.badge)) badge = [n(d.badge[0]), n(d.badge[1])];
+      if (PLINTH) {
+        corner = Array.isArray(d.corner) ? [n(d.corner[0]), n(d.corner[1])] : null;
+        // 外面改了大小：读者没自己转过的，按新的空处重新取景
+        if (lastView && !userMoved && !flight) goTo(lastView, false);
+      }
     }
     else if (d.cmd === 'tags') {
       const list = Array.isArray(d.tags) ? d.tags : [];
@@ -1807,6 +1904,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     else if (d.cmd === 'jumps') setJumps(!!d.on);
     else if (d.cmd === 'guides') setGuides(Array.isArray(d.names) ? d.names.filter((n): n is string => typeof n === 'string') : []);
   });
+  // 陈列台：模型在画面上的外轮廓变了就告诉外面，外面好让被压着的字让开（一秒最多十次）
+  if (PLINTH && apart) {
+    let last = 0;
+    let was = '';
+    stage.beforeRender.push(() => {
+      const now = performance.now();
+      if (now - last < 100) return;
+      const key = [...camera.position, ...controls.target, camera.fov, exNow, wrapEl.clientWidth, wrapEl.clientHeight, ...Object.values(stage.inset)].map((v) => v.toFixed(2)).join();
+      if (key === was) return;
+      [last, was] = [now, key];
+      tell('model-outline', { points: apart.outline() });
+    });
+  }
   // 贴图没读到之前，材质从贴图取到的颜色是黑的，建筑和地面成了一块黑剪影（网慢、第一次打开时看得见几秒）。
   // 所以先藏起画布、铺读入中的占位；贴图都读好（LoadingManager.onLoad）、再画出两帧把贴图传上显卡，才淡出来，
   // 这时才告诉外面的页面 model-ready。最多等 15 秒，读不到也照样露出来（2026-12-13）

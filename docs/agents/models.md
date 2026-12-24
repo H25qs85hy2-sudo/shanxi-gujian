@@ -16,7 +16,7 @@ iframe.contentWindow.postMessage({ cmd: 'tour', on: true }, location.origin);   
 iframe.contentWindow.postMessage({ cmd: 'tags', tags: [{ part: 'neizhu', col: 'C2' }] }, location.origin); // 指明标哪几个代表构件（不写就自己标一个）；剖开时取剖面后 4 米内露出的那一榀
 iframe.contentWindow.postMessage({ cmd: 'guides', names: ['bays', 'depth'] }, location.origin); // 讲解标注（区块、尺寸线、编号），名字见参数表 guides，[] 取消
 iframe.contentWindow.postMessage({ cmd: 'photo', id: '03', split: true }, location.origin); // 摆到这张照片的机位（photoPoses），左右拖着比；split: false 是叠合，id: null 收起
-iframe.contentWindow.postMessage({ cmd: 'inset', left: 460, bottom: 0, badge: [150, 80] }, location.origin); // 画面哪几边被外面的卡片压着（像素），取景和控件让开；badge 是压在右上角的名字签的宽高
+iframe.contentWindow.postMessage({ cmd: 'inset', left: 460, bottom: 0, badge: [150, 80] }, location.origin); // 画面哪几边被外面的卡片压着（像素），取景和控件让开；badge 是压在右上角的名字签的宽高；corner: [右, 上] 只给陈列台，左下角那几行字的右边和上边
 iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);              // 斗拱逐跳点亮（ViewerConfig.jumps 有的模型，现在只有佛光寺）
 ```
 

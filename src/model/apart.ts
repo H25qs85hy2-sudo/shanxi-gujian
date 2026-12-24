@@ -1,6 +1,7 @@
 // 模型页（完整页面）上的“拆开”：各层叫什么、标在哪，拆开时镜头退多远。
 // 建筑页讲解（?bare）、地图名片（?mini）不用这里，它们有自己的取景。
 import * as THREE from 'three';
+import { convexHull } from './hull';
 import { LAYERS, type BuiltModel, type Layer } from './kit';
 
 /** 拆开时一起动的一块：多数模型一层一块，木塔一段一块 */
@@ -28,16 +29,18 @@ export function stackOf(model: BuiltModel): StackUnit[] {
 }
 
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1], [1, 0, -1], [-1, 0, 1], [-1, 0, -1]];
+/** 拆开时再加八个斜着往上、往下的：近大远小，近处低一点的檐角、鸱尾在画面上反而更高，近处的踏步反而更低 */
+const DIRS_SLANT = [...DIRS, ...[1, -1].flatMap((y) => [[1, y, 1], [1, y, -1], [-1, y, 1], [-1, y, -1]])];
 const spot3 = new THREE.Vector3();
 /** at 把第 i 个点写进给它的向量里（不逐点新建数组：一座模型几十万个点） */
-function extremeIndices(count: number, at: (i: number, out: THREE.Vector3) => void) {
-  const best = DIRS.map(() => -Infinity);
-  const hit = DIRS.map(() => 0);
+function extremeIndices(count: number, at: (i: number, out: THREE.Vector3) => void, dirs: number[][]) {
+  const best = dirs.map(() => -Infinity);
+  const hit = dirs.map(() => 0);
   for (let i = 0; i < count; i++) {
     at(i, spot3);
     const { x, y, z } = spot3;
-    for (let k = 0; k < DIRS.length; k++) {
-      const u = DIRS[k];
+    for (let k = 0; k < dirs.length; k++) {
+      const u = dirs[k];
       const d = u[0] * x + u[1] * y + u[2] * z;
       if (d > best[k]) {
         best[k] = d;
@@ -47,14 +50,15 @@ function extremeIndices(count: number, at: (i: number, out: THREE.Vector3) => vo
   }
   return [...new Set(hit)];
 }
-/** 几何体在 ±x、±y、±z 和水平四个斜向上最靠外的顶点序号（按构件自己的坐标，算一次存着） */
-const vertexCache = new WeakMap<THREE.BufferGeometry, number[]>();
-export function extremes(g: THREE.BufferGeometry) {
-  let hit = vertexCache.get(g);
+/** 几何体在 ±x、±y、±z 和水平四个斜向（dirs 可以换）上最靠外的顶点序号（按构件自己的坐标，算一次存着） */
+const vertexCache = new Map([DIRS, DIRS_SLANT].map((d) => [d, new WeakMap<THREE.BufferGeometry, number[]>()]));
+export function extremes(g: THREE.BufferGeometry, dirs = DIRS) {
+  const cache = vertexCache.get(dirs)!;
+  let hit = cache.get(g);
   if (!hit) {
     const pos = g.getAttribute('position');
     // 细分过的（ao.ts）只看原来的顶点：中点不会比两头更靠外
-    vertexCache.set(g, (hit = extremeIndices(g.userData.base ?? pos.count, (i, out) => out.fromBufferAttribute(pos, i))));
+    cache.set(g, (hit = extremeIndices(g.userData.base ?? pos.count, (i, out) => out.fromBufferAttribute(pos, i), dirs)));
   }
   return hit;
 }
@@ -65,7 +69,7 @@ function outerInstances(m: THREE.InstancedMesh) {
   let hit = instanceCache.get(m);
   if (!hit) {
     const e = im4.elements;
-    instanceCache.set(m, (hit = extremeIndices(m.count, (i, out) => (m.getMatrixAt(i, im4), out.set(e[12], e[13], e[14])))));
+    instanceCache.set(m, (hit = extremeIndices(m.count, (i, out) => (m.getMatrixAt(i, im4), out.set(e[12], e[13], e[14])), DIRS_SLANT)));
   }
   return hit;
 }
@@ -85,7 +89,7 @@ function outerPoints(meshes: StackUnit['meshes'], out: THREE.Vector3[]) {
       continue;
     }
     const pos = g.getAttribute('position');
-    for (const i of extremes(g)) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
+    for (const i of extremes(g, DIRS_SLANT)) out.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld));
   }
   return out;
 }
@@ -147,6 +151,30 @@ function fit(pts: THREE.Vector3[], center: THREE.Vector3, dir: THREE.Vector3, d0
   return { d, h: h ?? 0 };
 }
 
+/**
+ * 竖起来的滑杆（模型总页的陈列台，样式里转了九十度）：鼠标、键盘浏览器自己会算，
+ * 手指不行：它当滑杆还是横的，竖着划不动。手指按下后由这里按高低算
+ */
+export function uprightRange(input: HTMLInputElement) {
+  const wide = matchMedia('(min-width: 961px)');
+  const turn = () => (wide.matches ? input.setAttribute('aria-orientation', 'vertical') : input.removeAttribute('aria-orientation'));
+  turn();
+  wide.addEventListener('change', turn);
+  const thumb = 16;
+  const aim = (e: PointerEvent) => {
+    const r = input.getBoundingClientRect();
+    input.value = String(THREE.MathUtils.clamp((r.bottom - thumb / 2 - e.clientY) / (r.height - thumb), 0, 1));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  };
+  input.addEventListener('touchstart', (e) => wide.matches && e.preventDefault(), { passive: false });
+  input.addEventListener('pointerdown', (e) => {
+    if (!wide.matches || e.pointerType === 'mouse') return;
+    input.setPointerCapture(e.pointerId);
+    aim(e);
+  });
+  input.addEventListener('pointermove', (e) => input.hasPointerCapture(e.pointerId) && e.pointerType !== 'mouse' && wide.matches && aim(e));
+}
+
 interface ApartOptions {
   camera: THREE.PerspectiveCamera;
   controls: { target: THREE.Vector3; maxDistance: number };
@@ -156,11 +184,13 @@ interface ApartOptions {
   baseMax: number;
   /** 画面上被视角条、控制条盖住的边 */
   edges: () => Edges;
+  /** 层名排在哪一段里：离画面上沿、下沿多远（像素） */
+  span: () => { head: number; foot: number };
   /** 层名点一下 */
   pick: (layer: Layer) => void;
 }
 
-export function createApart({ camera, controls, model, wrap, baseMax, edges, pick }: ApartOptions) {
+export function createApart({ camera, controls, model, wrap, baseMax, edges, span, pick }: ApartOptions) {
   const stack = stackOf(model);
   const smooth = THREE.MathUtils.smoothstep;
   const all = () => {
@@ -241,11 +271,12 @@ export function createApart({ camera, controls, model, wrap, baseMax, edges, pic
     }
     const wide = Math.max(...live.map((q) => q.n.w));
     column = Math.min(column + 26, w - wide - 10);
-    // 按高低排开，至少隔 24 像素；先往下推，超出底边再整体往上推回来
+    // 按高低排开，至少隔 24 像素（矮屏排不下就挤一点）；先往下推，超出底边再整体往上推回来
     live.sort((a, b) => a.y - b.y);
-    const GAP = 24;
-    live.forEach((q, i) => (q.ly = Math.max(q.y, i ? live[i - 1].ly + GAP : 70)));
-    for (let i = live.length - 1, floor = h * (1 - edges().bottom / 2) - 16; i >= 0; i--, floor -= GAP) live[i].ly = Math.min(live[i].ly, floor);
+    const { head, foot } = span();
+    const GAP = THREE.MathUtils.clamp((h - foot - head) / Math.max(1, live.length - 1), 18, 24);
+    live.forEach((q, i) => (q.ly = Math.max(q.y, i ? live[i - 1].ly + GAP : head)));
+    for (let i = live.length - 1, floor = h - foot; i >= 0; i--, floor -= GAP) live[i].ly = Math.min(live[i].ly, floor);
     const on = new Set(live.map((q) => q.n));
     for (const n of names) {
       const show = on.has(n);
@@ -273,6 +304,21 @@ export function createApart({ camera, controls, model, wrap, baseMax, edges, pic
       if (!camera.aspect) return false;
       camera.updateMatrixWorld();
       return all().every((c) => (p.copy(c).project(camera), p.z < 1 && Math.abs(p.x) < edge && Math.abs(p.y) < 1.08));
+    },
+    /** 模型眼下在画面上的外轮廓（凸包，像素）。站到模型里面去了、有构件在身后，就当铺满整个画面 */
+    outline(): [number, number][] {
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      // 镜头刚挪了位置，要到这一帧稍后（controls.update）才转过来朝着模型：先对准再量
+      camera.lookAt(controls.target);
+      camera.updateMatrixWorld();
+      const pts: [number, number][] = [];
+      for (const c of all()) {
+        p.copy(c).project(camera);
+        if (p.z > 1) return [[0, 0], [w, 0], [w, h], [0, h]];
+        pts.push([Math.round((p.x * 0.5 + 0.5) * w), Math.round((-p.y * 0.5 + 0.5) * h)]);
+      }
+      return convexHull(pts);
     },
     /** 读者开始拖滑杆、按“拆开”时叫一次 */
     begin(on: boolean) {
