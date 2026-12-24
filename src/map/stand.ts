@@ -12,6 +12,8 @@ const MAX_K = 1.4;
 const MIN_K = 0.55;
 /** 立起来的动画多长（和 map.css 的 stand-up 对应） */
 const RISE_MS = 620;
+/** 镜头停下后再等这么久，才放行 after() 里的重活 */
+const REST_MS = 200;
 
 type Box = [number, number, number, number];
 
@@ -51,6 +53,8 @@ export function createStand({ wrap, credit, view, blocked, onChange }: Options) 
   /** 立着的那个视图：切到平面图以后也要找它把针放回来 */
   let host: MapView | null = null;
   let waiting: { fn: () => void; by: number } | null = null;
+  /** 镜头最后一次还在动的时刻 */
+  let movedAt = 0;
 
   const measure = () => {
     const c = id ? CUTOUTS[id] : undefined;
@@ -118,7 +122,9 @@ export function createStand({ wrap, credit, view, blocked, onChange }: Options) 
     /** 每帧：该立就立、该倒就倒，贴着落点走 */
     frame() {
       const now = performance.now();
-      if (waiting && ((up && now - upAt > RISE_MS) || now > waiting.by)) {
+      if (view().coverMoving?.()) movedAt = now;
+      // 从封面点进来时，飞下来的图比镜头先到，光看“立稳”会早放行，所以还要等镜头停
+      if (waiting && ((up && now - upAt > RISE_MS && now - movedAt > REST_MS) || now > waiting.by)) {
         const { fn } = waiting;
         waiting = null;
         fn();
@@ -159,7 +165,7 @@ export function createStand({ wrap, credit, view, blocked, onChange }: Options) 
     land(of: string) {
       if (of === id && ready) set(true, true);
     },
-    /** 立稳以后再做（名片里的模型读入要占住主线程一两秒，飞着、立着的时候读，画面会断）；最多等 ms 毫秒 */
+    /** 立稳、镜头也停了以后再做（名片里的模型读入要占住主线程一两秒，飞着、立着的时候读，画面会断）；最多等 ms 毫秒 */
     after(fn: () => void, ms: number) {
       waiting = { fn, by: performance.now() + ms };
     },
