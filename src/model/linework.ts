@@ -111,7 +111,9 @@ export function inkDrawing(
       dz[i] = (dPx[s] + dPx[s + 1] / 255) / 255;
     }
   }
-  const jump = 0.2 / (far - near); // 深度差 20 厘米以上算断开
+  // 深度断开：和邻格差 20 厘米以上，并且另一侧没有跟着差这么多。斜看的平面（月台、侧墙、背坡）相邻两格也会差几十厘米
+  // （殿越大、一格合得越多），但两侧差得一样，不是线
+  const jump = 0.2 / (far - near);
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -129,7 +131,9 @@ export function inkDrawing(
         if (!on[i]) continue;
         const dot = nx[i] * nx[j] + ny[i] * ny[j] + nz[i] * nz[j];
         // 折线：法线拐得多（瓦陇这种小起伏不算）或深度断开
-        if (dot < 0.5 || Math.abs(dz[i] - dz[j]) > jump) a = Math.max(a, 95);
+        const o = 2 * i - j; // 另一侧那一格；在画外或殿外时只看这一侧
+        const bend = o >= 0 && o < N && on[o] ? dz[j] + dz[o] - 2 * dz[i] : Infinity;
+        if (dot < 0.5 || (Math.abs(dz[i] - dz[j]) > jump && Math.abs(bend) > jump)) a = Math.max(a, 95);
       }
       // 里面铺一层极淡的墨，看得出形体
       if (!a && on[i]) a = 10;

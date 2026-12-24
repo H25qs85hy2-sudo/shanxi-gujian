@@ -26,12 +26,22 @@ const VIEWS: [View, string, string][] = [
 
 const count = (t: string) => list.filter((b) => b.tier === t).length;
 const markOptions = ['want', 'been'] as const;
-/** 筛选用的字：名称、所在地、年代、片区、层级 */
-const norm = (t: string) => t.toLowerCase().replace(/[\s·・,，、。（）()“”"]/g, '');
-const keyOf = (b: (typeof list)[number]) => norm(b.name + b.place + b.era + b.region + b.tier + '级' + (tierNames[b.tier] ?? ''));
-const card = (b: (typeof list)[number], stop?: number) => `<li data-key="${esc(keyOf(b))}" data-unit="${esc(b.unitId)}"><a class="bl-card" href="./building.html?id=${esc(b.id)}">
-    <span class="bl-img${b.cover ? '' : ' bl-img--plain'}">
+type Item = (typeof list)[number];
+/** 筛选用的字：名称、所在地、年代、片区、层级、看点、屋顶形制 */
+const norm = (t: string) => t.toLowerCase().replace(/[·・。（）()“”"]/g, '');
+const keyOf = (b: Item) => [b.name, b.place, b.era, b.region, b.tier + '级', tierNames[b.tier] ?? '', ...b.tags].map(norm).join('|');
+const keys = new Map(list.map((b) => [b.id, keyOf(b)]));
+/** 搜索词按空格、顿号拆开，每个都要对上。写的是朝代（唐、唐代、北宋、明朝）就按朝代找，免得“清”撞上“清宁二年”、“元”撞上“天圣元年” */
+const DYNASTY = /^[北南]?(隋|唐|五代|宋|辽|金|元|明|清)(代|朝|时期|十国)?$/;
+const matches = (b: Item, query: string) =>
+  query.split(/[\s,，、]+/).filter(Boolean).every((word) => {
+    const d = DYNASTY.exec(word)?.[1];
+    return d ? b.dynasties.includes(d) : keys.get(b.id)!.includes(norm(word));
+  });
+const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="${esc(b.unitId)}"><a class="bl-card" href="./building.html?id=${esc(b.id)}">
+    <span class="bl-img${b.cover ? '' : b.sketch ? ' bl-img--sketch' : ' bl-img--plain'}">
       ${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover)}" alt="${esc(b.coverAlt)}"${b.coverPos ? ` style="object-position:${esc(b.coverPos)}"` : ''} />` : ''}
+      ${b.sketch ? `<img loading="lazy" src="${import.meta.env.BASE_URL + esc(b.sketch)}" alt="示意线稿，不是照片" /><span class="bl-sketch-tag">示意线稿</span>` : ''}
       <span class="bl-name">${esc(b.name)}</span>
       ${stop === undefined ? '' : `<span class="bl-stop">第${STOP_NUMBERS[stop - 1] ?? stop}站</span>`}
       <span class="bl-mark" hidden></span>
@@ -51,12 +61,12 @@ root.innerHTML = `
     <h1>建筑</h1>
     <p class="bl-lead">已整理 ${list.length} 处建筑页，含旗舰 ${count('S')} 处和标准 ${count('A')} 处。按四个片区分组，有站号的卡片按本项目建议的路线顺序排。到<a href="./">地图</a>看各站之间的直线距离和其余国保单位。</p>
     <div class="bl-tools">
-      <input class="bl-q" id="bl-q" type="search" placeholder="筛选：名称、县市、朝代，如 平顺、辽" autocomplete="off" aria-label="筛选建筑" />
+      <input class="bl-q" id="bl-q" type="search" placeholder="名称、县市、朝代、看点，如 壁画" autocomplete="off" enterkeyhint="search" aria-label="筛选建筑" />
+      <p class="bl-found" id="bl-found" role="status" hidden></p>
       <nav class="bl-jump" aria-label="片区">${REGIONS.map((r) => `<a href="#${r}">${r}<span>${list.filter((b) => b.region === r).length}</span></a>`).join('')}</nav>
       <div class="bl-marks" role="group" aria-label="按参观标记筛选" hidden>${markOptions.map((m) => `<button type="button" data-mark="${m}" aria-pressed="false">${MARK_LABELS[m]} 0</button>`).join('')}</div>
     </div>
     <div class="bl-views" role="group" aria-label="怎么看这一组">${VIEWS.map(([v, label, sub]) => `<button type="button" data-view="${v}" aria-pressed="false"><b>${label}</b><small>${sub}</small></button>`).join('')}</div>
-    <p class="bl-none" id="bl-none" hidden>没有对上的建筑页。其余国保在<a href="./">地图</a>上能搜到。</p>
   </header>
   <div class="bl-photo" id="bl-photo">${REGIONS.map((r, i) => {
     const items = list.filter((b) => b.region === r);
@@ -90,10 +100,9 @@ const atlasBox = document.getElementById('bl-atlas')!;
 const photoBox = document.getElementById('bl-photo')!;
 const jumpNav = root.querySelector<HTMLElement>('.bl-jump')!;
 /** 筛出来的这一组（搜索词、想去 / 去过），几种看法共用 */
-const inGroup = (b: (typeof list)[number]) => {
-  const k = norm(q.value);
+const inGroup = (b: Item) => {
   const m = marked[b.unitId];
-  return (!k || keyOf(b).includes(k)) && (!pickedMarks.size || (!!m && pickedMarks.has(m)));
+  return matches(b, q.value) && (!pickedMarks.size || (!!m && pickedMarks.has(m)));
 };
 let atlasKey = '';
 function renderView() {
@@ -117,24 +126,58 @@ function renderView() {
     atlasBox.innerHTML = '';
     return;
   }
-  void import('./atlas').then(({ renderAtlas }) => renderAtlas(atlasBox, view as Exclude<View, 'photo'>, items, list));
+  void import('./atlas').then(async ({ renderAtlas }) => {
+    const done = renderAtlas(atlasBox, view as Exclude<View, 'photo'>, items, list);
+    goBackTo();
+    await done;
+    goBackTo();
+    backY = 0;
+  });
 }
 
+// 从建筑页返回时回到原来的位置：图录浏览器自己会做；另外四种看法的内容是后画出来的，浏览器恢复时页面还不够高，要记下来等画好再滚。
+// 位置记在这一条浏览记录里；读者自己滚过、点过就不再动
+let backY = view0IsAtlas() && isReturn() ? Number(history.state?.y) || 0 : 0;
+function view0IsAtlas() {
+  const v = new URLSearchParams(location.search).get('view');
+  return !!v && v !== 'photo';
+}
+function isReturn() {
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  return nav?.type === 'back_forward' || nav?.type === 'reload';
+}
+function goBackTo() {
+  if (backY) window.scrollTo({ top: backY, behavior: 'instant' });
+}
+for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) window.addEventListener(type, () => (backY = 0), { passive: true });
+let scrollTimer = 0;
+window.addEventListener('scroll', () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = window.setTimeout(() => {
+    if (!backY) history.replaceState({ ...history.state, y: Math.round(scrollY) }, '');
+  }, 200);
+}, { passive: true });
+
+const byId = new Map(list.map((b) => [b.id, b]));
+const found = document.getElementById('bl-found')!;
 function filterCards() {
-  const k = norm(q.value);
-  let any = false;
+  let total = 0;
   for (const sec of root.querySelectorAll<HTMLElement>('.bl-region')) {
     let n = 0;
     for (const li of sec.querySelectorAll<HTMLElement>('.bl-grid > li')) {
-      const m = marked[li.dataset.unit!];
-      const on = (!k || li.dataset.key!.includes(k)) && (!pickedMarks.size || !!m && pickedMarks.has(m));
+      const on = inGroup(byId.get(li.dataset.id!)!);
       li.hidden = !on;
       if (on) n++;
     }
     sec.hidden = !n;
-    any ||= n > 0;
+    total += n;
+    // 片区按钮上的数跟着筛选走；一座都没有的收起来，不然点了没反应
+    const jump = jumpNav.querySelector<HTMLElement>(`[href="#${sec.id}"]`)!;
+    jump.hidden = !n;
+    jump.querySelector('span')!.textContent = String(n);
   }
-  document.getElementById('bl-none')!.hidden = any;
+  found.hidden = !q.value.trim() && !pickedMarks.size;
+  found.innerHTML = found.hidden ? '' : total ? `找到 ${total} 处` : '没有对上的建筑页。其余国保在<a href="./?map">地图</a>上能搜到。';
   renderView();
 }
 
@@ -162,6 +205,10 @@ function refreshMarks() {
 }
 
 q.addEventListener('input', filterCards);
+// 手机键盘上点“搜索”：收起键盘，露出下面的结果
+q.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing && matchMedia('(pointer: coarse)').matches) q.blur();
+});
 for (const b of root.querySelectorAll<HTMLButtonElement>('.bl-views [data-view]')) {
   b.addEventListener('click', () => {
     view = b.dataset.view as View;

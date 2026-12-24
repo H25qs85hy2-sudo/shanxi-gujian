@@ -10,13 +10,23 @@ import { sealSvg } from './seal.mjs';
 const ROOT = new URL('..', import.meta.url).pathname;
 const read = (p) => JSON.parse(readFileSync(join(ROOT, p), 'utf8'));
 
+const cutoutOf = (cutouts, id) => (cutouts.units ?? cutouts)[id];
+
 export const REGIONS = ['晋北', '晋中', '晋东南', '晋南'];
+
+/** 年代那句话开头写的是哪一朝（“唐建中三年”“名录作“辽、金””）。只认开头：“辽清宁二年”“天圣元年”里的“清”“元”不是朝代 */
+const DYNASTY = /^(北汉|后[梁唐晋汉周]|五代|[北南]?宋|[隋唐辽金元明清])/;
+function dynasties(label, record) {
+  const parts = label ? [label] : record.split(/[、至]/).flatMap((t) => (/^[唐宋辽金元明清]+$/.test(t) ? [...t] : [t]));
+  return parts.flatMap((t) => DYNASTY.exec(t)?.[1] ?? []).map((d) => (/^(北汉|后.)$/.test(d) ? '五代' : d.replace(/^[北南]/, '')));
+}
 
 export function catalog() {
   const curated = read('data/curated.json').units;
   const unitsRaw = read('data/units.json');
   const units = new Map((Array.isArray(unitsRaw) ? unitsRaw : unitsRaw.units).map((u) => [u.id, u]));
   const photos = read('data/photos.json').units;
+  const cutouts = read('data/cutouts.json');
   const list = [];
   for (const f of readdirSync(join(ROOT, 'data/buildings')).filter((n) => n.endsWith('.json')).sort()) {
     const b = read('data/buildings/' + f);
@@ -46,6 +56,11 @@ export function catalog() {
       // 4:5 卡片的裁切焦点（photos.json 的 focus.card），写成 object-position；没写是空串
       coverPos: cover?.focus?.card ? `${Math.round(cover.focus.card[0] * 100)}% ${Math.round(cover.focus.card[1] * 100)}%` : '',
       coverAlt: cover?.caption ?? '',
+      // 没有合用照片的（稷王庙、开化寺）用封面那张示意线稿
+      sketch: !cover && cutoutOf(cutouts, b.unitId)?.render ? cutoutOf(cutouts, b.unitId).file : null,
+      // 筛选用：这一处各座单体是哪几朝的（没有确切年份就按名录），看点和屋顶形制
+      dynasties: [...new Set([...dynasties(bd?.year?.label, u?.record.era ?? ''), ...(c.buildings ?? []).flatMap((x) => (x.year?.label ? dynasties(x.year.label) : []))])],
+      tags: [...new Set([c.highlights, ...(c.buildings ?? []).flatMap((x) => [x.highlights, x.form])].flatMap((f) => f?.value ?? []))],
       review: b.review ?? '',
     });
   }

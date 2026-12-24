@@ -75,15 +75,30 @@ const noneNote = (none: Item[], what: string) =>
     : '';
 const tag = (precision: string) => `<span class="ba-tag${precision === '示意' ? '' : ' ba-tag-model'}">${esc(precision)}</span>`;
 
+/** 框的宽变了（转屏、拉窗口）重画 */
+function onResize(box: HTMLElement, alive: () => boolean, draw: () => void) {
+  let w = box.clientWidth;
+  const ro = new ResizeObserver(() => {
+    if (!alive()) return ro.disconnect();
+    if (Math.abs(box.clientWidth - w) > 8) {
+      w = box.clientWidth;
+      draw();
+    }
+  });
+  ro.observe(box);
+}
+
 let ticket = 0;
 
-export function renderAtlas(root: HTMLElement, view: AtlasView, items: Item[], all: Item[]) {
+/** 画好（高度不再变）时兑现，总目录靠它恢复返回前的位置 */
+export function renderAtlas(root: HTMLElement, view: AtlasView, items: Item[], all: Item[]): Promise<void> {
   const my = ++ticket;
   const alive = () => my === ticket && root.isConnected;
   if (view === 'line') return lineView(root, items, alive);
   if (view === 'shape') return shapeView(root, items, alive);
-  if (view === 'map') return mapView(root, items, all);
-  return eraView(root, items);
+  if (view === 'map') return mapView(root, items, all, alive);
+  eraView(root, items, alive);
+  return Promise.resolve();
 }
 
 // ---------- 线稿 ----------
@@ -101,7 +116,7 @@ function lineView(root: HTMLElement, items: Item[], alive: () => boolean) {
       .join('')}</ul>${noneNote(none, '线稿')}`;
   const ink = getComputedStyle(document.documentElement).getPropertyValue('--ink').trim() || '#2b2620';
   const done = new Set<ModelId>();
-  (async () => {
+  return (async () => {
     for (const { id } of halls) {
       if (done.has(id)) continue;
       done.add(id);
@@ -138,7 +153,7 @@ function shapeView(root: HTMLElement, items: Item[], alive: () => boolean) {
   root.innerHTML = `<p class="ba-lead">正面剪影，全部按同一比例画，每行左边是一个 ${PERSON} 米高的人。剪影由各模型的生成程序照出来，和<a href="./compare.html">同比例对比</a>一样；“示意”的画得淡一些。</p>
     <div class="ba-shapes"><p class="ba-wait">正在照剪影…（0 / ${halls.length}）</p></div>${noneNote(none, '剪影')}`;
   const box = root.querySelector<HTMLElement>('.ba-shapes')!;
-  (async () => {
+  return (async () => {
     const got: { h: (typeof halls)[number]; m: Built; s: Shape }[] = [];
     for (const h of halls) {
       try {
@@ -201,15 +216,7 @@ function shapeView(root: HTMLElement, items: Item[], alive: () => boolean) {
       box.insertAdjacentHTML('beforeend', `<p class="ba-scale">比例：<i style="width:${px(10)}"></i> 10 米</p>`);
     };
     draw();
-    let w = box.clientWidth;
-    const ro = new ResizeObserver(() => {
-      if (!alive()) return ro.disconnect();
-      if (Math.abs(box.clientWidth - w) > 8) {
-        w = box.clientWidth;
-        draw();
-      }
-    });
-    ro.observe(box);
+    onResize(box, alive, draw);
   })();
 }
 
@@ -218,14 +225,14 @@ const K = Math.cos((37.6 * Math.PI) / 180);
 const project = (lng: number, lat: number): [number, number] => [lng * K * 100, -lat * 100];
 let outline: Promise<string> | null = null;
 
-function mapView(root: HTMLElement, items: Item[], all: Item[]) {
+function mapView(root: HTMLElement, items: Item[], all: Item[], alive: () => boolean) {
   root.innerHTML = `<p class="ba-lead">按坐标摆在山西省界里，朱砂方块是旗舰、赭石圆点是标准；灰点是没在这一组里的建筑页。坐标来自 Wikidata，未逐一核实；省界是 OpenStreetMap 简化的示意，非标准地图。要看全部国保和路线，到<a href="./?map">地图</a>。</p><div class="ba-map skeleton"></div>`;
   const box = root.querySelector<HTMLElement>('.ba-map')!;
   outline ??= import('../map/boundaries').then(({ boundaries }) =>
     boundaries.province.rings.map((r) => 'M' + r.map(([x, y]) => project(x, y).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join(''),
   );
-  void outline.then((d) => {
-    if (!root.contains(box)) return;
+  return outline.then((d) => {
+    if (!alive()) return;
     box.classList.remove('skeleton');
     // 省界的范围（投影后）
     const xs: number[] = [], ys: number[] = [];
@@ -242,58 +249,70 @@ function mapView(root: HTMLElement, items: Item[], all: Item[]) {
     const picked = new Set(items.map((b) => b.id));
     const others = all.filter((b) => !picked.has(b.id) && b.lat !== null);
     const mine = items.filter((b) => b.lat !== null);
-    // 名字：右、左、上、下四个位置里挑不和已放的名字、点相撞的
-    const FS = 26;
-    const placed: [number, number, number, number][] = mine.map((b) => {
-      const [x, y] = P(b);
-      return [x - 10, y - 10, x + 10, y + 10];
-    });
-    const labels = mine
-      .sort((a, b) => (a.tier === 'S' ? 0 : 1) - (b.tier === 'S' ? 0 : 1))
-      .map((b) => {
+    const draw = () => {
+      // 屏幕上 1 像素合图里多少：手机上图缩得小，字和点按屏幕上看得清、点得准的大小定（字不小于 12 像素、点约 10 像素）
+      const u = 1000 / (box.clientWidth || 560);
+      const FS = Math.max(26, 12 * u);
+      const R = Math.max(8, 4.5 * u);
+      // 名字：右、左、上、下几个位置里挑不和已放的名字、点相撞，也不出画的
+      const placed: [number, number, number, number][] = mine.map((b) => {
         const [x, y] = P(b);
-        const w = b.name.replace(/（.*）/, '').length * FS + 8;
-        const tries: [number, number, 'start' | 'end' | 'middle'][] = [
-          [x + 14, y + FS * 0.35, 'start'],
-          [x - 14, y + FS * 0.35, 'end'],
-          [x, y - 16, 'middle'],
-          [x, y + FS + 12, 'middle'],
-          [x + 12, y - 12, 'start'],
-          [x + 12, y + FS + 8, 'start'],
-          [x - 12, y - 12, 'end'],
-          [x - 12, y + FS + 8, 'end'],
-        ];
-        const rect = ([tx, ty, a]: (typeof tries)[number]): [number, number, number, number] => {
-          const l = a === 'start' ? tx : a === 'end' ? tx - w : tx - w / 2;
-          return [l, ty - FS, l + w, ty + 4];
-        };
-        const overlap = (r: [number, number, number, number]) =>
-          placed.reduce((sum, p) => sum + Math.max(0, Math.min(r[2], p[2]) - Math.max(r[0], p[0])) * Math.max(0, Math.min(r[3], p[3]) - Math.max(r[1], p[1])), 0);
-        const t = tries.reduce((best, t) => (overlap(rect(t)) < overlap(rect(best)) ? t : best));
-        placed.push(rect(t));
-        return `<text x="${t[0].toFixed(1)}" y="${t[1].toFixed(1)}" text-anchor="${t[2]}">${esc(b.name.replace(/（.*）/, ''))}</text>`;
-      })
-      .join('');
-    const dot = (b: Item, on: boolean) => {
-      const [x, y] = P(b);
-      const shape = b.tier === 'S' ? `<rect x="${(x - 9).toFixed(1)}" y="${(y - 9).toFixed(1)}" width="18" height="18" class="s"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="8" class="a"/>`;
-      return on
-        ? `<a href="${page(b)}" aria-label="${esc(b.name)}，${esc(b.place)}"><title>${esc(b.name)} · ${esc(b.era)}</title>${shape}</a>`
-        : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" class="off"><title>${esc(b.name)}（不在这一组里）</title></circle>`;
+        return [x - R - 2, y - R - 2, x + R + 2, y + R + 2];
+      });
+      const labels = mine
+        .sort((a, b) => (a.tier === 'S' ? 0 : 1) - (b.tier === 'S' ? 0 : 1))
+        .map((b) => {
+          const [x, y] = P(b);
+          const w = b.name.replace(/（.*）/, '').length * FS + 8;
+          const tries: [number, number, 'start' | 'end' | 'middle'][] = [
+            [x + R + 6, y + FS * 0.35, 'start'],
+            [x - R - 6, y + FS * 0.35, 'end'],
+            [x, y - R - 8, 'middle'],
+            [x, y + FS + R + 4, 'middle'],
+            [x + R + 4, y - R - 4, 'start'],
+            [x + R + 4, y + FS + R, 'start'],
+            [x - R - 4, y - R - 4, 'end'],
+            [x - R - 4, y + FS + R, 'end'],
+          ];
+          const rect = ([tx, ty, a]: (typeof tries)[number]): [number, number, number, number] => {
+            const l = a === 'start' ? tx : a === 'end' ? tx - w : tx - w / 2;
+            return [l, ty - FS, l + w, ty + 4];
+          };
+          const overlap = (r: [number, number, number, number]) =>
+            (Math.max(0, -r[0]) + Math.max(0, r[2] - 1000)) * FS * 4 +
+            placed.reduce((sum, p) => sum + Math.max(0, Math.min(r[2], p[2]) - Math.max(r[0], p[0])) * Math.max(0, Math.min(r[3], p[3]) - Math.max(r[1], p[1])), 0);
+          const t = tries.reduce((best, t) => (overlap(rect(t)) < overlap(rect(best)) ? t : best));
+          placed.push(rect(t));
+          // 名字也能点；读屏和键盘走点上的那个链接
+          return `<a href="${page(b)}" tabindex="-1" aria-hidden="true"><text x="${t[0].toFixed(1)}" y="${t[1].toFixed(1)}" text-anchor="${t[2]}">${esc(b.name.replace(/（.*）/, ''))}</text></a>`;
+        })
+        .join('');
+      const dot = (b: Item, on: boolean) => {
+        const [x, y] = P(b);
+        const shape = b.tier === 'S' ? `<rect x="${(x - R - 1).toFixed(1)}" y="${(y - R - 1).toFixed(1)}" width="${(R * 2 + 2).toFixed(1)}" height="${(R * 2 + 2).toFixed(1)}" class="s"/>` : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${R.toFixed(1)}" class="a"/>`;
+        // 手指点得到的范围：约 24 像素，挨得近的各让一半
+        const near = Math.min(...mine.filter((o) => o !== b).map((o) => Math.hypot(P(o)[0] - x, P(o)[1] - y)));
+        const hit = Math.max(R, Math.min(12 * u, near / 2));
+        return on
+          ? `<a href="${page(b)}" aria-label="${esc(b.name)}，${esc(b.place)}"><title>${esc(b.name)} · ${esc(b.era)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${hit.toFixed(1)}" class="hit"/>${shape}</a>`
+          : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" class="off"><title>${esc(b.name)}（不在这一组里）</title></circle>`;
+      };
+      const tx = (v: number, i: number) => (v - (i ? y0 : x0) + pad) * s;
+      const path = d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, a, b) => `${tx(+a, 0).toFixed(1)},${tx(+b, 1).toFixed(1)}`);
+      box.innerHTML = `<svg viewBox="0 0 1000 ${H.toFixed(0)}" role="img" aria-label="这一组建筑在山西省内的分布示意">
+        <path class="prov" d="${path}"/>
+        <g class="dots">${others.map((b) => dot(b, false)).join('')}${[...mine].reverse().map((b) => dot(b, true)).join('')}</g>
+        <g class="names" style="font-size:${FS.toFixed(1)}px">${labels}</g></svg>`;
     };
-    const tx = (v: number, i: number) => (v - (i ? y0 : x0) + pad) * s;
-    const path = d.replace(/(-?[\d.]+),(-?[\d.]+)/g, (_, a, b) => `${tx(+a, 0).toFixed(1)},${tx(+b, 1).toFixed(1)}`);
-    box.innerHTML = `<svg viewBox="0 0 1000 ${H.toFixed(0)}" role="img" aria-label="这一组建筑在山西省内的分布示意">
-      <path class="prov" d="${path}"/>
-      <g class="dots">${others.map((b) => dot(b, false)).join('')}${mine.map((b) => dot(b, true)).join('')}</g>
-      <g class="names" style="font-size:${FS}px">${labels}</g></svg>`;
+    draw();
+    onResize(box, alive, draw);
     const lost = items.filter((b) => b.lat === null);
     if (lost.length) box.insertAdjacentHTML('afterend', `<p class="ba-none">没有坐标、图上没画：${lost.map((b) => esc(b.name)).join('、')}。</p>`);
   });
 }
 
 // ---------- 年代排列 ----------
-function eraView(root: HTMLElement, items: Item[]) {
+function eraView(root: HTMLElement, items: Item[], alive: () => boolean) {
   const sorted = [...items].sort((a, b) => yearOf(a) - yearOf(b));
   const start = 600;
   const end = 1912;
@@ -307,16 +326,21 @@ function eraView(root: HTMLElement, items: Item[]) {
       return to > from ? `<div class="ba-band" style="left:${pct(from)}%;width:${pct(to) - pct(from)}%;--c:var(--${colors[i % colors.length]})"><span>${esc(b.name)}</span></div>` : '';
     })
     .join('');
-  const lanes: number[] = [];
-  const ticks = sorted
-    .map((b) => {
-      const x = pct(yearOf(b));
-      const free = lanes.findIndex((last) => x - last >= 3.2);
-      const lane = free < 0 ? lanes.length : free;
-      lanes[lane] = x;
-      return `<a class="ba-tick${b.year === null ? ' unsure' : ''}${b.tier === 'S' ? ' s' : ''}" href="${page(b)}" style="left:${x}%;--lane:${lane}" title="${esc(b.name)} · ${esc(b.era)}" aria-label="${esc(b.name)}，${esc(b.era)}"></a>`;
-    })
-    .join('');
+  /** 点按年份摆，挨得太近的往下错一行；手机上整条轴缩进屏幕里，隔得开一些，手指点得准 */
+  const ticks = (width: number) => {
+    const gap = width < 640 ? (24 / width) * 100 : 3.2;
+    const lanes: number[] = [];
+    const html = sorted
+      .map((b) => {
+        const x = pct(yearOf(b));
+        const free = lanes.findIndex((last) => x - last >= gap);
+        const lane = free < 0 ? lanes.length : free;
+        lanes[lane] = x;
+        return `<a class="ba-tick${b.year === null ? ' unsure' : ''}${b.tier === 'S' ? ' s' : ''}" href="${page(b)}" data-id="${esc(b.id)}" style="left:${x}%;--lane:${lane}" aria-label="${esc(b.name)}，${esc(b.era)}"></a>`;
+      })
+      .join('');
+    return { html, lanes: lanes.length || 1 };
+  };
   // 下面按朝代分组列小卡片
   const groups = new Map<string, Item[]>();
   for (const b of sorted) {
@@ -326,22 +350,61 @@ function eraView(root: HTMLElement, items: Item[]) {
   }
   const BASE = import.meta.env.BASE_URL + 'photos/';
   root.innerHTML = `<p class="ba-lead">按年代从早到晚排。实心点是有题记或文献的确切年份；空心点是还没定年份、按名录年代的朝代起点摆的，只表示大概的先后。</p>
-    <div class="ba-axis-scroll"><div class="ba-axis">
+    <div class="ba-axis">
       <div class="ba-ribbon">${ribbon}</div>
-      <div class="ba-ticks" style="--lanes:${lanes.length || 1}">${ticks}</div>
+      <div class="ba-ticks"></div>
       <div class="ba-years">${[700, 900, 1100, 1300, 1500, 1700].map((y) => `<span style="left:${pct(y)}%">${y}</span>`).join('')}</div>
-    </div></div>
+    </div>
+    <p class="ba-pick"></p>
     ${[...groups]
       .map(
         ([g, list]) => `<section class="ba-era"><h3>${esc(g)}<span>${list.length} 处</span></h3><ol>${list
           .map(
             (b) => `<li><a href="${page(b)}">
-            <span class="ba-thumb${b.cover ? '' : ' plain'}">${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover.replace(/-m\.jpg$/, '-s.jpg'))}" alt=""${b.coverPos ? ` style="object-position:${esc(b.coverPos)}"` : ''} />` : ''}</span>
+            <span class="ba-thumb${b.sketch ? ' sketch' : ''}">${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover.replace(/-m\.jpg$/, '-s.jpg'))}" alt=""${b.coverPos ? ` style="object-position:${esc(b.coverPos)}"` : ''} />` : ''}${b.sketch ? `<img loading="lazy" src="${import.meta.env.BASE_URL + esc(b.sketch)}" alt="示意线稿，不是照片" /><i>示意</i>` : ''}</span>
             <span><b>${esc(b.name)}</b><small>${esc(b.era)}</small><small>${esc(b.place)}</small></span></a></li>`,
           )
           .join('')}</ol></section>`,
       )
       .join('')}`;
+
+  // 点是哪一座：鼠标停上去、键盘走到就在轴下面写出来；手机没有悬停，第一下写出名字，再点（点那行字或同一个点）才打开
+  const TOUCH = matchMedia('(hover: none)').matches;
+  const box = root.querySelector<HTMLElement>('.ba-ticks')!;
+  const pick = root.querySelector<HTMLElement>('.ba-pick')!;
+  const hint = `方点是旗舰，圆点是标准；${TOUCH ? '点一下' : '鼠标停上去'}，看是哪一座。`;
+  const show = (tick: HTMLElement | null) => {
+    box.querySelector('.on')?.classList.remove('on');
+    const b = tick && items.find((x) => x.id === tick.dataset.id);
+    tick?.classList.add('on');
+    pick.innerHTML = b ? `<a href="${page(b)}"><b>${esc(b.name)}</b> ${esc(b.era)}&nbsp;→</a>` : hint;
+  };
+  const tickOf = (e: Event) => (e.target as Element).closest<HTMLElement>('.ba-tick');
+  box.addEventListener('pointerover', (e) => !TOUCH && tickOf(e) && show(tickOf(e)));
+  box.addEventListener('focusin', (e) => tickOf(e)?.matches(':focus-visible') && show(tickOf(e)));
+  box.addEventListener('click', (e) => {
+    const tick = tickOf(e);
+    if (!TOUCH || !tick || tick.classList.contains('on')) return;
+    e.preventDefault();
+    show(tick);
+  });
+  const draw = () => {
+    const t = ticks(box.clientWidth);
+    box.style.setProperty('--lanes', String(t.lanes));
+    box.innerHTML = t.html;
+    show(null);
+    // 朝代名放不下时先去掉空格、再写短的（“五代 · 辽”写“五代”），还放不下就不写，不留半个字
+    for (const band of root.querySelectorAll<HTMLElement>('.ba-band')) {
+      const text = band.querySelector('span')!;
+      band.title ||= text.textContent!;
+      for (const name of [band.title, band.title.replace(' · ', '·'), band.title.split(' · ')[0], '']) {
+        text.textContent = name;
+        if (band.scrollWidth <= band.clientWidth) break;
+      }
+    }
+  };
+  draw();
+  onResize(box, alive, draw);
 }
 /** 确切年份落在哪个朝代（取 timeline 的色带，名字给 parseEra 认分组） */
 function eraName(year: number) {

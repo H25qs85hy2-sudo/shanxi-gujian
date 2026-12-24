@@ -24,6 +24,12 @@ export interface CatalogEntry {
   /** 卡片照片的 object-position（photos.json 的 focus.card）；没写是空串 */
   coverPos: string;
   coverAlt: string;
+  /** 没有照片时用的示意线稿（public/ 下的路径，cutouts.json 里带 render 的）；有照片是 null */
+  sketch: string | null;
+  /** 各座单体是哪几朝的：隋、唐、五代、宋、辽、金、元、明、清 */
+  dynasties: string[];
+  /** 看点（彩塑、壁画……）和屋顶形制 */
+  tags: string[];
   /** 审核状态（建筑页 JSON 的 review 原文） */
   review: string;
 }

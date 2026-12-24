@@ -59,18 +59,25 @@ main.bl {
   border-color: var(--accent);
 }
 
-.bl-none {
-  margin: 24px 0 0;
-  color: var(--muted);
+.bl-found {
+  margin: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--ink-2);
+}
+
+.bl-found a {
+  color: var(--accent);
 }
 
 .bl-region[hidden],
 .bl-grid > li[hidden],
-.bl-none[hidden] {
+.bl-jump a[hidden],
+.bl-found[hidden] {
   display: none;
 }
 
-.bl-jump,
+.bl-jump:not([hidden]),
 .bl-marks:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
@@ -199,6 +206,31 @@ main.bl {
   display: grid;
   place-items: center;
   background: var(--ink-2);
+}
+
+/* 没有合用照片的（稷王庙、开化寺）：封面那张示意线稿放在纸上，标明不是照片 */
+.bl-img--sketch {
+  background: var(--paper);
+}
+
+.bl-img--sketch img {
+  inset: auto 6% 12%;
+  width: 88%;
+  height: auto;
+  object-fit: contain;
+  filter: none;
+}
+
+.bl-sketch-tag {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 0 6px;
+  font-size: var(--fs-2xs);
+  color: var(--ochre);
+  background: var(--panel);
+  border: 1px solid var(--ochre-line);
+  border-radius: var(--r-pill);
 }
 
 .bl-name {
@@ -390,7 +422,7 @@ main.bl {
 /* ---------- 图鉴：几种看法（2026-12-16，外部评估 11.4，src/buildings/atlas.ts） ---------- */
 .bl-views {
   display: flex;
-  flex-basis: 100%;
+  margin-top: 14px;
   gap: 0;
   border: 1px solid var(--line);
   border-radius: var(--r-btn);
@@ -652,6 +684,10 @@ main.bl {
   stroke-width: 3;
 }
 
+.ba-map .hit {
+  fill: transparent;
+}
+
 .ba-map a:hover .s,
 .ba-map a:hover .a,
 .ba-map a:focus-visible .s,
@@ -666,18 +702,16 @@ main.bl {
   stroke: var(--surface);
   stroke-width: 6;
   stroke-linejoin: round;
-  pointer-events: none;
+}
+
+.ba-map .names a:hover text {
+  fill: var(--accent);
 }
 
 /* 年代 */
-.ba-axis-scroll {
-  overflow-x: auto;
-  padding-bottom: 6px;
-}
-
 .ba-axis {
+  --lane-h: 18px;
   position: relative;
-  min-width: 640px;
 }
 
 .ba-ribbon {
@@ -702,13 +736,13 @@ main.bl {
 
 .ba-ticks {
   position: relative;
-  height: calc(var(--lanes) * 18px + 12px);
+  height: calc(var(--lanes, 1) * var(--lane-h) + 12px);
   border-bottom: 1px solid var(--line);
 }
 
 .ba-tick {
   position: absolute;
-  top: calc(var(--lane) * 18px + 6px);
+  top: calc(var(--lane) * var(--lane-h) + 6px);
   width: 12px;
   height: 12px;
   margin-left: -6px;
@@ -728,8 +762,24 @@ main.bl {
 }
 
 .ba-tick:hover,
-.ba-tick:focus-visible {
+.ba-tick:focus-visible,
+.ba-tick.on {
   scale: 1.35;
+}
+
+.ba-pick {
+  min-height: 1.7em;
+  margin: 8px 0 0;
+  font-size: var(--fs-body);
+  color: var(--muted);
+}
+
+.ba-pick a {
+  color: var(--accent);
+}
+
+.ba-pick b {
+  margin-right: 4px;
 }
 
 .ba-years {
@@ -814,9 +864,56 @@ main.bl {
   filter: var(--photo-filter);
 }
 
+.ba-thumb.sketch {
+  position: relative;
+  background: var(--paper);
+}
+
+.ba-thumb.sketch img {
+  height: 40px;
+  object-fit: contain;
+  filter: none;
+}
+
+.ba-thumb.sketch i {
+  position: absolute;
+  inset: auto 0 2px;
+  font-size: var(--fs-2xs);
+  font-style: normal;
+  line-height: 1.2;
+  text-align: center;
+  color: var(--ochre);
+}
+
 @media (max-width: 560px) {
   .bl-views small {
     display: none;
+  }
+
+  .bl-found {
+    flex-basis: 100%;
+  }
+
+  /* 年代轴：整条缩进屏幕里，点往下错开，每个留出手指点得到的 24 像素 */
+  .ba-axis {
+    --lane-h: 24px;
+  }
+
+  .ba-tick::before {
+    content: '';
+    position: absolute;
+    inset: -8px;
+  }
+
+  .ba-pick {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    margin: 0;
+  }
+
+  .ba-pick a {
+    padding: 10px 0;
   }
 
   .ba-lines {
