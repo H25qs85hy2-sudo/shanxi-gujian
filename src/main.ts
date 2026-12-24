@@ -1,6 +1,6 @@
 import './style.css';
 import { reportEmbedHeight } from './embed-height';
-import { createStage } from './stage';
+import { createStage, scrollThrough, ZOOM_KEY } from './stage';
 import { Hall } from './roof/hall';
 import { ERA_REFS, SOURCES, nearestRef, type EraRef } from './roof/references';
 import { effective, eraName, eraReadout, formDesc, formName, formParts, type MorphState } from './roof/params';
@@ -22,12 +22,13 @@ const TOUCH = matchMedia('(hover: none)').matches;
 const EMBED = document.body.classList.contains('roof-embed');
 if (EMBED) $('.hint').classList.add('nc-hint'); // 嵌着时画面小，提示压在地面上看不清，垫一层底
 if (TOUCH) $('.hint').textContent = EMBED ? '左右划转动 · 双指缩放' : '拖动旋转 · 双指缩放';
+else if (EMBED) $('.hint').textContent = `拖动旋转 · ${ZOOM_KEY} 加滚轮缩放`;
 
 const stage = createStage($<HTMLCanvasElement>('#stage'));
-// 嵌在长页面里时，上下划留给页面滚动，左右划才转屋顶
-if (TOUCH && EMBED) {
-  stage.controls.enablePan = false;
-  stage.renderer.domElement.style.touchAction = 'pan-y';
+// 嵌在长页面里时，滚轮、上下划留给页面滚动
+if (EMBED) {
+  if (TOUCH) stage.controls.enablePan = false;
+  scrollThrough(stage.renderer.domElement, stage.camera, stage.controls);
 }
 const hall = new Hall();
 stage.scene.add(hall.group);

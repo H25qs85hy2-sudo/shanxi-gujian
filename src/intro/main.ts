@@ -39,7 +39,7 @@ const FG = foguangModel.parts as Record<string, ModelPart>;
 /** 模型框：先摆一张实拍（带署名），点了、或电脑上快滚到时读入模型 */
 const modelBox = (id: string, which: string, name: string, unitId: string, photo: string) => {
   const shot = photosOf(unitId).find((x) => x.file.endsWith(`/${photo}.jpg`));
-  return `<div class="in-frame in-model" id="${id}">${shot ? photoPoster(shot) : ''}<button type="button" class="bp-model-open" data-open="${which}">打开${name}模型<small>要读入不少贴图，比较占内存</small></button></div>`;
+  return `<div class="in-frame in-model in-photo" id="${id}">${shot ? photoPoster(shot) : ''}<button type="button" class="bp-model-open" data-open="${which}">打开${name}模型<small>要读入不少贴图，比较占内存</small></button></div>`;
 };
 
 const cite = createCitations();
@@ -207,7 +207,7 @@ const keyArt = (n: number, w: number, h: number, alt: string) =>
 const hero = `<header class="in-hero" id="top">
   <h1>古建入门</h1>
   <p class="bp-lead">${esc(intro.lead)}</p>
-  <ol class="in-keys">
+  <ol class="in-keys in-keys-art">
     <li><a href="#form">${keyArt(1, 720, 447, '南禅寺大殿的线稿，屋顶涂成朱砂色')}<b>一</b><span>认形制</span><small>什么顶，哪个时代</small></a></li>
     <li><a href="#grade">${keyArt(2, 720, 289, '南禅寺大殿和佛光寺东大殿的正面剪影，同一比例叠在一起')}<b>二</b><span>读等级</span><small>开几间，用多大的材，出几跳</small></a></li>
     <li><a href="#structure">${keyArt(3, 720, 908, '南禅寺大殿一层层拆开的线稿，斗拱那一层涂成朱砂色')}<b>三</b><span>拆结构</span><small>柱、斗拱、梁、槫、椽怎么叠起来</small></a></li>

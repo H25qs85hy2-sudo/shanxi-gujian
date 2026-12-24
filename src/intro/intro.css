@@ -10,7 +10,7 @@
   letter-spacing: 0.16em;
 }
 
-/* 三把钥匙：图在上、字在下 */
+/* 开头的钥匙卡；专题页的四张问题卡也用（.tp-keys，没有图） */
 .in-keys {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -25,8 +25,7 @@
   grid-template-columns: auto 1fr;
   align-items: center;
   column-gap: 12px;
-  height: 100%;
-  padding: 18px 18px 16px;
+  padding: 14px 18px;
   font-size: var(--fs-lg);
   color: var(--ink);
   text-decoration: none;
@@ -57,7 +56,13 @@
   color: var(--muted);
 }
 
-.in-keys img {
+/* 三把钥匙各配一张图：图在上、字在下。只给古建入门用，别写到 .in-keys 上，专题页会跟着变 */
+.in-keys-art a {
+  height: 100%;
+  padding: 18px 18px 16px;
+}
+
+.in-keys-art img {
   grid-column: 1 / -1;
   width: 100%;
   height: min(clamp(180px, 34svh, 300px), 26vw);
@@ -142,15 +147,20 @@
   margin-top: 10px;
 }
 
-/* 模型框：读出来之前先摆实拍照片（样式和建筑页“照片和模型对上号”共用，在 building.css） */
+/* 模型框（专题页也用） */
 .in-model {
+  height: 460px;
+}
+
+/* 古建入门的两个：读出来之前先摆实拍照片（样式和建筑页“照片和模型对上号”共用，在 building.css） */
+.in-photo {
   position: relative;
   display: grid;
   place-items: center;
   height: min(460px, calc(100svh - 48px));
 }
 
-.in-model .bp-model-open {
+.in-photo .bp-model-open {
   gap: 2px;
 }
 
@@ -390,33 +400,33 @@
   }
 
   /* 手机上图在右、字在左，三张第一屏都看得到 */
-  .in-keys {
+  .in-keys-art {
     gap: 10px;
   }
 
-  .in-keys a {
+  .in-keys-art a {
     grid-template-columns: auto minmax(0, 1fr) 40%;
     grid-template-rows: 1fr auto auto 1fr;
     padding: 10px 12px 10px 14px;
   }
 
-  .in-keys img {
+  .in-keys-art img {
     grid-column: 3;
     grid-row: 1 / -1;
     height: 112px;
     margin: 0;
   }
 
-  .in-keys b {
+  .in-keys-art b {
     grid-row: 2 / span 2;
   }
 
-  .in-keys span {
+  .in-keys-art span {
     grid-column: 2;
     grid-row: 2;
   }
 
-  .in-keys small {
+  .in-keys-art small {
     grid-column: 2;
     grid-row: 3;
   }

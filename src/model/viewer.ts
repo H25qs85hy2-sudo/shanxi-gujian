@@ -8,7 +8,7 @@ import sourcesJson from '../../data/sources.json';
 import { icon, type IconName } from '../icons';
 import { openPhoto, photosOf, sourceLink } from '../map/photos';
 import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quality';
-import { createStage } from '../stage';
+import { createStage, pinchZoom, scrollThrough, ZOOM_KEY } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { useSmallPhotos } from '../roof/textures';
@@ -206,7 +206,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   });
   // 手机、平板没有滚轮和右键
   if (TOUCH && !MINI) $('.hint').textContent = `${FLOW ? '左右划转动' : '拖动旋转'} · 双指缩放 · 点构件看名称`;
-  else if (FLOW) $('.hint').textContent = `拖动旋转 · ${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} 加滚轮缩放 · 点构件看名称`;
+  else if (FLOW) $('.hint').textContent = `拖动旋转 · ${ZOOM_KEY} 加滚轮缩放 · 点构件看名称`;
   if (!MINI && !query.has('nohint')) $('.hint').classList.add('nc-hint');
   if (!MINI && !BARE && !query.has('nohint')) {
     const hint = $('.hint');
@@ -1846,33 +1846,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     clearTimeout(miniIdle);
     if (ms && !tour.active) miniIdle = window.setTimeout(() => stage.setRunning(false), ms);
   }
-  /** 关了滚轮缩放以后，触控板捏合（浏览器里是按着 Ctrl 的滚轮）仍能缩放 */
-  function pinchZoom(after?: () => void) {
-    const offset = new THREE.Vector3();
-    canvas.addEventListener(
-      'wheel',
-      (e) => {
-        if (!e.ctrlKey && !e.metaKey) return;
-        e.preventDefault();
-        // 捏合一次只有几，鼠标滚轮一格有一百多：封个顶，一格约六分之一
-        offset.copy(camera.position).sub(controls.target);
-        const d = THREE.MathUtils.clamp(offset.length() * Math.exp(THREE.MathUtils.clamp(e.deltaY, -18, 18) * 0.01), controls.minDistance, controls.maxDistance);
-        camera.position.copy(controls.target).add(offset.setLength(d));
-        after?.();
-      },
-      { passive: false },
-    );
-  }
   // 滚动讲解里模型占着整屏：滚轮、手指上下划要能滚动页面，不然读者停在模型上就走不动了。
   // 左右划转模型，触控板捏合（浏览器里是按着 Ctrl 的滚轮）、双指缩放
   if (FLOW) {
-    controls.enableZoom = false;
     controls.enablePan = false;
-    canvas.style.touchAction = 'pan-y';
-    pinchZoom();
-    // enableZoom 滚轮和双指共用一个开关：手指按着的时候才打开。监听放在外层捕获，赶在轨道控制自己处理之前
-    wrapEl.addEventListener('pointerdown', (e) => (controls.enableZoom = e.pointerType === 'touch'), true);
-    for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(t, () => (controls.enableZoom = false));
+    scrollThrough(canvas, camera, controls);
     canvas.addEventListener('pointercancel', () => {
       if (!cutShort) return;
       const f = cutShort.flight;
@@ -1886,7 +1864,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     controls.enablePan = false;
     // 普通滚轮留给名片滚动
     controls.enableZoom = false;
-    pinchZoom(() => {
+    pinchZoom(canvas, camera, controls, () => {
       kickMini(800);
       tell('model-interacted');
     });

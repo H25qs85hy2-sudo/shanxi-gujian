@@ -145,7 +145,7 @@ let frame: HTMLIFrameElement | null = null;
 const box = root.querySelector<HTMLElement>('#jump-box')!;
 box.querySelector('button')!.addEventListener('click', () => {
   box.classList.add('open');
-  box.innerHTML = `<iframe src="./foguang.html?bare&nohint&look=museum" title="佛光寺东大殿三维模型"></iframe>`;
+  box.innerHTML = `<iframe src="./foguang.html?bare&nohint&look=museum&flow" title="佛光寺东大殿三维模型"></iframe>`;
   frame = box.querySelector('iframe');
 });
 const scene = (jumpFact as { scene?: { cut?: { axis: string; k: number } } }).scene!;

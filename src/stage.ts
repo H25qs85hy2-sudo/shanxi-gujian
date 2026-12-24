@@ -6,6 +6,37 @@ import { showNo3d } from './no3d';
 import { runStepsSliced } from './model/kit';
 import { chosen, currentTier, stepDown, TIER_SETTINGS, type Tier } from './quality';
 
+/** 滚轮留给页面时，按住它再滚才缩放（写在操作提示里） */
+export const ZOOM_KEY = /Mac/.test(navigator.platform) ? '⌘' : 'Ctrl';
+
+/** 关了滚轮缩放以后，触控板捏合（浏览器里是按着 Ctrl 的滚轮）、按住 Ctrl 或 ⌘ 的滚轮仍能缩放 */
+export function pinchZoom(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, controls: OrbitControls, after?: () => void) {
+  const offset = new THREE.Vector3();
+  canvas.addEventListener(
+    'wheel',
+    (e) => {
+      if (!e.ctrlKey && !e.metaKey) return;
+      e.preventDefault();
+      // 捏合一次只有几，鼠标滚轮一格有一百多：封个顶，一格约六分之一
+      offset.copy(camera.position).sub(controls.target);
+      const d = THREE.MathUtils.clamp(offset.length() * Math.exp(THREE.MathUtils.clamp(e.deltaY, -18, 18) * 0.01), controls.minDistance, controls.maxDistance);
+      camera.position.copy(controls.target).add(offset.setLength(d));
+      after?.();
+    },
+    { passive: false },
+  );
+}
+
+/** 嵌在长页面里的画面：滚轮、手指上下划留给页面翻页，不然停在画面上就走不动了；左右划转动，捏合、双指缩放 */
+export function scrollThrough(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCamera, controls: OrbitControls) {
+  controls.enableZoom = false;
+  canvas.style.touchAction = 'pan-y';
+  pinchZoom(canvas, camera, controls);
+  // enableZoom 滚轮和双指共用一个开关：手指按着的时候才打开。监听放在外层捕获，赶在轨道控制自己处理之前
+  canvas.parentElement!.addEventListener('pointerdown', (e) => (controls.enableZoom = e.pointerType === 'touch'), true);
+  for (const t of ['pointerup', 'pointercancel'] as const) canvas.addEventListener(t, () => (controls.enableZoom = false));
+}
+
 /**
  * 基础三维舞台：渲染器、相机、灯光、地面、轨道控制。
  * 单位约定：1 = 1 米。
