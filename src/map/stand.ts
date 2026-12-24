@@ -165,7 +165,7 @@ export function createStand({ wrap, credit, view, blocked, onChange }: Options) 
     land(of: string) {
       if (of === id && ready) set(true, true);
     },
-    /** 立稳、镜头也停了以后再做（名片里的模型读入要占住主线程一两秒，飞着、立着的时候读，画面会断）；最多等 ms 毫秒 */
+    /** 立稳、镜头也停了以后再做（名片里的模型读入会有几下停顿，飞着、立着的时候读看得出来）；最多等 ms 毫秒 */
     after(fn: () => void, ms: number) {
       waiting = { fn, by: performance.now() + ms };
     },

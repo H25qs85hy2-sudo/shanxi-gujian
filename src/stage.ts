@@ -3,6 +3,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { createScenery, skyTexture } from './scenery';
 import { showNo3d } from './no3d';
+import { runStepsSliced } from './model/kit';
 import { chosen, currentTier, stepDown, TIER_SETTINGS, type Tier } from './quality';
 
 /**
@@ -240,10 +241,12 @@ export function createStage(canvas: HTMLCanvasElement) {
     if (watch && now > watch.until) watch = null;
   }
 
+  let held = false;
   const loop = () => {
     for (const f of beforeRender) f();
     controls.update();
-    renderer.render(scene, camera);
+    if (held) scene.updateMatrixWorld();
+    else renderer.render(scene, camera);
     if (watch) measure(performance.now());
   };
   renderer.setAnimationLoop(loop);
@@ -281,6 +284,28 @@ export function createStage(canvas: HTMLCanvasElement) {
       if (chosen() !== 'auto') return;
       const now = performance.now();
       watch = { start: now + 1500, last: now, dts: [], until: now + 20000, onChange };
+    },
+    /** 先不画（画布还藏着、东西没齐的时候），别的照常每帧更新 */
+    hold(on: boolean) {
+      held = on;
+    },
+    /** 第一次画之前把着色器编译好、贴图传上显卡：编译交给浏览器后台做，贴图一张张传，不在一帧里卡住。最多等 3 秒 */
+    async warmUp() {
+      const textures = new Set<THREE.Texture>();
+      scene.traverse((o) => {
+        const m = (o as THREE.Mesh).material;
+        for (const mat of m ? [m].flat() : []) for (const v of Object.values(mat)) if (v instanceof THREE.Texture && v.image) textures.add(v);
+      });
+      const compiled = renderer.compileAsync(scene, camera).catch(() => {});
+      await runStepsSliced(
+        (function* () {
+          for (const t of textures) {
+            renderer.initTexture(t);
+            yield;
+          }
+        })(),
+      );
+      await Promise.race([compiled, new Promise((r) => setTimeout(r, 3000))]);
     },
     /** 看不见的时候停下渲染，省电 */
     setRunning(on: boolean) {

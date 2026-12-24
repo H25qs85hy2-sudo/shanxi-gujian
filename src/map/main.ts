@@ -869,7 +869,7 @@ function select(id: string | null) {
     } else mountTurntable(box, { kind: 'hall', state: t3!.state });
   };
   unmountTurntable();
-  // 模型页读入要占住主线程一两秒：等镜头飞到、建筑立稳了再读，不然飞到半路画面就断了
+  // 模型页读入会有几下停顿：等镜头停下、建筑立稳了再读，不然飞到半路画面就断了
   if (spinFig && !spinFig.hidden) {
     if (first3d && view === terrainView && !STILL_MOTION) {
       void prefetchModel(model);

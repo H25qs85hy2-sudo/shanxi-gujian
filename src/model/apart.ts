@@ -28,14 +28,21 @@ export function stackOf(model: BuiltModel): StackUnit[] {
 }
 
 const DIRS = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1], [1, 0, -1], [-1, 0, 1], [-1, 0, -1]];
-function extremeIndices(count: number, at: (i: number) => [number, number, number]) {
+const spot3 = new THREE.Vector3();
+/** at 把第 i 个点写进给它的向量里（不逐点新建数组：一座模型几十万个点） */
+function extremeIndices(count: number, at: (i: number, out: THREE.Vector3) => void) {
   const best = DIRS.map(() => -Infinity);
   const hit = DIRS.map(() => 0);
   for (let i = 0; i < count; i++) {
-    const [x, y, z] = at(i);
+    at(i, spot3);
+    const { x, y, z } = spot3;
     for (let k = 0; k < DIRS.length; k++) {
-      const d = DIRS[k][0] * x + DIRS[k][1] * y + DIRS[k][2] * z;
-      if (d > best[k]) [best[k], hit[k]] = [d, i];
+      const u = DIRS[k];
+      const d = u[0] * x + u[1] * y + u[2] * z;
+      if (d > best[k]) {
+        best[k] = d;
+        hit[k] = i;
+      }
     }
   }
   return [...new Set(hit)];
@@ -46,7 +53,8 @@ export function extremes(g: THREE.BufferGeometry) {
   let hit = vertexCache.get(g);
   if (!hit) {
     const pos = g.getAttribute('position');
-    vertexCache.set(g, (hit = extremeIndices(pos.count, (i) => [pos.getX(i), pos.getY(i), pos.getZ(i)])));
+    // 细分过的（ao.ts）只看原来的顶点：中点不会比两头更靠外
+    vertexCache.set(g, (hit = extremeIndices(g.userData.base ?? pos.count, (i, out) => out.fromBufferAttribute(pos, i))));
   }
   return hit;
 }
@@ -57,7 +65,7 @@ function outerInstances(m: THREE.InstancedMesh) {
   let hit = instanceCache.get(m);
   if (!hit) {
     const e = im4.elements;
-    instanceCache.set(m, (hit = extremeIndices(m.count, (i) => (m.getMatrixAt(i, im4), [e[12], e[13], e[14]]))));
+    instanceCache.set(m, (hit = extremeIndices(m.count, (i, out) => (m.getMatrixAt(i, im4), out.set(e[12], e[13], e[14])))));
   }
   return hit;
 }

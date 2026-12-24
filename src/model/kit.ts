@@ -296,8 +296,19 @@ export function stagger(k: number, i: number, n: number, lag = 0.1) {
   return t * t * (3 - 2 * t);
 }
 
-/** 让出主线程一下：有 scheduler.yield 用它（排在别的任务前面接着做），没有就退回 setTimeout */
+// 嵌在地图、建筑页里时和外面的页面共用一条主线程。scheduler.yield 会插到外页画帧的前面，外页十分之一秒才画得上一帧；
+// 用消息通道让就是排队，外页每帧都画得上（setTimeout 也排队，但每次至少等四毫秒）
+const waiting: (() => void)[] = [];
+const channel = typeof window !== 'undefined' && window.top !== window ? new MessageChannel() : null;
+if (channel) channel.port1.onmessage = () => waiting.shift()?.();
+
+/** 让出主线程一下。独立打开的页面有 scheduler.yield 用它（排在别的任务前面接着做），没有就退回 setTimeout */
 export function yieldToMain(): Promise<void> {
+  if (channel)
+    return new Promise((r) => {
+      waiting.push(r);
+      channel.port2.postMessage(0);
+    });
   const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
   return s?.yield ? s.yield() : new Promise((r) => setTimeout(r, 0));
 }
@@ -313,6 +324,20 @@ export async function runStepsAsync<T>(g: Generator<void, T, void>): Promise<T> 
   let r = g.next();
   while (!r.done) {
     await yieldToMain();
+    r = g.next();
+  }
+  return r.value;
+}
+
+/** 同上，做满约 ms 毫秒才让出一次。段很碎时用这个：没有 scheduler.yield 的浏览器每让一次要等四毫秒 */
+export async function runStepsSliced<T>(g: Generator<void, T, void>, ms = 8): Promise<T> {
+  let t0 = performance.now();
+  let r = g.next();
+  while (!r.done) {
+    if (performance.now() - t0 >= ms) {
+      await yieldToMain();
+      t0 = performance.now();
+    }
     r = g.next();
   }
   return r.value;

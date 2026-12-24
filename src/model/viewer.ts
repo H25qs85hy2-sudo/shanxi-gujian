@@ -11,8 +11,8 @@ import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quali
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
-import { aoStrength, applyAo, exportForBake, loadAo, prepare } from './ao';
-import { BASES, BASIS_COLOR, LAYERS, paramText, type BuiltModel, type Layer, type ModelTable } from './kit';
+import { aoStrength, applyAo, exportForBake, loadAo, prepareSteps } from './ao';
+import { BASES, BASIS_COLOR, LAYERS, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
 import { createApart, extremes } from './apart';
 import { createAssemble } from './assemble';
@@ -82,6 +82,10 @@ export interface GuideSet {
   note?: string;
 }
 
+// 环境光遮蔽（ao.ts）：Blender 烘好的，按顶点读进来。大块面先细分，和烘焙时同一套顶点。
+// ?ao=none 不用（对照），?ao=export 给 npm run ao 导出顶点
+const AO = new URLSearchParams(location.search).get('ao') ?? 'on';
+
 export function startViewer(cfg: ViewerConfig) {
   // 返回给模型页的接口；模型异步建好之前先是空的，建好后补上
   const handle = { refreshCutBounds: () => {} };
@@ -89,12 +93,20 @@ export function startViewer(cfg: ViewerConfig) {
   if (built instanceof Promise) {
     // 建模型这段时间先铺读入中的占位
     document.querySelector('.stage-wrap')?.classList.add('stage-loading', 'skeleton');
-    built.then((m) => Object.assign(handle, runViewer(cfg, m)));
-  } else Object.assign(handle, runViewer(cfg, built));
+    void built.then(async (m) => {
+      // 细分也分段做：嵌在地图、建筑页里时，外面的画面不断
+      const hash = AO === 'none' ? 0 : await runStepsSliced(prepareSteps(m.meshes));
+      Object.assign(handle, runViewer(cfg, m, hash));
+    });
+  } else {
+    const hash = AO === 'none' ? 0 : runSteps(prepareSteps(built.meshes));
+    Object.assign(handle, runViewer(cfg, built, hash));
+  }
   return handle;
 }
 
-function runViewer(cfg: ViewerConfig, model: BuiltModel) {
+/** aoHash 是细分后顶点的指纹（ao.ts） */
+function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const MODEL = cfg.table;
 
   const sources = sourcesJson as Record<string, { title: string; author?: string; publisher?: string; date?: string }>;
@@ -130,10 +142,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   const wrapEl = $('.stage-wrap');
   const stage = createStage(canvas);
   const { camera, controls, scene } = stage;
-  // 环境光遮蔽（src/model/ao.ts）：Blender 烘好的，按顶点读进来。大块面先细分，和烘焙时同一套顶点。
-  // ?ao=none 不用（对照），?ao=export 给 npm run ao 导出顶点
-  const AO = query.get('ao') ?? 'on';
-  if (AO !== 'none') prepare(model.meshes);
   scene.add(model.group);
   // 讲到哪里，哪里留本色，其余褪成素坯（spotlight.ts）
   const spot = createSpotlight(model, STILL, (part) => MODEL.parts[part]?.layer === '屋面');
@@ -725,7 +733,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
   // 读好、挂上以后才露出画面（下面 texturesReady 那里一起等），免得一打开先亮后暗
   let aoReady: Promise<unknown> = Promise.resolve();
   if (AO === 'on') {
-    aoReady = loadAo(`./ao/${cfg.name}.ao`, model.meshes)
+    aoReady = loadAo(`./ao/${cfg.name}.ao`, model.meshes, aoHash)
       .then((vals) => {
         if (!vals) return;
         applyAo(model.meshes, vals);
@@ -1685,8 +1693,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel) {
     THREE.DefaultLoadingManager.onLoad = () => resolve();
     setTimeout(resolve, 15000);
   });
+  // 藏着的时候不画：画了要先编译一遍着色器，挂上遮蔽又得重编一遍。等都齐了，请浏览器在后台编译好再画
+  stage.hold(true);
   Promise.all([texturesReady, aoReady])
+    .then(() => stage.warmUp())
     .then(() => {
+      stage.hold(false);
       if (MINI) kickMini(1200);
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     })

@@ -4,37 +4,109 @@
 // 只压天光、环境光（间接光），太阳直射和阴影不动。拆开、藏层、剖开时淡掉（遮蔽是按合拢的样子算的）。
 // 文件头记着烘焙时模型顶点的指纹：模型改了没重烘，指纹对不上就不用，并在控制台报错（npm run smoke 会因此不通过）。
 import * as THREE from 'three';
+import { runSteps } from './kit';
 
 export const aoStrength = { value: 0 };
 
 type AnyMesh = THREE.Mesh | THREE.InstancedMesh;
 
-/** 大块面顶点太少，遮蔽出不了渐变：把边长超过 maxLen 米的三角形对半切，直到都不超过（所有顶点属性按中点插值） */
+/** 会自己长大的数组（定型数组，比普通数组省得多） */
+class Grow<A extends Float64Array | Uint32Array> {
+  n = 0;
+  constructor(public a: A) {}
+  /** 保证还放得下 k 个 */
+  room(k: number) {
+    if (this.n + k <= this.a.length) return;
+    const b = new (this.a.constructor as new (n: number) => A)(Math.max(this.a.length * 2, this.n + k));
+    b.set(this.a);
+    this.a = b;
+  }
+}
+
+/** 棱（两个顶点序号）→ 中点序号的哈希表。用字符串拼键的 Map 在木塔上要占住主线程近一秒 */
+class EdgeMap {
+  private cap = 1024;
+  private a = new Int32Array(this.cap).fill(-1);
+  private b = new Int32Array(this.cap);
+  private v = new Int32Array(this.cap);
+  private n = 0;
+  private slot(a: number, b: number) {
+    let i = (Math.imul(a, 0x9e3779b1) ^ Math.imul(b, 0x85ebca6b)) >>> 0;
+    i = (i ^ (i >>> 15)) & (this.cap - 1);
+    while (this.a[i] !== -1 && (this.a[i] !== a || this.b[i] !== b)) i = (i + 1) & (this.cap - 1);
+    return i;
+  }
+  /** 有就给出中点序号；没有就记下 next，返回 -1 */
+  take(p: number, q: number, next: number) {
+    const a = Math.min(p, q), b = Math.max(p, q);
+    const i = this.slot(a, b);
+    if (this.a[i] !== -1) return this.v[i];
+    this.a[i] = a;
+    this.b[i] = b;
+    this.v[i] = next;
+    if (++this.n * 2 > this.cap) this.grow();
+    return -1;
+  }
+  private grow() {
+    const { a, b, v, cap } = this;
+    this.cap = cap * 2;
+    this.a = new Int32Array(this.cap).fill(-1);
+    this.b = new Int32Array(this.cap);
+    this.v = new Int32Array(this.cap);
+    for (let i = 0; i < cap; i++) {
+      if (a[i] === -1) continue;
+      const k = this.slot(a[i], b[i]);
+      this.a[k] = a[i];
+      this.b[k] = b[i];
+      this.v[k] = v[i];
+    }
+  }
+}
+
+/**
+ * 大块面顶点太少，遮蔽出不了渐变：把边长超过 maxLen 米的三角形对半切，直到都不超过（所有顶点属性按中点插值）。
+ * 切出来的顶点顺序、数值和烘好的 public/ao/*.ao 一一对应：改快可以，切的先后、中点的精度（双精度算、最后才存成单精度）不能变，不然要全部重烘。
+ */
 export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
+  const L2 = maxLen * maxLen;
+  // 没有索引的（合并过的方块等）每个三角形自己三个顶点，照样切
+  const idx: ArrayLike<number> = geo.index ? geo.index.array : Uint32Array.from({ length: geo.getAttribute('position').count }, (_, i) => i);
   const data = Object.keys(geo.attributes).map((n) => {
     const a = geo.getAttribute(n) as THREE.BufferAttribute;
-    return { n, size: a.itemSize, arr: Array.from(a.array as ArrayLike<number>), norm: a.normalized, type: (a.array as Float32Array).constructor as Float32ArrayConstructor };
+    return { n, size: a.itemSize, src: a, buf: null as unknown as Grow<Float64Array> };
   });
-  // 没有索引的（合并过的方块等）每个三角形自己三个顶点，照样切
-  const idx = geo.index ? Array.from(geo.index.array) : Array.from({ length: geo.getAttribute('position').count }, (_, i) => i);
-  const mid = new Map<string, number>();
   const P = data.find((d) => d.n === 'position')!;
+  let pos: ArrayLike<number> = P.src.array;
   const len2 = (a: number, b: number) => {
-    const dx = P.arr[a * 3] - P.arr[b * 3], dy = P.arr[a * 3 + 1] - P.arr[b * 3 + 1], dz = P.arr[a * 3 + 2] - P.arr[b * 3 + 2];
+    const dx = pos[a * 3] - pos[b * 3], dy = pos[a * 3 + 1] - pos[b * 3 + 1], dz = pos[a * 3 + 2] - pos[b * 3 + 2];
     return dx * dx + dy * dy + dz * dz;
   };
+  // 多数小构件一刀都不用切：先看一遍，不用切的原样还回去
+  let need = false;
+  for (let t = 0; t < idx.length && !need; t += 3) need = !(Math.max(len2(idx[t], idx[t + 1]), len2(idx[t + 1], idx[t + 2]), len2(idx[t + 2], idx[t])) <= L2);
+  if (!need) return geo;
+
+  for (const d of data) {
+    d.buf = new Grow(new Float64Array(d.src.array.length * 2));
+    d.buf.a.set(d.src.array);
+    d.buf.n = d.src.array.length;
+  }
+  pos = P.buf.a;
+  let count = P.buf.n / 3;
+  const mid = new EdgeMap();
   const midOf = (a: number, b: number) => {
-    const key = a < b ? `${a}_${b}` : `${b}_${a}`;
-    let m = mid.get(key);
-    if (m === undefined) {
-      m = P.arr.length / 3;
-      for (const d of data) for (let k = 0; k < d.size; k++) d.arr.push((d.arr[a * d.size + k] + d.arr[b * d.size + k]) / 2);
-      mid.set(key, m);
+    const had = mid.take(a, b, count);
+    if (had !== -1) return had;
+    for (const d of data) {
+      const { size, buf } = d;
+      buf.room(size);
+      const { a: arr } = buf;
+      for (let k = 0; k < size; k++) arr[buf.n++] = (arr[a * size + k] + arr[b * size + k]) / 2;
     }
-    return m;
+    pos = P.buf.a;
+    return count++;
   };
-  const L2 = maxLen * maxLen;
-  const out: number[] = [];
+  const out = new Grow(new Uint32Array(idx.length * 2));
   const stack: number[] = [];
   for (let t = 0; t < idx.length; t += 3) {
     stack.push(idx[t], idx[t + 1], idx[t + 2]);
@@ -43,7 +115,10 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
       const ab = len2(a, b), bc = len2(b, c), ca = len2(c, a);
       const m = Math.max(ab, bc, ca);
       if (m <= L2) {
-        out.push(a, b, c);
+        out.room(3);
+        out.a[out.n++] = a;
+        out.a[out.n++] = b;
+        out.a[out.n++] = c;
         continue;
       }
       // 切最长的边，保持朝向
@@ -59,17 +134,28 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
       }
     }
   }
-  if (out.length === idx.length) return geo;
   const g = new THREE.BufferGeometry();
-  for (const d of data) g.setAttribute(d.n, new THREE.BufferAttribute(new d.type(d.arr), d.size, d.norm));
-  g.setIndex(out);
+  // 中点都在原来的面上，外接球不变，不用拿切细后的几百万个点再算
+  if (!geo.boundingSphere) geo.computeBoundingSphere();
+  g.boundingSphere = geo.boundingSphere!.clone();
+  g.userData.base = P.src.count; // 前这么多个是原来的顶点，后面的都是中点
+  for (const { n, size, src, buf } of data) {
+    const Type = (src.array as Float32Array).constructor as Float32ArrayConstructor;
+    g.setAttribute(n, new THREE.BufferAttribute(new Type(buf.a.subarray(0, buf.n)), size, src.normalized));
+  }
+  const last = out.a.subarray(0, out.n);
+  g.setIndex(new THREE.BufferAttribute(count > 65535 ? last.slice() : new Uint16Array(last), 1));
   for (const gr of geo.groups) g.addGroup(gr.start, gr.count, gr.materialIndex);
   return g;
 }
 
-/** 大块面细分：模型加进场景前调一次，烘焙和读回用的是同一套顶点 */
-export function prepare(meshes: AnyMesh[]) {
-  for (const m of meshes) if (!(m instanceof THREE.InstancedMesh)) m.geometry = tessellate(m.geometry, 0.4);
+/** 大块面细分，再算出指纹（一个网格一段）。模型加进场景前做一次，烘焙和读回用的是同一套顶点 */
+export function* prepareSteps(meshes: AnyMesh[]): Generator<void, number, void> {
+  for (const m of meshes) {
+    if (!(m instanceof THREE.InstancedMesh)) m.geometry = tessellate(m.geometry, 0.4);
+    yield;
+  }
+  return yield* fingerprintSteps(meshes);
 }
 
 /** 每个网格要几个数：普通网格每个顶点一个；成批的（椽子）每根两个，局部 z = -0.5、+0.5 两头，中间插值 */
@@ -104,19 +190,35 @@ function eachPoint(meshes: AnyMesh[], fn: (mesh: AnyMesh, p: THREE.Vector3, loca
 }
 
 /** 顶点指纹：世界坐标取到厘米，连同各网格的数目做 FNV-1a。模型改动小于一厘米的不算改 */
-export function fingerprint(meshes: AnyMesh[]) {
+function* fingerprintSteps(meshes: AnyMesh[]): Generator<void, number, void> {
   let h = 0x811c9dc5;
   const mix = (x: number) => {
     h = Math.imul(h ^ (x | 0), 0x01000193);
   };
   for (const m of meshes) mix(countOf(m));
-  eachPoint(meshes, (_m, p) => {
-    mix(Math.round(p.x * 100));
-    mix(Math.round(p.y * 100));
-    mix(Math.round(p.z * 100));
-  });
+  const v = new THREE.Vector3();
+  const m4 = new THREE.Matrix4();
+  for (const mesh of meshes) {
+    mesh.updateWorldMatrix(true, false);
+    const pos = mesh.geometry.getAttribute('position');
+    const inst = mesh instanceof THREE.InstancedMesh ? mesh : null;
+    for (let i = 0; i < (inst ? inst.count : 1); i++) {
+      if (inst) {
+        inst.getMatrixAt(i, m4);
+        m4.premultiply(mesh.matrixWorld);
+      } else m4.copy(mesh.matrixWorld);
+      for (let j = 0; j < pos.count; j++) {
+        v.fromBufferAttribute(pos, j).applyMatrix4(m4);
+        mix(Math.round(v.x * 100));
+        mix(Math.round(v.y * 100));
+        mix(Math.round(v.z * 100));
+      }
+    }
+    yield;
+  }
   return h >>> 0;
 }
+export const fingerprint = (meshes: AnyMesh[]) => runSteps(fingerprintSteps(meshes));
 
 /** 给 scripts/ao-cycles.py 的：每个网格世界坐标下的顶点、法线（float32）、三角形（uint32）、成批的每点在哪一头（uint8），
  *  都转成 base64 一个个网格取（佛光寺两百多万个点，一次整个传出去页面会崩） */
@@ -173,8 +275,8 @@ export function exportForBake(meshes: AnyMesh[]) {
 const MAGIC = 0x4f41_4a47; // 'GJAO'
 
 /** 读烘好的文件：gzip 压过（GitHub Pages 不压二进制文件，这里自己解）；里面头 16 字节（标记、版本 2、指纹、个数），
- *  后面每个数一字节（0–63 → 0–1）。对不上返回 null */
-export async function loadAo(url: string, meshes: AnyMesh[]) {
+ *  后面每个数一字节（0–63 → 0–1）。hash 是 prepareSteps 算出的指纹。对不上返回 null */
+export async function loadAo(url: string, meshes: AnyMesh[], hash: number) {
   const r = await fetch(url);
   if (!r.ok || !r.body) return null;
   let buf = await r.arrayBuffer();
@@ -184,7 +286,6 @@ export async function loadAo(url: string, meshes: AnyMesh[]) {
   const head = new DataView(buf, 0, 16);
   if (head.getUint32(0, true) !== MAGIC || head.getUint32(4, true) !== 2) return null;
   const want = meshes.reduce((s, m) => s + countOf(m), 0);
-  const hash = fingerprint(meshes);
   if (head.getUint32(8, true) !== hash || head.getUint32(12, true) !== want) {
     console.error(`[ao] ${url} 和现在的模型对不上（模型改过没重新烘焙），先不用遮蔽。跑 npm run ao 重烘`);
     return null;

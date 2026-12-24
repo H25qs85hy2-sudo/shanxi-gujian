@@ -20,7 +20,9 @@ iframe.contentWindow.postMessage({ cmd: 'inset', left: 460, bottom: 0, badge: [1
 iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);              // 斗拱逐跳点亮（ViewerConfig.jumps 有的模型，现在只有佛光寺）
 ```
 
-模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、铺读入中的占位（`.stage-loading`），因为贴图没到时材质取到的颜色是黑的，建筑和地面会成一块黑剪影（网慢、第一次打开时看得见几秒）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
+模型页嵌在地图名片、建筑页里时和外面的页面共用一条主线程，读入的重活都要拆成小段、段间让出（`kit.ts` 的 `runStepsAsync`、`runStepsSliced`、`yieldToMain`；嵌着时用消息通道让，外页每帧都画得上，别换回 `scheduler.yield`）。新加启动步骤先量一下外页会不会断帧。
+
+模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、铺读入中的占位（`.stage-loading`），也不渲染（`stage.hold`）；都齐了先 `stage.warmUp()`（着色器请浏览器在后台编译、贴图分几次传上显卡）再画第一帧，因为贴图没到时材质取到的颜色是黑的，建筑和地面会成一块黑剪影（网慢、第一次打开时看得见几秒）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
 
 ---
 
@@ -81,6 +83,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 - 不用 GTAO（见根目录 AGENTS.md 的铁律）
 - 环境光遮蔽用 Blender Cycles 提前烘好（`src/model/ao.ts`、`scripts/ao-bake.mjs`、`scripts/ao-cycles.py`，作者 2026-12-20 看过三种对照后定）：檐下、斗拱缝、门洞里、殿内按“被模型自己挡掉多少天光”压暗，只压天光和环境光（间接光），太阳直射和阴影不动。模型页打开时读 `public/ao/<模型>.ao`（文件小，不用 `.bin` 免得落进 Git LFS 的规则；每个顶点一个数，成批的椽子每根两头各一个；分 64 档存一字节，整个 gzip 压过，GitHub Pages 不压二进制文件，网页用 `DecompressionStream` 自己解；佛光寺、圣母殿两百多万个点约 0.6 MB，南禅寺 0.13 MB），读好、挂上才露出画面
   - 怎么算：大块面先细分到边长不超过 0.4 米（`prepare`，模型加进场景前；没有索引的合并几何体也切），网页导出世界坐标的顶点交给 Cycles。白色的天、晒着太阳的院子（亮度 0.6，比只受天光的灰地亮得多，檐下的光主要是它反上来的）、模型统一按反照率 0.45 的灰面，路径追踪含面与面之间的反光；再除以四周空旷时同朝向的面该得的亮度，空旷处的墙面是 1、不压暗。殿里门窗关着几乎照不到天光，另烘一遍 0.8 米内的近处遮蔽，取 max(天光, 0.45 × 近处)：远处的遮挡只算一半上下，殿里暗但梁架看得清
+  - 细分在模型搭好、进场景之前分段做（`prepareSteps`，木塔切出五百多万个顶点，一口气做会卡住嵌着它的地图），顺带算出指纹。`tessellate` 只能改快，**切的先后、中点按双精度算这两条不能变**：顶点顺序和 `.ao` 文件一一对应，变了九座全要重烘
   - 拆开、藏层、剖开时淡掉（遮蔽按合拢的样子算）；`weathering.ts` 里木构按朝向给天光打折的那一项（没有遮蔽时的近似）同时让出来，淡掉遮蔽时再回来。陈列模式也用
   - 烘焙只算三角形的正面，网页上瓦面、墙是双面显示，反了看不出、烘出来却是里头的黑。屋面网格由 `GridBuilder.add` 的 `out`（这一块朝哪面）保证朝外；自己写屋面、镜像构件时要让正面朝外（镜像用 `flipFaces`）。背光的坡发黑先查这个
   - 瓦面另作处理（`ao-cycles.py`）：每节瓦的上端塞在上一节里、底瓦大半压在盖瓦下，这些点照不到光，直接插值会把露着的半截拖黑，背光的坡整片发黑。盖瓦里埋住的点不算数，用网格上相邻的露着的点补（`smooth` 的 `buried`）；底瓦（导出时按材质名 `tile` 认，`sheet`）整片不用自己的数，按一米内露着的瓦推（`around`）——不能只用底瓦自己的点补，翼角有的地方整片压在盖瓦底下，会补成一块黑。望板、木构不补。调这部分算法时设 `AO_RAW=某个目录`，烘出来的原始数存在那里，再跑同一座只重算、不重烘，几秒钟；`AO_LOG=1` 打印瓦面补前补后的平均。改了烘焙算法要九座全烘
