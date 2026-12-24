@@ -1,0 +1,341 @@
+/* 模型总页：整页一屏，模型铺在后面，名字、尺寸、剪影压在上面 */
+.md-page {
+  height: 100svh;
+  overflow: hidden;
+}
+
+.md {
+  /* 剪影一米画多少像素：塔最高约占屏高六分之一，九座连名字一行排得下 */
+  --m: min(calc(17svh / 66), calc((100vw - 260px) / 400));
+  --row-pad: 14px;
+  position: relative;
+  display: block;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+  /* 和陈列模式的底接近，模型淡入时不跳色 */
+  background: linear-gradient(#f3ede3, #ede4d7 62%, #edebe6 86%);
+}
+
+.md-stage,
+.md-frame {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.md-frame {
+  opacity: 0;
+  transition: opacity 260ms var(--ease-exit);
+}
+
+.md-frame.on {
+  opacity: 1;
+  transition: opacity 620ms var(--ease-enter);
+}
+
+/* 从下面升上来的剪影 */
+.md-ghost {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: #b9ab98;
+  mask: var(--shape) center / 100% 100% no-repeat;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.md-ghost.moving {
+  transition: transform 320ms var(--ease), width 320ms var(--ease), height 320ms var(--ease);
+}
+
+.md-ghost.gone {
+  opacity: 0;
+  transition: opacity 620ms 160ms var(--ease-exit);
+}
+
+.md-stage.loading .md-ghost {
+  animation: md-breathe 1.8s 0.8s ease-in-out infinite alternate;
+}
+
+/* 网慢：等过两秒半才写一句 */
+.md-wait {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--m) * 66 + 82px);
+  left: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  text-align: center;
+  color: var(--muted);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.md-stage.loading .md-wait {
+  opacity: 1;
+  transition: opacity var(--motion-panel) 2.5s;
+}
+
+@keyframes md-breathe {
+  to {
+    opacity: 0.6;
+  }
+}
+
+/* 名字竖排，旁边一枚年代签，和建筑页头图一个样子 */
+.md-title {
+  position: absolute;
+  top: clamp(24px, 5svh, 52px);
+  left: clamp(24px, 4.4vw, 72px);
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  pointer-events: none;
+}
+
+.md-title h1 {
+  margin: 0;
+  font-size: min(var(--fs-hero), calc(52svh / (var(--len, 6) * 1.2)));
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.2em;
+  writing-mode: vertical-rl;
+}
+
+.md-seal {
+  margin: 0.4em 0 0;
+  padding: 12px 6px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-sm);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.24em;
+  color: var(--on-dark);
+  writing-mode: vertical-rl;
+  background: var(--accent);
+  border-radius: var(--r-sm);
+}
+
+.md-facts,
+.md-links {
+  position: absolute;
+  bottom: calc(var(--m) * 66 + 86px);
+  display: flex;
+  align-items: center;
+  margin: 0;
+  font-size: var(--fs-ui);
+}
+
+.md-facts {
+  left: clamp(24px, 4.4vw, 72px);
+  color: var(--muted);
+}
+
+.md-facts b {
+  margin: 0 0.25em;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.md-facts i {
+  width: 1px;
+  height: 0.9em;
+  margin: 0 0.8em;
+  background: var(--line-strong);
+}
+
+.md-badge {
+  padding: 1px 6px;
+  font-size: var(--fs-xs);
+  color: var(--accent);
+  border: 1px solid currentColor;
+  border-radius: var(--r-xs);
+}
+
+.md-links {
+  right: clamp(24px, 4.4vw, 72px);
+  gap: 22px;
+}
+
+.md-links a {
+  color: var(--accent);
+  text-decoration: none;
+}
+
+.md-links a:hover {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+/* 一排剪影，站在同一条地面线上 */
+.md-row {
+  position: absolute;
+  inset: auto 0 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.md-line {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: clamp(8px, 1.3vw, 22px);
+  width: max-content;
+  min-width: 100%;
+  box-sizing: border-box;
+  padding: 10px 24px var(--row-pad);
+}
+
+/* 地面线：名字那两行以上 */
+.md-line::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--row-pad) + 46px);
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--line-strong) 12%, var(--line-strong) 88%, transparent);
+}
+
+.md-line > * {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.md-line b,
+.md-line small {
+  height: 20px;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.md-line b {
+  margin-top: 7px;
+}
+
+.md-line small {
+  font-size: var(--fs-2xs);
+  color: var(--muted);
+}
+
+.md-shape {
+  width: calc(var(--w) * var(--m));
+  height: calc(var(--h) * var(--m));
+  background: #8d8172;
+  mask: var(--shape) center / 100% 100% no-repeat;
+  transition: background-color var(--motion-normal) var(--ease);
+}
+
+.md-person svg {
+  width: max(3px, calc(var(--w) * var(--m)));
+  height: calc(var(--h) * var(--m));
+  fill: var(--ink);
+}
+
+.md-person {
+  margin-right: 6px;
+}
+
+.md-person small {
+  height: 47px;
+  padding-top: 7px;
+  box-sizing: border-box;
+}
+
+.md-line a[aria-current] .md-shape {
+  background: var(--accent);
+}
+
+.md-line a[aria-current] b {
+  font-weight: 700;
+  color: var(--accent);
+}
+
+@media (hover: hover) {
+  .md-line a:not([aria-current]):hover .md-shape {
+    background: var(--ink);
+  }
+}
+
+@media (max-width: 960px) {
+  .md {
+    --m: calc(15svh / 66);
+  }
+
+  .md-title {
+    top: 16px;
+    left: 16px;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .md-title h1 {
+    font-size: var(--fs-2xl);
+    letter-spacing: 0.06em;
+    writing-mode: horizontal-tb;
+  }
+
+  .md-seal {
+    margin: 0;
+    padding: 5px 6px;
+    font-size: var(--fs-xs);
+    letter-spacing: 0.08em;
+    writing-mode: horizontal-tb;
+  }
+
+  .md-facts {
+    top: 58px;
+    bottom: auto;
+    left: 16px;
+    font-size: var(--fs-sm);
+  }
+
+  .md-links {
+    top: 88px;
+    right: auto;
+    bottom: auto;
+    left: 16px;
+    gap: 18px;
+  }
+
+  .md-line {
+    gap: 16px;
+    padding-inline: 16px;
+  }
+}
+
+/* 很矮的小手机：地方留给模型 */
+@media (max-width: 960px) and (max-height: 640px) {
+  .md {
+    --m: calc(11svh / 66);
+  }
+
+  .md-facts {
+    display: none;
+  }
+
+  .md-links {
+    top: 54px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-frame,
+  .md-ghost {
+    transition: none !important;
+    animation: none !important;
+  }
+}

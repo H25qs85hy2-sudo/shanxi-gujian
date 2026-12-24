@@ -9,7 +9,7 @@
 iframe.contentWindow.postMessage({ cmd: 'explode', k: 0.6 }, location.origin);              // 拆开程度 0–1
 iframe.contentWindow.postMessage({ cmd: 'layer', layer: '铺作' }, location.origin);          // 讲这一层：它留本色，其余褪成素坯，null 取消
 iframe.contentWindow.postMessage({ cmd: 'part', part: '构件 key' }, location.origin);        // 讲一类构件，并标出名字，null 取消
-iframe.contentWindow.postMessage({ cmd: 'view', view: 'front' }, location.origin);           // front / corner / eave / inside / top；加 now: true 不飞，直接到
+iframe.contentWindow.postMessage({ cmd: 'view', view: 'front' }, location.origin);           // front / corner / eave / inside / top；加 now: true 不飞，直接到；加 ms: 1700 用这么久绕着模型慢慢转过去
 iframe.contentWindow.postMessage({ cmd: 'hide', layers: ['屋面', '椽'] }, location.origin);   // 藏起这几层，其余都显示
 iframe.contentWindow.postMessage({ cmd: 'cut', axis: 'x', k: 0.5 }, location.origin);       // 剖切：x 横剖、z 纵剖、y 平剖，k 是位置 0–1；axis: null 取消
 iframe.contentWindow.postMessage({ cmd: 'tour', on: true }, location.origin);              // 自动导览“带我看一遍”：开始 / 停止
@@ -89,7 +89,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
   - 烘焙只算三角形的正面，网页上瓦面、墙是双面显示，反了看不出、烘出来却是里头的黑。屋面网格由 `GridBuilder.add` 的 `out`（这一块朝哪面）保证朝外；自己写屋面、镜像构件时要让正面朝外（镜像用 `flipFaces`）。背光的坡发黑先查这个
   - 瓦面另作处理（`ao-cycles.py`）：每节瓦的上端塞在上一节里、底瓦大半压在盖瓦下，这些点照不到光，直接插值会把露着的半截拖黑，背光的坡整片发黑。盖瓦里埋住的点不算数，用网格上相邻的露着的点补（`smooth` 的 `buried`）；底瓦（导出时按材质名 `tile` 认，`sheet`）整片不用自己的数，按一米内露着的瓦推（`around`）——不能只用底瓦自己的点补，翼角有的地方整片压在盖瓦底下，会补成一块黑。望板、木构不补。调这部分算法时设 `AO_RAW=某个目录`，烘出来的原始数存在那里，再跑同一座只重算、不重烘，几秒钟；`AO_LOG=1` 打印瓦面补前补后的平均。改了烘焙算法要九座全烘
   - 压小（`ao.ts` 的 `packAo`、`unpackSteps`）：烘出来的数多半是细小噪声，照实存木塔有 1.8 MB。原来的顶点只记和前一个的差，切出来的中点只记和两头平均的差；木头、瓦、砖（按材质的贴图认，`stepOf`）有纹理盖着，取整，平均差 2% 上下；**白墙、红墙、门板、佛像这些平整的面照实记，别放宽**，放宽就看得出一块块斑。模型页、建筑页、名片小窗用同一份，小窗下好了完整页直接用。只调压法不用重烘：`npm run ao -- --from=<目录>`，没压小的九座在仓库历史里（`git show 7e3a7a3:public/ao/<模型>.ao`），新烘的用环境变量 `AO_KEEP=<目录>` 留一份
-  - 文件头有顶点指纹（世界坐标取到厘米加各网格的数目）：**改了模型（尺寸、构件、细分）必须 `npm run ao -- <模型名>` 重烘**，对不上时模型页不用遮蔽并在控制台报错，`npm run smoke` 因此不通过。要装 Blender 5.x（不在 `/Applications/Blender.app` 的用环境变量 `BLENDER`），本机 M2 一座几分钟到十几分钟，木塔要四十来分钟，形状定了再烘
+  - 文件头有顶点指纹（世界坐标取到厘米加各网格的数目）：**改了模型（尺寸、构件、细分）必须 `npm run ao -- <模型名>` 重烘**（外形变了的，模型总页的剪影也要 `npm run shapes` 重照），对不上时模型页不用遮蔽并在控制台报错，`npm run smoke` 因此不通过。要装 Blender 5.x（不在 `/Applications/Blender.app` 的用环境变量 `BLENDER`），本机 M2 一座几分钟到十几分钟，木塔要四十来分钟，形状定了再烘
   - 网址 `?ao=none` 不用遮蔽（对照），`?ao=export` 给烘焙脚本导出顶点、压小。离线缓存里遮蔽文件跟版本走（`sw.js` 的 `ao`），资料包里带着
 - 自动取景（`viewer.ts` 的 `framed`，2026-12-13）：正面、斜看、俯瞰三个视角，把看得见的那几层（按拆开到位后的位置）的构件顶点抽样投到画面上（2026-12-16 起顶点不超过 256 个的构件全取，大构件另加各方向最外的顶点 `extremes`；要退得比 `maxDistance` 远时放宽到刚好装下），出了安全框（四边各留 5%，再让开视角条）就沿预设方向往后退到刚好装下；装得下就不动，所以预设的远近在宽窗口里照旧。檐下、殿内是有意的近景、照片对照用校过的机位，都不管。窗口或嵌入框大小明显变了、读者又没自己转过时，按新比例重取一次
 - 画质分档（`src/quality.ts`，2026-12-16，外部评估 8.5 和 P3“移动端模型画质分级”）：高（像素密度最多 2 倍、阴影 4096、贴图各向异性 8，电脑）、中（1.5 倍、2048、4，手机平板和内存 4 GB 以下）、低（1 倍、1024、2，内存 2 GB 以下、2 核以下、开了省流量）。只动画面细腻程度，不动模型尺寸、构件和光线。`createStage` 按档设像素密度和阴影（`stage.quality()`、`setQuality()`、`setShadowCap()`，地图名片小窗的阴影上限 2048 用后者）；各向异性在 `textures.ts` 读入时定，换档要重开页面。“自动”时模型露出来以后量 20 秒帧间隔（`startAdaptive`），每 90 帧的中位数超过 30 毫秒就降一档，记在 `sessionStorage` 的 `guanjin-quality-auto`，同一次会话打开别的模型直接从降过的档开始。模型页“更多工具 · 画质”可选自动、高、中、低（`localStorage` 的 `guanjin-quality`），网址 `?quality=high|mid|low` 只管这一次。2026-12-16 本机 Chrome 实测：电脑默认高、手机（390 宽、3 倍屏）默认中；每帧人为多耗 40 毫秒时 8 秒内降到中、16 秒降到低；处理器降速 6 倍时帧率仍约 57，不降档。真机上的帧率、发热还没测
@@ -101,7 +101,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 - 模型页面板里有“光线”：上午（默认）、清晨、黄昏三种，切换时约一秒半渐变，天空颜色和环境光一起换（`src/stage.ts` 的 `setLight`，天色在 `src/scenery.ts` 的 `SKIES`）。都是示意的光，太阳方向不对应实际朝向；照片叠合仍按默认的上午光看
 - 陈列模式（2026-12-13 作者定）：建筑页拆结构讲解、故事“在模型里看”、古建入门里嵌的模型默认是陈列（iframe 带 `&look=museum`；建筑页网址加 `?look=nature` 换回自然场景对照）；独立模型页、地图名片默认仍是自然场景（照片对照按上午光校过），“光线”里第四项“陈列”可切，网址加 `?look=museum` 一打开就是。去掉天、山、树和院子，换成宣纸暖灰渐变的底、哑光的地（只留接触阴影），主光偏正面、补光提亮、背后加一道轮廓光，环境反射换成 three 自带的 `RoomEnvironment`（`stage.ts` 的 `museum`）。不改建筑尺寸、现状和精度说明。雾的远近（陈列 70–190 米、自然 140–420 米）按大殿定，镜头离看的中心超过 60 米时整段往后推同样的距离（`stage.ts` 的 `fogBase`，2026-12-15），陈列的圆形展台也跟着铺大，不露出近处那条圆边：原来木塔拆开、看全塔时镜头退到一两百米，整座塔落进雾里只剩淡影（建筑页拆结构第 2 条）
 - 拆开时上面的层先动、一层层往下错开（`src/model/kit.ts` 的 `stagger`，南禅寺、木塔也用它），模型追着滑块或指令的目标值平滑走过去；对照照片时直接合拢
-- 完整页面的“拆开”（`src/model/apart.ts`，`?bare`、`?mini` 不用）：控制条在画面底下，“拆开 / 合拢”按钮让目标值自己走 1.8 秒（滑块跟着走，减少动效时一步到位），滑块可以停在中间。
+- 完整页面的“拆开”（`src/model/apart.ts`，模型总页的 `?bare&plinth` 也用，其余 `?bare`、`?mini` 不用）：控制条在画面底下，“拆开 / 合拢”按钮让目标值自己走 1.8 秒（滑块跟着走，减少动效时一步到位），滑块可以停在中间。
   - 镜头跟着退到刚好装下整座，方向不变；只记“比合拢时退了几倍、抬了多少”，读者中途自己转、缩放都不打架，合拢时按同样的倍数还回来。看的中心能不抬就不抬：台基留在原处，屋顶往上长。动手拆之前整座不在画面里（凑近看斗拱、站在殿里）、剖着、单独看一层时，镜头不跟
   - 拆着的时候换正面、斜看、俯瞰：先按合拢时取景，再从那里退到装得下；导览最后一站也走这条
   - 层名标在模型右边一列，细线指到每层最靠右的一带里最高的一点（柱子指柱头，墙指墙头），拆到两三成才淡入，点一下等于在线稿上点那一层。木塔按段拆，标的是段名（`BuiltModel.tiers`）。右边给层名留的空最多占画面 12%，窄屏上层名会压着檐角一点
@@ -134,6 +134,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 5. 在 `src/map/main.ts` 的 `MODEL_PAGES` 里登记，名片就会嵌 `?mini`；精度不是“依据图纸复原”、或者模型只是单位里的一座殿时，在 `MODEL_CAPTION` 里写名片说明
 6. 建筑页 JSON 里写 `model: "<id>"`，给“拆结构”的各条配 `scene`（见 data.md 的 5.7）。方位图二选一：在 `plan-models.ts` 的 `PLANS` 里按模型加平面（id 同时加进 `plan.ts` 的 `MODEL_PLAN_IDS`）（南禅寺、圣母殿、木塔是这样），或者继续用 JSON 里的 `plan`（佛光寺东大殿有模型，方位图仍按 JSON 里的实测柱网画）
 7. 做照片叠合校验，把结果写进 `docs/sources.md`
-8. 把坐标约定补进 models.md 的 6.3 节
+8. 在 `src/compare/ids.ts` 的 `COMPARE_MODEL_IDS` 里按年代插进去（同比例对比、模型页“换一座”、导航“模型”下拉、模型总页都照这个次序），`src/compare/entries.ts` 里登记生成程序，再跑 `npm run shapes` 照模型总页的剪影、`npm run ao -- <id>` 烘遮蔽数据
+9. 把坐标约定补进 models.md 的 6.3 节
 
 

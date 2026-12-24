@@ -1,0 +1,195 @@
+// 模型总页：上面一座能转、能拆的模型，下面九座按同一比例排成一排，点哪座台上换哪座。
+// 台上是模型页的陈列台模式（?bare&plinth，见 src/model/viewer.ts），一次只载入一座；
+// 下面一排是预先照好的剪影（npm run shapes），不用一打开就建九座模型。
+import '../style.css';
+import './models.css';
+import models from 'virtual:models';
+import sizes from '../../data/model-shapes.json';
+import { prefetchModel } from '../map/prefetch';
+import { formatMeters, PERSON, PERSON_BODY, PERSON_WIDTH } from '../compare/layout';
+
+type Id = keyof typeof sizes;
+type Item = (typeof models)[number] & { id: Id };
+const LIST = models as Item[];
+const FIRST: Id = 'muta';
+/** 窄屏：名字横排在上面（和 models.css 的断点一致） */
+const NARROW = matchMedia('(max-width: 960px)');
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
+const root = document.getElementById('page')!;
+/** 剪影图的完整网址：写在 CSS 变量里的相对网址会按样式文件的位置去找 */
+const shapeUrl = (id: Id) => `url(${new URL(`./shapes/${id}.webp`, document.baseURI).href})`;
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+root.innerHTML = `
+  <div class="md-stage" id="stage"><div class="md-ghost" id="ghost" aria-hidden="true"></div><p class="md-wait" aria-hidden="true">正在读入模型…</p></div>
+  <div class="md-title">
+    <h1 id="name" aria-live="polite"></h1>
+    <p class="md-seal" id="era"></p>
+  </div>
+  <p class="md-facts" id="facts"></p>
+  <p class="md-links" id="links"><a id="to-model"></a><a id="to-page"></a></p>
+  <nav class="md-row" id="row" aria-label="九座模型，按同一比例">
+    <div class="md-line">
+      <span class="md-person" style="--w:${PERSON_WIDTH};--h:${PERSON}" title="${PERSON} 米高的人"><svg viewBox="0 0 30 85" preserveAspectRatio="none" aria-hidden="true"><circle cx="15" cy="9" r="7"/><path d="${PERSON_BODY}"/></svg><small>人高 ${PERSON} 米</small></span>
+      ${LIST.map(
+        (m) => `<a href="./models.html?m=${m.id}" data-id="${m.id}" style="--w:${sizes[m.id].w};--h:${sizes[m.id].h};--shape:${shapeUrl(m.id)}">
+          <span class="md-shape"></span><b>${esc(m.name)}</b><small>${esc(m.era)}</small></a>`,
+      ).join('')}
+    </div>
+  </nav>`;
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const stage = $('stage');
+const ghost = $('ghost');
+const row = $('row');
+const linkOf = (id: Id) => row.querySelector<HTMLAnchorElement>(`[data-id="${id}"]`)!;
+
+/** 台上空出来放模型的地方：左边让开竖排名字，下面让开那一排剪影 */
+function insets() {
+  const s = stage.getBoundingClientRect();
+  const wide = !NARROW.matches;
+  const side = wide ? Math.round(Math.min(220, s.width * 0.14)) : 0;
+  return { left: side, right: side, top: wide ? 0 : Math.round($('links').getBoundingClientRect().bottom - s.top + 6), bottom: Math.round(s.bottom - row.getBoundingClientRect().top) };
+}
+
+interface Box { x: number; y: number; w: number; h: number }
+/** 模型读好之前，剪影先立在哪：按台上的空处估，读好后按模型真正的大小对齐 */
+function guess(id: Id): Box {
+  const { w, h } = sizes[id];
+  const i = insets();
+  const s = stage.getBoundingClientRect();
+  const [aw, ah] = [s.width - i.left - i.right, s.height - i.top - i.bottom];
+  const k = Math.min((aw * 0.8) / w, (ah * 0.72) / h);
+  return { x: i.left + (aw - w * k) / 2, y: i.top + ah * 0.84 - h * k, w: w * k, h: h * k };
+}
+function place(b: Box) {
+  ghost.style.width = `${b.w}px`;
+  ghost.style.height = `${b.h}px`;
+  ghost.style.transform = `translate(${b.x}px, ${b.y}px)`;
+}
+
+let frame: HTMLIFrameElement | null = null;
+let current: Id | null = null;
+let turn = 0;
+
+/** 剪影从下面那一排升到台上 */
+function rise(id: Id) {
+  const from = linkOf(id).querySelector('.md-shape')!.getBoundingClientRect();
+  const s = stage.getBoundingClientRect();
+  const to = guess(id);
+  ghost.style.setProperty('--shape', shapeUrl(id));
+  ghost.classList.remove('moving', 'gone');
+  place(to);
+  if (STILL) return wait(0);
+  const a = ghost.animate(
+    [
+      { transform: `translate(${from.x - s.x}px, ${from.y - s.y}px) scale(${from.width / to.w}, ${from.height / to.h})`, opacity: 0.9 },
+      { transform: `translate(${to.x}px, ${to.y}px)` },
+    ],
+    { duration: 720, easing: 'cubic-bezier(0.22, 0.8, 0.24, 1)' },
+  );
+  return a.finished.catch(() => {});
+}
+
+function show(id: Id) {
+  if (id === current) return;
+  const first = !current;
+  current = id;
+  const my = ++turn;
+  const m = LIST.find((x) => x.id === id)!;
+  const { w, h } = sizes[id];
+  $('name').textContent = m.name;
+  $('name').style.setProperty('--len', String([...m.name].length));
+  $('era').textContent = m.era;
+  $('facts').innerHTML = `连台基高 <b>${formatMeters(h)}</b> 米<i></i>宽 <b>${formatMeters(w)}</b> 米<i></i><span class="md-badge" title="宽、高按模型量，含台基">${esc(m.precision)}</span>`;
+  const full = $<HTMLAnchorElement>('to-model');
+  full.href = `./${id}.html`;
+  full.innerHTML = '看构件和尺寸&nbsp;→';
+  const page = $<HTMLAnchorElement>('to-page');
+  page.href = `./building.html?id=${m.page}`;
+  page.innerHTML = '读它的故事&nbsp;→';
+  document.title = `${m.name} · 模型｜观晋`;
+  for (const a of row.querySelectorAll('a')) {
+    if (a.dataset.id === id) a.setAttribute('aria-current', 'true');
+    else a.removeAttribute('aria-current');
+  }
+  linkOf(id).scrollIntoView({ block: 'nearest', inline: 'center', behavior: first || STILL ? 'auto' : 'smooth' });
+  if (!STILL && !first) for (const el of [$('name'), $('era'), $('facts')]) el.animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'ease-out' });
+
+  // 旧的一座先淡出，再从页面上拿掉，显存里只留一座
+  const old = frame;
+  old?.classList.remove('on');
+  if (old) setTimeout(() => old.remove(), STILL ? 0 : 260);
+  const up = rise(id);
+  const f = document.createElement('iframe');
+  frame = f;
+  f.title = `${m.name}三维模型`;
+  f.className = 'md-frame';
+  f.src = `./${id}.html?bare&plinth&look=museum`;
+  setTimeout(() => my === turn && stage.prepend(f), old && !STILL ? 280 : 0);
+  stage.classList.add('loading');
+
+  const send = (msg: Record<string, unknown>) => f.contentWindow?.postMessage(msg, location.origin);
+  addEventListener('message', async function ok(e) {
+    if (my !== turn) return removeEventListener('message', ok);
+    if (e.source !== f.contentWindow || e.origin !== location.origin) return;
+    if (e.data?.type === 'model-failed') {
+      stage.classList.remove('loading');
+      ghost.classList.add('gone');
+      f.classList.add('on');
+    }
+    if (e.data?.type !== 'model-ready') return;
+    removeEventListener('message', ok);
+    send({ cmd: 'inset', ...insets() });
+    send({ cmd: 'view', view: 'front', now: true });
+    await Promise.all([up, wait(80)]);
+    if (my !== turn) return;
+    // 剪影对准模型正面，模型在同一处显出来，再慢慢转到斜角
+    const q = (f.contentWindow as unknown as { __guanjinFrame?: () => { x0: number; x1: number; y0: number; y1: number; w: number; h: number } }).__guanjinFrame?.();
+    if (q) {
+      ghost.classList.add('moving');
+      place({ x: ((q.x0 + 1) / 2) * q.w, y: ((1 - q.y1) / 2) * q.h, w: ((q.x1 - q.x0) / 2) * q.w, h: ((q.y1 - q.y0) / 2) * q.h });
+      await wait(STILL ? 0 : 320);
+    }
+    if (my !== turn) return;
+    stage.classList.remove('loading');
+    f.classList.add('on');
+    ghost.classList.add('gone');
+    await wait(STILL ? 0 : 520);
+    if (my === turn) send({ cmd: 'view', view: 'corner', now: STILL, ms: 1700 });
+  });
+}
+
+row.addEventListener('click', (e) => {
+  const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-id]');
+  if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault();
+  history.replaceState(history.state, '', `?m=${a.dataset.id}`);
+  show(a.dataset.id as Id);
+});
+// 鼠标停在一座上：先把它的页面和脚本取来，点下去少等一会儿
+let hover = 0;
+row.addEventListener('pointerover', (e) => {
+  const id = (e.target as HTMLElement).closest<HTMLElement>('a[data-id]')?.dataset.id;
+  clearTimeout(hover);
+  if (id && id !== current && e.pointerType === 'mouse') hover = window.setTimeout(() => void prefetchModel(id, false), 120);
+});
+// 左右方向键换前后一座（焦点在那一排里时）
+row.addEventListener('keydown', (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const next = LIST[(LIST.findIndex((m) => m.id === current) + step + LIST.length) % LIST.length];
+  linkOf(next.id).focus();
+  linkOf(next.id).click();
+});
+let settle = 0;
+addEventListener('resize', () => {
+  if (current && stage.classList.contains('loading')) place(guess(current));
+  clearTimeout(settle);
+  settle = window.setTimeout(() => frame?.contentWindow?.postMessage({ cmd: 'inset', ...insets() }, location.origin), 120);
+});
+
+const want = new URLSearchParams(location.search).get('m') ?? '';
+show(LIST.find((m) => m.id === want)?.id ?? FIRST);

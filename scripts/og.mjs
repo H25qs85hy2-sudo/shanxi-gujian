@@ -12,17 +12,24 @@ const only = process.argv.slice(2);
 const TYPES = { jpg: 'image/jpeg', webp: 'image/webp', css: 'text/css', woff2: 'font/woff2' };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
+/** 模型总页那张：九座剪影同一比例站在一条地面线上，木塔用朱砂 */
+const lineup = (list) => {
+  const k = 1130 / (list.reduce((s, x) => s + x.w, 0) + 1.6 * (list.length - 1));
+  return `<div style="position:absolute;left:0;right:0;bottom:74px;display:flex;align-items:flex-end;justify-content:center;gap:${1.6 * k}px;border-bottom:2px solid #c9bca6">${list
+    .map((x) => `<i style="width:${x.w * k}px;height:${x.h * k}px;background:${x.id === 'muta' ? '#9c3b2e' : '#8d8172'};mask:url(/public/shapes/${x.id}.webp) center/100% 100% no-repeat"></i>`)
+    .join('')}</div>`;
+};
 const html = (c) => `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="/src/fonts/serif.css"><style>
   * { box-sizing: border-box; margin: 0; }
   body { width: 1200px; height: 630px; font-family: "Noto Serif SC", serif; color: #2b2620; background: #f3ecdf; }
   .pic { position: relative; height: 470px; overflow: hidden; }
-  .pic > img { width: 100%; height: 100%; object-fit: ${c.drawing ? 'contain' : 'cover'}; ${c.drawing ? 'padding: 34px 0 6px;' : `object-position: ${c.focus[0] * 100}% ${c.focus[1] * 100}%;`} }
-  .credit { position: absolute; right: 14px; bottom: 10px; padding: 3px 9px; font-size: 15px; ${c.drawing ? 'color: #6d6252;' : 'color: #fff; background: rgb(20 16 12 / 55%);'} }
+  .pic > img { width: 100%; height: 100%; object-fit: ${c.drawing ? 'contain' : 'cover'}; ${c.drawing || c.lineup ? 'padding: 34px 0 6px;' : `object-position: ${c.focus[0] * 100}% ${c.focus[1] * 100}%;`} }
+  .credit { position: absolute; right: 14px; bottom: 10px; padding: 3px 9px; font-size: 15px; ${c.drawing || c.lineup ? 'color: #6d6252;' : 'color: #fff; background: rgb(20 16 12 / 55%);'} }
   .band { height: 160px; display: flex; align-items: center; justify-content: center; gap: 26px; border-top: 4px solid #a63d2b; }
   .band svg { width: 84px; height: 84px; }
   h1 { font-size: ${[...c.name].length > 11 ? 46 : 56}px; font-weight: 700; line-height: 1.2; }
   p { margin-top: 6px; font-size: 25px; color: #6d6252; }
-</style><div class="pic"><img src="/public/${c.image}"><span class="credit">${esc(c.credit)}</span></div>
+</style><div class="pic">${c.lineup ? lineup(c.lineup) : `<img src="/public/${c.image}">`}<span class="credit">${esc(c.credit)}</span></div>
 <div class="band">${sealSvg({ attrs: '' })}<div><h1>${esc(c.name)}</h1><p>${esc([c.era, c.place].filter(Boolean).join(' · '))}</p></div></div>`;
 
 mkdirSync(ROOT + 'public/og', { recursive: true });

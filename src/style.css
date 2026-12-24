@@ -496,6 +496,12 @@ main:focus {
   .nav-menu:hover .nav-caret {
     rotate: 180deg;
   }
+
+  /* 键盘停在一个下拉、鼠标移到另一个上：只留鼠标这边的 */
+  .site-nav:has(.nav-menu:hover) .nav-menu:not(:hover) .nav-drop {
+    opacity: 0;
+    visibility: hidden;
+  }
 }
 
 .nav-col-h {
@@ -549,10 +555,14 @@ main:focus {
   background: var(--accent-tint);
 }
 
-.site-nav .nav-all,
-.site-nav .nav-compare {
+.site-nav .nav-all {
   grid-column: 1 / -1;
   font-size: var(--fs-sm);
+}
+
+/* “模型”下拉：两栏都是一列 */
+.nav-models .nav-col:last-of-type ul {
+  columns: 1;
 }
 
 .site-nav .nav-all {
@@ -561,10 +571,6 @@ main:focus {
   color: var(--accent);
   border-top: 1px solid var(--line-soft);
   border-radius: 0;
-}
-
-.site-nav .nav-compare {
-  padding: 4px 8px;
 }
 
 /* 窗口窄：S、A 上下排，A 级仍分两列 */

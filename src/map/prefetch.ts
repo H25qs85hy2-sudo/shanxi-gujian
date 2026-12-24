@@ -42,7 +42,8 @@ export async function prefetchFull() {
   }
 }
 
-export async function prefetchModel(model: string) {
+/** textures 传 false：只下这一座自己的脚本和遮蔽数据（模型总页，贴图第一座已经下过） */
+export async function prefetchModel(model: string, textures = true) {
   stopPrefetch();
   if (skip()) return;
   const mine = (job = new AbortController());
@@ -56,7 +57,7 @@ export async function prefetchModel(model: string) {
     // 给照片调色的后台脚本不写在页面里，另外补上
     await Promise.all([...files, desaturateWorker].map((f) => get(f, 'auto')));
     if (job !== mine) return;
-    await Promise.all([`./ao/${model}.ao`, ...TEXTURES.flatMap((t) => ['diff', 'nor', 'arm'].map((k) => `./textures/small/${t}_${k}.jpg`))].map((f) => get(f, 'low')));
+    await Promise.all([`./ao/${model}.ao`, ...(textures ? TEXTURES : []).flatMap((t) => ['diff', 'nor', 'arm'].map((k) => `./textures/small/${t}_${k}.jpg`))].map((f) => get(f, 'low')));
   } catch {
     // 停下或没下到都不要紧：小窗打开时自己会再去要
   }

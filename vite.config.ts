@@ -151,6 +151,7 @@ export default defineConfig({
         jiwang: 'jiwang.html',
         building: 'building.html',
         buildings: 'buildings.html',
+        models: 'models.html', // 模型总页
         compare: 'compare.html',
         intro: 'intro.html',
         topic: 'topic.html', // 专题“从唐到清”（2026-12-15）

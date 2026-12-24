@@ -1609,3 +1609,29 @@ body:not(.bare) .nc-split-tag {
 .nc-entering .nc-skip {
   bottom: 20px;
 }
+
+/* 模型总页的陈列台（?bare&plinth）：只留“拆开”一条，让开压在下面的剪影 */
+.plinth .nc-views {
+  display: none;
+}
+
+.plinth .nc-apart {
+  bottom: calc(var(--in-bottom, 0px) + 8px);
+}
+
+.plinth .stage-wrap .nc-hint {
+  top: calc(var(--in-top, 0px) + 14px);
+  bottom: auto;
+  width: max-content;
+  max-width: none;
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+@media (max-height: 640px) and (max-width: 960px) {
+  .plinth .stage-wrap .nc-hint {
+    display: none;
+  }
+}

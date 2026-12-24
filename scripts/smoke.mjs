@@ -19,7 +19,7 @@ const buildingIds = readdirSync(join(ROOT, 'data/buildings'))
   .filter((f) => f.endsWith('.json'))
   .map((f) => f.replace(/\.json$/, ''));
 const MODELS = ['nanchan', 'foguang', 'shengmudian', 'muta', 'bojia', 'huayandian', 'shanhuadian', 'sanqing', 'jiwang'];
-const PAGES = ['index.html', 'roof.html', 'intro.html', 'buildings.html', 'compare.html', 'topic.html', ...buildingIds.map((id) => `building-${id}.html`), 'building.html?id=nanchan'];
+const PAGES = ['index.html', 'roof.html', 'intro.html', 'buildings.html', 'models.html', 'compare.html', 'topic.html', ...buildingIds.map((id) => `building-${id}.html`), 'building.html?id=nanchan'];
 const WIDTHS = [1280, 375, 320];
 /** 收集报错：脚本异常、控制台报错、请求失败（写出网址；控制台那句笼统的“Failed to load resource”不重复记） */
 function watch(page, errors) {
@@ -100,6 +100,26 @@ try {
     await ctx.close();
   }
 
+  // ---------- 3.5：模型总页九座挨个换一遍，台上始终只有一座 ----------
+  if (pick('models.html')) {
+    console.log('models.html 换座');
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
+    const page = await ctx.newPage();
+    const errors = [];
+    watch(page, errors);
+    await page.goto(base + 'models.html?m=' + MODELS[0]);
+    for (const id of [...MODELS.slice(1), MODELS[0]]) {
+      await page.click(`.md-row a[data-id="${id}"]`);
+      const ok = await page.waitForFunction((want) => {
+        const f = document.querySelectorAll('.md-frame');
+        return f.length === 1 && f[0].classList.contains('on') && f[0].getAttribute('src').includes(want);
+      }, `/${id}.html`, { timeout: 60000 }).catch(() => null);
+      if (!ok) fail('models.html', `换到 ${id} 后 60 秒没显出来`);
+    }
+    for (const e of errors) fail('models.html 换座', `控制台报错 ${e.slice(0, 200)}`);
+    await ctx.close();
+  }
+
   // ---------- 4：打不开 3D 的浏览器 ----------
   // 关掉 WebGL 打开几页：要看得到说明，不能一直停在“正在读入”
   if (pick('no3d')) {
@@ -109,6 +129,7 @@ try {
         ['foguang.html', '.no3d', null],
         ['roof.html', '.no3d', null],
         ['compare.html', '.cmp-wait', null],
+        ['models.html', '.md-frame.on', '.no3d'],
         ['index.html?map', '#map-hint', '平面示意图'],
         ['building.html?id=foguang', '.bp-scrolly iframe', '.no3d'],
         ['building.html?id=foguang', '.bp-scale-stage', '打不开 3D'],

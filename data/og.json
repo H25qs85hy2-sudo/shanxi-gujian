@@ -1,5 +1,6 @@
 {
   "site": "观晋||看懂山西古建筑|cutouts/foguang.webp||佛光寺东大殿，照片：Patrick20242023 · CC BY-SA 4.0（抠图修改）",
+  "models": "九座能拆开的古建筑||同一比例，从唐到元|shapes/nanchan1f0a4a51,foguang8bf960a3,shengmudiancb0087ca,jiwang42ffd256,bojia1e85174e,muta10fdc9c6,shanhuadian7d3f6c6f,huayandian3cf5fa15,sanqingd26c3ed5||剪影按本站的复原模型照出",
   "nanchan": "南禅寺大殿|唐建中三年|忻州市五台县|photos/nanchan/01.jpg|0.5,0.5|照片：Dali888666 · CC BY-SA 3.0（裁切、加字）",
   "foguang": "佛光寺东大殿|唐大中十一年|忻州市五台县|photos/foguang/03.jpg|0.5,0.5|照片：Patrick20242023 · CC BY-SA 4.0（裁切、加字）",
   "jiwangmiao": "万荣稷王庙大殿|北宋天圣元年|运城市万荣县|cutouts/jiwang.webp||示意图，按本站的复原模型画的",

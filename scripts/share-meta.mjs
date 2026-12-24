@@ -2,7 +2,7 @@
 // 抓取转发信息的程序多半不跑页面脚本，所以每座建筑构建时另出一份 building-<id>.html（内容和 building.html 一样，只有页头不同）。
 // vite.config.ts 构建时调用；配图由 npm run og 画（scripts/og.mjs）。
 import { readFileSync } from 'node:fs';
-import { catalog } from './catalog.mjs';
+import { catalog, modelList, modelSignature } from './catalog.mjs';
 
 /** 线上地址：og:image、canonical、站点地图要写完整网址。换域名改这里 */
 export const SITE = 'https://h25qs85hy2-sudo.github.io/shanxi-gujian/';
@@ -22,7 +22,13 @@ export function ogCards() {
     const cut = cutouts[b.unitId];
     return { id: b.id, name: b.name, era, place: b.place, image: cut.file, drawing: true, credit: cut.render.startsWith('roof') ? '通用的示意殿堂，不是这座殿的实际尺寸' : '示意图，按本站的复原模型画的' };
   });
-  return [{ id: 'site', name: '观晋', era: '', place: '看懂山西古建筑', image: 'cutouts/foguang.webp', drawing: true, credit: siteCredit(photos, cutouts) }, ...cards];
+  return [{ id: 'site', name: '观晋', era: '', place: '看懂山西古建筑', image: 'cutouts/foguang.webp', drawing: true, credit: siteCredit(photos, cutouts) }, modelsCard(), ...cards];
+}
+/** 模型总页：九座剪影按同一比例站一排 */
+function modelsCard() {
+  const sizes = read('data/model-shapes.json');
+  const lineup = modelList().map(({ id }) => ({ id, w: sizes[id].w, h: sizes[id].h }));
+  return { id: 'models', name: '九座能拆开的古建筑', era: '', place: '同一比例，从唐到元', image: 'shapes/' + lineup.map((x) => x.id + modelSignature(x.id)).join(), lineup, credit: '剪影按本站的复原模型照出' };
 }
 function siteCredit(photos, cutouts) {
   const c = Object.values(cutouts).find((x) => x?.file === 'cutouts/foguang.webp');
@@ -53,7 +59,7 @@ const image = (id) => `${SITE}og/${id}.jpg`;
 /** 普通页面和模型页：标题、说明照页面自己写的；模型页用那座建筑的配图。map.html 只转旧链接、building.html 不知道是哪座，不加 */
 export function withShareMeta(html, page) {
   if (page === 'map' || page === 'building') return html;
-  const b = catalog().find((x) => x.models.includes(page));
+  const b = page === 'models' ? { id: 'models', name: '九座古建筑模型的剪影，同一比例' } : catalog().find((x) => x.models.includes(page));
   const meta = tags({ title: TITLE.exec(html)[1], desc: DESC.exec(html)[1], url: SITE + (page === 'index' ? '' : page + '.html'), image: image(b?.id ?? 'site'), alt: b?.name ?? '观晋｜看懂山西古建筑' });
   return html.replace('</head>', () => meta + '</head>');
 }
@@ -73,6 +79,6 @@ export function buildingPages(html) {
 
 export function sitemap() {
   const list = catalog();
-  const urls = ['', 'intro.html', 'buildings.html', 'roof.html', 'compare.html', 'topic.html', ...list.map((b) => `building-${b.id}.html`), ...list.flatMap((b) => b.models.map((m) => m + '.html'))];
+  const urls = ['', 'intro.html', 'buildings.html', 'models.html', 'roof.html', 'compare.html', 'topic.html', ...list.map((b) => `building-${b.id}.html`), ...list.flatMap((b) => b.models.map((m) => m + '.html'))];
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${SITE}${u}</loc></url>`).join('\n')}\n</urlset>\n`;
 }

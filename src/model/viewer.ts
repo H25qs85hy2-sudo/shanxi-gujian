@@ -131,6 +131,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 嵌在长页面里（?bare&flow，古建入门）：上下划、滚轮留给页面滚动，左右划才转模型，按住 Ctrl 或 ⌘ 的滚轮才缩放
   const TOUCH = matchMedia('(hover: none)').matches;
   const FLOW = LAYERMAP || (BARE && query.has('flow'));
+  // 模型总页的陈列台（?bare&plinth）：没有面板和视角条，留着“拆开”那一条和层名，铺在整页后面
+  const PLINTH = BARE && query.has('plinth');
+  if (PLINTH) document.body.classList.add('plinth');
   if (query.has('embed') || MINI || BARE) document.body.classList.add('embed');
   if (BARE) {
     document.documentElement.classList.add('bare');
@@ -184,12 +187,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   // ---------- 视角 ----------
   const pose = cfg.pose;
-  type Flight = { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; orbit?: [THREE.Spherical, THREE.Spherical] };
+  type Flight = { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
   let flight: Flight | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
     // 视角切换 0.8 秒（2026-12-13 按外部评估 7.1：600–900 毫秒看得出方向，又不拖）；中途拖动立即接管
-    const k = Math.min(1, (performance.now() - flight.start) / 800);
+    const k = Math.min(1, (performance.now() - flight.start) / (flight.ms ?? 800));
     const e = k * k * (3 - 2 * k);
     controls.target.lerpVectors(flight.t0, flight.t1, e);
     if (flight.orbit) {
@@ -209,9 +212,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   });
   // 手机、平板没有滚轮和右键
   if (TOUCH && !MINI) $('.hint').textContent = `${FLOW ? '左右划转动' : '拖动旋转'} · 双指缩放 · 点构件看名称`;
+  else if (PLINTH) $('.hint').textContent = '拖动旋转 · 滚轮缩放 · 点构件看名称';
   else if (FLOW) $('.hint').textContent = `拖动旋转 · ${ZOOM_KEY} 加滚轮缩放 · 点构件看名称`;
   if (!MINI && !query.has('nohint')) $('.hint').classList.add('nc-hint');
-  if (!MINI && !BARE && !query.has('nohint')) {
+  if (!MINI && (!BARE || PLINTH) && !query.has('nohint')) {
     const hint = $('.hint');
     function dismissHint() {
       hint.classList.add('is-dismissed');
@@ -274,6 +278,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     // 滚动讲解：桌面上画面底下压着“正在讲”、链接和一行图注（手机上那一排已经算在 inset 里）
     if (LAYERMAP && wr.height > 0 && !stage.inset.bottom) bottom = Math.max(bottom, 168 / wr.height);
+    // 陈列台：让开画面底下“拆开”那一条
+    if (PLINTH && apartBar && wr.height > 0) bottom = Math.max(bottom, (2 * (wr.bottom - apartBar.getBoundingClientRect().top + 14)) / wr.height);
     return { x: edge, top, bottom };
   }
   // 拖分隔线、收起面板时每帧都要取一次景，模型没变，只是画面宽窄在变：第一次挑出各个方向最靠外的一两百个点，后面几十帧只看它们
@@ -357,7 +363,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     probe.far = camera.far;
     probe.updateProjectionMatrix();
     const dir = p.clone().sub(t);
-    const d0 = dir.length();
+    // 陈列台：一屏只有这一座，近到刚好装满；别处不比作者调好的远近更近
+    const d0 = dir.length() * (PLINTH ? 0.55 : 1);
     dir.normalize();
     const m = safeEdges();
     const v = new THREE.Vector3();
@@ -453,7 +460,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 完整页面上拆开时镜头跟着退、层名标在旁边（apart.ts）；建筑页讲解、地图名片有自己的取景
   let apartBar: HTMLElement | null = null;
   const apart =
-    MINI || BARE
+    MINI || (BARE && !PLINTH)
       ? null
       : createApart({
           camera,
@@ -464,7 +471,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
           pick: (layer) => pinLayer(layer),
           edges() {
             const { x, top, bottom } = safeEdges();
-            const wr = canvas.getBoundingClientRect();
+            const cr = canvas.getBoundingClientRect();
+            const wr = { bottom: cr.bottom - stage.inset.bottom, height: cr.height - stage.inset.top - stage.inset.bottom, width: cr.width - stage.inset.left - stage.inset.right };
             // 画面底下：拆开的控制条，导览时换成字幕条
             const foot = tour.active ? wrapEl.parentElement!.querySelector('.nc-tour') : apartBar;
             const fr = foot?.getBoundingClientRect();
@@ -1721,7 +1729,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
@@ -1774,7 +1782,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     } else if (d.cmd === 'cut' && !MINI && (d.axis === null || readCutAxis(d.axis))) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
       setCut(d.axis, k);
-    } else if (d.cmd === 'view' && d.view) goTo(d.view, !d.now);
+    } else if (d.cmd === 'view' && d.view) {
+      goTo(d.view, !d.now);
+      // ms：绕着模型慢慢转过去（模型总页开场）
+      if (flight && d.ms) {
+        const f = flight as Flight;
+        flyTo(f.p1, f.t1, f.f1, true);
+        Object.assign(flight, { ms: d.ms });
+      }
+    }
     else if (d.cmd === 'inset') {
       // { cmd: 'inset', left, right, top, bottom, badge: [宽, 高] } 画面哪几边被外面的卡片压着（像素）：取景和画面上的控件都让开；
       // badge 是外面压在右上角的名字签，构件标签不摆到它底下

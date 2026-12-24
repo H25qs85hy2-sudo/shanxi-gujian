@@ -1,5 +1,6 @@
 // 构建前检查 data/：每条事实必须带出处（src，指向 data/sources.json）和类型（kind）。
 // 有一条不合格就退出码 1，npm run build 随之失败。
+import { modelList, modelSignature } from './catalog.mjs';
 import { cardSignature, ogCards } from './share-meta.mjs';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { REGIONS } from './regions.mjs';
@@ -421,6 +422,15 @@ for (const u of units) {
   for (const c of ogCards()) {
     if (!existsSync(new URL(`../public/og/${c.id}.jpg`, import.meta.url))) err(`public/og/${c.id}.jpg`, `缺转发配图：npm run og -- ${c.id}`);
     else if (drawn[c.id] !== cardSignature(c)) warnings.push(`${c.name} 的转发配图旧了（名字、年代、封面照片或署名变过）：npm run og -- ${c.id}`);
+  }
+}
+
+// 模型总页的剪影（npm run shapes）：缺了不行，参数表的数值变过提醒重照
+{
+  const shapes = read('model-shapes.json');
+  for (const { id, name } of modelList()) {
+    if (!shapes[id] || !existsSync(new URL(`../public/shapes/${id}.webp`, import.meta.url))) err(`public/shapes/${id}.webp`, '缺模型总页的剪影：npm run shapes');
+    else if (shapes[id].sig !== modelSignature(id)) warnings.push(`${name} 的剪影可能旧了（参数表的数值变过）：npm run shapes`);
   }
 }
 

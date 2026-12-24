@@ -3,6 +3,7 @@
 // 页头导航的“建筑”下拉、建筑总目录页（buildings.html）、地图名片的“打开建筑页”都用它，
 // 所以新做一座建筑页只要加 JSON，不用再到 13 个 .html 和代码里一处处登记。
 // vite.config.ts 在构建时调用：导航直接写进每个页面的 HTML，目录作为虚拟模块 virtual:catalog 给页面代码用。
+import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { sealSvg } from './seal.mjs';
@@ -73,14 +74,22 @@ export function catalog() {
 /** 有模型页的几座：名字照参数表，年代照单体（没有确切年份就照录名录），page 是讲它的建筑页。模型页“换一座”用（虚拟模块 virtual:models） */
 export function modelList(list = catalog()) {
   const curated = read('data/curated.json').units;
+  // 从早到晚的顺序只在 src/compare/ids.ts 一处写
+  const order = [...readFileSync(join(ROOT, 'src/compare/ids.ts'), 'utf8').matchAll(/'(\w+)'/g)].map((m) => m[1]);
   return list.flatMap((b) =>
     b.models.map((id) => {
       const name = read(`data/models/${id}.json`).building;
       const all = curated[b.unitId]?.buildings ?? [];
       const bd = all.find((x) => name.endsWith(x.name)) ?? all.find((x) => x.id === b.buildingId);
-      return { id, name, era: bd?.year ? bd.year.label.split('（')[0] : `名录作“${b.recordEra}”`, page: b.id };
+      return { id, name, precision: read(`data/models/${id}.json`).precision, era: bd?.year ? bd.year.label.split('（')[0] : `名录作“${b.recordEra}”`, page: b.id };
     }),
-  );
+  ).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+}
+
+/** 一座模型的尺寸参数合成的短签名：模型总页的剪影（data/model-shapes.json）是照哪一版参数照的 */
+export function modelSignature(id) {
+  const params = read(`data/models/${id}.json`).params;
+  return createHash('sha1').update(JSON.stringify(Object.entries(params).map(([k, p]) => [k, p.value]))).digest('hex').slice(0, 8);
 }
 
 // 建筑页的“先出头图”（2026-12-14 按外部评估 7.3）：页面脚本和这一页的 JSON 还在路上时，
@@ -122,40 +131,44 @@ export function earlyBannerScript() {
 })();`;
 }
 
-// 手机、平板没有鼠标悬停：第一下点“建筑”展开下拉，再点一下才进总目录；点别处收起。
-// 键盘：Tab 到“建筑”就展开，按 Esc 收起（.shut，移开后解除）；最前面有“跳到正文”，不用每页先过二十多个链接。
+// 手机、平板没有鼠标悬停：第一下点“建筑”“模型”展开下拉，再点一下才进总目录、模型总页；点别处收起。
+// 键盘：Tab 到“建筑”“模型”就展开，按 Esc 收起（.shut，移开后解除）；最前面有“跳到正文”，不用每页先过二十多个链接。
 // 每页都要用、又只有几行，直接写进页头，不另做模块。
 const NAV_TOUCH = `(() => {
-  const menu = document.currentScript.closest('.site-header').querySelector('.nav-menu');
-  const top = menu.querySelector(':scope > a');
-  const set = (on) => { menu.classList.toggle('open', on); top.setAttribute('aria-expanded', String(on)); };
+  const header = document.currentScript.closest('.site-header');
   const main = document.querySelector.bind(document, 'main');
   document.querySelector('.skip-link').addEventListener('click', (e) => { e.preventDefault(); main().tabIndex = -1; main().focus(); main().scrollIntoView(); });
-  menu.addEventListener('focusin', () => top.setAttribute('aria-expanded', String(!menu.classList.contains('shut'))));
-  menu.addEventListener('focusout', (e) => { if (!menu.contains(e.relatedTarget)) { menu.classList.remove('shut'); top.setAttribute('aria-expanded', String(menu.classList.contains('open'))); } });
-  menu.addEventListener('mouseleave', () => menu.classList.remove('shut'));
-  top.addEventListener('click', (e) => {
-    if (matchMedia('(hover: hover)').matches || menu.classList.contains('open')) return;
-    e.preventDefault();
-    set(true);
-  });
-  document.addEventListener('click', (e) => {
-    if (menu.classList.contains('open') && !menu.contains(e.target)) { set(false); top.blur(); }
-  });
-  document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !menu.matches('.open, :focus-within, :hover') || menu.classList.contains('shut')) return; if (menu.contains(document.activeElement)) top.focus(); menu.classList.add('shut'); set(false); });
+  for (const menu of header.querySelectorAll('.nav-menu')) {
+    const top = menu.querySelector(':scope > a');
+    const set = (on) => { menu.classList.toggle('open', on); top.setAttribute('aria-expanded', String(on)); };
+    menu.addEventListener('focusin', () => top.setAttribute('aria-expanded', String(!menu.classList.contains('shut'))));
+    menu.addEventListener('focusout', (e) => { if (!menu.contains(e.relatedTarget)) { menu.classList.remove('shut'); top.setAttribute('aria-expanded', String(menu.classList.contains('open'))); } });
+    menu.addEventListener('mouseleave', () => menu.classList.remove('shut'));
+    top.addEventListener('click', (e) => {
+      if (matchMedia('(hover: hover)').matches || menu.classList.contains('open')) return;
+      e.preventDefault();
+      set(true);
+    });
+    document.addEventListener('click', (e) => {
+      if (menu.classList.contains('open') && !menu.contains(e.target)) { set(false); top.blur(); }
+    });
+    document.addEventListener('keydown', (e) => { if (e.key !== 'Escape' || !menu.matches('.open, :focus-within, :hover') || menu.classList.contains('shut')) return; if (menu.contains(document.activeElement)) top.focus(); menu.classList.add('shut'); set(false); });
+  }
 })();`.replace(/\n\s*/g, ' ');
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
 /**
  * 页头：站名（点了回首页）、副标题、导航。page 是当前页的文件名（不带 .html）。
- * 导航四项：地图（首页）、建筑（悬停展开全部建筑页，点了进总目录；手机上第一下点是展开）、古建入门、屋顶变形器。
+ * 导航四项：地图（首页）、建筑（悬停展开全部建筑页，点了进总目录；手机上第一下点是展开）、模型（同样展开：九座模型、同比例对比、屋顶变形器，点了进模型总页）、古建入门。
  */
 export function siteHeader(page, list = catalog()) {
   // 这几页正文自己有 h1，站名不再占一个；地图、屋顶、模型页的标题从 h2 起，h1 就是站名
-  const brand = ['building', 'buildings', 'intro', 'topic', 'compare'].includes(page) ? 'div' : 'h1';
+  const brand = ['building', 'buildings', 'models', 'intro', 'topic', 'compare'].includes(page) ? 'div' : 'h1';
   const cur = (on) => (on ? ' aria-current="page"' : '');
-  const isBuilding = page === 'building' || page === 'buildings' || !['index', 'intro', 'roof', 'topic'].includes(page);
+  const models = modelList(list);
+  const isBuilding = page === 'building' || page === 'buildings';
+  const isModel = ['models', 'roof', 'compare'].includes(page) || models.some((m) => m.id === page);
   const col = (tier, title) => {
     const items = list.filter((b) => b.tier === tier);
     if (!items.length) return '';
@@ -175,11 +188,22 @@ export function siteHeader(page, list = catalog()) {
             ${col('S', '旗舰')}
             ${col('A', '标准')}
             <a class="nav-all" href="./buildings.html">全部 ${list.length} 座建筑页，按片区看 →</a>
-            <a class="nav-compare" href="./compare.html">同比例对比 →</a>
+          </div>
+        </div>
+        <div class="nav-menu">
+          <a href="./models.html"${cur(isModel)} aria-haspopup="true" aria-expanded="false">模型<span class="nav-caret" aria-hidden="true"></span></a>
+          <div class="nav-drop nav-models">
+            <div class="nav-col"><p class="nav-col-h">拆开看<span>${models.length} 座</span></p><ul>${models
+              .map((m) => `<li><a href="./${esc(m.id)}.html"${cur(page === m.id)}>${esc(m.name)}<span>${esc(m.era)}</span></a></li>`)
+              .join('')}</ul></div>
+            <div class="nav-col"><p class="nav-col-h">比一比、变一变</p><ul>
+              <li><a href="./compare.html"${cur(page === 'compare')}>同比例对比<span>谁高谁矮</span></a></li>
+              <li><a href="./roof.html"${cur(page === 'roof')}>屋顶变形器<span>六种屋顶</span></a></li>
+            </ul></div>
+            <a class="nav-all" href="./models.html">模型总页，一座座换着看 →</a>
           </div>
         </div>
         <a href="./intro.html"${cur(page === 'intro' || page === 'topic')}>古建入门</a>
-        <a href="./roof.html"${cur(page === 'roof')}>屋顶变形器</a>
       </nav>
       <script>${NAV_TOUCH}</script>
     </header>`;

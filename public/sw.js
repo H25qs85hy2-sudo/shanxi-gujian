@@ -88,7 +88,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') kind = 'pages';
   else if (/^assets\/.*-[\w-]{8}\.[^/]+$/.test(path)) kind = 'assets';
   else if (path.startsWith('photos/')) kind = 'photos';
-  else if (/^(textures\/|terrain\/|favicon\.svg$)/.test(path)) kind = 'media';
+  else if (/^(textures\/|terrain\/|shapes\/|favicon\.svg$)/.test(path)) kind = 'media';
   // 遮蔽数据（src/model/ao.ts）和模型的顶点配套，模型一改就重烘：跟版本走，同一版里缓存优先
   else if (path.startsWith('ao/')) kind = 'ao';
   else return;
