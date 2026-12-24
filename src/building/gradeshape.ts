@@ -68,7 +68,9 @@ export async function drawGradeShapes(fig: HTMLElement, ids: [ModelId, ModelId])
         <span class="bp-scale-tag${self}"><b>${esc(g.name)}</b><small>高 ${formatMeters(g.s.h)} 米${sketch ? ' · 示意' : ''}</small></span>
         <span class="bp-scale-dim${self}"><i>宽 ${formatMeters(g.s.w)} 米</i></span>`;
       })
-      .join('');
+      .join('') +
+    `<i class="bp-scale-lead${front === 0 ? ' is-self' : ''}"></i>`;
+  const lead1 = stage.querySelector<HTMLElement>('.bp-scale-lead')!;
   const person = stage.querySelector<SVGElement>('.bp-scale-person')!;
   const shapes = [...stage.querySelectorAll<HTMLElement>('.bp-scale-shape')];
   const tags = [...stage.querySelectorAll<HTMLElement>('.bp-scale-tag')];
@@ -96,7 +98,9 @@ export async function drawGradeShapes(fig: HTMLElement, ids: [ModelId, ModelId])
     person.style.left = px(x0 - PERSON_WIDTH - 1.2);
     person.style.width = px(PERSON_WIDTH);
     person.style.height = px(PERSON);
-    // 名字签：并排时在剪影正上方居中；叠在一起时本页这座靠左边、对比的那座靠右边。两个签撞了，把高的那座的签再往上抬
+    // 名字签：并排时在剪影正上方居中；叠在一起时本页这座靠左边、对比的那座靠右边，都摆在大的那座剪影外面，
+    // 不压在剪影上：小的那座的签抬到大的屋顶上方，用细线牵着；大的是塔（又高又窄）时放在塔身旁边。
+    // 两个签撞了，把高的那座的签再往上抬
     const tagBoxes = got.map((g, i) => {
       const side = overlay ? (i === 0 ? 'l' : 'r') : 'c';
       const w = tags[i].offsetWidth;
@@ -104,11 +108,32 @@ export async function drawGradeShapes(fig: HTMLElement, ids: [ModelId, ModelId])
       const x = side === 'l' ? anchor : side === 'r' ? anchor - w : anchor - w / 2;
       return { side, anchor, x, w, h: tags[i].offsetHeight, y: g.s.h * k + 8 };
     });
+    const back = got[1 - front].s;
+    const tf = tagBoxes[front];
+    lead1.style.height = '0px';
+    if (overlay) {
+      const dir = front === 0 ? -1 : 1;
+      if (back.h > back.w) {
+        // 塔身往上收，在这个高度约占底宽的六成；画框很窄时往里让，不出框
+        tf.side = dir < 0 ? 'r' : 'l';
+        const at = (x0 + bodyW / 2 + dir * back.w * 0.34) * k;
+        tf.anchor = dir < 0 ? Math.max(at, tf.w) : Math.min(at, W - tf.w);
+        tf.x = dir < 0 ? tf.anchor - tf.w : tf.anchor;
+      } else {
+        const s0 = got[front].s;
+        tf.y = Math.max(back.h, s0.h) * k + 8; // 小的那座也可能更高（圣母殿比佛光寺高）
+        const from = s0.h * k * 0.6;
+        lead1.style.left = `${(tf.anchor - dir * Math.min(s0.w * k * 0.25, tf.w / 2)).toFixed(1)}px`;
+        lead1.style.bottom = `${(BASE + from).toFixed(1)}px`;
+        // 自己就比后面那座高的，名字正挨着自己的屋顶，不用牵线
+        lead1.style.height = `${s0.h < back.h ? (tf.y - from - 2).toFixed(1) : 0}px`;
+      }
+    }
     const [t0, t1] = tagBoxes;
     const xHit = Math.min(t0.x + t0.w, t1.x + t1.w) - Math.max(t0.x, t1.x) > -6;
     const yHit = Math.min(t0.y + t0.h, t1.y + t1.h) - Math.max(t0.y, t1.y) > -4;
     if (xHit && yHit) {
-      const [lo, hi] = t0.y <= t1.y ? [t0, t1] : [t1, t0];
+      const [lo, hi] = overlay ? [tf, tagBoxes[1 - front]] : t0.y <= t1.y ? [t0, t1] : [t1, t0];
       hi.y = lo.y + lo.h + 4;
     }
     const top = Math.max(...tagBoxes.map((t) => t.y + t.h));

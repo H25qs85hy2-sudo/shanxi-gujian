@@ -1080,6 +1080,43 @@ button.bp-tl-tick {
   font-size: var(--fs-sm);
 }
 
+/* 模型读出来之前先摆第一张实拍，读好了淡出成左右对照 */
+.bp-match-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.bp-match-stage .bp-match-credit {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  max-width: calc(100% - 16px);
+  margin: 0;
+  padding: 2px 8px;
+  font-size: var(--fs-2xs);
+  color: var(--on-dark);
+  background: rgb(20 14 8 / 0.62);
+  border-radius: var(--r-sm);
+}
+
+.bp-match-credit a {
+  color: inherit;
+}
+
+.bp-match-stage .bp-model-open {
+  position: relative;
+  width: auto;
+  height: auto;
+  padding: 8px 18px;
+  font-size: var(--fs-read);
+  background: var(--surface);
+  border-radius: var(--r-btn);
+  box-shadow: var(--shadow-1);
+}
+
 /* 竖幅照片（木塔全貌）不超过一屏高：宽度按比例收窄 */
 .bp-match-stage {
   --ar: 1.5;
@@ -1099,13 +1136,16 @@ button.bp-tl-tick {
   width: 100%;
   height: 100%;
   border: 0;
+  transition: opacity 0.6s var(--ease);
 }
 
-.bp-match-stage .bp-loading {
-  position: relative;
-  margin: 0;
-  font-size: var(--fs-sm);
-  color: var(--muted);
+.bp-match-stage.loading > .bp-loading {
+  inset: 8px auto auto 8px;
+  padding: 3px 10px;
+  font-size: var(--fs-xs);
+  color: var(--on-dark);
+  background: rgb(20 14 8 / 0.62);
+  border-radius: var(--r-sm);
 }
 
 .bp-match-stage:not(.loading) .bp-loading {
@@ -1684,7 +1724,7 @@ button.bp-tl-tick {
   transition: height var(--motion-scene) var(--ease);
 }
 
-.bp-scale-stage.is-ready :is(.bp-scale-shape, .bp-scale-tag, .bp-scale-dim, .bp-scale-person),
+.bp-scale-stage.is-ready :is(.bp-scale-shape, .bp-scale-tag, .bp-scale-dim, .bp-scale-person, .bp-scale-lead),
 .bp-scale-title .bp-scale-bar i {
   transition-property: left, bottom, width, height, transform, opacity;
   transition-duration: var(--motion-scene);
@@ -1756,6 +1796,22 @@ button.bp-tl-tick {
 .bp-scale-tag[data-side='r'] {
   align-items: flex-end;
   transform: translateX(-100%);
+}
+
+/* 叠在一起时小的那座名字挂在大的剪影外面，用细线牵到自己的屋顶（线垫在小的剪影后面） */
+.bp-scale-lead {
+  position: absolute;
+  width: 1px;
+  background: var(--ink-2);
+  opacity: 0;
+}
+
+.bp-scale[data-mode='overlay'] .bp-scale-lead {
+  opacity: 0.55;
+}
+
+.bp-scale-lead.is-self {
+  background: var(--accent);
 }
 
 .bp-scale-dim {
@@ -1886,6 +1942,25 @@ button.bp-tl-tick {
   background: none;
   border: 0;
   cursor: pointer;
+}
+
+/* 示意 3D 没打开时：左边是上面画好的那张示意图，右边写明是什么 */
+.bp-model.has-thumb:not(.open) .bp-model-open {
+  flex-direction: row;
+  justify-content: flex-start;
+  gap: 24px;
+  text-align: left;
+}
+
+.bp-model-open img {
+  height: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+}
+
+.bp-model-open span {
+  display: grid;
+  gap: 8px;
 }
 
 .bp-model-open small {
@@ -2248,6 +2323,7 @@ button.bp-tl-tick {
   align-items: start;
 }
 
+/* 电脑上方位图跟着看点走；窗口窄了改成一栏，图在看点上面，不能再贴住，否则盖住底下的看点 */
 .bp-plan {
   position: sticky;
   top: 12px;
@@ -2364,14 +2440,20 @@ button.bp-tl-tick {
 }
 
 .bp-spots {
+  --shot-w: 176px; /* 看点照片的宽，4:3 */
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
+/* 旁边有方位图的，看点一栏窄，照片小一号 */
+.bp-plan + .bp-spots {
+  --shot-w: 136px;
+}
+
 .bp-spots li {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) 88px;
+  grid-template-columns: 28px minmax(0, 1fr) auto;
   gap: 12px;
   padding: 12px 10px;
   border-radius: var(--r);
@@ -2446,9 +2528,24 @@ button.bp-tl-tick {
 
 .bp-spot-photo img {
   display: block;
-  width: 88px;
-  height: 66px;
+  width: var(--shot-w);
+  aspect-ratio: 4 / 3;
   object-fit: cover;
+}
+
+@media (max-width: 1000px) {
+  .bp-onsite {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bp-plan {
+    position: static;
+  }
+
+  .bp-spots,
+  .bp-plan + .bp-spots {
+    --shot-w: 160px;
+  }
 }
 
 .bp-print-footer,
@@ -2465,8 +2562,16 @@ button.bp-tl-tick {
 /* 实用信息 */
 .bp-practical {
   display: grid;
+  gap: 24px;
+}
+
+/* 地址、开放时间左右两栏，附近的国保在下面铺满整行 */
+.bp-practical-top {
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: auto 1fr;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 32px;
+  gap: 0 32px;
 }
 
 .bp-practical h3 {
@@ -2480,6 +2585,9 @@ button.bp-tl-tick {
 }
 
 .bp-near {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 0 32px;
   margin: 0 0 8px;
   padding: 0;
   list-style: none;
@@ -2492,6 +2600,19 @@ button.bp-tl-tick {
 
 .bp-near a {
   text-decoration: none;
+}
+
+/* 有建筑页的，行尾多一个直接打开的链接 */
+.bp-near li:has(.bp-near-page) {
+  position: relative;
+  padding-right: 6.5em;
+}
+
+.bp-near .bp-near-page {
+  position: absolute;
+  top: 6px;
+  right: 0;
+  font-size: var(--fs-sm);
 }
 
 .bp-near-meta {
@@ -2986,8 +3107,10 @@ html.bp-modal-on {
     border-bottom-width: 2px;
   }
 
+  /* 线画在整行上；表头格子自己那条也要去掉，不然一格一段，像断的 */
   .bp-grade th,
-  .bp-grade td {
+  .bp-grade td,
+  .bp-grade thead th {
     padding: 0;
     border: 0;
   }
@@ -2996,8 +3119,47 @@ html.bp-modal-on {
     width: auto;
   }
 
+  /* 照片靠右，文字绕着排：比单分一栏多放得下字，照片也能大一些 */
   .bp-spots li {
-    grid-template-columns: 28px minmax(0, 1fr) 64px;
+    position: relative;
+    display: flow-root;
+    padding-left: 48px;
+  }
+
+  .bp-spots .n {
+    position: absolute;
+    top: 12px;
+    left: 10px;
+  }
+
+  .bp-spot-photo {
+    float: right;
+    margin: 4px 0 6px 12px;
+  }
+
+  .bp-spots,
+  .bp-plan + .bp-spots {
+    --shot-w: 116px;
+  }
+
+  .bp-model.has-thumb:not(.open) .bp-model-open {
+    gap: 12px;
+    padding-right: 14px;
+    font-size: var(--fs-read);
+  }
+
+  .bp-model-open img {
+    flex: none;
+    width: 46%;
+    height: auto;
+  }
+
+  .bp-practical-top {
+    display: block;
+  }
+
+  .bp-near {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -3100,7 +3262,8 @@ html.bp-modal-on {
 
   .bp-body,
   .bp-onsite,
-  .bp-practical {
+  .bp-practical,
+  .bp-practical-top {
     display: block;
   }
 
@@ -3225,6 +3388,7 @@ html.bp-modal-on {
 
   .bp-spot-photo img {
     width: 14mm;
+    aspect-ratio: auto;
     height: auto;
     max-height: 14mm;
     object-fit: contain;

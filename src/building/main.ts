@@ -107,6 +107,10 @@ const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&l
 
 // 对读者写“旗舰”“标准”，不写 S、A（2026-12-13 按外部评估 4.4，和地图、总目录一致）
 const TIER_NAMES: Record<string, string> = { S: '旗舰', A: '标准' };
+/** 对照的模型读出来之前先摆的实拍照片，带署名 */
+const matchPoster = (x: ReturnType<typeof photosOf>[number]) =>
+  `<img class="bp-match-poster" loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + x.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(x.caption)}" />
+  <p class="bp-match-credit">照片：${esc(x.caption)} · ${esc(x.author)} · ${esc(x.license)}${x.source ? ` · <a href="${esc(x.source)}" target="_blank" rel="noopener">原图</a>` : ''}</p>`;
 /** 附近国保列表里的层级小印：只标旗舰、标准；没定级的按建议层级写“（建议）” */
 function nearTier(c: Unit['curated']) {
   const t = c?.tier ?? c?.suggested;
@@ -275,7 +279,7 @@ function render(p: Page) {
   // 没有按测绘尺寸的模型（A 级）：认形制里嵌屋顶变形器，按这座殿的形制和年代摆好，标“示意”
   const sketch3d =
     thumb && !models.length
-      ? `<h4>示意 3D</h4><div class="bp-model" data-src="${esc(morphHref(thumb.state, true))}" data-title="${esc(p.name)}示意"><button type="button" class="bp-model-open">在这里打开示意 3D<small>屋顶变形器按${esc(thumb.caption)}摆的通用殿堂，不是这座殿的复原</small></button></div>`
+      ? `<h4>示意 3D</h4><div class="bp-model" data-src="${esc(morphHref(thumb.state, true))}" data-title="${esc(p.name)}示意"><button type="button" class="bp-model-open"><span>在这里打开示意 3D<small>屋顶变形器按${esc(thumb.caption)}摆的通用殿堂，不是这座殿的复原</small></span></button></div>`
       : '';
   // 认形制的实拍对照：照片上按读图结果标出正脊、山花、翼角这些部位
   const fp = k.form?.photo;
@@ -402,7 +406,7 @@ function render(p: Page) {
         <p class="bp-match-prec" hidden></p>
         <a class="bp-go" href="./${esc(model)}.html">到模型页看机位怎么定、差多少&nbsp;→</a>
       </figcaption>
-      <div class="bp-match-stage skeleton" style="aspect-ratio:${shots[0].w} / ${shots[0].h};--ar:${(shots[0].w / shots[0].h).toFixed(3)}"><button type="button" class="bp-model-open">读入对照</button></div>
+      <div class="bp-match-stage skeleton" style="aspect-ratio:${shots[0].w} / ${shots[0].h};--ar:${(shots[0].w / shots[0].h).toFixed(3)}">${matchPoster(shots[0])}<button type="button" class="bp-model-open">读入对照</button></div>
     </figure>`;
   };
   const onsite = os
@@ -446,7 +450,7 @@ function render(p: Page) {
     'practical',
     '实用信息',
     `<div class="bp-practical">
-      <div>
+      <div class="bp-practical-top">
         ${p.practical.address ? `<h3 class="bp-address-label">地址</h3><p class="bp-address">${cite.text(p.practical.address)}${printCitation(p.practical.address)}</p>` : ''}
         <h3>开放时间、门票、交通</h3><p class="todo">${esc(p.practical.pending ?? '待核实。')}</p>
       </div>
@@ -457,7 +461,7 @@ function render(p: Page) {
             ? `<ol class="bp-near">${near
                 .map(
                   ({ u, km }) =>
-                    `<li><a href="./#${esc(u.id)}">${esc(u.name)}</a>${nearTier(u.curated)}<span class="bp-near-meta">${esc(u.record.era)} · ${esc(u.record.county)} · ${km.toFixed(0)} 公里</span></li>`,
+                    `<li data-unit="${esc(u.id)}"><a href="./#${esc(u.id)}">${esc(u.name)}</a>${nearTier(u.curated)}<span class="bp-near-meta">${esc(u.record.era)} · ${esc(u.record.county)} · ${km.toFixed(0)} 公里</span></li>`,
                 )
                 .join('')}</ol>
               <p class="bp-note">直线距离，按 Wikidata 坐标算，不是路程。点名字到地图上看名片。</p>`
@@ -711,7 +715,14 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
             img.src = url;
             return img.decode();
           })
-          .then(() => box.classList.add('ready'))
+          .then(() => {
+            box.classList.add('ready');
+            // 下面“示意 3D”没打开前也用这张图垫着，不留一块空框
+            const model = root.querySelector<HTMLElement>('#key-form .bp-model:not(.open)');
+            if (!model) return;
+            model.classList.add('has-thumb');
+            model.querySelector('button')!.insertAdjacentHTML('afterbegin', `<img src="${img.src}" alt="" />`);
+          })
           .catch(() => box.classList.add('failed'))
           .finally(() => box.classList.remove('skeleton'));
       },
@@ -741,7 +752,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
 
   wireScrolly();
   wireGradeShapes();
-  wireMatch();
+  wireMatch(unit.id);
   wireTimeline(root);
   for (const b of root.querySelectorAll<HTMLButtonElement>('.bp-story-3d'))
     b.addEventListener('click', () => openModelScene(JSON.parse(b.dataset.scene!) as Scene & { model: string }, b.dataset.title!, b));
@@ -870,7 +881,7 @@ function whenStill(fn: () => void) {
 }
 
 // 实拍和模型左右拖着比：快滚到才读入模型（省流量时等读者点），换照片发 { cmd: 'photo' }
-function wireMatch() {
+function wireMatch(unitId: string) {
   const fig = root.querySelector<HTMLElement>('.bp-match');
   if (!fig) return;
   const stage = fig.querySelector<HTMLElement>('.bp-match-stage')!;
@@ -881,10 +892,18 @@ function wireMatch() {
   const load = () => {
     if (frame) return;
     stage.classList.add('loading');
-    stage.innerHTML = `<iframe src="./${fig.dataset.model}.html?bare&nohint&photo=${encodeURIComponent(first)}" title="实拍和模型左右对照"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
+    stage.querySelector('button')!.remove();
+    // 照片先留着，模型读好后从它上面淡入
+    stage.insertAdjacentHTML('beforeend', `<iframe src="./${fig.dataset.model}.html?bare&nohint&photo=${encodeURIComponent(first)}" title="实拍和模型左右对照"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`);
     frame = stage.querySelector('iframe')!;
-    const done = () => stage.classList.remove('loading', 'skeleton');
-    frame.addEventListener('load', () => setTimeout(done, 4000), { once: true });
+    const done = () => {
+      if (!stage.classList.contains('loading')) return;
+      stage.classList.remove('loading', 'skeleton');
+      stage.querySelector('.bp-match-credit')?.remove();
+      setTimeout(() => stage.querySelector('.bp-match-poster')?.remove(), 700);
+    };
+    // 没等到模型的消息时的兜底；慢手机上建模型要好几秒，照片摆着不碍事，别撤早了
+    frame.addEventListener('load', () => setTimeout(done, 20000), { once: true });
     addEventListener('message', (e) => {
       if (e.source !== frame?.contentWindow) return;
       // 照片上点到的构件：名字和一句说明写在左边（说明取自模型参数表）
@@ -923,6 +942,11 @@ function wireMatch() {
       stage.style.aspectRatio = b.dataset.ratio!;
       stage.style.setProperty('--ar', b.dataset.ar!);
       for (const x of fig.querySelectorAll('.bp-match-tabs button')) x.setAttribute('aria-pressed', String(x === b));
+      if (!frame || stage.classList.contains('loading')) {
+        const shot = photosOf(unitId).find((x) => x.file.endsWith(`/${want}.jpg`));
+        stage.querySelectorAll('.bp-match-poster, .bp-match-credit').forEach((el) => el.remove());
+        if (shot) stage.insertAdjacentHTML('afterbegin', matchPoster(shot));
+      }
       if (!frame) load();
       else if (ready) frame.contentWindow!.postMessage({ cmd: 'photo', id: want, split: true }, location.origin);
     });
@@ -1148,6 +1172,11 @@ function wireScrolly() {
 async function pageEnd(pageId: string, unitId: string) {
   const [{ default: list }, { default: routes }] = await Promise.all([import('virtual:catalog'), import('../../data/routes.json')]);
   const byUnit = new Map(list.map((b) => [b.unitId, b]));
+  // “附近的国保”里有建筑页的，补一个直接打开的链接
+  for (const li of root.querySelectorAll<HTMLElement>('.bp-near li')) {
+    const b = byUnit.get(li.dataset.unit!);
+    if (b) li.insertAdjacentHTML('beforeend', `<a class="bp-near-page" href="./building.html?id=${esc(b.id)}" aria-label="打开${esc(b.name)}的建筑页">建筑页&nbsp;→</a>`);
+  }
   // 四条路线首尾相接成一圈，只留有建筑页的站
   const ring = routes.routes.flatMap((r) => r.stops.map((u) => ({ b: byUnit.get(u), region: r.region }))).filter((x): x is { b: (typeof list)[number]; region: string } => !!x.b);
   const i = ring.findIndex((x) => x.b.id === pageId || x.b.unitId === unitId);
