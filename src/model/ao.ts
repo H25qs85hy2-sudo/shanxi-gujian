@@ -4,7 +4,7 @@
 // 只压天光、环境光（间接光），太阳直射和阴影不动。拆开、藏层、剖开时淡掉（遮蔽是按合拢的样子算的）。
 // 文件头记着烘焙时模型顶点的指纹：模型改了没重烘，指纹对不上就不用，并在控制台报错（npm run smoke 会因此不通过）。
 import * as THREE from 'three';
-import { runSteps } from './kit';
+import { runSteps, runStepsSliced } from './kit';
 
 export const aoStrength = { value: 0 };
 
@@ -66,6 +66,7 @@ class EdgeMap {
 /**
  * 大块面顶点太少，遮蔽出不了渐变：把边长超过 maxLen 米的三角形对半切，直到都不超过（所有顶点属性按中点插值）。
  * 切出来的顶点顺序、数值和烘好的 public/ao/*.ao 一一对应：改快可以，切的先后、中点的精度（双精度算、最后才存成单精度）不能变，不然要全部重烘。
+ * 每个中点的两头记在 userData.pairs 里，解遮蔽数据（unpackSteps）时要用，解完就删
  */
 export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
   const L2 = maxLen * maxLen;
@@ -94,6 +95,7 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
   pos = P.buf.a;
   let count = P.buf.n / 3;
   const mid = new EdgeMap();
+  const ends = new Grow(new Uint32Array(1024));
   const midOf = (a: number, b: number) => {
     const had = mid.take(a, b, count);
     if (had !== -1) return had;
@@ -104,6 +106,9 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
       for (let k = 0; k < size; k++) arr[buf.n++] = (arr[a * size + k] + arr[b * size + k]) / 2;
     }
     pos = P.buf.a;
+    ends.room(2);
+    ends.a[ends.n++] = a;
+    ends.a[ends.n++] = b;
     return count++;
   };
   const out = new Grow(new Uint32Array(idx.length * 2));
@@ -139,6 +144,7 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
   if (!geo.boundingSphere) geo.computeBoundingSphere();
   g.boundingSphere = geo.boundingSphere!.clone();
   g.userData.base = P.src.count; // 前这么多个是原来的顶点，后面的都是中点
+  g.userData.pairs = ends.a.subarray(0, ends.n);
   for (const { n, size, src, buf } of data) {
     const Type = (src.array as Float32Array).constructor as Float32ArrayConstructor;
     g.setAttribute(n, new THREE.BufferAttribute(new Type(buf.a.subarray(0, buf.n)), size, src.normalized));
@@ -274,8 +280,80 @@ export function exportForBake(meshes: AnyMesh[]) {
 
 const MAGIC = 0x4f41_4a47; // 'GJAO'
 
-/** 读烘好的文件：gzip 压过（GitHub Pages 不压二进制文件，这里自己解）；里面头 16 字节（标记、版本 2、指纹、个数），
- *  后面每个数一字节（0–63 → 0–1）。hash 是 prepareSteps 算出的指纹。对不上返回 null */
+// ---------- 压小（版本 3） ----------
+// 每个顶点照实记一字节，压过以后木塔还有 1.8 MB，多半是烘焙留下的细小噪声。换一种写法，小到三成：
+// 原来的顶点只记和前一个的差，切出来的中点只记和两头平均的差。
+// 木头、瓦、砖有纹理盖着，差得不多的记 0、其余按步长取整；白墙、红墙、门板、佛像这些平整的面照实记，误差稍大就看得出一块块斑
+const FINE = [1, 0, 1];
+const COARSE = [5, 4, 5];
+/** [原顶点的步长, 中点差多少以内记 0, 中点的步长]，单位是六十四分之一 */
+function stepOf(m: AnyMesh) {
+  const mat = (m.userData.material ?? m.material) as THREE.MeshStandardMaterial;
+  if (/^(rough_wood|grey_roof_tiles|brick_)/.test(mat.map?.userData.photo ?? '')) return COARSE;
+  // 瓦当、滴水、门钉这些没贴照片的小东西
+  return /^(wa[A-Z]|nail|hollow|under|glaze)/.test(String(m.userData.mat ?? '')) ? COARSE : FINE;
+}
+const clamp63 = (v: number) => (v < 0 ? 0 : v > 63 ? 63 : v);
+const baseOf = (m: AnyMesh) => (m.geometry.userData.pairs ? (m.geometry.userData.base as number) : countOf(m));
+
+/** 压小（npm run ao 用）：先是每个网格两个步长，再是各网格的原顶点，最后是各网格的中点 */
+export function packAo(meshes: AnyMesh[], vals: Map<AnyMesh, Float32Array>) {
+  const total = meshes.reduce((s, m) => s + countOf(m), 0);
+  const steps = new Uint8Array(meshes.length * 2);
+  const base = new Int8Array(total);
+  const mids = new Int8Array(total);
+  let nb = 0, nm = 0;
+  meshes.forEach((m, k) => {
+    const v = vals.get(m)!;
+    const [sb, skip, sm] = stepOf(m);
+    steps.set([sb, sm], k * 2);
+    const n = countOf(m), b = baseOf(m);
+    const pairs = m.geometry.userData.pairs as Uint32Array;
+    // 照解开后的数往下推，误差不会一路攒起来
+    const r = new Uint8Array(n);
+    for (let i = 0; i < n; i++) {
+      const at = i < b ? (i ? r[i - 1] : 40) : (r[pairs[(i - b) * 2]] + r[pairs[(i - b) * 2 + 1]] + 1) >> 1;
+      const d = Math.round(v[i] * 63) - at;
+      const q = i >= b && Math.abs(d) <= skip ? 0 : Math.round(d / (i < b ? sb : sm));
+      if (i < b) base[nb++] = q;
+      else mids[nm++] = q;
+      r[i] = clamp63(at + q * (i < b ? sb : sm));
+    }
+  });
+  const out = new Uint8Array(steps.length + total);
+  out.set(steps);
+  out.set(new Uint8Array(base.buffer, 0, nb), steps.length);
+  out.set(new Uint8Array(mids.buffer, 0, nm), steps.length + nb);
+  return out;
+}
+
+/** 解开，一个网格一段 */
+function* unpackSteps(data: Uint8Array, meshes: AnyMesh[]): Generator<void, Map<AnyMesh, Float32Array>, void> {
+  const res = new Map<AnyMesh, Float32Array>();
+  const q = new Int8Array(data.buffer, data.byteOffset + meshes.length * 2);
+  let ib = 0;
+  let im = meshes.reduce((s, m) => s + baseOf(m), 0);
+  for (let k = 0; k < meshes.length; k++) {
+    const m = meshes[k];
+    const sb = data[k * 2], sm = data[k * 2 + 1];
+    const n = countOf(m), b = baseOf(m);
+    const pairs = m.geometry.userData.pairs as Uint32Array;
+    const r = new Uint8Array(n);
+    let at = 40;
+    for (let i = 0; i < b; i++) r[i] = at = clamp63(at + q[ib++] * sb);
+    for (let i = b, j = 0; i < n; i++) r[i] = clamp63(((r[pairs[j++]] + r[pairs[j++]] + 1) >> 1) + q[im++] * sm);
+    const a = new Float32Array(n);
+    for (let i = 0; i < n; i++) a[i] = r[i] / 63;
+    res.set(m, a);
+    delete m.geometry.userData.pairs;
+    yield;
+  }
+  return res;
+}
+
+/** 读烘好的文件：gzip 压过（GitHub Pages 不压二进制文件，这里自己解）；里面头 16 字节（标记、版本、指纹、个数），
+ *  后面是 packAo 写的（版本 3），或者每个数一字节、0–63 → 0–1（版本 2，scripts/ao-cycles.py 刚烘出来的）。
+ *  hash 是 prepareSteps 算出的指纹。对不上返回 null */
 export async function loadAo(url: string, meshes: AnyMesh[], hash: number) {
   const r = await fetch(url);
   if (!r.ok || !r.body) return null;
@@ -284,12 +362,14 @@ export async function loadAo(url: string, meshes: AnyMesh[], hash: number) {
   // 有的服务器自己按 gzip 发、浏览器已经解开了：看开头两字节再决定解不解
   if (sig[0] === 0x1f && sig[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const head = new DataView(buf, 0, 16);
-  if (head.getUint32(0, true) !== MAGIC || head.getUint32(4, true) !== 2) return null;
+  const version = head.getUint32(4, true);
+  if (head.getUint32(0, true) !== MAGIC || (version !== 2 && version !== 3)) return null;
   const want = meshes.reduce((s, m) => s + countOf(m), 0);
   if (head.getUint32(8, true) !== hash || head.getUint32(12, true) !== want) {
     console.error(`[ao] ${url} 和现在的模型对不上（模型改过没重新烘焙），先不用遮蔽。跑 npm run ao 重烘`);
     return null;
   }
+  if (version === 3) return runStepsSliced(unpackSteps(new Uint8Array(buf, 16), meshes));
   const bytes = new Uint8Array(buf, 16, want);
   const res = new Map<AnyMesh, Float32Array>();
   let o = 0;

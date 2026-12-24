@@ -1,6 +1,6 @@
-# 环境光遮蔽的烘焙（src/model/ao.ts）：把网页导出的模型顶点交给 Blender Cycles，写成网页读的文件。
+# 环境光遮蔽的烘焙（src/model/ao.ts）：把网页导出的模型顶点交给 Blender Cycles，写成没压小的一份，再由 scripts/ao-bake.mjs 压小。
 # 平常用 npm run ao（scripts/ao-bake.mjs）调它，不用直接跑：
-#   Blender -b -P scripts/ao-cycles.py -- 导出的.json public/ao/<模型>.ao [采样数]
+#   Blender -b -P scripts/ao-cycles.py -- 导出的.json 输出.ao [采样数]
 #
 # 烘两遍：
 #   1. 天光照到多少：白色的天（亮度 1）、地面亮度 GROUND（晒着太阳的院子往上反的光，比只受天光的灰地亮得多）、

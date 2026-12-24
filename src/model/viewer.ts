@@ -12,7 +12,7 @@ import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { useSmallPhotos } from '../roof/textures';
-import { aoStrength, applyAo, exportForBake, loadAo, prepareSteps } from './ao';
+import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
 import { createApart, extremes } from './apart';
@@ -758,6 +758,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       return { hash: ex.hash, count: ex.count };
     };
     (window as unknown as Record<string, unknown>).__guanjinAoMesh = (i: number) => ex!.mesh(i);
+    // 刚烘出来的一份（data: 网址）压小
+    (window as unknown as Record<string, unknown>).__guanjinAoPack = async (raw: string) => {
+      const vals = await loadAo(raw, model.meshes, aoHash);
+      if (!vals) return null;
+      const u = packAo(model.meshes, vals);
+      let s = '';
+      for (let k = 0; k < u.length; k += 0x8000) s += String.fromCharCode(...u.subarray(k, k + 0x8000));
+      return { hash: aoHash, points: model.meshes.reduce((n, m) => n + vals.get(m)!.length, 0), data: btoa(s) };
+    };
   }
   if (!MINI && !BARE) {
     const sec = document.createElement('section');
