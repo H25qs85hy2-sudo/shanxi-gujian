@@ -876,7 +876,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   };
   let pendingRelief: ImageBitmap | null = null;
   let tourEndedAt = 0;
-  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean; lift?: number } | null = null;
+  /** out：开场落下来；lift：路上抬多高；pick：点选一座飞过去 */
+  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean; lift?: number; pick?: boolean } | null = null;
   function flyTo(target: THREE.Vector3, dist: number, dir?: THREE.Vector3, dur = 900) {
     const d = dir ?? camera.position.clone().sub(controls.target).normalize();
     fly = { t0: performance.now(), dur, fromT: controls.target.clone(), toT: target.clone(), fromP: camera.position.clone(), toP: target.clone().addScaledVector(d, dist) };
@@ -921,6 +922,10 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
 
   let selected = -1;
   let hovered = -1;
+  /** 立着建筑图的那一点（stand.ts）和它的针收掉了几成 */
+  let standing = -1;
+  const sunk = new Float32Array(n);
+  let masked: (x: number, y: number) => boolean = () => false;
   let visible = true;
   const mat = new THREE.Matrix4();
   const q = new THREE.Quaternion();
@@ -1080,6 +1085,11 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       }
       // 封面上 B 级跟着 spot 淡掉；S/A 级的针也藏起，封面在它们脚下另画贴地的小印（见 cover.ts）
       eff[i] = vis[i] * (1 - spot);
+      const ds = (i === standing ? 1 : 0) - sunk[i];
+      if (ds) {
+        sunk[i] = Math.abs(ds) < 0.01 ? (i === standing ? 1 : 0) : sunk[i] + ds * Math.min(1, dt * 9);
+        moving = true;
+      }
     }
     const h = renderer.domElement.clientHeight;
     const w = renderer.domElement.clientWidth;
@@ -1109,7 +1119,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const wpp = (2 * tanHalf * dist) / h;
       const r = rise[i];
       const big = i === selected ? 1.4 : i === hovered ? 1.2 : 1;
-      const ev = eff[i];
+      const ev = eff[i] * (1 - sunk[i]);
       const isBpt = rank[i] === 'B';
       const lodR = isBpt && i !== selected && i !== hovered ? 0.62 + 0.38 * bk : 1;
       const lodS = isBpt && i !== selected ? bk : 1;
@@ -1146,7 +1156,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       s.gy = (-v.y * 0.5 + 0.5) * h;
       const front3 = v.z < 1 && v.z > -1;
       v.copy(headPos[i]).project(camera);
-      s.ok = (ev > 0.5 || (spot > 0.5 && !isB[i] && vis[i] > 0.5 && front3)) && v.z < 1 && v.z > -1;
+      s.ok = (eff[i] > 0.5 || (spot > 0.5 && !isB[i] && vis[i] > 0.5 && front3)) && v.z < 1 && v.z > -1;
       s.x = (v.x * 0.5 + 0.5) * w;
       s.y = (-v.y * 0.5 + 0.5) * h;
       // 算上外面两圈边，标签从边外开始写
@@ -1282,8 +1292,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       return;
     }
     const [x, y] = local(e);
-    const i = nearest(x, y);
-    canvas.style.cursor = i >= 0 ? 'pointer' : '';
+    const onArt = masked(x, y);
+    const i = onArt ? -1 : nearest(x, y);
+    canvas.style.cursor = onArt || i >= 0 ? 'pointer' : '';
     if (i !== hovered) {
       hovered = i;
       dirty = true;
@@ -1299,7 +1310,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   canvas.addEventListener('pointerup', (e) => {
     if (down && !dragging && e.button === 0) {
       const [x, y] = local(e);
-      const i = nearest(x, y);
+      const i = masked(x, y) ? selected : nearest(x, y);
       pickCb(i >= 0 ? located[i].id : null);
     }
     down = null;
@@ -1325,6 +1336,34 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const box = new THREE.Box3().setFromPoints(pts);
     return { box, center: box.getCenter(new THREE.Vector3()).setY(0) };
   };
+
+  /** 飞到选中的那一点 */
+  function flyToPick() {
+    if (selected >= 0 && !STILL && (rank[selected] === 'S' || rank[selected] === 'S?' || rank[selected] === 'A')) {
+      // 飞到这座（2026-12-09）：S、A 级的点，镜头划一道弧飞过去，压低视角斜着贴近，看得出四周的山势
+      const to = base[selected].clone().setY(0);
+      const d = fullDist * (rank[selected] === 'A' ? 0.22 : 0.17);
+      const off = camera.position.clone().sub(controls.target);
+      const sph = new THREE.Spherical().setFromVector3(off);
+      sph.phi = Math.min(controls.maxPolarAngle - 0.05, 0.95);
+      const dir = new THREE.Vector3().setFromSpherical(sph).normalize();
+      const travel = controls.target.distanceTo(to);
+      // 斜着看时画面下半是镜头这一侧：把看的中心往点的后面挪一点，点落在画面中线偏下，
+      // 多露出它背后的山势（省界边上的点，如永乐宫，也不会下半幅全是省外）
+      // 手机上名片盖住下半截，露出来的一段矮，落点抬高一些，脚下的题签才露得全
+      const back = insetB > 60 ? 0.08 : 0.22;
+      const look = to.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -d * back);
+      topDown = false;
+      flyTo(look, d, dir, Math.min(2200, 1300 + travel * 4));
+      fly!.lift = Math.min(fullDist * 0.25, travel * 0.35);
+    } else if (selected >= 0) {
+      // 从远处选中时推近一些，飞得慢一点；本来就近的只平移过去
+      const cur = camera.position.distanceTo(controls.target);
+      const d = Math.min(cur, fullDist * 0.32);
+      flyTo(base[selected].clone().setY(0), d, undefined, STILL ? 1 : cur > d * 1.3 ? 1300 : 800);
+    }
+    if (fly && selected >= 0) fly.pick = true;
+  }
 
   function repaintBase() {
     paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
@@ -1385,27 +1424,31 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     setSelected(id) {
       selected = id ? (idx.get(id) ?? -1) : -1;
       dirty = true;
-      if (selected >= 0 && !STILL && (rank[selected] === 'S' || rank[selected] === 'S?' || rank[selected] === 'A')) {
-        // 飞到这座（2026-12-09）：S、A 级的点，镜头划一道弧飞过去，压低视角斜着贴近，看得出四周的山势
-        const to = base[selected].clone().setY(0);
-        const d = fullDist * (rank[selected] === 'A' ? 0.22 : 0.17);
-        const off = camera.position.clone().sub(controls.target);
-        const sph = new THREE.Spherical().setFromVector3(off);
-        sph.phi = Math.min(controls.maxPolarAngle - 0.05, 0.95);
-        const dir = new THREE.Vector3().setFromSpherical(sph).normalize();
-        const travel = controls.target.distanceTo(to);
-        // 斜着看时画面下半是镜头这一侧：把看的中心往点的后面挪一点，点落在画面中线偏下，
-        // 多露出它背后的山势（省界边上的点，如永乐宫，也不会下半幅全是省外）
-        const look = to.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -d * 0.22);
-        topDown = false;
-        flyTo(look, d, dir, Math.min(2200, 1300 + travel * 4));
-        fly!.lift = Math.min(fullDist * 0.25, travel * 0.35);
-      } else if (selected >= 0) {
-        // 从远处选中时推近一些，飞得慢一点；本来就近的只平移过去
-        const cur = camera.position.distanceTo(controls.target);
-        const d = Math.min(cur, fullDist * 0.32);
-        flyTo(base[selected].clone().setY(0), d, undefined, STILL ? 1 : cur > d * 1.3 ? 1300 : 800);
-      }
+      flyToPick();
+    },
+    standAt(id) {
+      const i = idx.get(id);
+      if (i === undefined || !visible || eff[i] < 0.5 || rise[i] < 0.5) return null;
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      v.copy(base[i]).project(camera);
+      if (v.z >= 1) return null;
+      const polar = Math.acos(Math.min(1, Math.max(-1, (camera.position.y - controls.target.y) / camera.position.distanceTo(controls.target))));
+      return {
+        x: (v.x * 0.5 + 0.5) * w,
+        y: (-v.y * 0.5 + 0.5) * h,
+        k: fullDist / camera.position.distanceTo(base[i]),
+        s: rank[i] === 'S' || rank[i] === 'S?',
+        landed: !fly?.pick || performance.now() - fly.t0 > fly.dur * 0.82,
+        low: polar > 0.35,
+      };
+    },
+    setStanding(id) {
+      standing = id ? (idx.get(id) ?? -1) : -1;
+      dirty = true;
+    },
+    setMask(hit) {
+      masked = hit;
     },
     setRegions(picked) {
       pickedNow = picked;
@@ -1521,8 +1564,12 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         offR = right;
       }
       resize();
-      // 点图进地图时右栏和画布还在变，重算取景偏移，但不要抢走刚开始的选中飞行。
-      if (spotAnim?.to === 0 && fly?.lift !== undefined) return;
+      // 正飞往选中的一座：别当成“看着全省”把镜头拽回去。手机上名片刚升起、盖住下半截地图时按新的取景重新瞄一次，
+      // 不然第一次点选镜头不动；飞到半路的不再改道
+      if (fly?.pick) {
+        if (performance.now() - fly.t0 < 250) flyToPick();
+        return;
+      }
       // 正看着全省时跟着退远或拉近；已经放大看某处就不动
       if (atFull && animate > 0 && !STILL) {
         flyTo(controls.target, fullDist, undefined, animate);

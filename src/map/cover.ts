@@ -8,12 +8,9 @@
 // 只在立体地形读不出来、退回平面图时还用。旧的 ?cover=a 链接照样进封面。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
-import { coverOf, photosOf, sourceLink } from './photos';
+import { CUTOUTS, cutoutCredit, fillBoost } from './cutouts';
+import { coverOf } from './photos';
 
-/** 首页封面用的建筑抠图（data/cutouts.json）：对原照片的改编，署名沿用原照片 */
-interface Cutout { file: string; photo?: string; render?: string; w?: number; h?: number; fill?: number; scale?: number }
-const CUTOUTS: Record<string, Cutout> =
-  (Object.values(import.meta.glob('../../data/cutouts.json', { eager: true, import: 'default' }))[0] as { units?: Record<string, Cutout> } | undefined)?.units ?? {};
 const BASE = import.meta.env.BASE_URL;
 import { type MapView } from './view';
 
@@ -45,9 +42,12 @@ interface CoverOptions {
   featured?: string[];
   /** 点建筑图和点地图针共用选中入口，名片和镜头才会一致 */
   onPick?: (id: string) => void;
+  /** 点中的那张图飞下来落到哪儿、多大（相对地图容器），到了以后由地图接着立住（stand.ts） */
+  landing?: (id: string) => { x: number; y: number; h: number } | null;
+  onLand?: (id: string) => void;
 }
 
-export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured, onPick }: CoverOptions) {
+export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured, onPick, landing, onLand }: CoverOptions) {
   const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FROM = 618; // 唐开国
   const FALL = 5600; // 镜头落下来
@@ -83,11 +83,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   if (credits) {
     const rows: string[] = [];
     for (const id of featured ?? []) {
-      const cut = CUTOUTS[id];
-      const p = cut?.photo && photosOf(id).find((x) => x.file === cut.photo);
-      if (!p) continue;
+      const credit = cutoutCredit(id);
+      if (!credit) continue;
       const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-      rows.push(`<li><b>${esc(info?.(id)?.name ?? '')}</b> ${esc(p.author)} · ${esc(p.license)}（抠图修改）${sourceLink(p)}</li>`);
+      rows.push(`<li><b>${esc(info?.(id)?.name ?? '')}</b> ${credit}</li>`);
     }
     credits.innerHTML = rows.join('');
     // 手机上右下角和底边的地图署名挤在一起：挪进按钮组下面，跟着排版走
@@ -305,10 +304,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     pinLayer.append(dot, pin);
     const aspect = a?.aspect ?? 1;
     // 宽高用同一比例，先限高再限宽，留住抠图原来的宽高比。
-    // 透明边多的（悬空寺斜着一条、五台山白塔、木塔、广胜寺飞虹塔细高）同样大的框里建筑只占四成，看着比别的小一圈：
-    // 按不透明像素占比（cutouts.json 的 fill）放大到和占六成的差不多，最多 1.3 倍（2026-12-19 作者指出悬空寺太小）
-    const fillBoost = Math.min(1.3, Math.max(1, Math.sqrt(0.6 / (a?.fill ?? 0.6)))) * (a?.scale ?? 1);
-    const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect)))) * fillBoost;
+    const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect)))) * fillBoost(a ?? undefined);
     const entry: Pin = {
       id, s, region: meta.region, el: pin, art: artEl, dot, leader, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
       eraWidth: era.offsetWidth + 20, floatPeriod: 5000 + Math.random() * 2000, floatPhase: Math.random() * Math.PI * 2,
@@ -1088,7 +1084,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
 
   /**
    * 点封面上的建筑图进地图（2026-12-14，外部评估 7.2）：其余跟着封面淡出，点中的这张图复制一份留在画面上，
-   * 一边缩小一边沿引线落向地上那一点，再跟着镜头飞行追到地图上这一座的针头，到了淡掉，名片同时滑进来。
+   * 沿引线落向地上那一点，跟着镜头飞过去，落到地图上这一座的落点站住（stand.ts 接着立着它），名片同时滑进来。
    * 读者一路看得出是同一座。减少动效时不做；手机版式名片排在地图下面、选中后页面会滚过去，也不做
    */
   function flyPick(id: string) {
@@ -1110,20 +1106,24 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const y0 = r.bottom;
     const T = 1300;
     const t0 = performance.now();
-    let last = { x: x0, y: y0 };
+    let last = { x: x0, y: y0, s: 1 };
     const step = (now: number) => {
       const t = Math.min(1, (now - t0) / T);
-      // 前一段先沿引线落到地上那一点，后一段跟着镜头追到针头
-      const pos = view?.screenPos(id);
-      if (pos) last = { x: box.left + pos.x, y: box.top + pos.y };
+      // 前一段先沿引线落到地上那一点，后一段跟着镜头追到落点，大小也变成地图上立着的大小
+      const to = landing?.(id);
+      const pos = to ?? view?.screenPos(id);
+      if (pos) last = { x: box.left + pos.x, y: box.top + pos.y, s: to ? to.h / r.height : 0.14 };
       const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
       const x = x0 + (last.x - x0) * e;
       const y = y0 + (last.y - y0) * e;
-      const s = 1 - 0.86 * e;
+      const s = 1 + (last.s - 1) * e;
       fly.style.transform = `translate(${x - r.width / 2}px, ${y - r.height}px) scale(${s})`;
-      fly.style.opacity = String(t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
-      if (t < 1) requestAnimationFrame(step);
-      else fly.remove();
+      // 图没备好、立不住时照旧淡掉
+      if (!to) fly.style.opacity = String(t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
+      if (t < 1) return requestAnimationFrame(step);
+      if (to) onLand?.(id);
+      // 等地图上那张画出来一帧再撤，中间不闪
+      requestAnimationFrame(() => requestAnimationFrame(() => fly.remove()));
     };
     requestAnimationFrame(step);
   }

@@ -12,6 +12,7 @@ import { icon, type IconName } from '../icons';
 import { createCover, wantCover } from './cover';
 import { setupSplitter } from './splitter';
 import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
+import { createStand } from './stand';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
 import { morphHref, thumbFor } from './thumbs';
@@ -50,6 +51,15 @@ let lastStates = new Map<string, PointState>();
 let labelsVersion = -1;
 let hovered: string | null = null;
 
+// 点一座旗舰、标准，镜头飞到时它的抠图从落点上立起来（stand.ts）
+const stand = createStand({
+  wrap,
+  credit: $<HTMLElement>('#credit-full'),
+  view: () => view,
+  blocked: () => !!cover?.shown,
+  onChange: () => (labelsVersion = -1),
+});
+
 const modeButtons = [...document.querySelectorAll<HTMLButtonElement>('[data-mode]')];
 function setMode(mode: '3d' | '2d') {
   const next = mode === '3d' && terrainView ? terrainView : svgView;
@@ -68,7 +78,12 @@ function setMode(mode: '3d' | '2d') {
 for (const b of modeButtons) b.addEventListener('click', () => setMode(b.dataset.mode as '3d' | '2d'));
 
 function wireView(v: MapView) {
-  v.onPick((id) => select(id));
+  // 点立着的建筑进它的建筑页（浏览器“后退”回到这里，镜头和名片都摆回来）
+  v.onPick((id) => {
+    if (id && id === selected && stand.up && BUILDING_PAGES[id]) location.href = BUILDING_PAGES[id];
+    else select(id);
+  });
+  v.setMask?.((x, y) => stand.hit(x, y));
   v.onHover((id, x, y) => hover(id, x, y));
 }
 /** 换画法后把筛选、选中、片区都同步过去 */
@@ -413,6 +428,8 @@ const cover = wantCover()
   ? createCover({
       main: $<HTMLElement>('#map-main'), wrap, setYear, maxYear: MAX, eraOfYear, onLayout: (ms) => fitInsets(ms),
       onPick: select,
+      landing: (id) => stand.landing(id),
+      onLand: (id) => stand.land(id),
       featured: located.filter((u) => rankOf(u) !== 'B').map((u) => u.id),
       info: (id) => {
         const u = byId.get(id);
@@ -695,6 +712,7 @@ function select(id: string | null) {
   if (back instanceof HTMLElement) queueMicrotask(() => back.isConnected && back.focus({ preventScroll: true }));
   selected = id;
   syncHash(id);
+  stand.pick(id);
   view.setSelected(id);
   hover(null, 0, 0);
   labelsVersion = -1;
@@ -848,9 +866,9 @@ function select(id: string | null) {
     } else mountTurntable(box, { kind: 'hall', state: t3!.state });
   };
   unmountTurntable();
-  // 模型页读起来重：等地图上镜头飞得差不多了再读，免得飞的时候卡
+  // 模型页读入要占住主线程一两秒：等镜头飞到、建筑立稳了再读，不然飞到半路画面就断了
   if (spinFig && !spinFig.hidden) {
-    if (first3d && view === terrainView && !STILL_MOTION) window.setTimeout(() => selected === u.id && show3d(), 1100);
+    if (first3d && view === terrainView && !STILL_MOTION) stand.after(() => selected === u.id && show3d(), 3600);
     else show3d();
   }
   for (const tab of card.querySelectorAll<HTMLButtonElement>('.media-tabs [data-tab]')) {
@@ -1152,6 +1170,7 @@ addEventListener('pointerup', () => (pointerDown = false));
 addEventListener('pointercancel', () => (pointerDown = false));
 function layoutLabels() {
   requestAnimationFrame(layoutLabels);
+  stand.frame();
   const v = view.version();
   if (v === labelsVersion) return;
   labelsVersion = v;
@@ -1171,9 +1190,13 @@ function layoutLabels() {
     const b = el.getBoundingClientRect();
     if (b.width && b.height) blocks.push([b.left - frame.left - 4, b.top - frame.top - 4, b.right - frame.left + 4, b.bottom - frame.top + 4]);
   }
+  // 立着的建筑图上不压名字
+  const art = stand.box;
+  if (art) blocks.push(art);
   const used = new Set<string>();
   const W = wrap.clientWidth - rightCover(true);
-  const H = wrap.clientHeight;
+  // 手机上名片贴在底下，盖住的那截不放名字
+  const H = Math.min(wrap.clientHeight, (sheet.coverTop() ?? Infinity) - frame.top);
   // S、A 级的点本身也尽量不压：名字先找不盖住别的大点、也不碰别的名字的位置，找不到再退一步只避开名字（2026-12-09 加）
   const dots: [number, number, number, number][] = [];
   for (const u of ordered) {
@@ -1196,16 +1219,35 @@ function layoutLabels() {
       const rk0 = rankOf(u);
       el.className = `label${rk0 === 'S' ? ' rank-s' : rk0 === 'S?' ? ' rank-ss' : ''}${rk0 === 'B' ? '' : ' strong'}`;
       el.textContent = shortName(u.name);
+      // 平时名字不接鼠标，只有脚下的题签、被图盖住落点的名字能点（map.css 的 .plinth、.aside）
+      el.addEventListener('click', () => {
+        if (u.id !== selected) select(u.id);
+        else if (BUILDING_PAGES[u.id]) location.href = BUILDING_PAGES[u.id];
+      });
       labelEls.set(u.id, el);
       labelsEl.append(el);
       el.style.display = 'none';
     }
+    // 建筑立着时，它的名字签挪到脚下当题签，后面加个箭头：点它、点建筑都进建筑页
+    const plinth = pr === 0 && !!art;
+    if (plinth !== el.classList.contains('plinth')) {
+      el.classList.toggle('plinth', plinth);
+      el.innerHTML = plinth ? `${esc(shortName(u.name))}${stand.sketch ? '<small>示意</small>' : ''}<i>→</i>` : esc(shortName(u.name));
+      delete el.dataset.w;
+    }
+    // 落点被这张图盖住的旗舰、标准（大同华严寺和善化寺只隔一公里）：名字摆到图的两边，点名字能换过去
+    const aside = !plinth && !!art && pr <= 3 && p.x > art[0] - 4 && p.x < art[2] + 4 && p.y > art[1] - 4 && p.y < art[3] + 4;
+    el.classList.toggle('aside', aside);
     const w = el.dataset.w ? Number(el.dataset.w) : measure(el);
     const pill = el.classList.contains('rank-s') || el.classList.contains('rank-ss');
-    const h = pill ? 22 : 16;
+    const h = plinth ? 24 : pill ? 22 : 16;
     const gap = p.r + (pill ? 6 : 4);
     // 选中、悬浮的名字优先在右边；所有候选都要让开底部署名。
-    const spots: [number, number][] = [
+    const spots: [number, number][] = plinth
+      ? [[(art![0] + art![2] - w) / 2, art![3] + 8], [(art![0] + art![2] - w) / 2, art![1] - h - 10], [art![2] + 8, art![3] - h], [art![0] - w - 8, art![3] - h]]
+      : aside
+        ? [[art![2] + 8, p.y - h / 2], [art![0] - w - 8, p.y - h / 2]]
+        : [
       [p.x + gap, p.y - h / 2],
       [p.x - gap - w, p.y - h / 2],
       [p.x - w / 2, p.y - gap - h],
@@ -1223,10 +1265,10 @@ function layoutLabels() {
     if (!candidates.length) candidates = pick(pool.map(({ spot, k }) => ({ spot: clampSpot(spot), k, bounds: box(clampSpot(spot)) })));
     // 上一帧的方位排在最前（不碰别的大点时就用它）
     const prev = lastSpot.get(u.id);
-    if (prev !== undefined) candidates = [...candidates.filter((c) => c.k === prev), ...candidates.filter((c) => c.k !== prev)];
+    if (prev !== undefined && !plinth) candidates = [...candidates.filter((c) => c.k === prev), ...candidates.filter((c) => c.k !== prev)];
     const chosen = pr <= 1 ? candidates[0] : candidates.find(({ bounds }) => !dots.some((o) => overlaps(bounds, o))) ?? candidates[0];
     if (!chosen) continue;
-    if (el.style.display !== 'none' && prev !== undefined && prev !== chosen.k && !pointerDown) {
+    if (el.style.display !== 'none' && prev !== undefined && prev !== chosen.k && !pointerDown && !plinth) {
       el.classList.add('hop');
       clearTimeout(Number(el.dataset.hop));
       el.dataset.hop = String(setTimeout(() => el!.classList.remove('hop'), 220));

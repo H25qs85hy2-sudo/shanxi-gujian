@@ -58,6 +58,15 @@ export interface MapView {
   /** 点在地图容器里的位置（像素）；看不见时返回 null */
   /** 点在屏幕上的位置：x、y 是针头（r 是针头半径），gx、gy 是地面那一点（立体地图才有） */
   screenPos(id: string): { x: number; y: number; r: number; gx?: number; gy?: number } | null;
+  /**
+   * 选中的建筑立在哪儿（stand.ts）：x、y 是地面那一点；k 是镜头离它比看全省近多少倍；s 是不是旗舰；
+   * landed 是飞过去的镜头快落定了（没在飞也算）；low 是斜着看、没在俯视。平面图没有
+   */
+  standAt?(id: string): { x: number; y: number; k: number; s: boolean; landed: boolean; low: boolean } | null;
+  /** 立着建筑图的那一点把针收掉，null 是恢复；平面图没有 */
+  setStanding?(id: string | null): void;
+  /** 画面上这一处被立着的建筑图盖住：点它算点选中的那座，不会点到图后面的针；平面图没有 */
+  setMask?(hit: (x: number, y: number) => boolean): void;
   /** 0 = 看全省，1 = 放得很大。用来决定显示多少标签 */
   detail(): number;
   /** 视图变化（拖动、缩放、动画）后加一，标签据此重排 */

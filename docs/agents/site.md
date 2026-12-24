@@ -111,6 +111,8 @@ src/
     boundaries.ts                 省界、市界（只有地图页用）
     search.ts                     地图搜索的索引和排序
     cover.ts                      首页封面和开场
+    stand.ts                      点选一座、镜头飞到后抠图从落点上立起来
+    cutouts.ts                    建筑抠图的清单、大小修正和署名（封面、地图共用）
     sheet.ts                      手机上名片的贴底面板（收起、半开、全开三档）
     geo.ts                        直线距离、附近的单位
   model/
@@ -174,7 +176,7 @@ scripts/
 public/
   sw.js                           离线缓存，构建时写入版本号
   photos/<单位>/NN.jpg、NN-m.jpg、NN-s.jpg   实拍照片的大图、中图和小图
-  cutouts/<单位>.webp             首页封面的建筑抠图
+  cutouts/<单位>.webp             首页封面、立体地图用的建筑抠图
   terrain/height.png relief.jpg relief-m.jpg relief-s.jpg  高程图和晕渲底图的大图、中图、小图
   textures/                       Poly Haven 照片贴图（CC0）
 models/README.md                  导出 .glb 的约定（目前没有 .glb）

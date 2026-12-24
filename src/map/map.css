@@ -284,6 +284,137 @@
   pointer-events: none;
 }
 
+/* 点选的旗舰、标准：飞到时抠图从落点上立起来（stand.ts）。外层每帧跟着落点走，立起、放倒的动作在图上 */
+.map-stand {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.map-stand[hidden] {
+  display: none;
+}
+
+.map-stand img {
+  position: absolute;
+  bottom: -6px; /* 图底有一圈透明边，往下坐实 */
+  left: calc(var(--w) / -2);
+  width: var(--w);
+  height: var(--h);
+  max-width: none;
+  filter: drop-shadow(0 3px 5px color-mix(in srgb, var(--ink) 32%, transparent));
+  transform-origin: 50% 100%;
+  opacity: 0;
+  transform: perspective(900px) rotateX(86deg);
+  transition: transform 200ms var(--ease-exit), opacity 200ms var(--ease-exit);
+}
+
+/* 脚下一片影子，立起来时铺开 */
+.map-stand i {
+  position: absolute;
+  left: calc(var(--w) * -0.52);
+  top: -14px;
+  width: calc(var(--w) * 1.04);
+  height: 28px;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--ink) 42%, transparent), transparent);
+  opacity: 0;
+  transform: scaleX(0.3);
+  transition: transform 200ms var(--ease-exit), opacity 200ms var(--ease-exit);
+}
+
+.map-stand.up img {
+  opacity: 1;
+  transform: none;
+  transition: none;
+  animation: stand-up 620ms var(--ease) both; /* 时长和 stand.ts 的 RISE_MS 对应 */
+}
+
+.map-stand.up i {
+  opacity: 1;
+  transform: none;
+  transition: transform 620ms var(--ease), opacity 620ms var(--ease);
+}
+
+.map-stand.up.now img {
+  animation: none;
+}
+
+@keyframes stand-up {
+  0% {
+    opacity: 0;
+    transform: perspective(900px) rotateX(86deg);
+  }
+
+  18% {
+    opacity: 1;
+  }
+
+  70% {
+    transform: perspective(900px) rotateX(-7deg);
+  }
+
+  100% {
+    opacity: 1;
+    transform: perspective(900px) rotateX(0deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-stand img,
+  .map-stand i,
+  .map-stand.up img,
+  .map-stand.up i {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* 立着时脚下的题签、落点被图盖住的旁边那座：能点 */
+.labels .label:is(.plinth, .aside) {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.labels .label.plinth {
+  padding: 3px 9px;
+  font-size: var(--fs-ui);
+  line-height: 18px;
+  letter-spacing: 0.05em;
+  border-radius: var(--r-sm);
+  text-shadow: none;
+  box-shadow: var(--shadow-1);
+}
+
+/* 标准级的题签用浅底，和旗舰的红签分开 */
+.labels .label.plinth:not(.rank-s, .rank-ss) {
+  color: var(--accent);
+  background: rgb(255 252 246 / 0.95);
+}
+
+/* 手指点得到的范围比字大一圈 */
+.labels .label:is(.plinth, .aside)::after {
+  position: absolute;
+  inset: -6px;
+  content: '';
+}
+
+.labels .label.plinth i {
+  margin-left: 5px;
+  font-style: normal;
+}
+
+.labels .label.plinth small {
+  margin-left: 5px;
+  font-size: var(--fs-2xs);
+  font-weight: 400;
+  opacity: 0.85;
+}
+
 /* 只管地图上的点位名字（#labels 里），别碰页面上别处同名的 .label，比如时间轴的“拖到” */
 /* 名字换到点的另一边时滑过去（main.ts 的 lastSpot） */
 .labels .label.hop {
@@ -486,7 +617,7 @@
 .legend {
   position: absolute;
   right: 12px;
-  bottom: 52px;
+  bottom: max(52px, calc(var(--credit-h, 0px) + 18px)); /* 署名在窄窗口里多折一行时往上让 */
   width: 200px;
   padding: 8px 12px;
   font-size: var(--fs-xs);
@@ -1349,11 +1480,22 @@
   background: linear-gradient(var(--line-soft), var(--paper-2));
 }
 
+/* 模型等建筑立稳了才插进来：先占好高度，免得把下面的文字往下顶 */
+.model-box {
+  aspect-ratio: 3 / 2;
+}
+
 .model-box iframe {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 2;
   border: 0;
+  transition: opacity var(--motion-normal) var(--ease);
+}
+
+/* 读好前先不露出来，不然会闪一下模型页自己的页头 */
+.model-box.loading iframe {
+  opacity: 0;
 }
 
 .spin-box canvas {
