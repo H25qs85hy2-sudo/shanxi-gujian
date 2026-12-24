@@ -160,7 +160,9 @@ export function drawLayers(
   // 0 不是线，1 层的轮廓（粗、墨色），2 层里的折线（细、淡）
   const edge = new Uint8Array(N);
   const edgeId = new Uint8Array(N).fill(NONE);
-  const jump = (0.25 / (far - near)); // 深度差 25 厘米以上算断开
+  // 深度断开：和邻格差 25 厘米以上，并且另一侧没有跟着差这么多。斜看的平面（月台、侧墙、屋面）相邻两格也会差几十厘米
+  // （殿越大、一格合得越多），但两侧差得一样，不是线（和 linework.ts 同一个判断）
+  const jump = 0.25 / (far - near);
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const i = y * W + x;
@@ -176,7 +178,9 @@ export function drawLayers(
         }
         if (me === NONE || edge[i]) continue;
         const dot = nx[i] * nx[j] + ny[i] * ny[j] + nz[i] * nz[j];
-        if (dot < 0.7 || Math.abs(dz[i] - dz[j]) > jump) {
+        const o = 2 * i - j; // 另一侧那一格；在画外或不是同一层时只看这一侧
+        const bend = o >= 0 && o < N && id[o] === me ? dz[j] + dz[o] - 2 * dz[i] : Infinity;
+        if (dot < 0.7 || (Math.abs(dz[i] - dz[j]) > jump && Math.abs(bend) > jump)) {
           edge[i] = 2;
           edgeId[i] = me;
         }
