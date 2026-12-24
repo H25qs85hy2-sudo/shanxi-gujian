@@ -5,7 +5,10 @@
 import * as THREE from 'three';
 import { Hall } from '../roof/hall';
 import type { MorphState } from '../roof/params';
+import { useSmallPhotos } from '../roof/textures';
 import { addLights, offscreen } from './thumbs';
+
+useSmallPhotos();
 
 export type SpinSource = { kind: 'hall'; state: MorphState };
 

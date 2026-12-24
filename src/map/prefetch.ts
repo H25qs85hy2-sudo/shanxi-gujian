@@ -4,7 +4,7 @@
 
 import desaturateWorker from '../roof/desaturate.worker?worker&url';
 
-/** 八座模型用的都是这七套照片贴图（src/roof/textures.ts 的 photo）；加了新贴图没写进来，只是不提前下，不会出错 */
+/** 八座模型用的都是这七套照片贴图（src/roof/textures.ts 的 photo），小窗用缩小的一套（textures/small/）；加了新贴图没写进来，只是不提前下，不会出错 */
 const TEXTURES = ['rough_wood', 'grey_roof_tiles', 'red_plaster_weathered', 'plastered_wall_04', 'brick_floor_003', 'brick_wall_08', 'dry_ground_01'];
 
 let job: AbortController | null = null;
@@ -32,7 +32,7 @@ export async function prefetchModel(model: string) {
     // 给照片调色的后台脚本不写在页面里，另外补上
     await Promise.all([...files, desaturateWorker].map((f) => get(f, 'auto')));
     if (job !== mine) return;
-    await Promise.all([`./ao/${model}.ao`, ...TEXTURES.flatMap((t) => ['diff', 'nor', 'arm'].map((k) => `./textures/${t}_${k}.jpg`))].map((f) => get(f, 'low')));
+    await Promise.all([`./ao/${model}.ao`, ...TEXTURES.flatMap((t) => ['diff', 'nor', 'arm'].map((k) => `./textures/small/${t}_${k}.jpg`))].map((f) => get(f, 'low')));
   } catch {
     // 停下或没下到都不要紧：小窗打开时自己会再去要
   }

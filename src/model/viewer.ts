@@ -11,6 +11,7 @@ import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quali
 import { createStage } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
+import { useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, prepareSteps } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
@@ -89,6 +90,7 @@ const AO = new URLSearchParams(location.search).get('ao') ?? 'on';
 export function startViewer(cfg: ViewerConfig) {
   // 返回给模型页的接口；模型异步建好之前先是空的，建好后补上
   const handle = { refreshCutBounds: () => {} };
+  if (new URLSearchParams(location.search).has('mini')) useSmallPhotos();
   const built = cfg.build();
   if (built instanceof Promise) {
     // 建模型这段时间先铺读入中的占位

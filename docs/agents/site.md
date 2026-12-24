@@ -188,7 +188,7 @@ public/
   photos/<单位>/NN.jpg、NN-m.jpg、NN-s.jpg   实拍照片的大图、中图和小图
   cutouts/<单位>.webp             首页封面、立体地图用的建筑抠图
   terrain/height.png relief.jpg relief-m.jpg relief-s.jpg  高程图和晕渲底图的大图、中图、小图
-  textures/                       Poly Haven 照片贴图（CC0）
+  textures/                       Poly Haven 照片贴图（CC0）；small/ 是名片小窗用的缩小版
 models/README.md                  导出 .glb 的约定（目前没有 .glb）
 refs/                             本机的版权参考资料，不进仓库
 ```

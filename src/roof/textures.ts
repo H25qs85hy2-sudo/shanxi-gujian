@@ -98,6 +98,12 @@ export function latticeWindow() {
   });
 }
 
+/** 地图名片里的小窗只有三四百像素宽，用 textures/small/ 里缩小的一套（约 0.45 MB，大的一套 2.7 MB）。要在建模型之前调 */
+let dir = 'textures/';
+export function useSmallPhotos() {
+  dir = 'textures/small/';
+}
+
 /**
  * 照片贴图：颜色、法线、粗糙度三张一套，来自 Poly Haven（CC0 授权），文件在 public/textures/。
  * 出处清单见 docs/sources.md。
@@ -106,7 +112,7 @@ export function latticeWindow() {
  */
 export function photo(name: string, repeatX: number, repeatY: number, rotate = false, saturation = 1, contrast = 1) {
   const load = (kind: 'diff' | 'nor' | 'arm') => {
-    const url = `${import.meta.env.BASE_URL}textures/${name}_${kind}.jpg`;
+    const url = `${import.meta.env.BASE_URL}${dir}${name}_${kind}.jpg`;
     const texture = shared(url, kind === 'diff' ? saturation : 1, kind === 'diff' ? contrast : 1);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeatX, repeatY);

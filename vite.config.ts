@@ -110,7 +110,8 @@ function offlineManifest(bundle: Out, version: string) {
     return e ? [html, ...closure(e, skip)] : [html];
   };
   const fonts = Object.keys(bundle).filter((f) => f.endsWith('.woff2'));
-  const textures = readdirSync(new URL('./public/textures/', import.meta.url)).map((f: string) => 'textures/' + f);
+  // 连同 small/ 里名片小窗用的一套
+  const textures = (readdirSync(new URL('./public/textures/', import.meta.url), { recursive: true }) as string[]).filter((f) => f.endsWith('.jpg')).map((f) => 'textures/' + f.replace(/\\/g, '/'));
   const photos = JSON.parse(readFileSync(new URL('./data/photos.json', import.meta.url), 'utf8')).units as Record<string, { file: string }[]>;
   const buildingCommon = page('building.html', (f) => !!jsonOf(f));
   const bundles: Record<string, { urls: string[]; bytes: number }> = {};
