@@ -895,12 +895,22 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
 
   let dirty = true;
   let ver = 0;
+  /** 封面上画布往上多画一截，伸到页头底下（像素）。取景、投影仍按地图那一块算，点位、抠图的位置都不变 */
+  let bleed = 0;
+  function draw() {
+    const w = wrap.clientWidth;
+    const h = wrap.clientHeight;
+    if (!bleed || !w || !h) return renderer.render(scene, camera);
+    camera.setViewOffset(w, h, offR / 2, (insetB - insetT) / 2 - bleed, w, h + bleed);
+    renderer.render(scene, camera);
+    applyOffset();
+  }
   function resize() {
     const w = wrap.clientWidth;
     const h = wrap.clientHeight;
     if (!w || !h) return;
-    renderer.setSize(w, h, false);
-    for (const m of lineMats) m.resolution.set(w, h);
+    renderer.setSize(w, h + bleed, false);
+    for (const m of lineMats) m.resolution.set(w, h + bleed);
     camera.aspect = w / h;
     applyOffset();
     fullDist = fullDistance();
@@ -1091,8 +1101,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         moving = true;
       }
     }
-    const h = renderer.domElement.clientHeight;
-    const w = renderer.domElement.clientWidth;
+    const h = wrap.clientHeight;
+    const w = wrap.clientWidth;
     const tanHalf = Math.tan((camera.fov * Math.PI) / 360);
     drawRings(now, h, tanHalf);
     if (!dirty && !moving) {
@@ -1101,7 +1111,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const gap = STILL ? 250 : ripples.length || flashes.length ? 0 : 32;
       if (now - lastIdle < gap) return;
       lastIdle = now;
-      renderer.render(scene, camera);
+      draw();
       return;
     }
     lastIdle = now;
@@ -1187,7 +1197,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     rims.instanceColor!.needsUpdate = true;
     lines.instanceColor!.needsUpdate = true;
     softU.value = spot;
-    renderer.render(scene, camera);
+    draw();
   }
   renderer.setAnimationLoop(frame);
 
@@ -1271,7 +1281,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   let hoverCb: (id: string | null, x: number, y: number) => void = () => {};
   let pickCb: (id: string | null) => void = () => {};
   const local = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect();
+    const r = wrap.getBoundingClientRect();
     return [e.clientX - r.left, e.clientY - r.top] as const;
   };
   let down: { x: number; y: number } | null = null;
@@ -1498,6 +1508,14 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         driftTheta = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target)).theta;
       }
       drifting = on && !STILL;
+    },
+    setBleed(px) {
+      if (px === bleed) return;
+      bleed = px;
+      canvas.style.top = px ? `${-px}px` : '';
+      canvas.style.height = px ? `calc(100% + ${px}px)` : '';
+      resize();
+      draw(); // 改大小会清掉画面，当场补画，不闪
     },
     setCoverBusy(busy) {
       coverBusy = busy;

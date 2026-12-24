@@ -2503,6 +2503,55 @@
   visibility: hidden;
 }
 
+/* 电脑封面上地形伸到页头底下（cover.ts 的 bleed、terrain3d.ts 的 setBleed）：页头自己不铺底，
+ * 只在字后面留一层往下淡掉的纸色；进地图时原来的纸底淡回来盖住 */
+.cover-bleed .site-header {
+  background: none;
+}
+
+.cover-bleed .site-header::before {
+  inset: 0;
+  background: var(--paper-grain), var(--paper);
+  opacity: 1;
+}
+
+.cover-bleed.cover-mode .site-header::before {
+  opacity: 0;
+}
+
+.cover-bleed .site-header::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 -20px;
+  pointer-events: none;
+  background: linear-gradient(180deg, rgb(244 239 230 / 0.86), rgb(244 239 230 / 0.6) 55%, rgb(244 239 230 / 0));
+  opacity: 0;
+  transition: opacity 500ms var(--ease);
+}
+
+.cover-bleed.cover-mode .site-header::after {
+  opacity: 1;
+}
+
+.cover-bleed .map-wrap {
+  overflow: clip visible;
+}
+
+.cover-bleed body {
+  overflow: hidden;
+}
+
+.cover-bleed .cover::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: var(--bleed);
+  background: inherit;
+}
+
 .cover-flying-seal {
   position: fixed;
   z-index: 51;
@@ -2671,6 +2720,13 @@
   font-size: var(--fs-2xs);
   color: var(--muted);
   pointer-events: auto;
+}
+
+/* 窄窗口里底边的地图说明折成两行，照片署名再往上让一行，免得压在字上 */
+@media (min-width: 761px) and (max-width: 1099px) {
+  .cover-credits {
+    bottom: 57px;
+  }
 }
 
 .cover-credits summary {

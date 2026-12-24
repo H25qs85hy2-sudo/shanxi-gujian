@@ -49,6 +49,8 @@ export interface MapView {
   finalOutline?(): [number, number][] | null;
   /** 封面上镜头极慢地左右漂；平面图没有 */
   drift?(on: boolean): void;
+  /** 封面上画布往上多画几像素，伸到页头底下；0 收回 */
+  setBleed?(px: number): void;
   /** 图签有交互或动画时，样片的地形漂移也逐帧渲染，让小印和地面同步 */
   setCoverBusy?(busy: boolean): void;
   /** 取景正过渡时，样片的图签也逐帧跟上 */

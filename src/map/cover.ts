@@ -106,7 +106,25 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const header = document.querySelector<HTMLElement>('.site-header');
   const fitHeader = () => main.style.setProperty('--header-h', `${header?.offsetHeight ?? 0}px`);
   fitHeader();
-  addEventListener('resize', fitHeader);
+  // 电脑封面上地形伸到页头底下（页头只留一层淡纸色），不然山河在页头下沿齐齐切断。手机上地图放得低，用不着
+  const phone = matchMedia('(max-width: 760px)');
+  let bleedTimer = 0;
+  function bleed(on: boolean) {
+    clearTimeout(bleedTimer);
+    const px = on && view?.setBleed && !phone.matches && CSS.supports('overflow', 'clip') ? header?.offsetHeight ?? 0 : 0;
+    document.documentElement.style.setProperty('--bleed', `${px}px`);
+    document.documentElement.classList.toggle('cover-bleed', px > 0);
+    view?.setBleed?.(px);
+  }
+  /** 进了地图、镜头停稳、页头也盖上了再收回，飞行中不改画布大小 */
+  function unbleed(wait: number) {
+    clearTimeout(bleedTimer);
+    bleedTimer = window.setTimeout(() => (view?.coverMoving?.() ? unbleed(200) : bleed(false)), wait);
+  }
+  addEventListener('resize', () => {
+    fitHeader();
+    if (shown) bleed(true);
+  });
   // 地形读好之前只有纸色底和标题：别让先画出来的平面图、亮满的点闪一下
   main.classList.add('cover-on', 'cover-wait');
   document.documentElement.classList.add('cover-mode');
@@ -1049,6 +1067,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   /** 地图读好了：放开场（减少动效、或读者已经进了地图时不放） */
   function ready(v: MapView) {
     view = v;
+    if (shown) bleed(true);
     el.querySelector('.cover-loading')?.remove();
     main.classList.remove('cover-wait');
     if (!shown) return;
@@ -1161,6 +1180,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     if (push) history.pushState(null, '', './?map');
     // 先让开右栏再选中；点图只走选中飞行，回全省会把它盖掉。
     if (id && onPick) onPick(id);
+    unbleed(LEAVE);
     leaveTimer = window.setTimeout(() => {
       picking = false;
       main.classList.remove('cover-leaving');
@@ -1174,6 +1194,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     quietUntil = performance.now() + 600; // “后退”回来时手上可能还在滚，先别又进地图
     el.inert = false;
     sealFlight?.cancel();
+    bleed(true);
     document.documentElement.classList.add('cover-mode');
     {
       clearTimeout(leaveTimer);
