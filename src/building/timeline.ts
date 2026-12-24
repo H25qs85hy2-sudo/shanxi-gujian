@@ -71,15 +71,22 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
   const dateText = (d: string) =>
     esc(d).split(/(?=（)(.*)/s).filter(Boolean).map((part) => `<span class="tl-seg">${part.replace(/^(相传|约|一说|大约)\s*/, '<span class="tl-q">$1</span> ')}</span>`).join('');
   const evTag = (ev: (typeof EVENTS)[number] | undefined) => ev ? `<span class="tl-ev">${icon(ev.icon)}${ev.name}</span>` : '';
+  const percent = (year: number) => (year - start) / (end - start) * 100;
+  // data-x 是这一条在长卷上的横坐标（只由年份决定），data-peek 是悬停、聚焦时浮出的摘要：年份、事件类型、正文前四十来个字。
+  // 长卷上的点由 wireTimeline 按实际宽度排
+  const onChart = ({ item, year, ev }: (typeof events)[number]) => {
+    if (!hasScroll || year === null || year > end) return '';
+    const peek = `<b>${dateText(item.date)}</b>${evTag(ev)}<span class="tl-peek-text">${esc(item.text.length > 44 ? `${item.text.slice(0, 42)}…` : item.text)}</span>`;
+    return ` data-x="${percent(year)}" data-peek="${esc(peek)}"`;
+  };
   const list = `<ol class="bp-tl" role="list">${events.map((event) => {
     const { item, id, ev } = event;
-    return `<li id="${id}" tabindex="-1" data-kind="${esc(item.kind ?? '')}" data-era="${esc(eraFor(event))}"${event.uncertain ? ' data-uncertain' : ''}>
+    return `<li id="${id}" tabindex="-1" data-kind="${esc(item.kind ?? '')}" data-era="${esc(eraFor(event))}"${event.uncertain ? ' data-uncertain' : ''}${onChart(event)}>
       <time>${dateText(item.date)}</time><div><p>${evTag(ev)}${esc(item.text)}${ref(item)}</p></div>
     </li>`;
   }).join('')}</ol>`;
   if (!hasScroll) return `<div class="bp-tl-body">${list}</div>`;
 
-  const percent = (year: number) => (year - start) / (end - start) * 100;
   const colors = ['qing', 'ochre', 'accent', 'muted'] as const;
   const ribbon = bands.map((band, i) => {
     const from = Math.max(start, band.year);
@@ -88,52 +95,89 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
     return `<div class="bp-tl-band" style="--tl-band-width:${percent(to) - percent(from)}%;--tl-band-color:var(--${colors[i % colors.length]})" title="${band.name}"><span>${band.name}</span></div>`;
   }).join('');
 
-  // 点的横坐标只由年份决定。同年或挤在一起时换一行，给每个按钮留出点击范围。
-  // 轴最窄 40rem，4% 留得出 24px 的点击范围。
-  const lanes: number[] = [];
-  const ticks = plotted.map(({ item, id, year, uncertain, ev }) => {
-    const x = percent(year);
-    const free = lanes.findIndex((last) => x - last >= 4);
-    const lane = free < 0 ? lanes.length : free;
-    lanes[lane] = x;
-    const label = `${item.date} · ${ev ? `${ev.name} · ` : ''}${item.text.slice(0, 16)}${item.text.length > 16 ? '…' : ''}${uncertain ? '（年代未定）' : ''}`;
-    // 悬停、聚焦时浮出的摘要：年份、事件类型、正文前四十来个字（data-peek，wireTimeline 里摆）
-    const peek = `<b>${dateText(item.date)}</b>${evTag(ev)}<span class="tl-peek-text">${esc(item.text.length > 44 ? `${item.text.slice(0, 42)}…` : item.text)}</span>`;
-    return `<button type="button" class="bp-tl-tick"${uncertain ? ' data-uncertain' : ''} aria-controls="${id}" aria-label="${esc(label)}" data-peek="${esc(peek)}" style="--tl-x:${x}%;--tl-lane:${lane}"></button>`;
-  }).join('');
-
-  return `<div class="bp-tl-scroll" role="region" aria-label="朝代长卷" tabindex="0">
-    <div class="bp-tl-axis">
-      <div class="bp-tl-end">今</div>
-      <div class="bp-tl-ribbon">${ribbon}</div>
-      <div class="bp-tl-ticks" style="--tl-lanes:${lanes.length}">${ticks}</div>
-    </div>
+  return `<div class="bp-tl-chart" role="group" aria-label="朝代长卷">
+    <div class="bp-tl-end">今</div>
+    <div class="bp-tl-ribbon">${ribbon}</div>
+    <div class="bp-tl-ticks"></div>
   </div>
-  <p class="bp-tl-caption">色带按朝代起始年分段${plotted.some(({ uncertain }) => uncertain) ? ' · 空心点表示年代未定' : ''}</p>
+  <p class="bp-tl-caption">色带按朝代起始年分段${plotted.some(({ uncertain }) => uncertain) ? ' · <span class="bp-nw">空心点表示年代未定</span>' : ''}<span class="bp-tl-merged" hidden> · <span class="bp-nw">带数字的点是几条挨在一起</span></span></p>
   <div class="bp-tl-body">
     <div class="bp-tl-reading" aria-hidden="true"><div class="bp-tl-reading-text"><span class="bp-tl-reading-date"></span><span class="bp-tl-reading-era"></span></div></div>
     ${list}
   </div>`;
 }
 
+interface BandLabel { label: HTMLElement; band: DOMRect; width: number }
+interface PlacedLabel extends BandLabel { row: number; left: number; mid: number }
+// 挂在带子上方的朝代名一个个排：同一行不相碰，细线不穿过别的字。排不下的不写，cost 是它们占的宽度
+function placeLabels(labels: BandLabel[], box: DOMRect, maxRows: number) {
+  const placed: PlacedLabel[] = [];
+  let cost = 0;
+  for (const item of labels) {
+    const { band, width } = item;
+    const mid = band.left + band.width / 2;
+    // 两头的名字不超出长卷的框
+    const left = Math.min(Math.max(mid - width / 2, box.left - 8), box.right + 8 - width);
+    const crosses = (x: number, l: number, w: number) => x > l - 1 && x < l + w + 1;
+    let row = 0;
+    while (row < maxRows && placed.some((p) => p.row === row
+      ? left < p.left + p.width + 4 && left + width > p.left - 4
+      : p.row < row ? crosses(mid, p.left, p.width) : crosses(p.mid, left, width))) row++;
+    if (row < maxRows) placed.push({ ...item, row, left, mid });
+    else cost += band.width;
+  }
+  return { placed, cost };
+}
+
+// 朝代名：带子里写得下就写在里面，写不下的挂到上方，用细线牵着。从左往右、从长到短各排一遍，取漏得少的；
+// 手机上窄，秦、东魏这类几十年的短朝代会排不下，名字不写，带子的颜色照画
 function fitBandLabels(ribbon: HTMLElement) {
   const labels = [...ribbon.querySelectorAll<HTMLElement>('.bp-tl-band span')];
   const fit = () => {
-    // 只给色带上方的小签排位，同一行相邻两签至少留 4 像素。
-    const narrow = labels.filter((label) => getComputedStyle(label).position === 'absolute')
-      .map((label) => ({ label, bounds: label.getBoundingClientRect() }));
-    const ends: number[] = [];
-    for (const { label, bounds } of narrow) {
-      const free = ends.findIndex((end) => end + 4 <= bounds.left);
-      const row = free < 0 ? ends.length : free;
-      ends[row] = bounds.right;
-      label.style.setProperty('--tl-label-row', String(row));
+    const box = ribbon.getBoundingClientRect();
+    if (!box.width) return;
+    for (const label of labels) label.className = '';
+    const outside = labels
+      .map((label) => ({ label, band: label.parentElement!.getBoundingClientRect(), width: label.offsetWidth }))
+      .filter(({ band, width }) => width + 8 > band.width);
+    for (const item of outside) {
+      item.label.className = 'out'; // 挂出去的字小一号，重量一次
+      item.width = item.label.offsetWidth;
     }
-    ribbon.style.setProperty('--tl-label-rows', String(ends.length));
+    const maxRows = box.width < 480 ? 2 : 3;
+    const inOrder = placeLabels(outside, box, maxRows);
+    const longFirst = placeLabels([...outside].sort((a, b) => b.band.width - a.band.width), box, maxRows);
+    const { placed } = inOrder.cost <= longFirst.cost ? inOrder : longFirst;
+    for (const { label } of outside) if (!placed.some((p) => p.label === label)) label.className = 'off';
+    for (const { label, row, left, width, mid } of placed) {
+      label.style.setProperty('--tl-label-row', String(row));
+      label.style.setProperty('--tl-label-dx', `${left + width / 2 - mid}px`);
+    }
+    ribbon.style.setProperty('--tl-label-rows', String(Math.max(0, ...placed.map(({ row }) => row + 1))));
   };
   fit();
   void document.fonts.ready.then(fit);
   new ResizeObserver(fit).observe(ribbon);
+}
+
+// 两个点的中心不到 28 像素就并成一个带数字的点（点击范围 26×28，不叠），摆在这几条的平均位置。
+// 每次并离得最近的两个，直到都隔得开
+const TICK_GAP = 28;
+interface Tick { rows: HTMLLIElement[]; x: number }
+function mergeTicks(rows: HTMLLIElement[], width: number): Tick[] {
+  const ticks = rows.map((row) => ({ rows: [row], x: Number(row.dataset.x) / 100 * width })).sort((a, b) => a.x - b.x);
+  for (;;) {
+    let at = 0;
+    let gap = TICK_GAP;
+    for (let i = 1; i < ticks.length; i++) {
+      const d = ticks[i].x - ticks[i - 1].x;
+      if (d < gap) [at, gap] = [i, d];
+    }
+    if (!at) return ticks;
+    const [a, b] = [ticks[at - 1], ticks[at]];
+    const n = a.rows.length + b.rows.length;
+    ticks.splice(at - 1, 2, { rows: [...a.rows, ...b.rows], x: (a.x * a.rows.length + b.x * b.rows.length) / n });
+  }
 }
 
 // 左栏宽度按这一页最长的年份定（不超过列表宽的四成），年份一行写完，不再被固定栏宽挤成两行
@@ -175,7 +219,9 @@ export function wireTimeline(root: HTMLElement) {
   const date = reading.querySelector<HTMLElement>('.bp-tl-reading-date')!;
   const era = reading.querySelector<HTMLElement>('.bp-tl-reading-era')!;
   const rows = [...root.querySelectorAll<HTMLLIElement>('.bp-tl > li')];
-  const byId = new Map(rows.map((row) => [row.id, row]));
+  const chartRows = rows.filter((row) => row.dataset.x);
+  const tickBox = root.querySelector<HTMLElement>('.bp-tl-ticks')!;
+  const merged = root.querySelector<HTMLElement>('.bp-tl-merged')!;
   const ticks = new Map<string, HTMLButtonElement>();
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const easing = getComputedStyle(reading).getPropertyValue('--ease').trim();
@@ -183,16 +229,23 @@ export function wireTimeline(root: HTMLElement) {
   let animation: Animation | undefined;
   let active: HTMLLIElement | undefined;
 
-  // 右边大字年份不拆开数字（“471–499 年”一组不折行），放不下就一档档缩小字号
-  const SIZES = ['', 'var(--fs-3xl)', 'var(--fs-2xl)', 'var(--fs-xl)'];
+  // 右边大字年份不拆开数字（“471–499 年”一组不折行），放不下就一档档缩小字号，最小一档还放不下的按比例缩
+  const SIZES = ['', 'var(--fs-3xl)', 'var(--fs-2xl)', 'var(--fs-xl)', 'var(--fs-lg)'];
+  function fitDate() {
+    const room = readingText.clientWidth;
+    if (!room) return;
+    for (const size of SIZES) {
+      reading!.style.fontSize = size;
+      if (date.scrollWidth <= room) return;
+    }
+    reading!.style.fontSize = `${Math.floor(parseFloat(getComputedStyle(date).fontSize) * room / date.scrollWidth)}px`;
+  }
   function showDate(row: HTMLLIElement) {
     date.innerHTML = row.querySelector('time')!.innerHTML;
     era.textContent = row.dataset.era ?? '';
-    for (const size of SIZES) {
-      reading!.style.fontSize = size;
-      if (date.scrollWidth <= readingText.clientWidth + 1) break;
-    }
+    fitDate();
   }
+  void document.fonts.ready.then(fitDate);
 
   function setCurrent(row: HTMLLIElement) {
     if (row === active) return;
@@ -256,10 +309,39 @@ export function wireTimeline(root: HTMLElement) {
     peek.hidden = true;
   }
   addEventListener('scroll', hidePeek, { passive: true });
-  root.querySelector('.bp-tl-scroll')?.addEventListener('scroll', hidePeek, { passive: true });
-  for (const tick of root.querySelectorAll<HTMLButtonElement>('.bp-tl-tick')) {
-    const row = byId.get(tick.getAttribute('aria-controls')!)!;
-    ticks.set(row.id, tick);
+  // 几条并成一个点的：摘要一条一行，最多列 8 行
+  const PEEK_ROWS = 8;
+  /** 这一条的正文，不带事件类型和出处角标 */
+  function bodyOf(row: HTMLLIElement) {
+    const body = row.querySelector('p')!.cloneNode(true) as HTMLElement;
+    for (const el of body.querySelectorAll('.tl-ev, .cite-ref')) el.remove();
+    return body;
+  }
+  function groupPeek(group: HTMLLIElement[]) {
+    const shown = group.length > PEEK_ROWS ? group.slice(0, PEEK_ROWS - 1) : group;
+    const line = (row: HTMLLIElement) => `<span class="tl-peek-row"><b>${row.querySelector('time')!.innerHTML}</b> ${bodyOf(row).innerHTML}</span>`;
+    const rest = group.length - shown.length;
+    return `<b>这里有 ${group.length} 条</b>${shown.map(line).join('')}${rest ? `<span class="tl-peek-row">还有 ${rest} 条，见下面列表</span>` : ''}`;
+  }
+  function makeTick({ rows: members, x }: Tick) {
+    // 列表照数据里的顺序排，跳到这几条里最靠上的一条
+    const group = members.sort((a, b) => rows.indexOf(a) - rows.indexOf(b));
+    const row = group[0];
+    const many = group.length > 1;
+    const tick = document.createElement('button');
+    tick.type = 'button';
+    tick.className = 'bp-tl-tick';
+    tick.style.left = `${x}px`;
+    if (many) tick.dataset.count = String(group.length);
+    if (group.every((r) => 'uncertain' in r.dataset)) tick.dataset.uncertain = '';
+    tick.dataset.peek = many ? groupPeek(group) : row.dataset.peek;
+    tick.setAttribute('aria-controls', group.map((r) => r.id).join(' '));
+    const name = (r: HTMLLIElement) => r.querySelector('time')!.textContent + ('uncertain' in r.dataset ? '（年代未定）' : '');
+    const text = bodyOf(row).textContent!.trim();
+    tick.setAttribute('aria-label', many
+      ? `${group.length} 条：${group.map(name).join('、')}`
+      : `${name(row)} · ${text.slice(0, 18)}${text.length > 18 ? '…' : ''}`);
+    for (const r of group) ticks.set(r.id, tick);
     tick.addEventListener('pointerdown', (e) => (touch = e.pointerType === 'touch'));
     tick.addEventListener('pointerenter', (e) => e.pointerType !== 'touch' && showPeek(tick));
     tick.addEventListener('pointerleave', (e) => e.pointerType !== 'touch' && hidePeek());
@@ -275,7 +357,28 @@ export function wireTimeline(root: HTMLElement) {
       row.scrollIntoView({ block: 'start', behavior: still.matches ? 'instant' : 'smooth' });
       setCurrent(row);
     });
+    return tick;
   }
+  // 点按长卷的实际宽度排，窗口宽度变了重排（手机上窄，并得多一些）
+  let chartWidth = 0;
+  function layoutTicks() {
+    const width = tickBox.clientWidth;
+    if (!width || width === chartWidth) return;
+    chartWidth = width;
+    const focused = chartRows.find((row) => ticks.get(row.id) === document.activeElement);
+    hidePeek();
+    ticks.clear();
+    const groups = mergeTicks(chartRows, width);
+    tickBox.replaceChildren(...groups.map(makeTick));
+    merged.hidden = groups.every((g) => g.rows.length === 1);
+    if (active) ticks.get(active.id)?.setAttribute('aria-current', 'true');
+    if (focused) ticks.get(focused.id)?.focus({ preventScroll: true });
+  }
+  layoutTicks();
+  new ResizeObserver(() => {
+    layoutTicks();
+    fitDate();
+  }).observe(tickBox);
 
   setCurrent(rows[0]);
   if (!('IntersectionObserver' in window)) return;

@@ -270,17 +270,31 @@ body.bp-page {
 }
 
 .bp-banner-meta {
+  position: relative;
   text-shadow: 0 1px 10px rgb(20 14 8 / 0.6);
   grid-row: 1;
   grid-column: 3;
   align-self: end;
+  justify-self: start; /* 只占文字那么宽，底下垫的暗才不会铺到照片别处 */
   padding-left: 14px;
   border-left: 1px solid var(--on-dark-muted);
 }
 
+/* 只在这几行字底下再垫一层晕开的暗，浅色的墙、石头、天空上也读得清；照片别处不动 */
+.bp-banner:not(.no-photo) .bp-banner-meta::before {
+  content: '';
+  position: absolute;
+  inset: -6px -10px 0 -6px;
+  z-index: -1;
+  background: rgb(20 14 8 / 0.5);
+  border-radius: 24px;
+  filter: blur(18px);
+  pointer-events: none;
+}
+
 .bp-banner .bp-kicker {
   margin: 0 0 4px;
-  color: var(--on-dark-muted);
+  color: var(--on-dark);
   letter-spacing: 0.06em;
 }
 
@@ -573,19 +587,12 @@ body.bp-page {
   color: var(--muted);
 }
 
-/* 时间轴长卷：色带和刻度共用一条等比例的横轴 */
-.bp-tl-scroll {
-  max-width: 100%;
-  overflow-x: auto;
+/* 时间轴长卷：色带和点共用一条等比例的横轴，整条缩进正文宽度，手机上也不用横滑 */
+.bp-tl-chart {
+  padding: 8px 16px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: var(--r);
-}
-
-.bp-tl-axis {
-  box-sizing: border-box;
-  min-width: 40rem;
-  padding: 8px 16px;
 }
 
 .bp-tl-end {
@@ -607,7 +614,6 @@ body.bp-page {
   place-items: center;
   flex: 0 0 var(--tl-band-width);
   min-width: 0;
-  container-type: inline-size;
   background: color-mix(in srgb, var(--tl-band-color) 24%, var(--paper));
   color: var(--ink-2);
   font-size: var(--fs-xs);
@@ -627,41 +633,43 @@ body.bp-page {
   white-space: nowrap;
 }
 
-@container (width < 5em) {
-  .bp-tl-band span {
-    --tl-leader: calc(4px + var(--tl-label-row, 0) * (var(--fs-2xs) + 6px));
-    position: absolute;
-    left: 50%;
-    bottom: calc(100% + var(--tl-leader));
-    translate: -50% 0;
-    font-size: var(--fs-2xs);
-    line-height: 1;
-    color: var(--muted);
-  }
+/* 带子里写不下的朝代名挂到上方，细线牵到带子上（timeline.ts 的 fitBandLabels 排位） */
+.bp-tl-band span.out {
+  --tl-leader: calc(4px + var(--tl-label-row, 0) * (var(--fs-2xs) + 6px));
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + var(--tl-leader));
+  translate: calc(-50% + var(--tl-label-dx, 0px)) 0;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: var(--muted);
+}
 
-  .bp-tl-band span::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 100%;
-    width: 1px;
-    height: var(--tl-leader);
-    background: var(--line-strong);
-  }
+.bp-tl-band span.out::after {
+  content: '';
+  position: absolute;
+  left: calc(50% - var(--tl-label-dx, 0px));
+  top: 100%;
+  width: 1px;
+  height: var(--tl-leader);
+  background: var(--line-strong);
+}
+
+.bp-tl-band span.off {
+  display: none;
 }
 
 .bp-tl-ticks {
   position: relative;
-  height: calc(var(--tl-lanes) * 28px);
+  height: 28px;
 }
 
 button.bp-tl-tick {
   position: absolute;
-  left: var(--tl-x);
-  top: calc(var(--tl-lane) * 28px);
+  top: 0;
   display: grid;
   place-items: center;
-  /* 点击范围 26×28（点本身 6 像素）；挤在一起的点换行，不叠 */
+  /* 点击范围 26×28（点本身 6 像素）；挤在一起的并成一个带数字的点，不叠 */
   width: 26px;
   height: 28px;
   padding: 0;
@@ -685,6 +693,31 @@ button.bp-tl-tick {
 
 .bp-tl-tick[data-uncertain]::before {
   background: var(--panel);
+}
+
+.bp-tl-tick[data-count]::before {
+  content: attr(data-count);
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  color: var(--panel);
+  background: var(--ink-2);
+  border-color: var(--ink-2);
+}
+
+.bp-tl-tick[data-count][data-uncertain]::before {
+  color: var(--ink-2);
+  background: var(--panel);
+}
+
+.bp-tl-tick[data-count]:is(:hover, [aria-current])::before {
+  color: var(--on-dark);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .bp-tl-tick:hover,
@@ -731,6 +764,22 @@ button.bp-tl-tick {
   word-break: keep-all;
   overflow-wrap: anywhere;
   text-wrap: balance;
+}
+
+/* 窄窗口、平板竖着和手机上省去重复的大字，正文占满：不然正文只剩窄窄一条，大字也缩得比左边还小 */
+@media (max-width: 1000px) {
+  .bp-tl-body:has(.bp-tl-reading) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bp-tl-reading {
+    display: none;
+  }
+}
+
+/* 要成块，timeline.ts 才量得到它有多宽 */
+.bp-tl-reading-date {
+  display: block;
 }
 
 .bp-tl-reading-era {
@@ -914,6 +963,22 @@ button.bp-tl-tick {
   font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--muted);
+}
+
+/* 几条并成一个点的摘要：一条一行，写不下的省略 */
+.bp-tl-peek .tl-peek-row {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.bp-tl-peek .tl-peek-row b {
+  margin-right: 4px;
+  font-size: inherit;
+}
+
+.bp-tl-peek .tl-peek-row .tl-seg + .tl-seg {
+  display: inline;
 }
 
 @keyframes tl-peek-in {
@@ -2888,15 +2953,6 @@ html.bp-modal-on {
     scroll-margin-top: 44px; /* 点目录跳过来时，标题不被顶上那条目录挡住 */
   }
 
-  /* 手机保留横向长卷和条目，省去重复的贴边大字。 */
-  .bp-tl-body:has(.bp-tl-reading) {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .bp-tl-reading {
-    display: none;
-  }
-
   /* 手机上年份放到这一条的顶上一行，正文占满宽度：左边一栏太窄，年份和正文都被挤得一两个字一行 */
   .bp-tl > li {
     --tl-date-col: 0px;
@@ -2964,6 +3020,7 @@ html.bp-modal-on {
   .bp > :not(.bp-banner, .bp-body, .bp-print-footer),
   .bp .bp-banner-media,
   .bp .bp-banner::after,
+  .bp .bp-banner-meta::before,
   .bp .bp-banner-actions,
   .bp .bp-kicker-details,
   .bp .bp-toc,
