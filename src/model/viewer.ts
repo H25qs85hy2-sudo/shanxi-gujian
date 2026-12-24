@@ -18,6 +18,7 @@ import { createTour, type TourStop } from './tour';
 import { createApart, extremes } from './apart';
 import { createAssemble } from './assemble';
 import { whereSeen } from './seen';
+import { setupSide } from './side';
 import { createSpotlight } from './spotlight';
 
 export type View = 'front' | 'corner' | 'eave' | 'inside' | 'top';
@@ -145,6 +146,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   const canvas = $<HTMLCanvasElement>('#stage');
   const wrapEl = $('.stage-wrap');
+  // 完整页面的右栏能拖宽窄、能收起（side.ts）；先摆好再建舞台，画布一开始就是对的尺寸
+  const side = query.has('embed') || MINI || BARE ? null : setupSide(cfg.name, query.has('photo'));
   const stage = createStage(canvas);
   const { camera, controls, scene } = stage;
   scene.add(model.group);
@@ -273,7 +276,42 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (LAYERMAP && wr.height > 0 && !stage.inset.bottom) bottom = Math.max(bottom, 168 / wr.height);
     return { x: edge, top, bottom };
   }
-  function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number, lift = false): { p: THREE.Vector3; t: THREE.Vector3 } {
+  // 拖分隔线、收起面板时每帧都要取一次景，模型没变，只是画面宽窄在变：第一次挑出各个方向最靠外的一两百个点，后面几十帧只看它们
+  const outer = new Map<string, THREE.Vector3[]>();
+  let outerAt = 0;
+  function outermost(pts: THREE.Vector3[]) {
+    const N = 240;
+    const hit = new Set<THREE.Vector3>();
+    for (let i = 0; i < N; i++) {
+      // 均匀撒在球面上的方向
+      const y = 1 - (2 * (i + 0.5)) / N;
+      const r = Math.sqrt(1 - y * y);
+      const a = i * 2.399963;
+      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r];
+      let best = pts[0];
+      let top = -Infinity;
+      for (const c of pts) {
+        const d = c.x * x + c.y * y + c.z * z;
+        if (d > top) (top = d), (best = c);
+      }
+      hit.add(best);
+    }
+    return [...hit];
+  }
+  /** quick：正在拖着改宽窄（见 outermost） */
+  function framed(p: THREE.Vector3, t: THREE.Vector3, fov: number, lift = false, quick = false): { p: THREE.Vector3; t: THREE.Vector3 } {
+    if (!quick || performance.now() - outerAt > 500) outer.clear();
+    outerAt = performance.now();
+    const key = `${exTo}|${LAYERS.map((l) => Number(model.layers[l].visible)).join('')}`;
+    let corners = outer.get(key);
+    if (!corners) {
+      corners = framePoints();
+      if (quick && corners.length) outer.set(key, (corners = outermost(corners)));
+    }
+    if (!corners.length) return { p, t };
+    return fitPoints(corners, p, t, fov, lift);
+  }
+  function framePoints() {
     // 从看得见的那几层的构件顶点里均匀抽样（最多约 2 万个点）；用外接长方体的角会把庑殿顶上角算宽，退得过远
     const k0 = exNow;
     if (exTo !== exNow) model.explode(exTo);
@@ -310,7 +348,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       if (step > 1) for (const i of extremes(mesh.geometry)) corners.push(new THREE.Vector3().fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld));
     }
     if (exTo !== k0) model.explode(k0);
-    if (!corners.length) return { p, t };
+    return corners;
+  }
+  function fitPoints(corners: THREE.Vector3[], p: THREE.Vector3, t: THREE.Vector3, fov: number, lift: boolean): { p: THREE.Vector3; t: THREE.Vector3 } {
     probe.fov = fov;
     probe.aspect = camera.aspect;
     probe.near = camera.near;
@@ -438,7 +478,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   controls.addEventListener('start', () => (userMoved = true));
   /** 讲解时自己标名字的那类构件（见 tagPart） */
   let autoTag: { part: string; since: number; done: boolean } | null = null;
-  function goTo(v: View, animate = true) {
+  function goTo(v: View, animate = true, quick = false) {
     if (autoTag) tagPart(autoTag.part);
     const { p: p0, t: t0, fov = 32 } = pose(v);
     let p = p0;
@@ -455,7 +495,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         const keep = exTo;
         exTo = exNow = 0;
         model.explode(0);
-        ({ p, t } = framed(p, t, fov, v !== 'top'));
+        ({ p, t } = framed(p, t, fov, v !== 'top', quick));
         if (goal > 0.02) {
           model.explode(goal);
           ({ p, t } = apart.pose(p, t, fov, goal));
@@ -464,7 +504,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         exNow = k0;
         model.explode(k0);
         apartHold = k0 !== goal;
-      } else ({ p, t } = framed(p, t, fov, v !== 'top'));
+      } else ({ p, t } = framed(p, t, fov, v !== 'top', quick));
     }
     // 窄框里要装下整座得退得比参数表的最远距离还远（圣母殿斜看连着殿前飞梁）：放宽到刚好装下，不然轨道控制会把镜头拽回来、切掉一截
     controls.maxDistance = Math.max(cfg.maxDistance, p.distanceTo(t) * 1.02);
@@ -475,13 +515,54 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
   // 窗口、嵌入框大小明显变了：读者没自己转过的话，按新比例重新取景
   let frameSize = '';
+  // 完整页面拖分隔线、收起面板时画面是一点点变的，步子取小，镜头才不一顿一顿；单独看一层、导览有自己的镜头，不管
+  const STEP = side ? 6 : 40;
+  let aspect0 = 0;
+  /** 剖开时镜头正对剖面的位置 */
+  let cutAt: THREE.Vector3 | null = null;
+  // 读者自己转过的不重新取景；但原来整座都在画面里的，画面拖窄了就跟着退一点，别切掉殿角，拖回来镜头也回来
+  let keep: { d: number; aspect: number; whole: boolean; p: THREE.Vector3 } | null = null;
+  function keepWhole(before: number) {
+    if (!apart) return;
+    if (!keep || keep.p.distanceToSquared(camera.position) > 1e-6) {
+      const now = camera.aspect;
+      camera.aspect = before;
+      camera.updateProjectionMatrix();
+      keep = { d: camera.position.distanceTo(controls.target), aspect: before, whole: apart.whole(), p: camera.position.clone() };
+      camera.aspect = now;
+      camera.updateProjectionMatrix();
+    }
+    if (!keep.whole) return;
+    const dir = camera.position.clone().sub(controls.target).normalize();
+    const to = (d: number) => {
+      camera.position.copy(controls.target).addScaledVector(dir, d);
+      return apart.whole(0.98);
+    };
+    // 原来就贴着边的，退到和原来一样的宽度为止
+    const far = keep.d * Math.max(1, keep.aspect / camera.aspect);
+    let d = keep.d;
+    while (!to(d) && d < far) d = Math.min(far, d * 1.01);
+    controls.maxDistance = Math.max(controls.maxDistance, d * 1.02);
+    keep.p.copy(camera.position);
+  }
   new ResizeObserver(() => {
-    const size = `${Math.round(canvas.clientWidth / 40)}x${Math.round(canvas.clientHeight / 40)}`;
+    const size = `${Math.round(canvas.clientWidth / STEP)}x${Math.round(canvas.clientHeight / STEP)}`;
     if (size === frameSize) return;
     const first = !frameSize;
     frameSize = size;
-    if (first || userMoved || flight || photoOn || !lastView || !OUTDOOR.includes(lastView)) return;
-    goTo(lastView, false);
+    const before = aspect0;
+    aspect0 = camera.aspect;
+    if (first || flight || photoOn || focus || tour.active) return;
+    // 剖开着：镜头还在正对剖面的地方，就按新的宽窄重新对正，长的那一剖两头不切掉
+    if (cut?.axis) {
+      if (!cutAt || cutAt.distanceToSquared(camera.position) > 1e-4) return;
+      const { p, t, fov } = cut.pose(cut.axis);
+      cutAt.copy(p);
+      return placeCamera(p, t, fov);
+    }
+    if (side && userMoved) return keepWhole(before);
+    if (userMoved || !lastView || !OUTDOOR.includes(lastView)) return;
+    goTo(lastView, false, !!side);
     if (entering && !entering.done) entering.retarget();
   }).observe(canvas);
   if (!MINI) $('.nc-views').insertAdjacentHTML('afterbegin', icon('view'));
@@ -602,13 +683,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 分层线稿（layerdraw.ts）：点了亮着的层；悬停预演退回时落到它上面
   let pinnedLayer: Layer | null = null;
   let drawing: LayerDrawing | null = null;
+  /** 线稿上标着的状态，拖宽面板重描一张时照搬 */
+  let drawState: Parameters<LayerDrawing['update']>[0] | null = null;
   function syncDraw() {
-    drawing?.update({
+    if (!drawing) return;
+    drawState = {
       // 讲解里亮着的层（layer 指令）或亮着的构件所在的层也算
       active: previewedLayer ?? highlightedLayer ?? (partHighlighted && current ? MODEL.parts[current].layer : null),
       pinned: pinnedLayer,
       hidden: new Set(LAYERS.filter((l) => layerButtons.get(l)?.getAttribute('aria-pressed') === 'false')),
-    });
+    };
+    drawing.update(drawState);
   }
   function setLayerVisible(layer: Layer, visible: boolean) {
     layerButtons.get(layer)!.setAttribute('aria-pressed', String(visible));
@@ -658,6 +743,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     if (cut && axis && changed) {
       const { p, t, fov } = cut.pose(axis);
+      cutAt = p.clone();
       flyTo(p, t, fov, true);
     }
     updateExits();
@@ -844,6 +930,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   let current: string | null = null;
   let currentCol: string | null = null;
+  /** 点在画面哪里（像素），收起面板时说明卡让开它 */
+  let pickX: number | null = null;
   let partHighlighted = false;
   let highlightedLayer: Layer | null = null;
   function restoreHighlight() {
@@ -887,6 +975,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     renderPart(part, colId);
   }
   function renderPart(part: string | null, colId: string | null, touring = false) {
+    side?.showCard(part !== null && !touring, pickX, exTo > 0.12);
     if (!part) {
       info.innerHTML = touring ? '' : `<p class="desc nc-empty">点模型上的构件，这里显示它叫什么、做什么用、尺寸从哪里来。</p>`;
       return;
@@ -1000,6 +1089,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const hit = cut?.axis ? hits.find(({ point }) => cut?.contains(point)) : hits[0];
     const part: string | null = hit ? hit.object.userData.part : null;
     setTags([]);
+    pickX = cx - r.left;
     showPart(part, hit?.object.userData.col ?? null);
     pin = hit && part ? { obj: hit.object, local: hit.object.worldToLocal(hit.point.clone()), name: MODEL.parts[part].name } : null;
     calloutText.textContent = pin?.name ?? '';
@@ -1463,6 +1553,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     $('.nc-panel .sources').before(pro);
     pro.before(info);
     pro.append(...tools);
+    side?.attachInfo(info, () => showPart(null, null));
     const KEY = 'guanjin-model-pro';
     pro.open = sessionStorage.getItem(KEY) === '1' || MUSEUM || query.has('photo');
     pro.addEventListener('toggle', () => sessionStorage.setItem(KEY, pro.open ? '1' : '0'));
@@ -1793,14 +1884,33 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
             drawing.el.classList.add('nc-draw-inset');
             wrapEl.append(drawing.el);
           } else {
-            drawing = drawLayers(stage.renderer, model, layerOf, exNow, Math.max(200, layerBox.clientWidth || 260), {
+            const width = side?.drawWidth(layerBox.clientWidth) ?? Math.max(200, layerBox.clientWidth || 260);
+            const old = drawing?.el;
+            drawing = drawLayers(stage.renderer, model, layerOf, exNow, width, {
               hover: (l) => previewLayer(l),
               pick: (l) => pinLayer(l),
             });
+            drawnAt = width;
+            if (old && drawState) {
+              old.replaceWith(drawing.el);
+              drawing.update(drawState);
+              return;
+            }
             layerBox.before(drawing.el);
           }
           syncDraw();
         };
+        // 拖分隔线：线稿先跟着缩放，停手后按新宽度重描一张
+        let drawnAt = 0;
+        let redraw = 0;
+        side?.onResize(() => {
+          const art = drawing?.el.querySelector<HTMLElement>('.nc-draw-art');
+          if (!art) return;
+          const want = side.drawWidth(layerBox.clientWidth);
+          art.style.zoom = String(want / drawnAt);
+          clearTimeout(redraw);
+          if (Math.abs(want - drawnAt) >= 4) redraw = window.setTimeout(make, 350);
+        });
         'requestIdleCallback' in window ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300);
       }
     });

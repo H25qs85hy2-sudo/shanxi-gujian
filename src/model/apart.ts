@@ -268,11 +268,11 @@ export function createApart({ camera, controls, model, wrap, baseMax, edges, pic
     stack,
     solve,
     placeNames,
-    /** 整座现在都在画面里（差一点出画也算）：是，拆开时镜头才跟着退；凑近看斗拱、站在殿里时不拽走 */
-    whole() {
+    /** 整座现在都在画面里（差一点出画也算，左右放到 edge）：是，拆开时镜头才跟着退；凑近看斗拱、站在殿里时不拽走 */
+    whole(edge = 1.08) {
       if (!camera.aspect) return false;
       camera.updateMatrixWorld();
-      return all().every((c) => (p.copy(c).project(camera), p.z < 1 && Math.abs(p.x) < 1.08 && Math.abs(p.y) < 1.08));
+      return all().every((c) => (p.copy(c).project(camera), p.z < 1 && Math.abs(p.x) < edge && Math.abs(p.y) < 1.08));
     },
     /** 读者开始拖滑杆、按“拆开”时叫一次 */
     begin(on: boolean) {

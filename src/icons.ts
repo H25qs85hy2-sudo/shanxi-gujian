@@ -29,6 +29,8 @@ const P = {
   cut: '<path d="M5 20V9l7-5 7 5v11z"/><path class="a" d="M2 13h20" stroke-dasharray="2 2"/>',
   /** 分层：叠起的三层 */
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 12l9 5 9-5"/><path class="a" d="M3 16l9 5 9-5"/>',
+  /** 右栏：画面加右边一栏（模型页收起、展开面板） */
+  side: '<rect x="3" y="5" width="18" height="14" rx="2"/><path class="a" d="M15 5v14"/>',
   photo: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path class="a" d="M5 17l5-4 3 2 3-3 3 3"/>',
   /** 光线：太阳 */
   light: '<circle class="a" cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6L19 19M5 19l1.4-1.4M17.6 6.4L19 5"/>',

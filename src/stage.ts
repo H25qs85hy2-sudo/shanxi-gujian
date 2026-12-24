@@ -142,10 +142,23 @@ export function createStage(canvas: HTMLCanvasElement) {
 
   /** 画布四边被压住的宽度（像素） */
   const inset = { left: 0, right: 0, top: 0, bottom: 0 };
+  let running = true;
+  const size = { w: 0, h: 0 };
+  /** 画布换尺寸会把画面清空，所以留到下一帧画之前才换；停着不画的时候立刻换 */
+  let resized = false;
+  function fitCanvas() {
+    resized = false;
+    renderer.setSize(size.w, size.h, false);
+  }
   function resize() {
     const { clientWidth, clientHeight } = canvas.parentElement ?? canvas;
     if (clientWidth === 0 || clientHeight === 0) return;
-    renderer.setSize(clientWidth, clientHeight, false);
+    if (clientWidth !== size.w || clientHeight !== size.h) {
+      const first = !size.w;
+      Object.assign(size, { w: clientWidth, h: clientHeight });
+      if (first || !running) fitCanvas();
+      else resized = true;
+    }
     // 有一边被外面的页面压着（建筑页拆结构的讲解卡片）：相机按剩下的空处取景，画面仍铺满整块画布
     const w = clientWidth - inset.left - inset.right;
     const h = clientHeight - inset.top - inset.bottom;
@@ -157,7 +170,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     }
   }
   window.addEventListener('resize', resize);
-  // 容器本身变大变小（比如地图页拖动分隔线）时也要跟着改
+  // 容器本身变大变小（模型页拖分隔线、收起面板）时也要跟着改。这个回调在这一帧画完之后才来，当场换尺寸画面会闪白
   if (canvas.parentElement) new ResizeObserver(resize).observe(canvas.parentElement);
   resize();
 
@@ -274,6 +287,7 @@ export function createStage(canvas: HTMLCanvasElement) {
 
   let held = false;
   const loop = () => {
+    if (resized) fitCanvas();
     for (const f of beforeRender) f();
     controls.update();
     if (held) scene.updateMatrixWorld();
@@ -340,6 +354,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     },
     /** 看不见的时候停下渲染，省电 */
     setRunning(on: boolean) {
+      running = on;
+      if (!on && resized) fitCanvas();
       renderer.setAnimationLoop(on ? loop : null);
       if (on) resize();
     },

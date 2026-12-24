@@ -70,6 +70,19 @@ export function catalog() {
   return list;
 }
 
+/** 有模型页的几座：名字照参数表，年代照单体（没有确切年份就照录名录），page 是讲它的建筑页。模型页“换一座”用（虚拟模块 virtual:models） */
+export function modelList(list = catalog()) {
+  const curated = read('data/curated.json').units;
+  return list.flatMap((b) =>
+    b.models.map((id) => {
+      const name = read(`data/models/${id}.json`).building;
+      const all = curated[b.unitId]?.buildings ?? [];
+      const bd = all.find((x) => name.endsWith(x.name)) ?? all.find((x) => x.id === b.buildingId);
+      return { id, name, era: bd?.year ? bd.year.label.split('（')[0] : `名录作“${b.recordEra}”`, page: b.id };
+    }),
+  );
+}
+
 // 建筑页的“先出头图”（2026-12-14 按外部评估 7.3）：页面脚本和这一页的 JSON 还在路上时，
 // building.html 末尾一段内联小脚本按网址里的 id 先把头图照片、竖排名字和年代签摆上（和 main.ts 画的头图同一套结构、同一张中图），
 // 页面画好时 main.ts 接着用这块头图，不重画照片。这里按 id 预先拼好这块 HTML。

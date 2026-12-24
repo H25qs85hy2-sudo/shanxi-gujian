@@ -313,6 +313,30 @@ body.bp-page {
   margin-top: 12px;
 }
 
+.bp-banner a.bp-banner-model {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 14px 4px 10px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  font-weight: 600;
+  color: var(--on-dark);
+  text-decoration: none;
+  text-shadow: none;
+  background: var(--accent);
+  border-radius: var(--r-md);
+}
+
+.bp-banner a.bp-banner-model:hover {
+  background: var(--accent-deep);
+}
+
+.bp-banner a.bp-banner-model .icon .a {
+  stroke: currentColor;
+}
+
 .bp-banner-actions .share-trigger-banner {
   margin-top: 0;
 }

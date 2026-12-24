@@ -198,6 +198,8 @@ function render(p: Page) {
   const eraSeal = building.year ? building.year.label.split('（')[0] : unit.record.era;
   // 头图：整幅封面照片，标题压在照片上；没有照片的单位用墨色底
   const cover = coverOf(unit.id);
+  // 有复原模型的（旗舰八座），头图上直接给入口：拆结构一节在好几屏以后
+  const bannerModel = p.model ?? p.models?.[0]?.id;
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
     ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" style="${focusStyle(cover.photo.focus)}" /></div>` : ''}
     <div class="bp-banner-in">
@@ -212,6 +214,7 @@ function render(p: Page) {
         .filter(Boolean)
         .join(' · ')}</p>
       <div class="bp-banner-actions">
+        ${bannerModel ? `<a class="bp-banner-model" href="./${esc(bannerModel)}.html">${icon('explode')}拆开看模型</a>` : ''}
         <button type="button" class="share-trigger share-trigger-banner" aria-haspopup="dialog">生成分享图</button>
         ${marksBlock(unit.id)}
       </div>

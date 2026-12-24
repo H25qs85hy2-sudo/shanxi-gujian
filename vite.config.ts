@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 // @ts-expect-error 同上
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
-import { catalog, earlyBannerScript, siteHeader } from './scripts/catalog.mjs';
+import { catalog, earlyBannerScript, siteHeader, modelList } from './scripts/catalog.mjs';
 import { buildingPages, sitemap, withShareMeta } from './scripts/share-meta.mjs';
 
 const REGISTER_SW = `
@@ -27,15 +27,15 @@ const SPECULATION_RULES = {
 
 // 页头导航和建筑页目录：只在 scripts/catalog.mjs 一处维护。
 // 每个页面 HTML 里的 <header class="site-header">…</header> 在构建（和开发服务器）时换成生成的页头；
-// 页面代码要用目录时 import 'virtual:catalog'。开发服务器下加了建筑页 JSON，要重开 npm run dev 导航才更新。
+// 页面代码要用目录时 import 'virtual:catalog'，只要九座模型的名字、年代时 import 'virtual:models'。开发服务器下加了建筑页 JSON，要重开 npm run dev 导航才更新。
 function site(): Plugin {
-  const ID = 'virtual:catalog';
+  const MODULES: Record<string, () => unknown> = { 'virtual:catalog': () => catalog(), 'virtual:models': () => modelList() };
   return {
     name: 'guanjin-site',
-    resolveId: (id) => (id === ID ? '\0' + ID : undefined),
+    resolveId: (id) => (Object.hasOwn(MODULES, id) ? '\0' + id : undefined),
     load(id) {
-      if (id !== '\0' + ID) return;
-      return `export default ${JSON.stringify(catalog())};`;
+      const make = id.startsWith('\0') && Object.hasOwn(MODULES, id.slice(1)) && MODULES[id.slice(1)];
+      if (make) return `export default ${JSON.stringify(make())};`;
     },
     transformIndexHtml(html, ctx) {
       const page = ctx.filename.split(/[\\/]/).pop()!.replace(/\.html$/, '');

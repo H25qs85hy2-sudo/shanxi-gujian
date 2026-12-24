@@ -35,6 +35,16 @@ export interface CatalogEntry {
 }
 export const REGIONS: string[];
 export function catalog(): CatalogEntry[];
+export interface ModelEntry {
+  /** 模型页的 id */
+  id: string;
+  name: string;
+  /** 年代，如“唐大中十一年”；没有确切年份是“名录作“辽、金”” */
+  era: string;
+  /** 讲它的建筑页 id */
+  page: string;
+}
+export function modelList(list?: CatalogEntry[]): ModelEntry[];
 /** 建筑页先出头图的内联脚本（按 id 预先拼好的头图 HTML） */
 export function earlyBannerScript(): string;
 export function siteHeader(page: string, list?: CatalogEntry[]): string;

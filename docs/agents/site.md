@@ -123,7 +123,7 @@ src/
     thumbs.ts                     示意小图（用屋顶变形器按形制和年代渲染，标“示意”），建筑页“认形制”、古建入门、专题和名片转台用；画之前量台基四角，会掉出画面就把画面往上挪；悬浮卡不用它，改放实拍照片
     turntable.ts                  名片里示意殿堂的转台
     photos.ts                     实拍照片轮播和全屏看图；coverOf() 给悬浮卡取封面（第一张横幅照片，先放小图、大图下载好再换上）。没有照片的单位悬浮卡不放图
-    splitter.ts                   地图和名片之间的拖动分隔线
+    splitter.ts                   左边画面和右栏之间的拖动分隔线（地图页、模型页共用）
     data.ts era.ts                数据读入、年代换算
     boundaries.ts                 省界、市界（只有地图页用）
     search.ts                     地图搜索的索引和排序
@@ -141,6 +141,7 @@ src/
     apart.ts                      完整模型页的拆开：镜头跟着退、层名标在旁边
     assemble.ts                   出场时一层层搭起来
     spotlight.ts                  讲到哪里留本色，其余褪成素坯
+    side.ts                       完整模型页的右栏：拖宽窄、收起、收起时的说明卡，换一座
     seen.ts                       找被讲的构件露在画面哪里，给名字引线定落点
     layerdraw.ts                  分层线稿：把模型全拆开照成轴测墨线，点一层亮一层
     linework.ts                   整座的轴测线稿（总目录图鉴的“线稿”）；深度断开要两侧差得不一样才算线，不然斜看的月台、侧墙会糊成灰片
@@ -170,7 +171,7 @@ src/
   compare/scene.ts                剪影的画面：地面线、人、高度线、名字签，开场和换选择时的镜头
   compare/silhouette.ts           用正投影照出剪影（对比页、总目录图鉴、建筑页读等级共用），上下各补 2.5 厘米盖住墙头透光的细缝
   topic/main.ts                   专题“从唐到清”：把古建入门、建筑页的已有条目和变形器、对比、模型按四个问题串起来
-  catalog.d.ts                    虚拟模块 virtual:catalog 的类型
+  catalog.d.ts                    虚拟模块 virtual:catalog、virtual:models 的类型
 data/                             所有内容数据（见 data.md）；routes.json 是四个片区的建议路线
   README.md                       数据说明
 docs/sources.md                   出处清单、资料查找记录、核实情况、读图判断、已知简化、照片叠合结果

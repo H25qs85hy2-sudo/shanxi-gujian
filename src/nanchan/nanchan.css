@@ -45,7 +45,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  max-width: calc(100% - 32px - var(--in-left, 0px));
+  max-width: calc(100% - 32px - var(--in-left, 0px) - var(--side-tools, 0px)); /* --side-tools：右上角换一座、收起面板占的宽（side.ts） */
   gap: 2px;
   padding: 4px;
   color: var(--ink-2);
@@ -106,6 +106,235 @@
 
 .nc-tour-start .icon .a {
   stroke: currentColor;
+}
+
+/* ---------- 右栏：拖分隔线改宽度，收起让模型铺满（src/model/side.ts，只有完整页面） ---------- */
+.nc-main > .splitter {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .nc-main {
+    grid-template-columns: minmax(0, 1fr) 10px var(--panel-w, 350px);
+    overflow-x: clip;
+    transition: grid-template-columns var(--motion-panel) var(--ease);
+  }
+
+  .nc-main.resizing,
+  .nc-main.still {
+    transition: none;
+  }
+
+  .nc-main > .splitter {
+    display: block;
+  }
+
+  /* 面板自己的宽度不变，收起时是整栏滑出去，里面的字不跟着挤 */
+  .nc-main > .nc-panel {
+    box-sizing: border-box;
+    width: var(--panel-w, 350px);
+    padding-left: 15px;
+    border-left: 0;
+  }
+
+  .nc-main.resizing > :is(.stage-wrap, .nc-panel) {
+    pointer-events: none;
+  }
+
+  .nc-main.folded {
+    grid-template-columns: minmax(0, 1fr) 0px 0px;
+  }
+
+  .nc-main.folded > :is(.splitter, .nc-panel) {
+    visibility: hidden;
+    transition: visibility 0s var(--motion-panel);
+  }
+}
+
+.nc-side-tools {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 7;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+
+.nc-side-tools > button,
+.nc-switch > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 34px;
+  padding: 4px 8px;
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+  background: none;
+  border: 0;
+  border-radius: var(--r-btn);
+  cursor: pointer;
+}
+
+.nc-side-tools > button:hover,
+.nc-switch > button:hover,
+.nc-switch > button[aria-expanded='true'] {
+  color: var(--accent);
+}
+
+.nc-switch > button[aria-expanded='true'] .nav-caret {
+  rotate: 180deg;
+}
+
+.nc-side-tools.tight .nc-fold span {
+  display: none;
+}
+
+/* 面板收起时画面上没有名字了，写在“换一座”前面 */
+.nc-switch-name {
+  display: none;
+}
+
+.folded .nc-side-tools:not(.tight) .nc-switch-name {
+  display: inline;
+  margin-right: 4px;
+  font-family: var(--font-serif);
+  font-size: var(--fs-body);
+  color: var(--ink);
+}
+
+.nc-switch {
+  position: relative;
+}
+
+.nc-switch ul {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  z-index: 8;
+  box-sizing: border-box;
+  width: 264px;
+  max-height: min(60vh, 420px);
+  margin: 0;
+  padding: 8px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  box-shadow: var(--shadow-2);
+}
+
+.nc-switch ul[hidden] {
+  display: none;
+}
+
+.nc-switch li a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 7px 10px;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  text-decoration: none;
+  border-radius: var(--r-md);
+}
+
+.nc-switch li small {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.nc-switch li a:hover,
+.nc-switch li a[aria-current] {
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+
+/* 手机上不分左右：没有收起，“换一座”在面板第一行右边 */
+@media (max-width: 760px) {
+  .nc-side-tools {
+    display: none;
+  }
+
+  .nc-main > .nc-panel {
+    position: relative;
+  }
+
+  .nc-panel > .nc-switch {
+    position: absolute;
+    top: 11px;
+    right: 10px;
+    z-index: 2;
+  }
+}
+
+/* 收起时点构件：说明浮在画面上 */
+.nc-card {
+  position: absolute;
+  top: 70px;
+  right: 16px;
+  z-index: 4;
+  box-sizing: border-box;
+  width: min(300px, 100% - 32px);
+  max-height: calc(100% - 70px - 84px);
+  padding: 16px 18px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--panel) 96%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.nc-card[hidden],
+.nc-touring .nc-card {
+  display: none;
+}
+
+.nc-card.left {
+  right: auto;
+  left: 16px;
+}
+
+.nc-card h3 {
+  margin: 2px 34px 6px 0;
+  font-size: var(--fs-md);
+}
+
+/* 右上角有叉，底下不再放“取消选择” */
+.nc-card .nc-clear {
+  display: none;
+}
+
+.nc-card-close {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--ink-2);
+  background: none;
+  border: 0;
+  border-radius: var(--r-btn);
+  cursor: pointer;
+}
+
+.nc-card-close:hover {
+  color: var(--accent);
 }
 
 /* 桌面字幕贴在画面下方。窄屏把它放进画布下方的一行，保留完整画面。 */

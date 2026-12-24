@@ -1860,7 +1860,7 @@
   }
 }
 
-/* ---------- 分隔线：拖动调整地图和详情栏的宽度 ---------- */
+/* ---------- 分隔线：拖动调整地图和详情栏的宽度（分隔线本身的样式在 src/style.css） ---------- */
 .map-main {
   grid-template-columns: minmax(0, 1fr) 10px var(--panel-w, 380px);
 }
@@ -1869,46 +1869,7 @@
   border-left: 0;
 }
 
-.splitter {
-  position: relative;
-  z-index: 3;
-  cursor: col-resize;
-  touch-action: none;
-  background: var(--panel);
-  border-left: 1px solid var(--line);
-  outline: none;
-}
-
-/* 中间一条短握把，悬停和拖动时变成主色 */
-.splitter::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  left: 2px;
-  width: 4px;
-  height: 44px;
-  margin-top: -22px;
-  border-radius: var(--r-xs);
-  background: var(--line);
-  transition: background var(--motion-fast);
-}
-
-.splitter:hover::after,
-.splitter:focus-visible::after,
-.map-main.resizing .splitter::after {
-  background: var(--accent);
-}
-
-.splitter:focus-visible {
-  box-shadow: inset 0 0 0 2px rgba(156, 59, 46, 0.35);
-}
-
-/* 拖动时不选中文字，地图也不抢鼠标 */
-.map-main.resizing {
-  cursor: col-resize;
-  user-select: none;
-}
-
+/* 拖动时地图不抢鼠标 */
 .map-main.resizing .map-wrap,
 .map-main.resizing .panel {
   pointer-events: none;

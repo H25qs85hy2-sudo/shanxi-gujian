@@ -1,11 +1,9 @@
-// 地图和详情栏之间的分隔线：拖动改宽度，双击恢复，键盘左右键也能调；宽度记在本机，下次打开还是那样。
-const KEY = 'guanjin.map.panelWidth';
-export const DEFAULT_WIDTH = 380;
+// 左边画面和右栏之间的分隔线：拖动改宽度，双击恢复，键盘左右键也能调；宽度记在本机，下次打开还是那样。
+// 地图页（地图和详情栏）、模型页（模型和面板，src/model/side.ts）共用，样式在 src/style.css 的“分隔线”。
 const MIN = 300;
-/** 地图至少留这么宽 */
-const MAP_MIN = 0.38;
 
-export function setupSplitter(main: HTMLElement, splitter: HTMLElement) {
+/** key 是记宽度的键名，width 是默认宽度，keep 是左边画面至少留整行的几成 */
+export function setupSplitter(main: HTMLElement, splitter: HTMLElement, { key: KEY, width: DEFAULT_WIDTH, keep: MAP_MIN } = { key: 'guanjin.map.panelWidth', width: 380, keep: 0.38 }) {
   /** 想要的宽度；窗口太窄时实际宽度 width 会小一些，窗口放宽后回到想要的宽度 */
   let wanted = DEFAULT_WIDTH;
   try {
@@ -74,7 +72,7 @@ export function setupSplitter(main: HTMLElement, splitter: HTMLElement) {
     beforeWide = null;
     set(next[e.key]);
   });
-  // 窗口变窄时，详情栏不能把地图挤得太小
+  // 窗口变窄时，右栏不能把左边挤得太小
   window.addEventListener('resize', () => set(beforeWide === null ? wanted : main.clientWidth * 0.55, false));
   set(wanted, false);
 

@@ -696,6 +696,47 @@ main {
   transition: opacity calc(2 * var(--dur)) var(--ease), visibility 0s calc(2 * var(--dur));
 }
 
+/* ---------- 分隔线：拖动调整左边画面和右栏的宽度（地图页、模型页，src/map/splitter.ts） ---------- */
+.splitter {
+  position: relative;
+  z-index: 3;
+  cursor: col-resize;
+  touch-action: none;
+  background: var(--panel);
+  border-left: 1px solid var(--line);
+  outline: none;
+}
+
+/* 中间一条短握把，悬停和拖动时变成主色 */
+.splitter::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 2px;
+  width: 4px;
+  height: 44px;
+  margin-top: -22px;
+  border-radius: var(--r-xs);
+  background: var(--line);
+  transition: background var(--motion-fast);
+}
+
+.splitter:hover::after,
+.splitter:focus-visible::after,
+.resizing .splitter::after {
+  background: var(--accent);
+}
+
+.splitter:focus-visible {
+  box-shadow: inset 0 0 0 2px rgba(156, 59, 46, 0.35);
+}
+
+/* 拖动时不选中文字 */
+.resizing {
+  cursor: col-resize;
+  user-select: none;
+}
+
 .panel {
   overflow-y: auto;
   padding: 20px 24px 24px;

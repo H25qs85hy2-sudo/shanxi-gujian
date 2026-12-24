@@ -3,3 +3,9 @@ declare module 'virtual:catalog' {
   const list: import('../scripts/catalog.d.mts').CatalogEntry[];
   export default list;
 }
+
+// 有模型页的几座（同上，内容是 modelList()）
+declare module 'virtual:models' {
+  const list: import('../scripts/catalog.d.mts').ModelEntry[];
+  export default list;
+}
