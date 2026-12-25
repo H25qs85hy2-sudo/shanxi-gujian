@@ -40,6 +40,7 @@ const guides = {
 
 const viewer = startViewer({
   name: 'muta',
+  tourParts: { 梁架: 'zaojing' },
   build: () => buildMutaAsync().then((m) => (model = m)),
   table: MODEL,
   fen: 0.2593 / 15,

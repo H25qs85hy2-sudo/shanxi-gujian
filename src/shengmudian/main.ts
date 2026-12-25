@@ -29,6 +29,7 @@ const guides = {
 
 startViewer({
   name: 'shengmudian',
+  tourParts: { 铺作: 'pingang' },
   build: buildShengmudianAsync,
   table: MODEL,
   fen: 0.223 / 15,

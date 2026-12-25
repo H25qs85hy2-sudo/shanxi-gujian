@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { startViewer } from '../model/viewer';
 import type { ModelTable } from '../model/kit';
+import type { TourParts } from '../model/tour';
 import { buildHallAsync, derive } from './hall';
 
 export interface WudianPage {
@@ -13,6 +14,7 @@ export interface WudianPage {
   /** 斜看从哪个角（从正面看：-1 左前角，1 右前角）和这个角叫什么 */
   corner: [number, string];
   basisDesc: Record<string, string>;
+  tourParts?: TourParts;
   /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾] 和说明 */
   photoPoses?: Record<string, { q: number[]; note: string }>;
 }
@@ -27,6 +29,7 @@ export function startWudian(cfg: WudianPage) {
     name: cfg.name,
     build: () => buildHallAsync(h),
     table: cfg.table,
+    tourParts: cfg.tourParts,
     fen: h.F.fen / 1000,
     basisDesc: cfg.basisDesc,
     pose(v) {

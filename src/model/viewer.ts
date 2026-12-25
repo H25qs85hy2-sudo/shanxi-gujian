@@ -14,7 +14,7 @@ import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { sharpenPhotos, useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
-import { createTour, type TourStop } from './tour';
+import { createTour, type TourParts, type TourStop } from './tour';
 import { createApart, extremes, uprightRange } from './apart';
 import { convexHull, touches } from './hull';
 import { createAssemble } from './assemble';
@@ -52,6 +52,8 @@ export interface ViewerConfig {
   maxPolar?: number;
   /** 自定义导览站点，省略时按参数表生成 */
   tour?: TourStop[];
+  /** 导览每一层讲哪个构件，和默认不同的才写（见 tour.ts 的 SPEAK） */
+  tourParts?: TourParts;
   /**
    * 讲解用的标注（2026-12-14，外部评估 6.6）：按名字登记几组画在模型上的区块、尺寸线、编号、字签，
    * 外面的页面发 { cmd: 'guides', names } 打开。名字要和参数表 guides 里登记的对上（数据检查核对）。
@@ -208,7 +210,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   });
   /** 镜头正对着剖面（或正飞过去）；飞去别处就清掉 */
   let cutView: { from?: THREE.Vector3 | 'flying' } | null = null;
-  /** 剖切、照片对照之前镜头在哪，退出时回去 */
+  /** 剖切、照片对照、导览之前镜头在哪，退出时回去 */
   let before: { p: THREE.Vector3; t: THREE.Vector3; fov: number } | null = null;
   function rememberView() {
     if (photoOn || cut?.axis) return; // 从剖切进照片对照，或反过来：记的还是最早那处
@@ -220,7 +222,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       goTo(lastView);
       // 从侧面、背面回来时绕着建筑走，不从里面穿过去
       if (flight) flyTo(flight.p1, flight.t1, flight.f1, true);
-    } else if (before) flyTo(before.p, before.t, before.fov, true);
+    } else if (before) {
+      controls.maxDistance = Math.max(controls.maxDistance, before.p.distanceTo(before.t) * 1.02);
+      flyTo(before.p, before.t, before.fov, true);
+    }
   }
   /** 手指刚碰到画面时打断的那次飞行：原来是要上下滚页面的话，接着飞完 */
   let cutShort: { flight: Flight | null; moved: boolean } | null = null;
@@ -314,6 +319,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const top = Math.min(corner[1], hint.top || Infinity) - 8;
     return { left: -9, right: ((right - stage.inset.left) / w) * 2 - 1, top: -9, bottom: 1 - ((top - stage.inset.top) / h) * 2 };
   }
+  /** 正在导览（tour 在后面才建，取景先要用到） */
+  let touring = false;
+  /** 导览的字幕条压在画面底下的那一截（NDC）；手机上它在画面外面，不算 */
+  function captionEdge(wr: { bottom: number; height: number }) {
+    const fr = touring ? wrapEl.parentElement!.querySelector('.nc-tour')?.getBoundingClientRect() : null;
+    return fr && fr.height && fr.top < wr.bottom && wr.height > 0 ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
+  }
   function safeEdges() {
     const edge = 0.1;
     let top = edge;
@@ -331,6 +343,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (LAYERMAP && wr.height > 0 && !stage.inset.bottom) bottom = Math.max(bottom, 168 / wr.height);
     // 陈列台：尽量装满。滑轨竖在右边，不占上下；窄屏拆开后底下有一条细滑轨
     if (PLINTH) return !railBelow() ? { x: 0.02, top: 0.03, bottom: 0.04 } : { x: 0.06, top: 0.03, bottom: 0.1 };
+    // 导览时滑轨和操作提示都收起，底下换成字幕条
+    if (side && touring) return { x: upright ? 0.05 : edge, top, bottom: Math.max(bottom, captionEdge(wr)) };
     // 滑轨横在底下时（窄窗口、手机），台基让到它和上面那行操作提示之上（样式里提示离画面底 72，高 28）；
     // 竖着时底下只有左下角那行提示（离底 20，高 29）
     if (side && wr.height > 0) bottom = Math.max(bottom, (2 * (upright ? 54 : 104)) / wr.height);
@@ -583,9 +597,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const cr = canvas.getBoundingClientRect();
     const wr = { bottom: cr.bottom - stage.inset.bottom, height: cr.height - stage.inset.top - stage.inset.bottom, width: cr.width - stage.inset.left - stage.inset.right };
     // 画面底下：拆开的控制条，导览时换成字幕条
-    const foot = tour.active ? wrapEl.parentElement!.querySelector('.nc-tour') : upright ? null : apartBar;
-    const fr = foot?.getBoundingClientRect();
-    const low = (!PLINTH || tour.active) && fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
+    const fr = upright || PLINTH ? null : apartBar?.getBoundingClientRect();
+    const low = touring ? captionEdge(wr) : fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
     // 右边留一列层名；窄屏让不出这么宽，层名压着檐角一点
     return { left: x, right: Math.max(x, Math.min(0.24, 200 / wr.width)), top, bottom: Math.max(bottom, low) };
   }
@@ -1775,7 +1788,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (p !== camera.position) flyTo(p, t, camera.fov);
   }
   function goToTourView(view: View, split: number) {
-    if ((apart && split > 0 && OUTDOOR.includes(view)) || (split === 0 && (camera.aspect >= 1 || view === 'inside' || view === 'eave'))) {
+    if ((apart && OUTDOOR.includes(view)) || (split === 0 && (camera.aspect >= 1 || view === 'inside' || view === 'eave'))) {
       goTo(view);
       return;
     }
@@ -1790,6 +1803,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   // ---------- 带我看一遍 ----------
   let beforeTourExplode = 0;
+  let beforeTourView: { lastView: View | null; userMoved: boolean } | null = null;
   let miniIdle = 0;
   const views = $('.nc-views');
   const tour = createTour({
@@ -1797,9 +1811,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     stage: wrapEl,
     table: MODEL,
     stops: cfg.tour,
+    parts: cfg.tourParts,
+    names: apart?.stack.map((u) => u.name),
     showButton: !MINI && !BARE,
     onStart() {
+      touring = true;
       previewedLayer = null;
+      rememberView();
+      beforeTourView = { lastView, userMoved };
       beforeTourExplode = ramp?.to ?? exTo;
       apart?.begin(false);
       clearTimeout(fitTimer);
@@ -1809,12 +1828,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       if (MINI) kickMini(0);
     },
     onStep(stop, part) {
-      lightLayer(stop.layer ?? null);
+      // 斗拱、梁架里构件多，只亮正在讲的那一种，才认得出是哪根
+      if (part && (stop.layer === '铺作' || stop.layer === '梁架')) lightPart(part, null);
+      else lightLayer(stop.layer ?? null);
       if (!MINI && !BARE) renderPart(part, null, true);
       setExplodeTarget(stop.explode ?? 0);
       goToTourView(stop.view, exTo);
     },
-    onStop(finished) {
+    onStop(finished, back) {
+      touring = false;
       flight = null;
       apart?.begin(false);
       restoreHighlight();
@@ -1827,8 +1849,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         restoreLayers();
         if (focus) for (const l of LAYERS) model.layers[l].visible = l === focus.layer;
         // 导览前是拆开的：恢复时镜头也跟着退，屋顶不顶出画面
-        if (apart && beforeTourExplode > exNow) apart.begin(apart.whole());
+        if (!back && apart && beforeTourExplode > exNow) apart.begin(apart.whole());
         setExplodeTarget(beforeTourExplode, true);
+        if (back && beforeTourView) {
+          ({ lastView, userMoved } = beforeTourView);
+          goBack();
+        }
         model.group.updateMatrixWorld(true);
       }
       if (!MINI && !BARE) renderPart(current, currentCol);
@@ -1880,7 +1906,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && tour.active) {
       e.preventDefault();
-      tour.stop();
+      tour.stop(false, true);
     }
   });
   views.addEventListener('click', (e) => {

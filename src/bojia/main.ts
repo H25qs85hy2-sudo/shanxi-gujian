@@ -9,6 +9,7 @@ const H = SIZES.platform[0];
 
 startViewer({
   name: 'bojia',
+  tourParts: { 梁架: 'pingqi' },
   build: buildBojiaAsync,
   table: MODEL,
   fen: F.fen / 1000,

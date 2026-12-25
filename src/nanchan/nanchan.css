@@ -367,6 +367,21 @@
   display: none;
 }
 
+/* 各站的字叠在同一格，按最高的一站留高度 */
+.nc-tour-caption {
+  display: grid;
+  align-items: center;
+}
+
+.nc-tour-caption > div {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.nc-tour-caption > [aria-hidden] {
+  visibility: hidden;
+}
+
 .nc-tour-caption p {
   margin: 0;
   font-size: var(--fs-ui);

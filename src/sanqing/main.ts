@@ -7,6 +7,7 @@ startWudian({
   name: 'sanqing',
   table: model as unknown as ModelTable,
   order: '自西向东',
+  tourParts: { 铺作: 'ang' },
   corner: [1, '东南角'],
   basisDesc: basisDesc('杜仙洲 1963 年文章里写出的数'),
   photoPoses: {
