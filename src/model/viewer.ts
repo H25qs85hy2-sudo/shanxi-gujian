@@ -18,6 +18,7 @@ import { createTour, type TourParts, type TourStop } from './tour';
 import { createApart, extremes, uprightRange } from './apart';
 import { convexHull, touches } from './hull';
 import { createAssemble } from './assemble';
+import { soundOf } from './readings';
 import { whereSeen } from './seen';
 import { setupSide } from './side';
 import { createSpotlight } from './spotlight';
@@ -1175,7 +1176,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       : '';
     info.innerHTML = `
       <h3>${esc(p.name)} ${chip(p.basis)}</h3>
-      <p class="nc-layer">${esc(p.layer)}层</p>
+      <p class="nc-layer">${esc(p.layer)}层${soundOf(p.name) ? `<span class="nc-sound">${soundOf(p.name)}</span>` : ''}</p>
       <p class="desc">${esc(p.desc)}</p>
       ${extra}
       ${touring ? '' : `<button type="button" class="nc-focus" aria-pressed="${focus ? 'true' : 'false'}">${focus ? '回到整座' : esc(focusLabel(part))}</button>`}
@@ -1284,7 +1285,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     showPart(part, hit?.object.userData.col ?? null);
     pin = hit && part ? { obj: hit.object, local: hit.object.worldToLocal(hit.point.clone()), name: MODEL.parts[part].name } : null;
     calloutText.textContent = pin?.name ?? '';
-    if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null });
+    if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null, sound: part ? soundOf(MODEL.parts[part].name) : '' });
   }
 
   // ---------- 引线标注 ----------
@@ -1983,7 +1984,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       else setTags([]);
       syncDraw();
       // 建筑页的滚动讲解要在画面上写出高亮的是什么
-      if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null });
+      if (BARE) tell('model-part', { part, name: part ? MODEL.parts[part].name : null, layer: part ? MODEL.parts[part].layer : null, desc: part ? MODEL.parts[part].desc : null, sound: part ? soundOf(MODEL.parts[part].name) : '' });
     } else if (d.cmd === 'hide') {
       // { cmd: 'hide', layers: [...] } 藏起这几层，其余都显示（建筑页滚动讲解：揭掉屋顶看梁架、柱网）
       const off = new Set(d.layers ?? []);

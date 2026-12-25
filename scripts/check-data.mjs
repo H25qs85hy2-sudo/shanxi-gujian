@@ -144,6 +144,13 @@ const BASES = ['实测', '材分推算', '修缮做法', '推测'];
 const LAYERS = ['台基', '柱', '墙门窗', '额枋', '铺作', '梁架', '槫', '椽', '屋面'];
 const UNITS = ['mm', '分', '比例'];
 const modelsDir = new URL('../data/models/', import.meta.url);
+// 构件名的注音：每个字有读音、有登记过的出处；读法没定的（pending）不能同时注上
+const readings = read('readings.json');
+for (const [c, r] of Object.entries(readings.chars)) {
+  if ([...c].length !== 1 || !/^[a-zü]*[āáǎàēéěèīíǐìōóǒòūúǔùǖǘǚǜ][a-z]*$/.test(r.py ?? '')) err(`readings ${c}`, '要一个字配一个带声调的读音 py');
+  fact(`readings ${c}`, r, { needKind: false });
+  if (c in readings.pending) err(`readings ${c}`, '读法还没定，不能注音');
+}
 for (const f of existsSync(modelsDir) ? readdirSync(modelsDir).filter((n) => n.endsWith('.json')) : []) {
   const m = read(`models/${f}`);
   const w = `models/${f}`;

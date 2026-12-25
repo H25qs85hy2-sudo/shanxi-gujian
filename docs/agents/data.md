@@ -18,7 +18,7 @@
 - `where`：出处里的位置（页码、卷次、表号、章节）。建筑页和古建入门必填
 - `check`：还没核对的地方，照实写
 
-### 5.2 `data/sources.json`：出处登记（现有 184 条）
+### 5.2 `data/sources.json`：出处登记（现有 190 条）
 
 键是出处 id，值的字段有 `title`（必填）、`author`、`publisher`、`date`、`url`、`accessed`（访问日期）、`license`、`note`（读的是哪个版本、取了什么、有什么问题）。**读的是网上转载而不是原刊的，要在 note 里写明。**
 
@@ -135,6 +135,7 @@
 ### 5.9 其他
 
 - `cutouts.json`：首页封面、立体地图上立起来的建筑抠图（`public/cutouts/<照片目录名>.webp`）。`fill`（可选）是不透明像素占整张图的比例，封面按它把透明边多的图放大，最多 1.3 倍（2026-12-19 量的，重做抠图要重量）；`scale`（可选）是个别图另加的放大倍数（现在只有悬空寺 1.2）。每条写 `photo`（这个单位 `photos.json` 里的照片）或 `render`（本项目示意渲染的来源，没有授权合用照片时用），二者只写一个；还有 `file`、`w`、`h`、`note`（抠的是哪座、有什么毛病）。检查单位是 S、A 级，照片属于这个单位，文件存在。重做：`swiftc -O scripts/cutouts.swift -o 临时目录/cutouts` 编一次，`临时目录/cutouts 照片 输出前缀 [--crop x0,y0,x1,y1] [--instances 1,2]` 出透明 PNG（2026-12-11 加了 `--add 多边形` 补回 Vision 丢掉的台基、踏步、木柱，`--keep 多边形` 沿檐口、殿身收边，2026-12-12 加 `--bare 多边形`：并进遮罩但只描细淡的边，原来给悬空寺的细木柱用，2026-12-17 悬空寺改用作者自拍的照片 21、`--outline` 沿建筑轮廓手描（下面带一条撑柱落着的峭壁；中间试过按岩石描成一块，作者说和别的图不协调，作废），现在没有哪张在用；`--paint 图 --grade 0` 做白描示意；2026-12-13 加 `--stroke 倍数`、`--shadow 倍数` 调描边宽和落影浓淡（默认 1；2026-12-13 起线上 23 张都是 0.67、0.6）；每张的参数记在 `docs/sources.md`“首页封面的建筑抠图”），再 `node scripts/cutouts-webp.mjs PNG目录 public/cutouts` 转 WebP。整批重做：`python3 scripts/cutouts-all.py 临时目录` 按第八版参数和现在的细边轻影出全部 23 张（要本机 `refs/cutout-sources/` 里的八张原始下载、悬空寺自拍原图（2000×1500）和三张白描渲染，不进仓库；2026-12-13 逐像素核过能复现线上版，悬空寺 2026-12-17 核过）
+- `readings.json`：构件名里生僻字的读音，`chars` 每字一条 `py`（带声调）、`src`、`note`（可选）。只收查过字典、没有争议的；字典说法不一的写进 `pending`，页面上不注，作者定了再挪进 `chars`。常用字（檐、匾）不注。检查：一字一音、出处登记过、不同时在两边
 - `routes.json`：建议路线，每个片区一条，`region`、`title`、`stops`（单位 id，按到访先后）、`reason`。本项目建议，不要出处；检查每站都在 `units.json`、有坐标、有名片、在这个片区里、不重复
 
 - `boundaries.json`（OSM 边界简化的示意底图）、`rivers.json`、`terrain.json` 都要有 `src` 和 `precision`

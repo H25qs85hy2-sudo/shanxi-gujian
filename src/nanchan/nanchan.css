@@ -638,6 +638,13 @@ body:not(.by-basis) .nc-legend i {
   color: var(--muted);
 }
 
+/* 名字里生僻字的读音 */
+.nc-sound {
+  margin-left: 12px;
+  font-family: var(--font-ui);
+  color: var(--ink-2);
+}
+
 .nc-col {
   margin: 8px 0 0;
   font-size: var(--fs-ui);

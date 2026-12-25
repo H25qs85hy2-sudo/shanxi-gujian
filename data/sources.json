@@ -1497,5 +1497,30 @@
     "title": "平遥城墙照片（维基共享资源）",
     "publisher": "维基共享资源贡献者",
     "note": "存在 public/photos/pingyao/，每张的原图链接、作者、授权见 data/photos.json。拍的是哪座门、哪一段，照上传者的文件名和说明；上传者没写的，在 docs/sources.md 里记明是本项目判断的。"
+  },
+  "xdhy-guifan": {
+    "title": "现代汉语规范词典",
+    "publisher": "外语教学与研究出版社、牛津大学出版社",
+    "date": "2010、2013（电子版版权页）",
+    "accessed": "2026-12-25",
+    "note": "读的是 macOS 系统自带的电子版，只取单字的读音。"
+  },
+  "ntireader": {
+    "title": "NTI Reader 汉英佛学词典：塔刹",
+    "url": "https://ntireader.org/words/8000506.html",
+    "accessed": "2026-12-25",
+    "note": "从搜索结果里看到的词条标题“塔刹（塔剎）tǎchà”，没有打开原页。"
+  },
+  "archsinica-zhaqian": {
+    "title": "Architectura Sinica 术语词典：zhāqiān 剳牵",
+    "url": "https://architecturasinica.org/keyword/k000141",
+    "accessed": "2026-12-25",
+    "note": "从搜索结果里看到的词条标题，网站不让程序打开，没有读原页。"
+  },
+  "zdic": {
+    "title": "汉典",
+    "url": "https://www.zdic.net/",
+    "accessed": "2026-12-25",
+    "note": "网络字典。只取栿、槫、襻、闇、戗、橑、劄几个字的读音和有关义项；橑另有 lǎo 一读，作者定用 liáo。"
   }
 }

@@ -292,7 +292,7 @@ window.addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
   const which = Object.keys(frames).find((k) => frames[k]?.contentWindow === e.source);
   if (!which) return;
-  const d = e.data as { type: string; part?: string | null; name?: string; layer?: string; desc?: string };
+  const d = e.data as { type: string; part?: string | null; name?: string; layer?: string; desc?: string; sound?: string };
   if (d.type === 'model-ready' || d.type === 'model-failed') unveil(which);
   if (d.type === 'model-ready' && !ready.has(which)) {
     ready.add(which);
@@ -309,7 +309,7 @@ window.addEventListener('message', (e) => {
   }
   if (d.type === 'model-part') {
     const out = which === 'foguang' ? countPart : structPart;
-    out.innerHTML = d.part ? `<b>${esc(d.name ?? '')}</b>（${esc(d.layer ?? '')}层）：${esc(d.desc ?? '')}` : '';
+    out.innerHTML = d.part ? `<b>${esc(d.name ?? '')}</b>（${esc(d.layer ?? '')}层${d.sound ? `，${esc(d.sound)}` : ''}）：${esc(d.desc ?? '')}` : '';
     if (which === 'nanchan') markLayer(d.layer ?? null);
   }
 });

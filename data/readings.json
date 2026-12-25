@@ -1,0 +1,22 @@
+{
+  "note": "构件名里生僻字的读音，点构件时显示在名字下面（src/model/readings.ts）。只收查过字典、没有争议的；有两种读法的放 pending，页面上不注。",
+  "chars": {
+    "椽": {"py": "chuán", "src": ["xdhy-guifan"]},
+    "栿": {"py": "fú", "src": ["xdhy-guifan", "zdic"]},
+    "枋": {"py": "fāng", "src": ["xdhy-guifan"]},
+    "栱": {"py": "gǒng", "src": ["xdhy-guifan"]},
+    "栌": {"py": "lú", "src": ["xdhy-guifan"]},
+    "棂": {"py": "líng", "src": ["xdhy-guifan"]},
+    "龛": {"py": "kān", "src": ["xdhy-guifan"]},
+    "阑": {"py": "lán", "src": ["xdhy-guifan"]},
+    "鸱": {"py": "chī", "src": ["xdhy-guifan"]},
+    "刹": {"py": "chà", "src": ["xdhy-guifan", "ntireader"], "note": "刹车的刹才读 shā。“塔刹”词条注 tǎ chà；脊刹照塔刹读"},
+    "戗": {"py": "qiàng", "src": ["zdic"], "note": "汉典把“戗脊”列在 qiàng（支撑）下；读 qiāng 是逆、冲突的意思"},
+    "槫": {"py": "tuán", "src": ["zdic"], "note": "汉典：tuán，檩。另有 shuàn、quán 两音，是别的意思"},
+    "襻": {"py": "pàn", "src": ["xdhy-guifan", "zdic"]},
+    "闇": {"py": "àn", "src": ["xdhy-guifan", "zdic"], "note": "同“暗”"},
+    "橑": {"py": "liáo", "src": ["zdic"], "note": "汉典基本解释注 liáo，同页所引國語辭典注 lǎo，都是屋椽；作者 2026-12-25 定用 liáo"},
+    "劄": {"py": "zhā", "src": ["archsinica-zhaqian"], "note": "照营造术语词典的“剳牵”条；《现代汉语规范词典》除针刺义外读 zhá。作者 2026-12-25 定用 zhā"}
+  },
+  "pending": {}
+}

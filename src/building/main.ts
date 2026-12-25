@@ -906,7 +906,7 @@ function wireMatch(unitId: string) {
       if (e.data?.type === 'model-part') {
         const out = fig.querySelector<HTMLElement>('.bp-match-part')!;
         out.hidden = !e.data.name;
-        out.innerHTML = e.data.name ? `<b>${esc(e.data.name)}</b><span class="bp-match-layer">${esc(e.data.layer ?? '')}层</span>${e.data.desc ? `<br>${esc(e.data.desc)}` : ''}` : '';
+        out.innerHTML = e.data.name ? `<b>${esc(e.data.name)}</b><span class="bp-match-layer">${esc(e.data.layer ?? '')}层${e.data.sound ? `　${esc(e.data.sound)}` : ''}</span>${e.data.desc ? `<br>${esc(e.data.desc)}` : ''}` : '';
         return;
       }
       if (e.data?.type === 'model-failed') done();
