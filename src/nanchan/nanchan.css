@@ -280,14 +280,14 @@
   }
 }
 
-/* 收起时点构件：说明浮在画面上 */
+/* 点构件：说明浮在画面上 */
 .nc-card {
   position: absolute;
   top: 70px;
   right: 16px;
   z-index: 4;
   box-sizing: border-box;
-  width: min(300px, 100% - 32px);
+  width: clamp(230px, 36%, 300px);
   max-height: calc(100% - 70px - 84px);
   padding: 16px 18px;
   overflow-y: auto;
@@ -335,6 +335,30 @@
 
 .nc-card-close:hover {
   color: var(--accent);
+}
+
+/* 没点构件时面板里这一节是空的 */
+#info:empty {
+  display: none;
+}
+
+/* 手机上排在模型正下方，不压着模型 */
+@media (max-width: 760px) {
+  .nc-card {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: 100%;
+    max-height: none;
+    background: var(--panel);
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .nc-card.left {
+    left: auto;
+  }
 }
 
 /* 桌面字幕贴在画面下方。窄屏把它放进画布下方的一行，保留完整画面。 */

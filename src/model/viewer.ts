@@ -1149,7 +1149,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   function renderPart(part: string | null, colId: string | null, touring = false) {
     side?.showCard(part !== null && !touring, pickX, exTo > 0.12);
     if (!part) {
-      info.innerHTML = touring ? '' : `<p class="desc nc-empty">点模型上的构件，这里显示它叫什么、做什么用、尺寸从哪里来。</p>`;
+      info.innerHTML = touring || side ? '' : `<p class="desc nc-empty">点模型上的构件，这里显示它叫什么、做什么用、尺寸从哪里来。</p>`;
       return;
     }
     const p = MODEL.parts[part];
@@ -1178,7 +1178,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       <p class="nc-layer">${esc(p.layer)}层</p>
       <p class="desc">${esc(p.desc)}</p>
       ${extra}
-      ${touring ? '' : `<button type="button" class="nc-focus" aria-pressed="${focus ? 'true' : 'false'}">${focus ? '回到整座' : `单独看${esc(p.layer)}层，凑近看`}</button>`}
+      ${touring ? '' : `<button type="button" class="nc-focus" aria-pressed="${focus ? 'true' : 'false'}">${focus ? '回到整座' : esc(focusLabel(part))}</button>`}
       ${photos}
       ${
         rows
@@ -1194,6 +1194,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
 
   // ---------- 单独看一层：别的层都藏起来，镜头凑到点中的构件跟前 ----------
+  /** 铺开一大片的构件：凑近了只剩一片瓦、一堵墙，看不出形状，改成退到装得下整层 */
+  const BROAD = new Set(['wamian', 'jianbian', 'qiang', 'ban', 'gongyan', 'taiming', 'taiji', 'yuetai', 'loumian', 'shilan', 'langan', 'feiliang']);
+  const focusLabel = (part: string) => `单独看${MODEL.parts[part].layer}层${BROAD.has(part) ? '' : '，凑近看'}`;
   let focus: { layer: Layer; back: { p: THREE.Vector3; t: THREE.Vector3; fov: number } } | null = null;
   const focusPill = document.createElement('button');
   focusPill.type = 'button';
@@ -1222,11 +1225,27 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     dir.normalize().multiplyScalar(Math.cos(0.3)).setY(Math.sin(0.3));
     // 离多远：一朵斗拱、一榀梁架能框进画面，又看得清构件
     const d = Math.min(16, Math.max(5, model.height * 0.55));
-    const p = target.clone().addScaledVector(dir, d);
+    let p = target.clone().addScaledVector(dir, d);
+    let t = target;
+    if (BROAD.has(current)) {
+      const box = new THREE.Box3().setFromObject(model.layers[layer]);
+      const size = box.getSize(new THREE.Vector3());
+      t = box.getCenter(new THREE.Vector3());
+      // 人在外面就从现在这一侧看，站在殿里的从点中的那一侧看；斜上方，近处起步，装不下再退
+      if (!box.containsPoint(new THREE.Vector3(camera.position.x, t.y, camera.position.z))) dir.copy(camera.position).sub(t);
+      dir.setY(0).normalize().multiplyScalar(Math.cos(0.38)).setY(Math.sin(0.38));
+      ({ p, t } = framed(t.clone().addScaledVector(dir, Math.max(size.x, size.y, size.z) * 0.7), t, 36));
+      controls.maxDistance = Math.max(controls.maxDistance, p.distanceTo(t) * 1.02);
+      // 镜头换了地方，说明卡也重新挑一边，别盖住正在看的这件
+      probe.position.copy(p);
+      probe.lookAt(t);
+      probe.updateMatrixWorld();
+      side?.showCard(true, (target.clone().project(probe).x * 0.5 + 0.5) * canvas.clientWidth, false);
+    }
     if (STILL) {
       camera.position.copy(p);
-      controls.target.copy(target);
-    } else flyTo(p, target, 36);
+      controls.target.copy(t);
+    } else flyTo(p, t, 36);
     focusPill.textContent = `只显示${layer}层 · 回到整座`;
     focusPill.hidden = false;
     const btn = info.querySelector('.nc-focus');
@@ -1240,7 +1259,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     focusPill.hidden = true;
     if (flyBack) STILL ? (camera.position.copy(back.p), controls.target.copy(back.t)) : flyTo(back.p, back.t, back.fov);
     const btn = info.querySelector('.nc-focus');
-    if (btn && current) (btn.textContent = `单独看${MODEL.parts[current].layer}层，凑近看`), btn.setAttribute('aria-pressed', 'false');
+    if (btn && current) (btn.textContent = focusLabel(current)), btn.setAttribute('aria-pressed', 'false');
   }
 
   const ray = new THREE.Raycaster();

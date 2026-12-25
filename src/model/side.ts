@@ -1,5 +1,5 @@
 // 完整模型页的右栏：拖分隔线改宽度（和地图页同一套，src/map/splitter.ts），一键收起让模型铺满；
-// 收起时点构件，说明浮在画面上。右上角一条小工具：换一座、收起面板。
+// 点构件，说明浮在画面上（窄屏放在画面正下方）。右上角一条小工具：换一座、收起面板。
 // 嵌在别的页面里（?embed、?bare、?mini）不用。窄于 760 像素时画面在上、面板在下，不分左右，“换一座”挪到面板第一行。
 import models from 'virtual:models';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
@@ -79,17 +79,18 @@ export function setupSide(id: string, photo: boolean) {
     wrap.style.setProperty('--side-tools', narrow.matches ? '0px' : `${tools.offsetWidth + 8}px`);
   }).observe(wrap);
 
-  // ---------- 收起时浮在画面上的构件说明 ----------
+  // ---------- 构件说明卡：宽屏浮在画面上，窄屏排在画面正下方 ----------
   const card = document.createElement('div');
   card.className = 'nc-card';
   card.hidden = true;
   card.innerHTML = `<button type="button" class="nc-card-close" aria-label="关闭说明">${icon('close')}</button>`;
   const closeCard = card.querySelector('button')!;
-  wrap.append(card);
+  const placeCard = () => (narrow.matches ? wrap.after(card) : wrap.append(card));
+  placeCard();
+  narrow.addEventListener('change', placeCard);
   let info: { el: HTMLElement; home: Comment } | null = null;
 
   let folded = false;
-  let shown = false;
   function render() {
     const on = folded && !narrow.matches;
     main.classList.toggle('folded', on);
@@ -97,11 +98,6 @@ export function setupSide(id: string, photo: boolean) {
     fold.innerHTML = `${icon('side')}<span>${on ? '展开面板' : '收起面板'}</span>`;
     fold.setAttribute('aria-label', on ? '展开面板' : '收起面板');
     fold.title = on ? '展开右边的面板：分层、剖切、光线、照片对照' : '收起右边的面板，模型铺满画面';
-    if (info) {
-      if (on && !card.contains(info.el)) card.append(info.el);
-      else if (!on && card.contains(info.el)) info.home.after(info.el);
-    }
-    card.hidden = !on || !shown;
   }
   function setFolded(on: boolean, save = true) {
     folded = on;
@@ -124,21 +120,27 @@ export function setupSide(id: string, photo: boolean) {
   requestAnimationFrame(() => requestAnimationFrame(() => main.classList.remove('still')));
 
   return {
-    /** 面板里放构件说明的那一节：收起时搬到画面上的卡片里，展开时搬回去 */
+    /** 面板里放构件说明的那一节：点了构件搬到卡片里，关掉就搬回去（导览时在面板里，字幕指着它的“尺寸和依据”） */
     attachInfo(el: HTMLElement, onClose: () => void) {
       info = { el, home: document.createComment('info') };
       el.before(info.home);
       closeCard.addEventListener('click', onClose);
-      render();
     },
-    /** 点了构件（x 是点在画面哪里，像素）：收起时把说明放到不挡着它的那一边；right 是右边另有层名占着 */
+    /** 点了构件（x 是点在画面哪里，像素）：把说明放到不挡着它和它的名字的那一边；right 是右边另有层名占着 */
     showCard(on: boolean, x: number | null, right: boolean) {
-      shown = on;
       if (on) {
-        card.classList.toggle('left', right || (x !== null && x > wrap.clientWidth - (wrap.classList.contains('rail') ? 460 : 360)));
+        card.hidden = false;
+        // 点的地方离两边的卡片各有多远。名字标在点的右上方，连线带字约 180 像素宽：右边放得下就放右边，
+        // 放不下放左边；画面窄、两边都挤时，至少不盖住点的地方
+        const w = card.offsetWidth;
+        const at = x ?? 0;
+        const roomRight = wrap.clientWidth - (wrap.classList.contains('rail') ? 112 : 16) - w - at;
+        const roomLeft = at - 16 - w;
+        card.classList.toggle('left', right || (x !== null && roomRight < 180 && (roomLeft >= 8 || roomLeft > roomRight)));
         card.scrollTop = 0;
-      }
-      card.hidden = !folded || narrow.matches || !on;
+        if (info && !card.contains(info.el)) card.append(info.el);
+      } else if (info && card.contains(info.el)) info.home.after(info.el);
+      card.hidden = !on;
     },
     /** 分层线稿该画多宽 */
     drawWidth: (box: number) => Math.min(DRAW_MAX, Math.max(200, box || 260)),
