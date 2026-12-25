@@ -206,9 +206,27 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     camera.updateProjectionMatrix();
     if (k >= 1) flight = null;
   });
+  /** 镜头正对着剖面（或正飞过去）；飞去别处就清掉 */
+  let cutView: { from?: THREE.Vector3 | 'flying' } | null = null;
+  /** 剖切、照片对照之前镜头在哪，退出时回去 */
+  let before: { p: THREE.Vector3; t: THREE.Vector3; fov: number } | null = null;
+  function rememberView() {
+    if (photoOn || cut?.axis) return; // 从剖切进照片对照，或反过来：记的还是最早那处
+    before = flight ? { p: flight.p1, t: flight.t1, fov: flight.f1 } : { p: camera.position.clone(), t: controls.target.clone(), fov: camera.fov };
+  }
+  /** 自己转过模型的、单独看着一层的，回到原来的位置；没转过的回到原来那个视角，按现在的画面大小取景 */
+  function goBack() {
+    if (!userMoved && !focus && lastView) {
+      goTo(lastView);
+      // 从侧面、背面回来时绕着建筑走，不从里面穿过去
+      if (flight) flyTo(flight.p1, flight.t1, flight.f1, true);
+    } else if (before) flyTo(before.p, before.t, before.fov, true);
+  }
   /** 手指刚碰到画面时打断的那次飞行：原来是要上下滚页面的话，接着飞完 */
   let cutShort: { flight: Flight | null; moved: boolean } | null = null;
   controls.addEventListener('start', () => {
+    // 剖切时读者动手了：记下动手前镜头在哪，退出时看它挪没挪（点一下构件也算动手，镜头并没有挪）
+    if (cutView && !cutView.from) cutView.from = flight ? 'flying' : camera.position.clone();
     cutShort = { flight, moved: userMoved };
     flight = null;
   });
@@ -229,6 +247,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     wrapEl.addEventListener('click', (e) => (e.target as HTMLElement).closest('.nc-apart button') && dismissHint());
   }
   function flyTo(p: THREE.Vector3, t: THREE.Vector3, fov: number, around = false) {
+    cutView = null;
     if (STILL) {
       placeCamera(p, t, fov);
       return;
@@ -853,7 +872,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   let cutInput: HTMLInputElement | undefined;
   let cutButtons: HTMLButtonElement[] = [];
   const readCutAxis = (value: unknown): value is CutAxis => value === 'x' || value === 'z' || value === 'y';
+  /** 读者点了退出或“不剖”：剖面是按切开的那半座取景的，前半座回来就离得太近，镜头退回剖切之前的地方；自己转动过的不动 */
+  function leaveCut() {
+    const from = cutView?.from;
+    const held = cutView && from !== 'flying' && (!from || from.distanceTo(camera.position) < 0.05);
+    setCut(null, cutK);
+    if (held) goBack();
+  }
   function setCut(axis: CutAxis | null, k: number) {
+    if (axis) rememberView();
     if (axis && photoOn) setPhoto(null);
     const changed = axis !== (cut?.axis ?? null);
     if (axis && changed) apart?.begin(false);
@@ -875,6 +902,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       cutAt = p.clone();
       stage.clearTrees({ p, t }, STILL);
       flyTo(p, t, fov, true);
+      cutView = {};
     } else if (changed) stage.clearTrees(null);
     updateExits();
   }
@@ -897,7 +925,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     updateRange(slider);
     cutButtons = [...sec.querySelectorAll('button')];
     cutButtons.forEach((button, i) => {
-      button.addEventListener('click', () => setCut(readCutAxis(button.dataset.cut) ? button.dataset.cut : null, cutK));
+      button.addEventListener('click', () => (readCutAxis(button.dataset.cut) ? setCut(button.dataset.cut, cutK) : cut?.axis && leaveCut()));
       button.addEventListener('keydown', (e) => {
         const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
         if (!step) return;
@@ -1559,12 +1587,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     controls.update();
     camera.up.set(0, 1, 0);
   }
-  /** 打开照片对照之前镜头在哪 */
-  let beforePhoto: { p: THREE.Vector3; t: THREE.Vector3; fov: number } | null = null;
   function setPhoto(id: string | null) {
-    if (id && !photoOn) {
-      beforePhoto = flight ? { p: flight.p1, t: flight.t1, fov: flight.f1 } : { p: camera.position.clone(), t: controls.target.clone(), fov: camera.fov };
-    }
+    if (id) rememberView();
     photoOn = id;
     layRail(!!id);
     if (apartBar) apartBar.hidden = !!id;
@@ -1591,7 +1615,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
   /**
    * 读者点了退出：照片的机位多半贴着檐下，视野收回来就只剩一面墙，所以镜头退回对照之前的地方。
-   * 自己转过模型的、单独看着一层的，回到原来的位置；没转过的回到原来那个视角，按现在的画面大小取景。
    * 转动模型、点视角、开导览和剖切也会收起照片，那些自己管镜头，不走这里
    */
   function leavePhoto() {
@@ -1600,8 +1623,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     // 从照片的视野开始收，不先跳一下
     camera.fov = fov;
     camera.updateProjectionMatrix();
-    if (!userMoved && !focus && lastView) goTo(lastView);
-    else if (beforePhoto) flyTo(beforePhoto.p, beforePhoto.t, beforePhoto.fov, true);
+    goBack();
   }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) {
     b.addEventListener('click', () => (photoOn === b.dataset.photo ? leavePhoto() : setPhoto(b.dataset.photo!)));
@@ -1715,7 +1737,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const box = document.querySelector<HTMLElement>('.nc-exits');
     if (!box) return;
     const items: [string, () => void][] = [];
-    if (cut?.axis) items.push([`正在${{ x: '横剖', z: '纵剖', y: '平剖' }[cut.axis]} · 退出`, () => setCut(null, cutK)]);
+    if (cut?.axis) items.push([`正在${{ x: '横剖', z: '纵剖', y: '平剖' }[cut.axis]} · 退出`, leaveCut]);
     if (photoOn) items.push(['正在和照片对照 · 退出', leavePhoto]);
     if (document.body.classList.contains('by-basis')) items.push(['正在看依据颜色 · 换回材质', () => document.querySelector<HTMLButtonElement>('[data-color="material"]')?.click()]);
     box.replaceChildren(...items.map(([label, act]) => {
