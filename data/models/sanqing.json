@@ -801,7 +801,7 @@
     "yuetai": {
       "name": "月台",
       "layer": "台基",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963",
         "commons-yongle"
@@ -868,7 +868,7 @@
     "qiang": {
       "name": "檐墙、山墙",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963",
         "commons-yongle"
@@ -883,7 +883,7 @@
     "gezi": {
       "name": "门",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963",
         "commons-yongle"
@@ -985,7 +985,7 @@
     "huagong": {
       "name": "华栱",
       "layer": "铺作",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963"
       ],
@@ -1000,7 +1000,7 @@
     "ang": {
       "name": "下昂",
       "layer": "铺作",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963"
       ],
@@ -1050,7 +1050,7 @@
     "rufu": {
       "name": "乳栿、三椽栿、劄牵",
       "layer": "梁架",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963"
       ],
@@ -1063,14 +1063,14 @@
     "dafu": {
       "name": "六椽栿、四椽栿",
       "layer": "梁架",
-      "basis": "实测",
+      "basis": "推测",
       "src": [
         "du-xianzhou-1963"
       ],
       "params": [
         "upper"
       ],
-      "desc": "内柱上、一层层往上收的梁。"
+      "desc": "内柱上、一层层往上收的梁。怎么叠有记载（杜仙洲），断面大小是推测。"
     },
     "pingliang": {
       "name": "平梁",
@@ -1122,7 +1122,7 @@
     "tuan": {
       "name": "平槫、脊槫",
       "layer": "槫",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963"
       ],
@@ -1162,7 +1162,7 @@
     "wamian": {
       "name": "瓦面",
       "layer": "屋面",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "du-xianzhou-1963"
       ],

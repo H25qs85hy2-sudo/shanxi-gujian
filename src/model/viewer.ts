@@ -13,11 +13,12 @@ import { createCut, type CutAxis } from './cut';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { sharpenPhotos, useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
-import { BASES, BASIS_COLOR, LAYERS, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
+import { BASES, BASIS_COLOR, LAYERS, PART_BASES, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourParts, type TourStop } from './tour';
 import { createApart, extremes, uprightRange } from './apart';
 import { convexHull, touches } from './hull';
 import { createAssemble } from './assemble';
+import { createBasisBar } from './basisbar';
 import { createPhotoBar } from './photobar';
 import { soundOf } from './readings';
 import { whereSeen } from './seen';
@@ -974,16 +975,28 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // ---------- 颜色：材质或依据 ----------
   const colorSec = $('#legend').closest('section')!;
   markToolTitle(colorSec.querySelector('h3')!, 'palette');
-  const BASIS_DESC = cfg.basisDesc;
+  const BASIS_DESC: Record<string, string> = { ...cfg.basisDesc, 部分实测: '有的尺寸或做法是实测，其余是推测；点构件看每一项' };
+  const hex = (b: string) => `#${BASIS_COLOR[b].toString(16).padStart(6, '0')}`;
   const counts = Object.fromEntries(BASES.map((b) => [b, Object.values(MODEL.params).filter((p) => p.basis === b).length]));
-  $('#legend').innerHTML = BASES.filter((b) => counts[b] > 0 || Object.values(MODEL.parts).some((p) => p.basis === b)).map(
-    (b) => `<li><i style="background:#${BASIS_COLOR[b].toString(16).padStart(6, '0')}"></i><b>${b}</b><span>${BASIS_DESC[b]}（参数表里 ${counts[b]} 项）</span></li>`,
-  ).join('');
+  const onParts = PART_BASES.filter((b) => Object.values(MODEL.parts).some((p) => p.basis === b));
+  $('#legend').innerHTML = PART_BASES.filter((b) => counts[b] > 0 || onParts.includes(b)).map((b) => `<li><i style="background:${hex(b)}"></i><b>${b}</b><span>${BASIS_DESC[b]}</span></li>`).join('');
+  const countText = `搭这座模型用了 ${Object.keys(MODEL.params).length} 项尺寸和做法：${BASES.filter((b) => counts[b] > 0).map((b) => `${b} ${counts[b]} 项`).join('，')}。`;
+  // 图例和说明都在画面上，面板里只留开关；嵌入页（?embed）没有画面上的那一套，仍写在面板里
+  const basisBar = side
+    ? createBasisBar({ wrap: wrapEl, gos: side.gos, keys: onParts.map((b) => ({ name: b, color: hex(b) })), text: countText, legend: $('#legend'), toggle: (on) => document.querySelector<HTMLButtonElement>(`[data-color="${on ? 'basis' : 'material'}"]`)?.click() })
+    : null;
+  const colorNote = document.createElement('p');
+  colorNote.className = 'desc nc-small';
+  colorNote.textContent = side ? '“看依据”用颜色标出每个构件的尺寸从哪里来：实测、推算，还是推测。' : countText;
+  colorSec.append(colorNote);
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-color]')) {
     b.addEventListener('click', () => {
+      // 正在比照片的先退出：照片盖着，看不到颜色
+      if (b.dataset.color === 'basis' && photoOn) leavePhoto();
       for (const o of document.querySelectorAll('[data-color]')) o.setAttribute('aria-checked', String(o === b));
       model.colorBy(b.dataset.color as 'material' | 'basis');
       document.body.classList.toggle('by-basis', b.dataset.color === 'basis');
+      basisBar?.set(b.dataset.color === 'basis');
       updateExits();
     });
   }
@@ -1090,7 +1103,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         return s ? `${s.author ? s.author + '《' + s.title + '》' : '《' + s.title + '》'}` : k;
       })
       .join('；');
-  const chip = (basis: string) => `<span class="nc-chip" style="--c:#${BASIS_COLOR[basis].toString(16).padStart(6, '0')}">${basis}</span>`;
+  const chip = (basis: string) => `<span class="nc-chip${basis === '部分实测' ? ' light' : ''}" style="--c:#${BASIS_COLOR[basis].toString(16).padStart(6, '0')}">${basis}</span>`;
 
   // 构件的实拍照片（参数表的 partPhotos）：先找这个构件的，没有再找它所在层的
   const PHOTO_BASE = import.meta.env.BASE_URL + 'photos/';
@@ -1813,7 +1826,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   const shots = [...document.querySelectorAll<HTMLButtonElement>('.nc-panel [data-photo]')].map((b) => ({ id: b.dataset.photo!, name: b.textContent!.trim() }));
   const photoSec = photoCtl.closest<HTMLElement>('section');
-  const photoBar = side && shots.length ? createPhotoBar({ wrap, tools: side.tools, shots, ctl: photoCtl, pick: (id) => setPhoto(id), leave: leavePhoto, soon: (id) => void fetchPhoto(id, true).then(() => fetchPhoto(id, false)).catch(() => {}) }) : null;
+  const photoBar = side && shots.length ? createPhotoBar({ wrap, gos: side.gos, shots, ctl: photoCtl, pick: (id) => setPhoto(id), leave: leavePhoto, soon: (id) => void fetchPhoto(id, true).then(() => fetchPhoto(id, false)).catch(() => {}) }) : null;
   // 嵌入页（?embed）没有说明卡，面板里写一句点构件看什么
   if (!side && !MINI && !BARE) renderPart(null, null);
   // 说明写在画面上了，面板里不再写一遍
@@ -1922,6 +1935,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       clearTimeout(fitTimer);
       if (cut?.axis) setCut(null, cutK);
       if (photoOn) setPhoto(null);
+      // 导览讲的是木头和瓦，字幕又占着图例的地方：先换回材质
+      if (document.body.classList.contains('by-basis')) document.querySelector<HTMLButtonElement>('[data-color="material"]')?.click();
       for (const l of LAYERS) model.layers[l].visible = true;
       if (MINI) kickMini(0);
     },

@@ -866,7 +866,7 @@
     "taiji": {
       "name": "台基",
       "layer": "台基",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "wang-nan-2021b",
         "wang-nan-2021a"
@@ -906,7 +906,7 @@
     "zhu": {
       "name": "外槽柱",
       "layer": "柱",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "li-zehui-2021"
       ],
@@ -936,7 +936,7 @@
     "fjz": {
       "name": "副阶柱",
       "layer": "柱",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "li-zehui-2021"
       ],
@@ -950,7 +950,7 @@
     "anzhu": {
       "name": "暗层柱",
       "layer": "柱",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "li-zehui-2021"
       ],
@@ -1063,7 +1063,7 @@
     "huagong": {
       "name": "华栱",
       "layer": "铺作",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "li-zehui-2022",
         "tydao-muta-2015"
@@ -1273,7 +1273,7 @@
     "shazuo": {
       "name": "刹座",
       "layer": "屋面",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "li-zehui-2021"
       ],
@@ -1286,7 +1286,7 @@
     "tasha": {
       "name": "塔刹",
       "layer": "屋面",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "li-zehui-2021"
       ],
@@ -1312,7 +1312,7 @@
     "bian": {
       "name": "“释迦塔”牌",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "qi-li-zhang-1979"
       ],

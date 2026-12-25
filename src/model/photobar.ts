@@ -6,7 +6,8 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 export function createPhotoBar(o: {
   wrap: HTMLElement;
-  tools: HTMLElement;
+  /** 画面上放入口的地方（side.ts） */
+  gos: HTMLElement;
   /** 照片编号和名字，照面板里那排按钮 */
   shots: { id: string; name: string }[];
   /** 换方式、调透明度的那几个控件，从面板搬过来 */
@@ -41,16 +42,17 @@ export function createPhotoBar(o: {
   const narrow = matchMedia('(max-width: 760px)');
   const place = () => {
     if (narrow.matches) {
-      o.wrap.append(go);
       (o.wrap.parentElement!.querySelector(':scope > .nc-card') ?? o.wrap).after(say);
     } else {
-      o.tools.prepend(go);
       o.wrap.append(say);
     }
   };
+  o.gos.append(go);
   o.wrap.append(bar);
   // 窄屏上控件可能折成两行，“实拍 / 模型”两个标签跟着往下让
   new ResizeObserver(() => o.wrap.style.setProperty('--cmp-h', `${bar.offsetHeight}px`)).observe(bar);
+  // 说明卡在同一边时让开这一句（宽屏）
+  new ResizeObserver(() => o.wrap.style.setProperty('--say-h', `${say.offsetHeight}px`)).observe(say);
   place();
   narrow.addEventListener('change', place);
 

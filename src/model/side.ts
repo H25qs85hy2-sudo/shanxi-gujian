@@ -67,11 +67,24 @@ export function setupSide(id: string, photo: boolean) {
     opener.focus();
   });
 
+  // 画面上的入口：比照片、看依据。宽屏和小工具一条，窄屏在视角条下面
+  const gos = document.createElement('div');
+  gos.className = 'nc-gos';
+
   const narrow = matchMedia('(max-width: 760px)');
   const back = panel.querySelector<HTMLElement>('.nc-back')!;
-  const place = () => (narrow.matches ? back.after(pick) : tools.prepend(pick));
+  const place = () => {
+    if (narrow.matches) {
+      back.after(pick);
+      wrap.append(gos);
+    } else tools.prepend(gos, pick);
+  };
   place();
   narrow.addEventListener('change', place);
+
+  // 很窄的手机上视角条折成两行，它下面的入口和图例跟着往下让
+  const views = wrap.querySelector<HTMLElement>('.nc-views');
+  if (views) new ResizeObserver(() => views.offsetHeight && wrap.style.setProperty('--views-h', `${views.offsetHeight}px`)).observe(views);
 
   // 画面窄时按钮只留图标，视角条让开它们
   new ResizeObserver(() => {
@@ -97,7 +110,7 @@ export function setupSide(id: string, photo: boolean) {
     fold.setAttribute('aria-expanded', String(!on));
     fold.innerHTML = `${icon('side')}<span>${on ? '展开面板' : '收起面板'}</span>`;
     fold.setAttribute('aria-label', on ? '展开面板' : '收起面板');
-    fold.title = on ? '展开右边的面板：分层、剖切、光线、照片对照' : '收起右边的面板，模型铺满画面';
+    fold.title = on ? '展开右边的面板：分层、剖切、光线' : '收起右边的面板，模型铺满画面';
   }
   function setFolded(on: boolean, save = true) {
     folded = on;
@@ -120,7 +133,7 @@ export function setupSide(id: string, photo: boolean) {
   requestAnimationFrame(() => requestAnimationFrame(() => main.classList.remove('still')));
 
   return {
-    tools,
+    gos,
     /** 面板里放构件说明的那一节：点了构件搬到卡片里，关掉就搬回去（导览时在面板里，字幕指着它的“尺寸和依据”） */
     attachInfo(el: HTMLElement, onClose: () => void) {
       info = { el, home: document.createComment('info') };

@@ -63,6 +63,7 @@ type MatKey = keyof Mats;
 /** 按“依据”着色时用的颜色 */
 export const BASIS_COLOR: Record<string, number> = {
   实测: 0x2f8a57,
+  部分实测: 0x93c48f,
   材分推算: 0x3a72b8,
   修缮做法: 0xd08a2c,
   推测: 0xa8a29a,

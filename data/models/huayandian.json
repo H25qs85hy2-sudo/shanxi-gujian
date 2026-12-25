@@ -1000,7 +1000,7 @@
     "fotan": {
       "name": "佛坛、神坛",
       "layer": "台基",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhou-qian-2023"
       ],
@@ -1041,7 +1041,7 @@
     "qiang": {
       "name": "檐墙、山墙",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhou-qian-2023",
         "commons-huayan"
@@ -1056,7 +1056,7 @@
     "gezi": {
       "name": "门",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhou-qian-2023",
         "commons-huayan"
@@ -1173,7 +1173,7 @@
     "huagong": {
       "name": "华栱",
       "layer": "铺作",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhou-qian-2023",
         "liang-zgjzs"
@@ -1189,7 +1189,7 @@
     "ang": {
       "name": "下昂",
       "layer": "铺作",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhou-qian-2023",
         "liang-zgjzs"
@@ -1240,7 +1240,7 @@
     "rufu": {
       "name": "乳栿、三椽栿、劄牵",
       "layer": "梁架",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhou-qian-2023"
       ],
@@ -1253,14 +1253,14 @@
     "dafu": {
       "name": "六椽栿、四椽栿",
       "layer": "梁架",
-      "basis": "实测",
+      "basis": "推测",
       "src": [
         "zhou-qian-2023"
       ],
       "params": [
         "upper"
       ],
-      "desc": "内柱上、一层层往上收的梁。"
+      "desc": "内柱上、一层层往上收的梁。怎么叠论文里有记载，断面大小是推测。"
     },
     "pingliang": {
       "name": "平梁",

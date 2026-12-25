@@ -937,7 +937,7 @@
     "qiang": {
       "name": "檐墙、山墙",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "commons-shanhua"
       ],
@@ -951,7 +951,7 @@
     "gezi": {
       "name": "门",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "commons-shanhua"
       ],
@@ -1065,7 +1065,7 @@
     "huagong": {
       "name": "华栱",
       "layer": "铺作",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "liang-zgjzs"
       ],
@@ -1080,7 +1080,7 @@
     "ang": {
       "name": "下昂",
       "layer": "铺作",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "liang-zgjzs"
       ],

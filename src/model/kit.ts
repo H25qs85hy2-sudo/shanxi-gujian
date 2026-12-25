@@ -6,6 +6,9 @@ import { worldUV } from '../roof/hall';
 
 export type Basis = '实测' | '材分推算' | '修缮做法' | '推测';
 export const BASES: Basis[] = ['实测', '材分推算', '修缮做法', '推测'];
+/** 构件多一种“部分实测”：自己的尺寸里实测、推测都有 */
+export type PartBasis = Basis | '部分实测';
+export const PART_BASES: PartBasis[] = ['实测', '部分实测', '材分推算', '修缮做法', '推测'];
 export const LAYERS = ['台基', '柱', '墙门窗', '额枋', '铺作', '梁架', '槫', '椽', '屋面'] as const;
 export type Layer = (typeof LAYERS)[number];
 
@@ -21,7 +24,7 @@ export interface Param {
 export interface Part {
   name: string;
   layer: Layer;
-  basis: Basis;
+  basis: PartBasis;
   src: string[];
   params: string[];
   desc: string;
@@ -40,6 +43,7 @@ export interface ModelTable {
 /** 按“依据”着色时用的颜色 */
 export const BASIS_COLOR: Record<string, number> = {
   实测: 0x2f8a57,
+  部分实测: 0x93c48f,
   材分推算: 0x3a72b8,
   修缮做法: 0xd08a2c,
   推测: 0xa8a29a,

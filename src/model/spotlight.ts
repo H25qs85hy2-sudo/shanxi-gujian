@@ -28,6 +28,7 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
     const uniform = { value: 0 };
     for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as (THREE.MeshStandardMaterial | undefined)[]) {
       if (!mat) continue;
+      const byBasis = mat === mesh.userData.basisMaterial;
       const prev = mat.onBeforeCompile;
       const prevKey = mat.customProgramCacheKey.bind(mat);
       mat.onBeforeCompile = (shader, renderer) => {
@@ -36,14 +37,18 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
         shader.uniforms.lamp = unlit(mesh.userData.part) ? off : lamp;
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float recede;\nuniform float lamp;').replace(
           '#include <metalnessmap_fragment>',
-          `#include <metalnessmap_fragment>
+          // 按依据上色时颜色就是内容：退后的只变淡，绿的还是绿的。褪成素坯会和“推测”的灰混在一起
+          byBasis
+            ? `#include <metalnessmap_fragment>
+          diffuseColor.rgb = mix(diffuseColor.rgb, mix(diffuseColor.rgb, vec3(0.8, 0.78, 0.73), 0.24), recede);`
+            : `#include <metalnessmap_fragment>
           float spotL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           vec3 clay = ${CLAY};
           ${LAMP}
           diffuseColor.rgb = mix(litC, clay, recede);`,
         );
       };
-      mat.customProgramCacheKey = () => `${prevKey()}|spot`;
+      mat.customProgramCacheKey = () => `${prevKey()}|spot${byBasis ? 'b' : ''}`;
       mat.needsUpdate = true;
     }
     return { mesh, uniform, to: 0 };

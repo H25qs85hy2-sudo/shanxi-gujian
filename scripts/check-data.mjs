@@ -141,6 +141,8 @@ for (const [id, entry] of Object.entries(cutouts)) {
 // 按测绘尺寸建的模型（data/models/）：每个参数、每类构件都要写依据和出处，模型要有精度标注
 const PRECISIONS = ['测绘级', '依据图纸复原', '示意'];
 const BASES = ['实测', '材分推算', '修缮做法', '推测'];
+// 构件多一种：自己的尺寸里实测、推测都有
+const PART_BASES = [...BASES, '部分实测'];
 const LAYERS = ['台基', '柱', '墙门窗', '额枋', '铺作', '梁架', '槫', '椽', '屋面'];
 const UNITS = ['mm', '分', '比例'];
 const modelsDir = new URL('../data/models/', import.meta.url);
@@ -156,9 +158,9 @@ for (const f of existsSync(modelsDir) ? readdirSync(modelsDir).filter((n) => n.e
   const w = `models/${f}`;
   if (!PRECISIONS.includes(m.precision)) err(w, `精度标注 precision 必须是 ${PRECISIONS.join(' / ')}`);
   if (!ids.has(m.unitId)) err(w, `unitId ${m.unitId} 在 units.json 里找不到`);
-  const basis = (where, x) => {
+  const basis = (where, x, list = BASES) => {
     fact(where, x, { needKind: false });
-    if (!BASES.includes(x?.basis)) err(where, `依据 basis 必须是 ${BASES.join(' / ')}，现在是 ${x?.basis}`);
+    if (!list.includes(x?.basis)) err(where, `依据 basis 必须是 ${list.join(' / ')}，现在是 ${x?.basis}`);
   };
   for (const [k, p] of Object.entries(m.params ?? {})) {
     const wp = `${w} 参数 ${k}`;
@@ -169,7 +171,11 @@ for (const f of existsSync(modelsDir) ? readdirSync(modelsDir).filter((n) => n.e
   }
   for (const [k, part] of Object.entries(m.parts ?? {})) {
     const wp = `${w} 构件 ${k}`;
-    basis(wp, part);
+    basis(wp, part, PART_BASES);
+    // 颜色照依据上：含推测的不能标成“实测”
+    const from = (part.params ?? []).map((key) => m.params?.[key]?.basis);
+    if (part.basis === '实测' && from.includes('推测')) err(wp, '有的尺寸是推测，依据要写“部分实测”；全是推测的写“推测”');
+    if (part.basis === '部分实测' && !from.includes('实测')) err(wp, '没有一项尺寸是实测，不能写“部分实测”');
     if (!part.name || !part.desc) err(wp, '缺名称或说明');
     if (!LAYERS.includes(part.layer)) err(wp, `层 ${part.layer} 不在 ${LAYERS.join('、')} 里`);
     for (const key of part.params ?? []) if (!m.params?.[key]) err(wp, `参数 ${key} 不在参数表里`);

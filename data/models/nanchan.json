@@ -1042,7 +1042,7 @@
     "niuji": {
       "name": "牛脊枋",
       "layer": "槫",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhang-2022"
       ],
@@ -1055,7 +1055,7 @@
     "pingtuan": {
       "name": "平槫",
       "layer": "槫",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhang-2022"
       ],
@@ -1069,7 +1069,7 @@
     "jituan": {
       "name": "脊槫",
       "layer": "槫",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhang-2022"
       ],

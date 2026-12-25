@@ -861,7 +861,7 @@
     "taiming": {
       "name": "台明",
       "layer": "台基",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "zhang-chengya-2022",
         "commons-jinci"
@@ -899,7 +899,7 @@
     "zhu": {
       "name": "柱",
       "layer": "柱",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhang-chengya-2022",
         "tyrb-2025"
@@ -1311,7 +1311,7 @@
     "chuan": {
       "name": "椽、飞子",
       "layer": "椽",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "zhang-chengya-2022",
         "commons-jinci"
@@ -1339,7 +1339,7 @@
     "wamian": {
       "name": "瓦面",
       "layer": "屋面",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "zhang-chengya-2022",
         "commons-jinci"

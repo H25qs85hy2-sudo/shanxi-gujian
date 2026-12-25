@@ -695,7 +695,7 @@
     "zhu": {
       "name": "檐柱",
       "layer": "柱",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "liang-liu-1933",
         "zhao-li-li-2023"
@@ -711,7 +711,7 @@
     "neizhu": {
       "name": "内柱",
       "layer": "柱",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "liang-liu-1933"
       ],
@@ -1028,7 +1028,7 @@
     "liaofeng": {
       "name": "橑风槫",
       "layer": "槫",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "liang-liu-1933"
       ],
@@ -1041,7 +1041,7 @@
     "tuan": {
       "name": "平槫、脊槫",
       "layer": "槫",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "liang-liu-1933",
         "yzfs"
@@ -1087,7 +1087,7 @@
     "wamian": {
       "name": "瓦面",
       "layer": "屋面",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "liang-liu-1933",
         "commons-huayan"

@@ -887,7 +887,7 @@
     "taiming": {
       "name": "台明",
       "layer": "台基",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhang-wang-xiong-2020",
         "commons-foguang"
@@ -960,7 +960,7 @@
     "ludou": {
       "name": "栌斗",
       "layer": "铺作",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "yzfs",
         "zhang-2022-kaah"
@@ -1065,7 +1065,7 @@
     "timu": {
       "name": "替木",
       "layer": "铺作",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "liang-1944",
         "yzfs"
@@ -1130,7 +1130,7 @@
     "pingan": {
       "name": "平闇",
       "layer": "梁架",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "liang-1944",
         "commons-foguang"
@@ -1170,14 +1170,14 @@
     "chashou": {
       "name": "大叉手",
       "layer": "梁架",
-      "basis": "实测",
+      "basis": "推测",
       "src": [
         "liang-1944"
       ],
       "params": [
         "chashou"
       ],
-      "desc": "平梁上人字形的两根斜木，直接顶住脊槫，不用侏儒柱。梁思成说是营造学社多年调查里的唯一孤例。截面是推测。"
+      "desc": "平梁上人字形的两根斜木，直接顶住脊槫，不用侏儒柱。梁思成说是营造学社多年调查里的唯一孤例。做法有记载，截面是推测。"
     },
     "tuofeng": {
       "name": "驼峰、蜀柱",
@@ -1207,7 +1207,7 @@
     "tuan": {
       "name": "压槽枋、下平槫、中平槫、上平槫",
       "layer": "槫",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhang-liu-zang-2007",
         "zhang-2022-kaah"
@@ -1224,7 +1224,7 @@
     "jituan": {
       "name": "脊槫",
       "layer": "槫",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "zhang-liu-zang-2007"
       ],
@@ -1237,7 +1237,7 @@
     "chuan": {
       "name": "椽",
       "layer": "椽",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "liang-1944",
         "zhang-wang-xiong-2020"
@@ -1283,7 +1283,7 @@
     "ji": {
       "name": "正脊、垂脊",
       "layer": "屋面",
-      "basis": "实测",
+      "basis": "部分实测",
       "src": [
         "liang-1944",
         "commons-foguang-roof"
@@ -1310,7 +1310,7 @@
     "huozhu": {
       "name": "火珠",
       "layer": "屋面",
-      "basis": "推测",
+      "basis": "部分实测",
       "src": [
         "liang-1944"
       ],
@@ -1359,7 +1359,7 @@
     "men": {
       "name": "版门",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "推测",
       "src": [
         "liang-1944",
         "commons-foguang"
@@ -1367,12 +1367,12 @@
       "params": [
         "door"
       ],
-      "desc": "中间五间装板门，每路门钉十一枚（梁思成）。明间的门开着，其余关着，照片上是这样。门洞大小按照片估计。"
+      "desc": "中间五间装板门，每路门钉十一枚（梁思成）。明间的门开着，其余关着，照片上是这样。做法有记载，门洞大小按照片估计。"
     },
     "chuang": {
       "name": "直棂窗",
       "layer": "墙门窗",
-      "basis": "实测",
+      "basis": "推测",
       "src": [
         "liang-1944",
         "commons-foguang"
@@ -1380,7 +1380,7 @@
       "params": [
         "window"
       ],
-      "desc": "两尽间砖砌槛墙上的直棂窗，十五根直棂（梁思成）。高宽按照片估计。"
+      "desc": "两尽间砖砌槛墙上的直棂窗，十五根直棂（梁思成）。做法有记载，高宽按照片估计。"
     },
     "fotan": {
       "name": "佛坛、扇面墙",

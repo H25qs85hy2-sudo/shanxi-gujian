@@ -167,7 +167,12 @@
   backdrop-filter: blur(8px);
 }
 
+.nc-side-tools > .nc-gos {
+  display: contents;
+}
+
 .nc-side-tools > button,
+.nc-side-tools > .nc-gos > button,
 .nc-switch > button {
   display: inline-flex;
   align-items: center;
@@ -187,6 +192,8 @@
 }
 
 .nc-side-tools > button:hover,
+.nc-gos > button:hover,
+.nc-gos > button[aria-pressed='true'],
 .nc-switch > button:hover,
 .nc-switch > button[aria-expanded='true'] {
   color: var(--accent);
@@ -196,6 +203,7 @@
   rotate: 180deg;
 }
 
+.nc-side-tools.tight .nc-gos svg,
 .nc-side-tools.tight .nc-fold span {
   display: none;
 }
@@ -302,9 +310,12 @@
   display: none;
 }
 
+/* 放左边时让开依据图例（上面）和照片对照的说明（下面） */
 .nc-card.left {
+  top: calc(70px + var(--key-h, 0px));
   right: auto;
   left: 16px;
+  max-height: calc(100% - 70px - var(--key-h, 0px) - max(84px, var(--say-h, 0px) + 48px));
 }
 
 .nc-card h3 {
@@ -630,6 +641,11 @@ body:not(.by-basis) .nc-legend i {
   background: var(--c);
   border-radius: var(--r-xs);
   vertical-align: 2px;
+}
+
+/* 浅色底上的字用深色 */
+.nc-chip.light {
+  color: var(--ink);
 }
 
 .nc-layer {
@@ -1280,7 +1296,7 @@ html.mini main {
 }
 
 .nc-main .photo-on .nc-views,
-.nc-main .photo-on > .nc-go-photo {
+.nc-main .photo-on > .nc-gos {
   display: none;
 }
 
@@ -1394,8 +1410,75 @@ body:not(.bare) .nc-split-tag {
   cursor: pointer;
 }
 
-.nc-go-photo[aria-pressed='true'] {
-  color: var(--accent) !important;
+/* 看依据的图例（basisbar.ts）：都在视角条下面（那里是天，不压着建筑），窄屏说明排在画面正下方 */
+.nc-key {
+  position: absolute;
+  top: 70px;
+  left: 16px;
+  z-index: 5;
+  box-sizing: border-box;
+  width: clamp(230px, 34%, 320px);
+  max-height: 46%;
+  padding: 10px 14px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.nc-key[hidden],
+.nc-key-list[hidden],
+.nc-key-say[hidden] {
+  display: none;
+}
+
+.nc-key-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 0;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink);
+  list-style: none;
+}
+
+.nc-key-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.nc-key-list i {
+  width: 14px;
+  height: 14px;
+  border-radius: var(--r-xs);
+}
+
+.nc-key-say {
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+}
+
+.nc-key-say p {
+  margin: 6px 0 0;
+}
+
+.nc-key-say details {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.nc-key-say summary {
+  cursor: pointer;
+}
+
+.nc-key-say .nc-legend {
+  margin: 8px 0 0;
 }
 
 @media (max-width: 760px) {
@@ -1420,11 +1503,16 @@ body:not(.bare) .nc-split-tag {
     margin: 4px 8px;
   }
 
-  .stage-wrap > .nc-go-photo {
+  .stage-wrap > .nc-gos {
     position: absolute;
-    top: 64px;
+    top: calc(20px + var(--views-h, 44px));
     right: 10px;
     z-index: 4;
+    display: flex;
+    gap: 8px;
+  }
+
+  .stage-wrap > .nc-gos > button {
     display: inline-flex;
     gap: 5px;
     align-items: center;
@@ -1441,8 +1529,39 @@ body:not(.bare) .nc-split-tag {
     box-shadow: var(--shadow-2);
   }
 
-  .nc-touring .nc-go-photo {
+  .nc-touring .nc-gos,
+  .by-basis .stage-wrap > .nc-gos {
     display: none;
+  }
+
+  .stage-wrap > .nc-key-list {
+    position: absolute;
+    top: calc(20px + var(--views-h, 44px));
+    left: 10px;
+    z-index: 4;
+    box-sizing: border-box;
+    max-width: calc(100% - 20px);
+    padding: 7px 12px;
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-2);
+  }
+
+  /* 构件名压在图例上面 */
+  .by-basis .nc-callout {
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  .nc-key-say {
+    padding: 14px 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line-soft);
+  }
+
+  .nc-key-say p {
+    margin: 0;
   }
 
   .nc-cmp-say {

@@ -4,6 +4,7 @@ import model from '../../data/models/nanchan.json';
 import { roofProfile, type RoofSpec } from '../roof/params';
 
 export type Basis = '实测' | '材分推算' | '修缮做法' | '推测';
+export type PartBasis = Basis | '部分实测';
 export const BASES: Basis[] = ['实测', '材分推算', '修缮做法', '推测'];
 export const LAYERS = ['台基', '柱', '墙门窗', '额枋', '铺作', '梁架', '槫', '椽', '屋面'] as const;
 export type Layer = (typeof LAYERS)[number];
@@ -20,7 +21,7 @@ export interface Param {
 export interface Part {
   name: string;
   layer: Layer;
-  basis: Basis;
+  basis: PartBasis;
   src: string[];
   params: string[];
   desc: string;
