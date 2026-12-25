@@ -156,6 +156,7 @@ src/
     assemble.ts                   出场时一层层搭起来
     spotlight.ts                  讲到哪里留本色，其余褪成素坯
     side.ts                       完整模型页的右栏：拖宽窄、收起，点构件的说明卡，换一座
+    photobar.ts                   照片对照在画面上的一套：入口、对照条、一句话说明
     readings.ts                   构件名里生僻字的读音
     seen.ts                       找被讲的构件露在画面哪里，给名字引线定落点
     layerdraw.ts                  分层线稿：把模型全拆开照成轴测墨线，点一层亮一层

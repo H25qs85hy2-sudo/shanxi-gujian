@@ -16,7 +16,7 @@ export interface WudianPage {
   basisDesc: Record<string, string>;
   tourParts?: TourParts;
   /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾] 和说明 */
-  photoPoses?: Record<string, { q: number[]; note: string }>;
+  photoPoses?: Record<string, { q: number[]; say?: string; note: string }>;
 }
 
 export function startWudian(cfg: WudianPage) {

@@ -17,6 +17,7 @@ export function pinchZoom(canvas: HTMLCanvasElement, camera: THREE.PerspectiveCa
     (e) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
+      if (!controls.enabled) return;
       // 捏合一次只有几，鼠标滚轮一格有一百多：封个顶，一格约六分之一
       offset.copy(camera.position).sub(controls.target);
       const d = THREE.MathUtils.clamp(offset.length() * Math.exp(THREE.MathUtils.clamp(e.deltaY, -18, 18) * 0.01), controls.minDistance, controls.maxDistance);

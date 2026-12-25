@@ -18,6 +18,7 @@ import { createTour, type TourParts, type TourStop } from './tour';
 import { createApart, extremes, uprightRange } from './apart';
 import { convexHull, touches } from './hull';
 import { createAssemble } from './assemble';
+import { createPhotoBar } from './photobar';
 import { soundOf } from './readings';
 import { whereSeen } from './seen';
 import { setupSide } from './side';
@@ -42,8 +43,8 @@ export interface ViewerConfig {
   pose: (v: View) => Pose;
   /** 点到某根柱子时多显示的一行 */
   columnInfo: (id: string) => string;
-  /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾，可选：上下平移] 和说明 */
-  photoPoses: Record<string, { q: number[]; note: string }>;
+  /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾，可选：上下平移]；say 一句话说清哪里对得上、哪里有偏差，note 是怎么反推的、残差多少 */
+  photoPoses: Record<string, { q: number[]; say?: string; note: string }>;
   maxDistance: number;
   /** 名片小窗里室外视角往后退多少倍 */
   miniBack?: number;
@@ -1301,7 +1302,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   let pin: { obj: THREE.Object3D; local: THREE.Vector3; name: string } | null = null;
   const pv = new THREE.Vector3();
   stage.beforeRender.push(() => {
-    const show = !!pin && !MINI && (!photoOn || split) && !!pin.obj.parent?.visible && !!pin.obj.parent?.parent?.visible;
+    const show = !!pin && !MINI && !!pin.obj.parent?.visible && !!pin.obj.parent?.parent?.visible;
     callout.hidden = !show;
     if (!show || !pin) return;
     pin.obj.updateWorldMatrix(true, false);
@@ -1620,14 +1621,34 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     controls.update();
     camera.up.set(0, 1, 0);
   }
+  /** 比之前先复原：单独看着的一层、点中的构件、藏起来的层、依据颜色，都会让模型和照片没法比 */
+  function clearForPhoto() {
+    if (focus) {
+      if (!photoOn && !cut?.axis) before = { ...focus.back };
+      endFocus(false);
+    }
+    if (pinnedLayer) pinLayer(null);
+    if (current) showPart(null, null);
+    for (const l of LAYERS) if (!model.layers[l].visible) setLayerVisible(l, true);
+    if (document.body.classList.contains('by-basis')) document.querySelector<HTMLButtonElement>('[data-color="material"]')?.click();
+  }
   function setPhoto(id: string | null) {
     if (id) rememberView();
+    if (id && !BARE) clearForPhoto();
+    if (id && !photoOn) freeTouch = canvas.style.touchAction;
     photoOn = id;
+    wrap.classList.toggle('photo-on', !!id);
+    // 镜头锁在拍照的位置，一转就对不上了；手指上下划留给页面翻页。拖动的余势也停下
+    if (id || !controls.enabled) canvas.style.touchAction = id ? 'pan-y' : freeTouch;
+    controls.enabled = controls.enableDamping = !id;
+    if (id) controls.update();
     layRail(!!id);
     if (apartBar) apartBar.hidden = !!id;
     if (id) apart?.begin(false);
     overlay.hidden = credit.hidden = photoCtl.hidden = !id;
     if (!id) setSplit(false);
+    else if (!BARE) setSplit(wantSplit);
+    photoBar?.set(id, id ? (PHOTO_POSES[id].say ?? '') : '', id ? PHOTO_POSES[id].note : '');
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.setAttribute('aria-pressed', String(b.dataset.photo === id));
     updateExits();
     if (!id) {
@@ -1641,14 +1662,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     overlay.src = `${import.meta.env.BASE_URL}photos/${p.file}`;
     overlay.style.opacity = split ? '1' : photoOp.value;
     credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)}${sourceLink(p)}`;
-    $('#photo-note').textContent = PHOTO_POSES[id].note;
+    if (!photoBar) $('#photo-note').textContent = PHOTO_POSES[id].note;
     // 拆开的、藏起来的层先复原，才好对照
     setExplodeTarget(0, true);
     placeForPhoto();
   }
   /**
    * 读者点了退出：照片的机位多半贴着檐下，视野收回来就只剩一面墙，所以镜头退回对照之前的地方。
-   * 转动模型、点视角、开导览和剖切也会收起照片，那些自己管镜头，不走这里
+   * 开导览、剖切也会收起照片，那些自己管镜头，不走这里
    */
   function leavePhoto() {
     const { fov } = camera;
@@ -1665,14 +1686,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (!split) overlay.style.opacity = photoOp.value;
     $('#photo-op-out').textContent = `${Math.round(Number(photoOp.value) * 100)}%`;
   });
-  // 一转动模型，视角就和照片对不上了，照片收起
-  controls.addEventListener('start', () => photoOn && setPhoto(null));
   new ResizeObserver(placeForPhoto).observe(wrap);
 
   // ---------- 左右拖着比（2026-12-14，外部评估 11.1） ----------
   // 照片和模型同一机位，一条竖线左边是照片、右边是模型，拖线比较。对照时不能转动镜头（一转就对不上了）。
   // 模型页在“和照片对照”里切换“叠合 / 左右拖”；建筑页嵌 ?bare&photo=照片号，或发 { cmd: 'photo', id, split }
   let split = false;
+  /** 完整页面用哪种方式比，默认左右拖；换照片时不变 */
+  let wantSplit = true;
+  let freeTouch = '';
   let splitX = 0.5;
   const splitEl = document.createElement('div');
   splitEl.className = 'nc-split';
@@ -1696,7 +1718,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     split = on;
     splitEl.hidden = !on;
     wrap.classList.toggle('photo-split', on);
-    controls.enabled = !on;
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo-mode]')) b.setAttribute('aria-pressed', String((b.dataset.photoMode === 'split') === on));
     photoOp.closest('.nc-photo-ctl')?.classList.toggle('is-split', on);
     if (on) {
@@ -1715,11 +1736,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const sy = e.clientY;
     let dragging = Math.abs(e.clientX - (r.left + splitX * r.width)) < 22;
     const move = (ev: PointerEvent) => {
-      if (!dragging && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 5) dragging = true;
+      // 上下划是在翻页，不动竖线
+      const dx = Math.abs(ev.clientX - sx);
+      if (!dragging && dx > 5 && dx > Math.abs(ev.clientY - sy)) dragging = true;
       if (dragging) setSplitX((ev.clientX - r.left) / r.width);
     };
     const up = (ev: PointerEvent) => {
-      if (!dragging && ev.type === 'pointerup') pickAt(ev.clientX, ev.clientY);
+      if (!dragging && ev.type === 'pointerup' && Math.abs(ev.clientY - sy) <= 5) pickAt(ev.clientX, ev.clientY);
       splitEl.removeEventListener('pointermove', move);
       splitEl.removeEventListener('pointerup', up);
       splitEl.removeEventListener('pointercancel', up);
@@ -1736,10 +1759,18 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     setSplitX(to);
   });
   // 模型页面板：叠合、左右拖两种对照方式
-  photoCtl.insertAdjacentHTML('afterbegin', '<div class="nc-seg nc-photo-mode" role="group" aria-label="对照方式"><button type="button" data-photo-mode="fade" aria-pressed="true">叠在一起</button><button type="button" data-photo-mode="split" aria-pressed="false">左右拖着比</button></div>');
+  photoCtl.insertAdjacentHTML('afterbegin', '<div class="nc-seg nc-photo-mode" role="group" aria-label="对照方式"><button type="button" data-photo-mode="split" aria-pressed="false">左右拖着比</button><button type="button" data-photo-mode="fade" aria-pressed="true">叠在一起</button></div>');
   for (const b of photoCtl.querySelectorAll<HTMLButtonElement>('[data-photo-mode]')) {
-    b.addEventListener('click', () => setSplit(b.dataset.photoMode === 'split'));
+    b.addEventListener('click', () => setSplit((wantSplit = b.dataset.photoMode === 'split')));
   }
+
+  const shots = [...document.querySelectorAll<HTMLButtonElement>('.nc-panel [data-photo]')].map((b) => ({ id: b.dataset.photo!, name: b.textContent!.trim() }));
+  const photoSec = photoCtl.closest<HTMLElement>('section');
+  const photoBar = side && shots.length ? createPhotoBar({ wrap, tools: side.tools, shots, ctl: photoCtl, pick: (id) => setPhoto(id), leave: leavePhoto }) : null;
+  // 嵌入页（?embed）没有说明卡，面板里写一句点构件看什么
+  if (!side && !MINI && !BARE) renderPart(null, null);
+  // 说明写在画面上了，面板里不再写一遍
+  if (photoBar) $('#photo-note').remove();
 
   // ---------- 面板分常用、专业两层（2026-12-14，外部评估 6.4） ----------
   // 常用：拆开、分层（木塔还有倾斜）、点构件的说明；剖切、光线、看依据、照片对照收进“更多工具”，
@@ -1750,7 +1781,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       document.querySelector<HTMLElement>('[data-tool="light"]'),
       document.querySelector<HTMLElement>('[data-tool="quality"]'),
       colorSec,
-      photoCtl.closest<HTMLElement>('section'),
+      photoSec,
     ].filter((x): x is HTMLElement => !!x);
     const names = tools.map((s) => s.querySelector('h3')?.textContent?.trim().replace('和实拍照片对照', '照片对照').replace('颜色', '看依据') ?? '');
     const pro = document.createElement('details');

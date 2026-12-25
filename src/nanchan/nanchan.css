@@ -726,7 +726,7 @@ body:not(.by-basis) .nc-legend i {
   inset: 0;
   z-index: 3;
   cursor: ew-resize;
-  touch-action: none;
+  touch-action: pan-y; /* 上下划留给页面翻页 */
 }
 
 .nc-split[hidden] {
@@ -1252,17 +1252,188 @@ html.mini main {
   z-index: 4;
 }
 
-/* 模型页上对照时：视角条照常能点（点了就退出对照），标签挪到视角条下面，旋转提示收起 */
+/* 模型页上对照时：视角条换成对照条（photobar.ts），标签挪到它下面，旋转提示收起 */
 .photo-split .nc-views {
   z-index: 5;
 }
 
-body:not(.bare) .nc-split-tag {
-  top: 66px;
+.nc-main .photo-on .nc-views,
+.nc-main .photo-on > .nc-go-photo {
+  display: none;
 }
 
-.photo-split .hint {
+body:not(.bare) .nc-split-tag {
+  top: calc(22px + var(--cmp-h, 44px));
+}
+
+.photo-on .hint {
   display: none;
+}
+
+.nc-cmp {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  max-width: calc(100% - 32px - var(--side-tools, 0px));
+  padding: 4px;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.nc-cmp[hidden],
+.nc-cmp-say[hidden] {
+  display: none;
+}
+
+.nc-cmp :is(.nc-cmp-shots, .nc-photo-ctl, .nc-seg) {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 2px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+
+.nc-cmp .nc-cmp-shots {
+  margin-right: 4px;
+  padding-right: 4px;
+  border-right: 1px solid var(--line-soft);
+}
+
+.nc-cmp button {
+  min-height: 34px;
+  padding: 4px 8px;
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--ink-2);
+  white-space: nowrap;
+  cursor: pointer;
+  background: none;
+  border: 0;
+  border-radius: var(--r-btn);
+}
+
+.nc-cmp button:hover,
+.nc-cmp button[aria-pressed='true'] {
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.nc-cmp .nc-photo-ctl .row {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.nc-cmp #photo-op {
+  width: 96px;
+  margin: 0 8px;
+}
+
+/* 一句话说明：宽屏浮在左下角，窄屏排在画面正下方 */
+.nc-cmp-say {
+  position: absolute;
+  bottom: 38px;
+  left: 16px;
+  z-index: 5;
+  box-sizing: border-box;
+  width: clamp(210px, 32%, 300px);
+  max-height: 46%;
+  padding: 10px 14px;
+  overflow-y: auto;
+  font-size: var(--fs-sm);
+  color: var(--ink-2);
+  background: color-mix(in srgb, var(--panel) 94%, transparent);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+}
+
+.nc-cmp-say p {
+  margin: 0;
+}
+
+.nc-cmp-say details {
+  margin-top: 6px;
+  color: var(--muted);
+}
+
+.nc-cmp-say summary {
+  cursor: pointer;
+}
+
+.nc-go-photo[aria-pressed='true'] {
+  color: var(--accent) !important;
+}
+
+@media (max-width: 760px) {
+  .nc-cmp {
+    top: 10px;
+    left: 10px;
+    max-width: calc(100% - 20px);
+  }
+
+  /* 放不下就折行：滑块自己占一行 */
+  .nc-cmp {
+    flex-wrap: wrap;
+  }
+
+  .nc-cmp .nc-photo-ctl {
+    display: contents;
+  }
+
+  .nc-cmp #photo-op {
+    flex: 1 0 calc(100% - 16px);
+    width: auto;
+    margin: 4px 8px;
+  }
+
+  .stage-wrap > .nc-go-photo {
+    position: absolute;
+    top: 64px;
+    right: 10px;
+    z-index: 4;
+    display: inline-flex;
+    gap: 5px;
+    align-items: center;
+    min-height: 36px;
+    padding: 4px 12px;
+    font: inherit;
+    font-family: var(--font-ui);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--ink-2);
+    background: color-mix(in srgb, var(--surface) 90%, transparent);
+    border: 1px solid var(--line-soft);
+    border-radius: var(--r-lg);
+    box-shadow: var(--shadow-2);
+  }
+
+  .nc-touring .nc-go-photo {
+    display: none;
+  }
+
+  .nc-cmp-say {
+    position: relative;
+    bottom: auto;
+    left: auto;
+    width: auto;
+    max-height: none;
+    padding: 14px 18px;
+    border-width: 0 0 1px;
+    border-radius: 0;
+    box-shadow: none;
+  }
 }
 
 /* 面板分常用、专业两层（2026-12-14，外部评估 6.4）：剖切、光线、看依据、照片对照收在“更多工具”里 */

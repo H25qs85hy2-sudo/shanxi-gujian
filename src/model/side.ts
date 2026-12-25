@@ -120,6 +120,7 @@ export function setupSide(id: string, photo: boolean) {
   requestAnimationFrame(() => requestAnimationFrame(() => main.classList.remove('still')));
 
   return {
+    tools,
     /** 面板里放构件说明的那一节：点了构件搬到卡片里，关掉就搬回去（导览时在面板里，字幕指着它的“尺寸和依据”） */
     attachInfo(el: HTMLElement, onClose: () => void) {
       info = { el, home: document.createComment('info') };
