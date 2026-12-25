@@ -167,6 +167,20 @@
   backdrop-filter: blur(8px);
 }
 
+/* 平板竖着（side.ts）：小工具在视角条下面另起一行，浮着的卡片跟着往下让 */
+.stage-wrap.stacked {
+  --row2: 50px;
+}
+
+.stacked > .nc-card {
+  top: calc(120px + var(--key-h, 0px));
+  max-height: calc(100% - 204px - var(--key-h, 0px));
+}
+
+.stacked > .nc-side-tools {
+  top: calc(20px + var(--views-h, 44px));
+}
+
 .nc-side-tools > .nc-gos {
   display: contents;
 }
@@ -291,12 +305,12 @@
 /* 点构件：说明浮在画面上 */
 .nc-card {
   position: absolute;
-  top: 70px;
+  top: calc(70px + var(--row2, 0px));
   right: 16px;
   z-index: 4;
   box-sizing: border-box;
   width: clamp(230px, 36%, 300px);
-  max-height: calc(100% - 70px - 84px);
+  max-height: calc(100% - 70px - var(--row2, 0px) - 84px);
   padding: 16px 18px;
   overflow-y: auto;
   background: color-mix(in srgb, var(--panel) 96%, transparent);
@@ -312,10 +326,10 @@
 
 /* 放左边时让开依据图例（上面）和照片对照的说明（下面） */
 .nc-card.left {
-  top: calc(70px + var(--key-h, 0px));
+  top: calc(70px + var(--row2, 0px) + var(--key-h, 0px));
   right: auto;
   left: 16px;
-  max-height: calc(100% - 70px - var(--key-h, 0px) - max(84px, var(--say-h, 0px) + 48px));
+  max-height: calc(100% - 70px - var(--row2, 0px) - var(--key-h, 0px) - max(84px, var(--say-h, 0px) + 48px, var(--cut-h, 0px) + 48px));
 }
 
 .nc-card h3 {
@@ -1296,15 +1310,17 @@ html.mini main {
 }
 
 .nc-main .photo-on .nc-views,
+.nc-main .cut-on .nc-views,
 .nc-main .photo-on > .nc-gos {
   display: none;
 }
 
 body:not(.bare) .nc-split-tag {
-  top: calc(22px + var(--cmp-h, 44px));
+  top: calc(22px + var(--row2, 0px) + var(--cmp-h, 44px));
 }
 
-.photo-on .hint {
+.photo-on .hint,
+.nc-main .cut-on .hint {
   display: none;
 }
 
@@ -1373,6 +1389,11 @@ body:not(.bare) .nc-split-tag {
   clip-path: inset(50%);
 }
 
+.nc-cmp #cut-position {
+  width: 130px;
+  margin: 0 10px 0 6px;
+}
+
 .nc-cmp #photo-op {
   width: 96px;
   margin: 0 8px;
@@ -1397,6 +1418,11 @@ body:not(.bare) .nc-split-tag {
   box-shadow: var(--shadow-2);
 }
 
+/* 平板竖着：说明让到退出按钮上面 */
+.stacked > .nc-cmp-say {
+  bottom: calc(92px + var(--apart-h, 0px));
+}
+
 .nc-cmp-say p {
   margin: 0;
 }
@@ -1413,7 +1439,7 @@ body:not(.bare) .nc-split-tag {
 /* 看依据的图例（basisbar.ts）：都在视角条下面（那里是天，不压着建筑），窄屏说明排在画面正下方 */
 .nc-key {
   position: absolute;
-  top: 70px;
+  top: calc(70px + var(--row2, 0px));
   left: 16px;
   z-index: 5;
   box-sizing: border-box;
@@ -1497,6 +1523,17 @@ body:not(.bare) .nc-split-tag {
     display: contents;
   }
 
+  .nc-cut {
+    right: 10px;
+    flex-wrap: nowrap;
+  }
+
+  .nc-cmp #cut-position {
+    flex: 1 1 60px;
+    width: auto;
+    min-width: 60px;
+  }
+
   .nc-cmp #photo-op {
     flex: 1 0 calc(100% - 16px);
     width: auto;
@@ -1530,6 +1567,7 @@ body:not(.bare) .nc-split-tag {
   }
 
   .nc-touring .nc-gos,
+  .cut-on > .nc-gos,
   .by-basis .stage-wrap > .nc-gos {
     display: none;
   }

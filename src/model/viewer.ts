@@ -10,6 +10,7 @@ import { openPhoto, photosOf, sourceLink } from '../map/photos';
 import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quality';
 import { createStage, pinchZoom, scrollThrough, ZOOM_KEY } from '../stage';
 import { createCut, type CutAxis } from './cut';
+import { createCutBar } from './cutbar';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { sharpenPhotos, useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
@@ -65,6 +66,8 @@ export interface ViewerConfig {
   guides?: Record<string, GuideSet>;
   /** 剖切取景时不算进去的构件 key（圣母殿的飞梁） */
   cutFrameSkip?: string[];
+  /** 剖开时画面上那句“该看什么”，不写用通用的（木塔是一层层摞起来的，另写） */
+  cutSay?: Partial<Record<CutAxis, string>>;
   /**
    * 逐跳点亮（2026-12-15，外部评估 6.6）：柱头铺作从里往外每一跳是什么，按跳的顺序写（佛光寺：华栱、华栱、下昂、下昂）。
    * 模型里要给这些构件标跳号（Collector.add 的 jump）。外面的页面发 { cmd: 'jumps', on: true } 开始轮播
@@ -799,9 +802,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   function reaim() {
     if (apart && (flight || apartHold) && lastView && OUTDOOR.includes(lastView)) goTo(lastView);
   }
+  /** 剖着时动手拆：先退出剖切，不然屋顶飞出画面、镜头又不跟 */
+  const leaveCutFirst = () => {
+    if (!BARE && cut?.axis) leaveCut();
+  };
   explode.addEventListener('input', () => {
     const k = Number(explode.value);
     tour.stop();
+    leaveCutFirst();
     explode.value = String(k); // 导览停下时会把滑块放回导览前的位置
     armApart();
     setExplodeTarget(k);
@@ -809,6 +817,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   });
   apartGo?.addEventListener('click', () => {
     tour.stop();
+    leaveCutFirst();
     armApart();
     const to = (ramp?.to ?? exTo) > 0.5 ? 0 : 1;
     if (STILL) setExplodeTarget(to);
@@ -886,6 +895,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // ---------- 剖切 ----------
   let cutK = 0.5;
   let cutInput: HTMLInputElement | undefined;
+  let cutBar: ReturnType<typeof createCutBar> | undefined;
   let cutButtons: HTMLButtonElement[] = [];
   const readCutAxis = (value: unknown): value is CutAxis => value === 'x' || value === 'z' || value === 'y';
   /** 读者点了退出或“不剖”：剖面是按切开的那半座取景的，前半座回来就离得太近，镜头退回剖切之前的地方；自己转动过的不动 */
@@ -895,12 +905,36 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     setCut(null, cutK);
     if (held) goBack();
   }
+  const makeCut = () => createCut(stage, model, STILL, cfg.cutFrameSkip);
+  /** 读者选了一种剖法：先合拢，再切在该切的地方 */
+  function pickCut(axis: CutAxis) {
+    if (cut?.axis === axis) return;
+    tour.stop();
+    if (exNow || exTo) setExplodeTarget(0, true);
+    cut ??= makeCut();
+    setCut(axis, cut.home(axis));
+  }
+  /** 拖滑块：镜头跟着剖面一起走，剖面在画面上一样大 */
+  function slideCut(k: number) {
+    if (!cut?.axis) return;
+    const { axis } = cut;
+    if (flight) placeCamera(flight.p1, flight.t1, flight.f1);
+    const was = cut.at;
+    cutK = k;
+    cut.set(axis, k);
+    const step = cut.at - was;
+    camera.position[axis] += step;
+    controls.target[axis] += step;
+    if (cutAt) cutAt[axis] += step;
+    if (cutView?.from instanceof THREE.Vector3) cutView.from[axis] += step;
+    stage.clearTrees({ p: camera.position, t: controls.target }, true);
+  }
   function setCut(axis: CutAxis | null, k: number) {
     if (axis) rememberView();
     if (axis && photoOn) setPhoto(null);
     const changed = axis !== (cut?.axis ?? null);
     if (axis && changed) apart?.begin(false);
-    if (axis) cut ??= createCut(stage, model, STILL, cfg.cutFrameSkip);
+    if (axis) cut ??= makeCut();
     cutK = k;
     cut?.set(axis, k);
     if (cutInput) {
@@ -920,6 +954,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       flyTo(p, t, fov, true);
       cutView = {};
     } else if (changed) stage.clearTrees(null);
+    if (changed) cutBar?.set(axis);
     updateExits();
   }
 
@@ -932,7 +967,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="z">纵剖</button>
         <button type="button" role="radio" aria-checked="false" tabindex="-1" data-cut="y">平剖</button>
       </div>
-      <input type="range" class="nc-range" id="cut-position" aria-label="剖切位置" min="0" max="1" step="0.01" value="0.5" disabled />`;
+      <input type="range" class="nc-range" id="cut-position" aria-label="剖切位置" min="0.04" max="0.96" step="0.005" value="0.5" disabled />`;
     markToolTitle(sec.querySelector('h3')!, 'cut');
     sec.dataset.tool = 'cut';
     layerSection.after(sec);
@@ -940,8 +975,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     cutInput = slider;
     updateRange(slider);
     cutButtons = [...sec.querySelectorAll('button')];
+    // 滑块搬到画面上，和三种剖法在一条里；嵌入页（?embed）仍在面板
+    if (side) {
+      cutBar = createCutBar({ wrap: wrapEl, gos: side.gos, slider, say: cfg.cutSay, pick: pickCut, leave: leaveCut });
+      sec.insertAdjacentHTML('beforeend', '<p class="desc nc-small">切开看里面。换位置的滑块在画面上。</p>');
+    }
     cutButtons.forEach((button, i) => {
-      button.addEventListener('click', () => (readCutAxis(button.dataset.cut) ? setCut(button.dataset.cut, cutK) : cut?.axis && leaveCut()));
+      button.addEventListener('click', () => (readCutAxis(button.dataset.cut) ? pickCut(button.dataset.cut) : cut?.axis && leaveCut()));
       button.addEventListener('keydown', (e) => {
         const step = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
         if (!step) return;
@@ -964,9 +1004,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     slider.addEventListener('input', () => {
-      cutK = slider.valueAsNumber;
       updateRange(slider);
-      cut?.set(cut.axis, cutK);
+      slideCut(slider.valueAsNumber);
       cut?.showGuide();
       if (dragging === null) cut?.releaseGuide();
     });

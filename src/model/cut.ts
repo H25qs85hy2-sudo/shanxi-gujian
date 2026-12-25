@@ -4,14 +4,20 @@ import type { BuiltModel } from './kit';
 
 export type CutAxis = 'x' | 'z' | 'y';
 
-// 断面取 --ink-2 的暖墨色，背面略带受光，选中构件仍保留一点高亮。
-const ink = new THREE.Color(0x3d342b);
-const inkRGB = ink.toArray().map((c) => c.toFixed(6)).join(', ');
-const shadeBack: THREE.Material['onBeforeCompile'] = (shader) => {
+// 断面填一种浅而平的颜色，不受光，像建筑剖面图：哪里切开了一眼看得出，和后面深色的梁架分得清
+const FACE = new THREE.Color(0xeadfc6).toArray().map((c) => c.toFixed(6)).join(', ');
+/** 材质是双面的、但本身是厚的：墙、栱眼壁、佛坛，切开也填断面 */
+const THICK = ['qiang', 'gongyan', 'fotan'];
+/**
+ * 剖开时的着色：背面（看到构件里面）填断面色；正面暗处按倍数提亮（平加会把斜撑和板壁冲成一片），屋顶底下的梁架才看得清，亮处不动。
+ * solid 为假的是本来就两面都看得见的薄片（瓦面、望板、槅扇），背面仍是它自己的颜色
+ */
+const paint = (solid: boolean): THREE.Material['onBeforeCompile'] => (shader) => {
   shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
-    if (!gl_FrontFacing) {
-      float light = max(0.0, dot(normal, normalize(vec3(0.4, 0.8, 0.3))));
-      gl_FragColor.rgb = vec3(${inkRGB}) * (0.9 + 0.22 * light) + totalEmissiveRadiance * 0.2;
+    if (${solid ? '!gl_FrontFacing' : 'false'}) gl_FragColor.rgb = vec3(${FACE}) + totalEmissiveRadiance * 0.2;
+    else {
+      float cutDim = 1.0 - smoothstep(0.02, 0.2, dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
+      gl_FragColor.rgb = gl_FragColor.rgb * (1.0 + 1.5 * cutDim) + diffuseColor.rgb * 0.06 * cutDim;
     }
     #include <colorspace_fragment>
   `);
@@ -80,15 +86,19 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     }
     if (!restoreMaterials) {
       // 两套材质都挂同一张剖切面，切换依据颜色和高亮时自然沿用。
-      const materials = new Set<THREE.Material>(model.meshes.flatMap((m) => [m.userData.material, m.userData.basisMaterial]));
-      const restore = Array.from(materials, (mat) => {
+      const materials = new Map<THREE.Material, boolean>();
+      for (const m of model.meshes) {
+        const solid = m.userData.material.side !== THREE.DoubleSide || THICK.includes(m.userData.part);
+        for (const mat of [m.userData.material, m.userData.basisMaterial]) materials.set(mat, solid);
+      }
+      const restore = Array.from(materials, ([mat, solid]) => {
         const { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey } = mat;
         // 接着材质原有的补丁（屋面、木构质感 weathering.ts）再填断面，不把它冲掉
         const both: THREE.Material['onBeforeCompile'] = (sh, r) => {
           onBeforeCompile.call(mat, sh, r);
-          shadeBack(sh, r);
+          paint(solid)(sh, r);
         };
-        const key = () => `${customProgramCacheKey.call(mat)}|cut`;
+        const key = () => `${customProgramCacheKey.call(mat)}|cut${solid ? 1 : 0}`;
         Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: planes, clipShadows: true, onBeforeCompile: both, customProgramCacheKey: key, needsUpdate: true });
         return () => Object.assign(mat, { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey, needsUpdate: true });
       });
@@ -120,9 +130,17 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     const p = t.clone();
     // 画布已经为右侧面板留出一列。按剖切面本身的距离取景，高度约占七成；画布窄时先保证宽度放得下。
     const distance = Math.max(height / 0.7, width / (camera.aspect * 0.9)) / (2 * halfHeight);
-    // 镜头留在模型外，往近处拖剖切面时也不会越过镜头。
-    p[axis] = Math.max(t[axis] + distance, bounds.max[axis] + camera.near);
+    // 剖面前面的都裁掉了，镜头离剖面总是一样远：切在哪里，剖面都一样大
+    p[axis] = t[axis] + distance;
     return { p, t, fov };
+  }
+
+  /** 一选这种剖法先切在哪（0–1）：横剖在正中，纵剖在屋脊下，平剖在首层柱身（离柱脚 1.8 米）。不按总长取中：有月台、飞梁的会偏到殿外 */
+  function home(axis: CutAxis) {
+    const all = new THREE.Box3().setFromObject(model.group);
+    const part = new THREE.Box3().setFromObject(model.layers[axis === 'y' ? '柱' : '屋面']);
+    const at = axis === 'y' ? part.min.y + 1.8 : (part.min[axis] + part.max[axis]) / 2;
+    return THREE.MathUtils.clamp((at - all.min[axis]) / (all.max[axis] - all.min[axis]), 0, 1);
   }
 
   function showGuide() {
@@ -163,7 +181,9 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
 
   return {
     get axis() { return axis; },
-    set, pose, updateBounds, showGuide, releaseGuide,
+    /** 剖切面在哪（沿剖切方向的世界坐标） */
+    get at() { return plane.constant; },
+    set, pose, home, updateBounds, showGuide, releaseGuide,
     contains: (p: THREE.Vector3) => !axis || plane.distanceToPoint(p) >= 0,
     /** 点离剖面多远（在留下的那一侧为正） */
     depth: (p: THREE.Vector3) => plane.distanceToPoint(p),

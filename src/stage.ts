@@ -259,7 +259,7 @@ export function createStage(canvas: HTMLCanvasElement) {
     const x = p.x - t.x;
     const z = p.z - t.z;
     const far = p.distanceTo(t);
-    return Math.hypot(x, z) > far * 0.85 && x * (tree.position.x - t.x) + z * (tree.position.z - t.z) > far * far * 0.25;
+    return Math.hypot(x, z) > far * 0.85 && x * (tree.position.x - t.x) + z * (tree.position.z - t.z) > far * Math.min(far * 0.25, 9);
   }
   const seen = new THREE.Frustum();
   /** 装得下最高的那棵（连树尖十六七米） */

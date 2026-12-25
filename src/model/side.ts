@@ -89,7 +89,10 @@ export function setupSide(id: string, photo: boolean) {
   // 画面窄时按钮只留图标，视角条让开它们
   new ResizeObserver(() => {
     tools.classList.toggle('tight', wrap.clientWidth < 700);
-    wrap.style.setProperty('--side-tools', narrow.matches ? '0px' : `${tools.offsetWidth + 8}px`);
+    // 平板竖着：两条并排放不下，小工具另起一行
+    const stacked = !narrow.matches && wrap.clientWidth < 660;
+    wrap.classList.toggle('stacked', stacked);
+    wrap.style.setProperty('--side-tools', narrow.matches || stacked ? '0px' : `${tools.offsetWidth + 8}px`);
   }).observe(wrap);
 
   // ---------- 构件说明卡：宽屏浮在画面上，窄屏排在画面正下方 ----------
