@@ -672,6 +672,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       if (!cutAt || cutAt.distanceToSquared(camera.position) > 1e-4) return;
       const { p, t, fov } = cut.pose(cut.axis);
       cutAt.copy(p);
+      stage.clearTrees({ p, t }, true);
       return placeCamera(p, t, fov);
     }
     if (side && userMoved) return keepWhole(before);
@@ -872,8 +873,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (cut && axis && changed) {
       const { p, t, fov } = cut.pose(axis);
       cutAt = p.clone();
+      stage.clearTrees({ p, t }, STILL);
       flyTo(p, t, fov, true);
-    }
+    } else if (changed) stage.clearTrees(null);
     updateExits();
   }
 

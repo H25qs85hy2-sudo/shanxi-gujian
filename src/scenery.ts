@@ -326,7 +326,8 @@ function groundPatch(mat: THREE.MeshStandardMaterial, kind: 'yard' | 'earth', ya
   mat.customProgramCacheKey = () => `ground-${kind}`;
 }
 
-export function createScenery(): THREE.Group {
+/** 院子内外的一棵棵树放在 trees 里：剖切时镜头会退到它们跟前，要让开（stage.ts 的 clearTrees） */
+export function createScenery(): { group: THREE.Group; trees: THREE.Object3D[] } {
   const group = new THREE.Group();
   const rand = seeded(42);
 
@@ -357,11 +358,13 @@ export function createScenery(): THREE.Group {
     [30, -44], [-18, -46], [70, -46], [-74, -14], [8, -50], [-58, 14], [-36, -50], [44, -52],
   ];
   const broad = new Set([2, 5, 9, 12]);
+  const trees: THREE.Object3D[] = [];
   spots.forEach(([x, z], i) => {
     const tree = broad.has(i) ? scholarTree(rand) : cypress(rand);
     tree.position.set(x + (rand() - 0.5) * 4, 0, z + (rand() - 0.5) * 4);
     tree.rotation.y = rand() * Math.PI * 2;
     group.add(tree);
+    trees.push(tree);
   });
   group.add(treeBelt(rand));
 
@@ -370,5 +373,5 @@ export function createScenery(): THREE.Group {
   group.add(hills(295, 8, 24, 0x8fa4b0, 0xd2d9da, 9));
   group.add(hills(260, 4, 15, 0x788d86, 0xccd2cb, 17));
   group.add(hills(225, 1, 8, 0x5f735c, 0xc4c9b8, 23));
-  return group;
+  return { group, trees };
 }

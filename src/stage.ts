@@ -106,7 +106,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   sun.shadow.radius = 3;
   scene.add(sun);
 
-  const scenery = createScenery();
+  const { group: scenery, trees } = createScenery();
   scene.add(scenery);
 
   // ---------- 陈列模式的底（2026-12-13 样片）----------
@@ -249,6 +249,52 @@ export function createStage(canvas: HTMLCanvasElement) {
     rim.intensity = a.rimI + (b.rimI - a.rimI) * e;
     if (k >= 1) fade = null;
   });
+  // 剖切时让开的树：半秒内往地里缩下去。退出剖切后镜头还在原处，树马上长回来又挡在眼前，
+  // 所以等镜头转开、它不挡了或出了画面，再让它回来
+  let inWay = new Set<THREE.Object3D>();
+  let leaving = false;
+  /** 从 p 看 t，这棵树是不是站在两者之间、靠近镜头（离 t 超过四分之一距离）。从上往下看时树在四周，不算 */
+  function blocks(tree: THREE.Object3D, p: THREE.Vector3, t: THREE.Vector3) {
+    const x = p.x - t.x;
+    const z = p.z - t.z;
+    const far = p.distanceTo(t);
+    return Math.hypot(x, z) > far * 0.85 && x * (tree.position.x - t.x) + z * (tree.position.z - t.z) > far * far * 0.25;
+  }
+  const seen = new THREE.Frustum();
+  /** 装得下最高的那棵（连树尖十六七米） */
+  const treeBall = new THREE.Sphere(new THREE.Vector3(), 12);
+  beforeRender.push(() => {
+    if (!leaving) return;
+    seen.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    for (const tree of inWay) {
+      treeBall.center.set(tree.position.x, 8, tree.position.z);
+      if (blocks(tree, camera.position, controls.target) && seen.intersectsSphere(treeBall)) continue;
+      inWay.delete(tree);
+      treesAt = performance.now();
+      treesMoving = true;
+    }
+    leaving = inWay.size > 0;
+  });
+  let treesMoving = false;
+  let treesAt = 0;
+  function growTrees(step: number) {
+    treesMoving = false;
+    for (const tree of trees) {
+      const to = inWay.has(tree) ? 0 : 1;
+      const now = tree.visible ? tree.scale.x : 0;
+      if (now === to) continue;
+      const next = to > now ? Math.min(to, now + step) : Math.max(to, now - step);
+      tree.visible = next > 0.01;
+      tree.scale.setScalar(tree.visible ? next : 0.01);
+      if (next !== to) treesMoving = true;
+    }
+  }
+  beforeRender.push(() => {
+    if (!treesMoving) return;
+    const now = performance.now();
+    growTrees(Math.min(now - treesAt, 50) / 500);
+    treesAt = now;
+  });
   // 换档：像素密度、阴影贴图（旧的阴影贴图扔掉，下一帧按新尺寸重建）
   function applyQuality(t: Tier) {
     tier = t;
@@ -307,6 +353,15 @@ export function createStage(canvas: HTMLCanvasElement) {
     setInset(next: Partial<typeof inset>) {
       Object.assign(inset, next);
       resize();
+    },
+    /** 剖切：镜头在 p、正对剖面 t，挡在两者之间的树让开；不剖时传 null，树等镜头转开再回来 */
+    clearTrees(pose: { p: THREE.Vector3; t: THREE.Vector3 } | null, instant = false) {
+      leaving = !pose;
+      if (!pose) return;
+      inWay = new Set(trees.filter((tree) => blocks(tree, pose.p, pose.t)));
+      treesAt = performance.now();
+      if (instant) growTrees(1);
+      else treesMoving = true;
     },
     /** 换光线；instant 时不渐变 */
     setLight(name: keyof typeof LIGHTS, instant = false) {
