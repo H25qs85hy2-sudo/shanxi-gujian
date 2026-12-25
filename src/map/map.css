@@ -3353,7 +3353,16 @@
 
   .cover-actions {
     flex-wrap: nowrap;
-    gap: 8px 16px;
+    gap: 8px clamp(10px, 3.6vw, 16px);
+  }
+
+  /* 底下排着按钮，提示放到地图要出来的空处 */
+  .cover-loading {
+    top: 44%;
+    right: 0;
+    bottom: auto;
+    left: 0;
+    text-align: center;
   }
 
   .cover-enter {
@@ -3390,11 +3399,12 @@
 
 @media (max-width: 360px) {
   .cover-actions {
-    gap: 6px 12px;
+    gap: 6px clamp(8px, 3vw, 12px);
   }
 
   .cover-enter {
-    padding: 9px 16px;
+    gap: 6px;
+    padding: 9px clamp(11px, 4vw, 16px);
   }
 
   .cover-actions a {

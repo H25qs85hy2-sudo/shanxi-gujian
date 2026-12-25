@@ -1940,6 +1940,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         enter(apart.stack);
       }
       wrap.classList.remove('stage-loading', 'skeleton');
+      wrap.querySelector('.shape-wait')?.classList.add('gone');
       const start = query.get('photo');
       if (start && PHOTO_POSES[start]) {
         setPhoto(start);

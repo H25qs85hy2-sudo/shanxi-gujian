@@ -69,6 +69,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       <p class="cover-pick-hint">点建筑，看它在哪、讲什么</p>
       <div class="cover-actions">
         <button type="button" class="cover-enter">进入地图<span aria-hidden="true">→</span></button>
+        <a href="./models.html">看模型</a>
         <a href="./intro.html">古建入门</a>
         <a href="./buildings.html">全部建筑</a>
       </div>

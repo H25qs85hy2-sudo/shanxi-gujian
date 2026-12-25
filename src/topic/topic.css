@@ -20,6 +20,18 @@
   font-size: var(--fs-read);
 }
 
+/* 页尾接着看 */
+.tp-next {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
+  gap: 14px;
+  margin-top: 40px;
+}
+
+.tp-next .in-next {
+  margin: 0;
+}
+
 /* 唐、宋、清三张示意小图 */
 .tp-scroll {
   overflow-x: auto;

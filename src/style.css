@@ -672,6 +672,80 @@ main {
   transition: none; /* 藏起时不渐隐，免得那 0.4 秒里透出黑剪影；只在露出时渐显 */
 }
 
+/* 模型读好之前先立着这座的剪影（scripts/catalog.mjs 的 shapeWait），颜色和模型总页的一样；网慢等过两秒半才写一句 */
+.shape-wait {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.shape-wait i {
+  position: absolute;
+  inset: 18% 14% 24%;
+  background: #b9ab98;
+  -webkit-mask: center bottom / contain no-repeat;
+  mask: center bottom / contain no-repeat;
+  animation: shape-breathe 1.8s 0.8s ease-in-out infinite alternate;
+}
+
+.shape-wait p {
+  position: absolute;
+  right: 0;
+  bottom: 17%;
+  left: 0;
+  margin: 0;
+  font-size: var(--fs-sm);
+  text-align: center;
+  color: var(--muted);
+  animation: shape-note var(--motion-panel) 2.5s both;
+}
+
+.shape-wait.gone {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 620ms var(--ease-exit), visibility 0s 620ms;
+}
+
+/* 模型露出来的一刻字先收掉，剪影再慢慢淡 */
+.shape-wait.gone p {
+  display: none;
+}
+
+/* 嵌在别的页面里、由外面管读入画面的，不再立一次 */
+.bare .shape-wait,
+.mini .shape-wait {
+  display: none;
+}
+
+/* 窄屏上滑轨和操作提示占着画面底下，剪影和字往上让 */
+@media (max-width: 760px) {
+  .stage-wrap > .shape-wait i {
+    inset: 22% 10% 158px;
+  }
+
+  .stage-wrap > .shape-wait p {
+    bottom: 130px;
+  }
+}
+
+@keyframes shape-breathe {
+  to {
+    opacity: 0.55;
+  }
+}
+
+@keyframes shape-note {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shape-wait i {
+    animation: none;
+  }
+}
+
 .hint {
   position: absolute;
   left: 24px;

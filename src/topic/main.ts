@@ -117,6 +117,13 @@ const q4 = add(
 );
 
 const biblio = add('sources', '出处', cite.list());
+// 页尾接着看：讲到的两座唐殿的建筑页、模型总页
+const NEXT = [
+  ['./building.html?id=nanchan', '建筑页', '南禅寺大殿', '时间轴、故事、三把钥匙、到现场必看'],
+  ['./building.html?id=foguang', '建筑页', '佛光寺东大殿', '时间轴、故事、三把钥匙、到现场必看'],
+  ['./models.html', '模型', '九座古建筑，拆开来看', '从唐到元，三维模型一座座换着看'],
+];
+const next = `<nav class="tp-next" aria-label="接着看">${NEXT.map(([href, kind, name, what]) => `<a class="in-next" href="${href}"><small>${kind}</small><b>${name}</b><span>${what}</span></a>`).join('')}</nav>`;
 const hero = `<header class="in-hero" id="top">
   <p class="tp-badge"><a href="./intro.html">古建入门</a> · 专题</p>
   <h1>从唐到清：殿顶怎么变</h1>
@@ -129,7 +136,7 @@ const hero = `<header class="in-hero" id="top">
 const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#top">开头</a>${sections
   .map(([sid, t], i) => `<a href="#${sid}">${i < 4 ? ['屋顶', '两座唐殿', '斗拱', '空间'][i] : esc(t)}</a>`)
   .join('')}</nav>`;
-root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${q1 + q2 + q3 + q4}${biblio}</div></div>`;
+root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${q1 + q2 + q3 + q4}${biblio}${next}</div></div>`;
 cite.wire(root);
 reveal(root, '.bp-sec > *');
 

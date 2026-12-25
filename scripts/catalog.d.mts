@@ -50,4 +50,5 @@ export function modelList(list?: CatalogEntry[]): ModelEntry[];
 export function modelSignature(id: string): string;
 /** 建筑页先出头图的内联脚本（按 id 预先拼好的头图 HTML） */
 export function earlyBannerScript(): string;
+export function shapeWait(id: string): string;
 export function siteHeader(page: string, list?: CatalogEntry[]): string;

@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 // @ts-expect-error 同上
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
-import { catalog, earlyBannerScript, siteHeader, modelList } from './scripts/catalog.mjs';
+import { catalog, earlyBannerScript, shapeWait, siteHeader, modelList } from './scripts/catalog.mjs';
 import { buildingPages, sitemap, withShareMeta } from './scripts/share-meta.mjs';
 
 const REGISTER_SW = `
@@ -39,7 +39,10 @@ function site(): Plugin {
     },
     transformIndexHtml(html, ctx) {
       const page = ctx.filename.split(/[\\/]/).pop()!.replace(/\.html$/, '');
-      const withHeader = html.replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page));
+      const withHeader = html
+        .replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page))
+        // 模型页：脚本还在路上时先立这座的剪影
+        .replace(/(<canvas id="stage"[^>]*><\/canvas>)/, (canvas) => (modelList().some((m: { id: string }) => m.id === page) ? canvas + shapeWait(page) : canvas));
       const withIcon = withHeader.replace(/<head\b[^>]*>[\s\S]*?<\/head>/i, (head) => {
         const hasIcon = /<link\b[^>]*\srel\s*=\s*(?:"(?:[^"]*\s)?icon(?:\s[^"]*)?"|'(?:[^']*\s)?icon(?:\s[^']*)?'|icon(?=[\s/>]))/i.test(head);
         return hasIcon ? head : head.replace(/<\/head>$/i, '  <link rel="icon" href="./favicon.svg" type="image/svg+xml" />\n  </head>');
@@ -120,8 +123,10 @@ function offlineManifest(bundle: Out, version: string) {
     const models = b.models.length ? b.models.flatMap((m: string) => page(m + '.html')) : page('roof.html');
     // 模型的环境光遮蔽（src/model/ao.ts），烘过的才有
     const ao = b.models.map((m: string) => `ao/${m}.ao`).filter((f: string) => existsSync(new URL('./public/' + f, import.meta.url)));
+    // 模型读好前先立着的剪影
+    const shapes = b.models.map((m: string) => `shapes/${m}.webp`);
     const pics = (photos[b.unitId] ?? []).flatMap((p) => [p.file, p.file.replace(/\.jpg$/, '-m.jpg'), p.file.replace(/\.jpg$/, '-s.jpg')].map((f) => 'photos/' + f));
-    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...fonts, ...textures, ...pics, 'favicon.svg'])];
+    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...shapes, ...fonts, ...textures, ...pics, 'favicon.svg'])];
     bundles[b.id] = { urls, bytes: urls.reduce((s, f) => s + size(f), 0) };
   }
   return { version, bundles };

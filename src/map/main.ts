@@ -747,7 +747,7 @@ function select(id: string | null) {
     ? `<figure class="media-3d"${hasPhotos && !first3d ? ' hidden' : ''}>
         ${
           model
-            ? `<div class="spin-box model-box loading"><span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在读入模型…</span>
+            ? `<div class="spin-box model-box loading"><div class="shape-wait" aria-hidden="true"><i style="-webkit-mask-image:url(./shapes/${model}.webp);mask-image:url(./shapes/${model}.webp)"></i></div><span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在读入模型…</span>
                 <a class="spin-open" href="./${model}.html">拆开完整模型&nbsp;→</a></div>`
             : `<div class="spin-box"><canvas tabindex="0" aria-label="三维示意，拖动或按方向键转动，加减号缩放"></canvas>
                 <span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在生成…</span>
@@ -926,7 +926,10 @@ window.addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
   const box = card.querySelector<HTMLElement>('.model-box');
   if (!box) return;
-  if (e.data?.type === 'model-ready' || e.data?.type === 'model-failed') box.classList.remove('loading');
+  if (e.data?.type === 'model-ready' || e.data?.type === 'model-failed') {
+    box.classList.remove('loading');
+    box.querySelector('.shape-wait')?.classList.add('gone');
+  }
   if (e.data?.type === 'model-ready' && e.source === box.querySelector('iframe')?.contentWindow) void prefetchFull();
   if (e.data?.type === 'model-interacted') box.classList.add('spun');
 });
@@ -1248,16 +1251,24 @@ function layoutLabels() {
     const pill = el.classList.contains('rank-s') || el.classList.contains('rank-ss');
     const h = plinth ? 24 : pill ? 22 : 16;
     const gap = p.r + (pill ? 6 : 4);
+    // 两根针几乎叠在一起的（广仁王庙和永乐宫）：左右两边从露在外面的那根的边上量起，免得头一个字被压住
+    const stacked = pr <= 3 ? dots.filter((o) => Math.hypot((o[0] + o[2]) / 2 - p.x, (o[1] + o[3]) / 2 - p.y) < (o[2] - o[0]) / 2) : [];
+    const gapR = gap - p.r + Math.max(p.r, ...stacked.map((o) => o[2] - p.x));
+    const gapL = gap - p.r + Math.max(p.r, ...stacked.map((o) => p.x - o[0]));
     // 选中、悬浮的名字优先在右边；所有候选都要让开底部署名。
     const spots: [number, number][] = plinth
       ? [[(art![0] + art![2] - w) / 2, art![3] + 8], [(art![0] + art![2] - w) / 2, art![1] - h - 10], [art![2] + 8, art![3] - h], [art![0] - w - 8, art![3] - h]]
       : aside
         ? [[art![2] + 8, p.y - h / 2], [art![0] - w - 8, p.y - h / 2]]
         : [
-      [p.x + gap, p.y - h / 2],
-      [p.x - gap - w, p.y - h / 2],
+      [p.x + gapR, p.y - h / 2],
+      [p.x - gapL - w, p.y - h / 2],
       [p.x - w / 2, p.y - gap - h],
       [p.x - w / 2, p.y + gap],
+      // 上下左右都会盖住别的大点时（佛光寺旁边是五台山，大云院旁边是龙门寺），旗舰、标准再试四个斜角
+      ...(pr <= 3
+        ? ([[p.x - p.r, p.y - gap - h], [p.x + p.r - w, p.y - gap - h], [p.x - p.r, p.y + gap], [p.x + p.r - w, p.y + gap]] as [number, number][])
+        : []),
     ];
     const box = ([sx, sy]: [number, number]): Box => [sx - 2, sy - 4, sx + w + 2, sy + h + 4];
     // 也不出画面边（手机上靠边的点，名字签原来会被切掉半截；2026-12-16 整条路径对比时看出来的）。
@@ -1388,6 +1399,7 @@ function setupTabs() {
   const page = (id: string) => catalog.find((c) => c.id === id)!;
   const yr = (id: string) => page(id).year ?? '';
   $<HTMLElement>('#side-clues ul').innerHTML = `
+    <li><a href="./models.html"><b>九座古建筑，拆开来看</b><small>从唐到元，三维模型一座座换着看</small></a></li>
     <li><a href="./compare.html?ids=nanchan,foguang"><b>两座唐代木构并排看</b><small>${esc(page('nanchan').name)}（${yr('nanchan')}）、${esc(page('foguang').name)}（${yr('foguang')}），同比例对比</small></a></li>
     <li><a href="./building.html?id=shengmudian"><b>从晋祠圣母殿看北宋殿堂</b><small>${esc(page('shengmudian').name)} · ${esc(page('shengmudian').era)}</small></a></li>
     <li><a href="./building.html?id=muta#keys"><b>看一座木塔怎么搭起来</b><small>${esc(page('muta').name)} · ${esc(page('muta').era)} · 拆结构</small></a></li>

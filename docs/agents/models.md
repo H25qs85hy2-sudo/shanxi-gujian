@@ -22,7 +22,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 
 模型页嵌在地图名片、建筑页里时和外面的页面共用一条主线程，读入的重活都要拆成小段、段间让出（`kit.ts` 的 `runStepsAsync`、`runStepsSliced`、`yieldToMain`；嵌着时用消息通道让，外页每帧都画得上，别换回 `scheduler.yield`）。新加启动步骤先量一下外页会不会断帧。
 
-模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、铺读入中的占位（`.stage-loading`），也不渲染（`stage.hold`）；都齐了先 `stage.warmUp()`（着色器请浏览器在后台编译、贴图分几次传上显卡）再画第一帧，因为贴图没到时材质取到的颜色是黑的，建筑和地面会成一块黑剪影（网慢、第一次打开时看得见几秒）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
+模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、立着这座的正面剪影（`.shape-wait`，由 `scripts/catalog.mjs` 的 `shapeWait` 写进九个模型页的 HTML，脚本没到时就看得到；图是 `public/shapes/`，地图名片的小窗用同一套，`?bare`、`?mini` 里不立）、铺读入中的占位（`.stage-loading`），也不渲染（`stage.hold`）；都齐了先 `stage.warmUp()`（着色器请浏览器在后台编译、贴图分几次传上显卡）再画第一帧，因为贴图没到时材质取到的颜色是黑的，建筑和地面会成一块黑剪影（网慢、第一次打开时看得见几秒）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
 
 ---
 

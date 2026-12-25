@@ -95,6 +95,8 @@ try {
       `./${id}.html?bare&nohint`,
     );
     if (!ready) fail(where, '90 秒内没有发出 model-ready');
+    // 剪影写在页面 HTML 里（scripts/catalog.mjs 的 shapeWait），漏了等模型时就是一片空
+    else if (!(await page.frameLocator(`iframe[src*="${id}.html"]`).locator('.stage-wrap > .shape-wait').count())) fail(where, '缺等模型时的剪影');
     else console.log(`  ✓ model-ready（${((Date.now() - t0) / 1000).toFixed(1)} 秒，${ready.precision ?? '未写精度'}）`);
     for (const e of errors) fail(where, `控制台报错 ${e.slice(0, 200)}`);
     await ctx.close();
