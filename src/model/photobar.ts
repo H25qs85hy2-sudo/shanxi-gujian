@@ -13,6 +13,8 @@ export function createPhotoBar(o: {
   ctl: HTMLElement;
   pick: (id: string) => void;
   leave: () => void;
+  /** 鼠标移到入口上：照片先下起来 */
+  soon: (id: string) => void;
 }) {
   const go = document.createElement('button');
   go.type = 'button';
@@ -54,6 +56,7 @@ export function createPhotoBar(o: {
 
   let on = false;
   go.addEventListener('click', () => (on ? o.leave() : o.pick(o.shots[0].id)));
+  for (const t of ['pointerenter', 'focus'] as const) go.addEventListener(t, () => on || o.soon(o.shots[0].id), { once: true });
   for (const b of bar.querySelectorAll<HTMLButtonElement>('[data-shot]')) b.addEventListener('click', () => o.pick(b.dataset.shot!));
 
   return {

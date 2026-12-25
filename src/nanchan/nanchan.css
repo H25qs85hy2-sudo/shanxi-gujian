@@ -737,6 +737,28 @@ body:not(.by-basis) .nc-legend i {
   outline: none;
 }
 
+/* 照片还没到：左边先盖住，写明在读 */
+.nc-photo-wait {
+  position: absolute;
+  inset: 0 auto 0 0;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--x);
+  margin: 0;
+  padding: 0 12px;
+  overflow: hidden;
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  color: var(--muted);
+  text-align: center;
+  background: var(--paper-2);
+}
+
+.nc-photo-wait[hidden] {
+  display: none;
+}
+
 .nc-split-line {
   position: absolute;
   top: 0;

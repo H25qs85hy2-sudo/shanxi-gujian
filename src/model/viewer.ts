@@ -1621,6 +1621,47 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     controls.update();
     camera.up.set(0, 1, 0);
   }
+  // 照片先放中图（几十 KB），大图到了再换；都没到之前左边盖住、写明在读，不让模型顶着“实拍”两个字露出来
+  const photoUrl = (id: string, mid: boolean) => `${import.meta.env.BASE_URL}photos/${mid ? photoOf(id).file.replace(/\.jpg$/, '-m.jpg') : photoOf(id).file}`;
+  const fetched = new Map<string, Promise<string>>();
+  function fetchPhoto(id: string, mid: boolean) {
+    const url = photoUrl(id, mid);
+    let job = fetched.get(url);
+    if (!job) {
+      const img = new Image();
+      img.src = url;
+      job = img.decode().then(() => url);
+      // 没读出来的不记着，下次再试
+      job.catch(() => fetched.delete(url));
+      fetched.set(url, job);
+    }
+    return job;
+  }
+  let loading = 0;
+  function loadPhoto(id: string) {
+    const turn = ++loading;
+    let sharp = false;
+    const show = (url: string) => {
+      if (turn !== loading) return;
+      overlay.src = url;
+      photoWait.hidden = true;
+    };
+    overlay.removeAttribute('src');
+    photoWait.textContent = '照片读取中…';
+    photoWait.hidden = false;
+    const mid = fetchPhoto(id, true).then((url) => !sharp && show(url));
+    // 大图等中图下完再开始，不抢网速
+    const big = mid.catch(() => {}).then(() => fetchPhoto(id, false)).then((url) => {
+      sharp = true;
+      show(url);
+    });
+    void Promise.allSettled([mid, big]).then((r) => {
+      if (turn !== loading) return;
+      if (r.every((x) => x.status === 'rejected')) photoWait.textContent = BARE ? '照片没读出来，刷新页面再试试' : '照片没读出来，退出后再点一次试试';
+      // 别的几张先把中图下好，换照片不用等
+      else if (!BARE) for (const o of Object.keys(PHOTO_POSES)) fetchPhoto(o, true).catch(() => {});
+    });
+  }
   /** 比之前先复原：单独看着的一层、点中的构件、藏起来的层、依据颜色，都会让模型和照片没法比 */
   function clearForPhoto() {
     if (focus) {
@@ -1652,6 +1693,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.setAttribute('aria-pressed', String(b.dataset.photo === id));
     updateExits();
     if (!id) {
+      loading++;
       camera.fov = BASE_FOV;
       camera.updateProjectionMatrix();
       return;
@@ -1659,7 +1701,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     flight = null;
     if (cut?.axis) setCut(null, cutK);
     const p = photoOf(id);
-    overlay.src = `${import.meta.env.BASE_URL}photos/${p.file}`;
+    loadPhoto(id);
     overlay.style.opacity = split ? '1' : photoOp.value;
     credit.innerHTML = `照片：${esc(p.caption)}${p.date ? `（${p.date}）` : ''} · ${esc(p.author)} · ${esc(p.license)}${sourceLink(p)}`;
     if (!photoBar) $('#photo-note').textContent = PHOTO_POSES[id].note;
@@ -1705,6 +1747,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   splitEl.setAttribute('aria-valuemin', '0');
   splitEl.setAttribute('aria-valuemax', '100');
   splitEl.innerHTML = '<span class="nc-split-tag l">实拍</span><span class="nc-split-tag r">模型</span><span class="nc-split-line"><span class="nc-split-knob" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 7l-5 5 5 5M15 7l5 5-5 5"/></svg></span></span>';
+  const photoWait = document.createElement('p');
+  photoWait.className = 'nc-photo-wait';
+  photoWait.setAttribute('role', 'status');
+  photoWait.hidden = true;
+  splitEl.prepend(photoWait);
   wrap.append(splitEl);
   function setSplitX(x: number) {
     splitX = THREE.MathUtils.clamp(x, 0, 1);
@@ -1766,7 +1813,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   const shots = [...document.querySelectorAll<HTMLButtonElement>('.nc-panel [data-photo]')].map((b) => ({ id: b.dataset.photo!, name: b.textContent!.trim() }));
   const photoSec = photoCtl.closest<HTMLElement>('section');
-  const photoBar = side && shots.length ? createPhotoBar({ wrap, tools: side.tools, shots, ctl: photoCtl, pick: (id) => setPhoto(id), leave: leavePhoto }) : null;
+  const photoBar = side && shots.length ? createPhotoBar({ wrap, tools: side.tools, shots, ctl: photoCtl, pick: (id) => setPhoto(id), leave: leavePhoto, soon: (id) => void fetchPhoto(id, true).then(() => fetchPhoto(id, false)).catch(() => {}) }) : null;
   // 嵌入页（?embed）没有说明卡，面板里写一句点构件看什么
   if (!side && !MINI && !BARE) renderPart(null, null);
   // 说明写在画面上了，面板里不再写一遍
