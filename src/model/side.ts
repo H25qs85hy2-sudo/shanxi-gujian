@@ -49,7 +49,12 @@ export function setupSide(id: string, photo: boolean) {
     menu.hidden = !on;
     opener.setAttribute('aria-expanded', String(on));
   };
-  opener.addEventListener('click', () => open(!!menu.hidden));
+  opener.addEventListener('click', () => {
+    // 正在用陈列光看的，换一座还是陈列
+    const look = document.documentElement.classList.contains('on-stand') ? '?look=museum' : '';
+    for (const a of menu.querySelectorAll('a')) a.search = look;
+    open(!!menu.hidden);
+  });
   const closeFrom = (to: EventTarget | null) => {
     if (!menu.hidden && to && !pick.contains(to as Node)) open(false);
   };

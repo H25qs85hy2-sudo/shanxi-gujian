@@ -977,6 +977,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         for (const o of sec.querySelectorAll('[data-light]')) o.setAttribute('aria-checked', String(o === b));
         stage.setLight(b.dataset.light as 'morning' | 'dawn' | 'dusk' | 'museum', STILL);
         weatherStrength.value = b.dataset.light === 'museum' ? 0 : 1;
+        document.documentElement.classList.toggle('on-stand', b.dataset.light === 'museum');
       });
   }
 

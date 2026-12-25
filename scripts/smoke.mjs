@@ -123,6 +123,16 @@ try {
       await page.waitForTimeout(400);
       if (await page.locator('.md-off').count()) fail('models.html', `${id} 刚打开就压到名字或尺寸`);
     }
+    // 点进单独的模型页：还在纸色展台上；换一座也是
+    await page.click('#to-model');
+    await page.waitForFunction(() => window.__guanjinFrame, null, { timeout: 60000 }).catch(() => fail('models.html', '点“看构件和尺寸”后模型没出来'));
+    const onStand = () => page.evaluate(() => document.documentElement.classList.contains('on-stand') && document.querySelector('[data-light="museum"]')?.getAttribute('aria-checked') === 'true');
+    if (!(await onStand())) fail('models.html', '点进模型页后不是纸色展台');
+    await page.click('.nc-switch > button');
+    await page.click(`.nc-switch a[href*="${MODELS[1]}.html"]`);
+    await page.waitForURL(new RegExp(`${MODELS[1]}\\.html`));
+    await page.waitForFunction(() => window.__guanjinFrame, null, { timeout: 60000 }).catch(() => fail('models.html', '换一座后模型没出来'));
+    if (!(await onStand())) fail('models.html', '换一座后不是纸色展台');
     for (const e of errors) fail('models.html 换座', `控制台报错 ${e.slice(0, 200)}`);
     await ctx.close();
   }

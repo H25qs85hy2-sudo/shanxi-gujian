@@ -717,6 +717,18 @@ main {
   display: none;
 }
 
+/* 完整模型页用陈列光时（从模型总页点进来，或在“光线”里切到陈列）：页头和展台连成一片，
+   等模型时的底和总页、和模型露出来后的底同一套颜色，不闪、不跳色 */
+.on-stand body:not(.embed) > .site-header {
+  background: #f3ede3;
+  border-bottom-color: transparent;
+}
+
+.on-stand body:not(.embed) .stage-wrap {
+  background: linear-gradient(#f3ede3, #ebe3d6 51%, #eeebe6 64%);
+  animation: none;
+}
+
 /* 窄屏上滑轨和操作提示占着画面底下，剪影和字往上让 */
 @media (max-width: 760px) {
   .stage-wrap > .shape-wait i {

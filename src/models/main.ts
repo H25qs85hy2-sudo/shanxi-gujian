@@ -139,7 +139,7 @@ function show(id: Id) {
   $('era').textContent = m.era;
   $('facts').innerHTML = `连台基高 <b>${formatMeters(h)}</b> 米<i></i>宽 <b>${formatMeters(w)}</b> 米<i></i><span class="md-badge" title="宽、高按模型量，含台基">${esc(m.precision)}</span>`;
   const full = $<HTMLAnchorElement>('to-model');
-  full.href = `./${id}.html`;
+  full.href = `./${id}.html?look=museum`; // 接着在纸色展台上看，不一下换成蓝天院子
   full.innerHTML = '看构件和尺寸&nbsp;→';
   const page = $<HTMLAnchorElement>('to-page');
   page.href = `./building.html?id=${m.page}`;
