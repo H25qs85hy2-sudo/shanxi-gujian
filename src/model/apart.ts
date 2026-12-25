@@ -152,27 +152,23 @@ function fit(pts: THREE.Vector3[], center: THREE.Vector3, dir: THREE.Vector3, d0
 }
 
 /**
- * 竖起来的滑杆（模型总页的陈列台，样式里转了九十度）：鼠标、键盘浏览器自己会算，
- * 手指不行：它当滑杆还是横的，竖着划不动。手指按下后由这里按高低算
+ * 竖起来的滑杆（样式里转了九十度）：鼠标、键盘浏览器自己会算，
+ * 手指不行：它当滑杆还是横的，竖着划不动。手指按下后由这里按高低算。upright 说眼下是不是竖着
  */
-export function uprightRange(input: HTMLInputElement) {
-  const wide = matchMedia('(min-width: 961px)');
-  const turn = () => (wide.matches ? input.setAttribute('aria-orientation', 'vertical') : input.removeAttribute('aria-orientation'));
-  turn();
-  wide.addEventListener('change', turn);
+export function uprightRange(input: HTMLInputElement, upright: () => boolean) {
   const thumb = 16;
   const aim = (e: PointerEvent) => {
     const r = input.getBoundingClientRect();
     input.value = String(THREE.MathUtils.clamp((r.bottom - thumb / 2 - e.clientY) / (r.height - thumb), 0, 1));
     input.dispatchEvent(new Event('input', { bubbles: true }));
   };
-  input.addEventListener('touchstart', (e) => wide.matches && e.preventDefault(), { passive: false });
+  input.addEventListener('touchstart', (e) => upright() && e.preventDefault(), { passive: false });
   input.addEventListener('pointerdown', (e) => {
-    if (!wide.matches || e.pointerType === 'mouse') return;
+    if (!upright() || e.pointerType === 'mouse') return;
     input.setPointerCapture(e.pointerId);
     aim(e);
   });
-  input.addEventListener('pointermove', (e) => input.hasPointerCapture(e.pointerId) && e.pointerType !== 'mouse' && wide.matches && aim(e));
+  input.addEventListener('pointermove', (e) => input.hasPointerCapture(e.pointerId) && e.pointerType !== 'mouse' && upright() && aim(e));
 }
 
 interface ApartOptions {

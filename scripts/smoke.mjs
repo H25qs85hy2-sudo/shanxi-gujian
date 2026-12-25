@@ -137,6 +137,37 @@ try {
     await ctx.close();
   }
 
+  // ---------- 3.6：单独的模型页，“拆开”的滑轨和操作提示不压着台基 ----------
+  // 够宽时滑轨竖在右边，窄了、手机上横在底下。木塔最高，最容易被压到
+  if (pick('models.html') || pick('muta')) {
+    console.log('muta.html 滑轨和台基');
+    for (const [w, h, rail] of [[1440, 900, true], [1024, 768, true], [900, 700, false], [390, 844, false]]) {
+      const where = `muta.html ${w}×${h}`;
+      const ctx = await browser.newContext({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+      const page = await ctx.newPage();
+      const errors = [];
+      watch(page, errors);
+      await page.goto(base + 'muta.html');
+      if (!(await page.waitForFunction(() => window.__guanjinFrame, null, { timeout: 60000 }).catch(() => null))) fail(where, '60 秒内模型没出来');
+      else {
+        const r = await page.evaluate(() => {
+          const s = document.querySelector('#stage').getBoundingClientRect();
+          const f = window.__guanjinFrame();
+          const m = { l: s.left + ((f.x0 + 1) / 2) * s.width, r: s.left + ((f.x1 + 1) / 2) * s.width, b: s.top + ((1 - f.y0) / 2) * s.height };
+          const over = ['.nc-apart', '.nc-hint'].filter((q) => {
+            const b = document.querySelector(q).getBoundingClientRect();
+            return b.top < m.b - 2 && b.left < m.r && b.right > m.l;
+          });
+          return { over, rail: document.querySelector('.stage-wrap').classList.contains('rail') };
+        });
+        if (r.over.length) fail(where, `${r.over.join('、')} 压着台基`);
+        if (r.rail !== rail) fail(where, rail ? '滑轨没有竖到右边' : '滑轨该横在底下');
+      }
+      for (const e of errors) fail(where, `控制台报错 ${e.slice(0, 200)}`);
+      await ctx.close();
+    }
+  }
+
   // ---------- 4：打不开 3D 的浏览器 ----------
   // 关掉 WebGL 打开几页：要看得到说明，不能一直停在“正在读入”
   if (pick('no3d')) {

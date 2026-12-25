@@ -1537,6 +1537,7 @@ body:not(.bare) .nc-split-tag {
 .stage-wrap:has(> .nc-apart) .nc-hint {
   left: 50%;
   right: auto;
+  width: max-content; /* 居中的框按半幅宽算，不写会折成两行，压住台基 */
   bottom: 72px;
   translate: -50% 0;
 }
@@ -1610,16 +1611,12 @@ body:not(.bare) .nc-split-tag {
   bottom: 20px;
 }
 
-/* 模型总页的陈列台（?bare&plinth）：没有视角条。滑轨竖在右边，往上推，一层层往上升；
+/* 滑轨竖在画面右边（.rail，viewer.ts 的 layRail）：往上推，一层层往上升。模型总页的陈列台和够宽的模型页都用。
    字和线底下垫一点纸色，模型放大到它后面时还看得清 */
-.plinth .nc-views {
-  display: none;
-}
-
-.plinth .nc-apart {
+.rail .nc-apart {
   --len: min(27svh, 250px);
-  right: clamp(24px, 4.4vw, 72px);
-  bottom: calc(var(--in-bottom, 0px) + 62px);
+  right: var(--rail-side, 12px);
+  bottom: calc(var(--in-bottom, 0px) + var(--rail-foot, 26px));
   left: auto;
   flex-direction: column-reverse;
   gap: 8px;
@@ -1634,7 +1631,7 @@ body:not(.bare) .nc-split-tag {
 }
 
 /* 横着的滑杆转了九十度：占的地方按转完的算 */
-.plinth .nc-apart .nc-range {
+.rail .nc-apart .nc-range {
   flex: none;
   width: var(--len);
   margin: calc((var(--len) - 24px) / 2) calc((84px - var(--len)) / 2);
@@ -1642,15 +1639,15 @@ body:not(.bare) .nc-split-tag {
   touch-action: none;
 }
 
-.plinth .nc-range::-webkit-slider-runnable-track {
+.rail .nc-apart .nc-range::-webkit-slider-runnable-track {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent);
 }
 
-.plinth .nc-range::-moz-range-track {
+.rail .nc-apart .nc-range::-moz-range-track {
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--surface) 70%, transparent);
 }
 
-.plinth .nc-apart output {
+.rail .nc-apart output {
   min-width: 0;
   padding: 0 6px;
   line-height: 22px;
@@ -1660,24 +1657,55 @@ body:not(.bare) .nc-split-tag {
   border-radius: var(--r-sm);
 }
 
-.plinth .stage-wrap .nc-hint {
+/* 操作提示挪到左下角；退出按钮还在底下正中，比它高一点，两样都在时不叠 */
+.stage-wrap.rail:has(> .nc-apart) {
+  --apart-h: 14px;
+}
+
+.stage-wrap.rail:has(> .nc-apart) .nc-hint {
+  bottom: 20px;
+  left: 24px;
+  translate: none;
+}
+
+/* 纸色展台上提示不用垫底，和模型总页一样 */
+:is(.plinth, .on-stand) .stage-wrap.rail .nc-hint {
+  padding: 0;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* 收起面板后点构件：说明卡让开滑轨 */
+.rail .nc-card:not(.left) {
+  right: 112px;
+}
+
+/* 模型总页的陈列台（?bare&plinth）：没有视角条，底下一排剪影、左下角几行字，滑轨和提示从它们上面排起 */
+.plinth {
+  --rail-side: clamp(24px, 4.4vw, 72px);
+  --rail-foot: 62px;
+}
+
+.plinth .nc-views {
+  display: none;
+}
+
+.plinth .stage-wrap.rail:has(> .nc-apart) .nc-hint {
   top: auto;
   right: auto;
   bottom: calc(var(--in-bottom, 0px) + 50px);
   left: clamp(24px, 4.4vw, 72px);
   width: max-content;
   max-width: none;
-  padding: 0;
   white-space: nowrap;
-  background: none;
-  border: 0;
-  box-shadow: none;
-  translate: none;
 }
 
 /* 窄屏没有地方放竖的：按钮挪到右上、和链接一行；拆开以后底下才出一条细滑轨 */
 @media (min-width: 961px) and (max-width: 1180px) {
-  .plinth .stage-wrap .nc-hint {
+  .plinth .stage-wrap.rail:has(> .nc-apart) .nc-hint {
     bottom: calc(var(--in-bottom, 0px) + 68px);
   }
 }
@@ -1719,7 +1747,7 @@ body:not(.bare) .nc-split-tag {
     visibility: hidden;
   }
 
-  .plinth .stage-wrap .nc-hint {
+  .plinth .stage-wrap.rail:has(> .nc-apart) .nc-hint {
     bottom: calc(var(--in-bottom, 0px) + 8px);
     left: 50%;
     translate: -50% 0;
@@ -1748,7 +1776,7 @@ body:not(.bare) .nc-split-tag {
 }
 
 @media (max-height: 640px) and (max-width: 960px) {
-  .plinth .stage-wrap .nc-hint {
+  .plinth .stage-wrap.rail:has(> .nc-apart) .nc-hint {
     display: none;
   }
 }

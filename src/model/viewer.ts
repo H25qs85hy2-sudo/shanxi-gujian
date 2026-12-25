@@ -267,6 +267,23 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   /** 画面四边要让出的比例（NDC，-1 到 1）：留边，再让开压在画面上的视角条 */
   /** 陈列台的滑轨是不是横在模型底下（窄屏，又不是横过来的手机；和 nanchan.css 的断点一致） */
   const railBelow = () => canvas.clientWidth <= 960 && canvas.clientHeight > 480;
+  // “拆开”的滑轨竖在画面右边（样式 .rail），底下留给台基。完整页面画面够宽够高才竖，窄了、手机上横在底下；
+  // 竖着时右边让出一条，取景、层名、构件标签都避开它。和照片对照时机位按整幅画面校的，不让
+  const RAIL_ROOM = 96;
+  let upright = false;
+  let onRail = () => {};
+  function layRail(photo = false) {
+    const was = upright;
+    if (PLINTH) upright = innerWidth > 960;
+    else if (side) {
+      upright = innerWidth > 760 && wrapEl.clientWidth >= 620 && wrapEl.clientHeight >= 480;
+      const right = upright && !photo ? RAIL_ROOM : 0;
+      if (stage.inset.right !== right) stage.setInset({ right });
+    }
+    wrapEl.classList.toggle('rail', PLINTH || upright);
+    if (was !== upright) onRail();
+  }
+  layRail();
   /** 陈列台左下角那几行字占的地方（NDC）：外面告诉的尺寸那几行（inset 的 corner），加上操作提示 */
   let corner: [number, number] | null = null;
   function cornerText() {
@@ -295,7 +312,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (LAYERMAP && wr.height > 0 && !stage.inset.bottom) bottom = Math.max(bottom, 168 / wr.height);
     // 陈列台：尽量装满。滑轨竖在右边，不占上下；窄屏拆开后底下有一条细滑轨
     if (PLINTH) return !railBelow() ? { x: 0.02, top: 0.03, bottom: 0.04 } : { x: 0.06, top: 0.03, bottom: 0.1 };
-    return { x: edge, top, bottom };
+    // 滑轨横在底下时（窄窗口、手机），台基让到它和上面那行操作提示之上（样式里提示离画面底 72，高 28）；
+    // 竖着时底下只有左下角那行提示（离底 20，高 29）
+    if (side && wr.height > 0) bottom = Math.max(bottom, (2 * (upright ? 54 : 104)) / wr.height);
+    // 滑轨已经在右边让出一条，两边少留一点，殿不会小下去
+    return { x: side && upright ? 0.05 : edge, top, bottom };
   }
   // 拖分隔线、收起面板时每帧都要取一次景，模型没变，只是画面宽窄在变：第一次挑出各个方向最靠外的一两百个点，后面几十帧只看它们
   const outer = new Map<string, THREE.Vector3[]>();
@@ -543,9 +564,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const cr = canvas.getBoundingClientRect();
     const wr = { bottom: cr.bottom - stage.inset.bottom, height: cr.height - stage.inset.top - stage.inset.bottom, width: cr.width - stage.inset.left - stage.inset.right };
     // 画面底下：拆开的控制条，导览时换成字幕条
-    const foot = tour.active ? wrapEl.parentElement!.querySelector('.nc-tour') : apartBar;
+    const foot = tour.active ? wrapEl.parentElement!.querySelector('.nc-tour') : upright ? null : apartBar;
     const fr = foot?.getBoundingClientRect();
-    const low = !PLINTH && fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
+    const low = (!PLINTH || tour.active) && fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
     // 右边留一列层名；窄屏让不出这么宽，层名压着檐角一点
     return { left: x, right: Math.max(x, Math.min(0.24, 200 / wr.width)), top, bottom: Math.max(bottom, low) };
   }
@@ -642,6 +663,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (size === frameSize) return;
     const first = !frameSize;
     frameSize = size;
+    layRail(!!photoOn);
     const before = aspect0;
     aspect0 = camera.aspect;
     if (first || flight || photoOn || focus || tour.active) return;
@@ -695,8 +717,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     apartBar.append(explode, explodeOut);
     wrapEl.append(apartBar);
     apartGo = apartBar.querySelector('button')!;
-    if (PLINTH) uprightRange(explode);
-    showState();
+    uprightRange(explode, () => upright);
+    onRail = () => {
+      if (upright) explode.setAttribute('aria-orientation', 'vertical');
+      else explode.removeAttribute('aria-orientation');
+      showState();
+    };
+    onRail();
   }
   // 拖滑块、外面页面发指令时，模型不是一下跳到位，而是追着目标值走（约半秒），配合各层错开先后，看得出一层层飞出去
   let cut: ReturnType<typeof createCut> | undefined;
@@ -711,8 +738,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   function showState() {
     const state = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
     explode.setAttribute('aria-valuetext', state);
-    // 陈列台的滑轨竖着，字在它上头：合拢时写怎么用
-    explodeOut.textContent = PLINTH && exTo < 0.02 ? '往上推' : state;
+    // 滑轨竖着时字在它上头：合拢时写怎么用
+    explodeOut.textContent = (PLINTH || upright) && exTo < 0.02 ? '往上推' : state;
   }
   function aimExplode(k: number, instant: boolean) {
     explode.value = String(k);
@@ -1532,6 +1559,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
   function setPhoto(id: string | null) {
     photoOn = id;
+    layRail(!!id);
     if (apartBar) apartBar.hidden = !!id;
     if (id) apart?.begin(false);
     overlay.hidden = credit.hidden = photoCtl.hidden = !id;

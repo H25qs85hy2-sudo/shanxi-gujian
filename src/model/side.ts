@@ -135,7 +135,7 @@ export function setupSide(id: string, photo: boolean) {
     showCard(on: boolean, x: number | null, right: boolean) {
       shown = on;
       if (on) {
-        card.classList.toggle('left', right || (x !== null && x > wrap.clientWidth - 360));
+        card.classList.toggle('left', right || (x !== null && x > wrap.clientWidth - (wrap.classList.contains('rail') ? 460 : 360)));
         card.scrollTop = 0;
       }
       card.hidden = !folded || narrow.matches || !on;
