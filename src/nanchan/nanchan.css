@@ -1529,8 +1529,9 @@ body:not(.bare) .nc-split-tag {
   text-align: right;
 }
 
-/* 操作提示、退出按钮叠在控制条上面 */
-.stage-wrap:has(> .nc-apart:not([hidden])) {
+/* 操作提示、退出按钮叠在控制条上面；和照片对照时控制条收着，底下换成两三行署名，按钮留在原来的高度 */
+.stage-wrap:has(> .nc-apart:not([hidden])),
+.stage-wrap:not(.rail):has(#overlay-credit:not([hidden])) {
   --apart-h: 26px;
 }
 
@@ -1540,6 +1541,13 @@ body:not(.bare) .nc-split-tag {
   width: max-content; /* 居中的框按半幅宽算，不写会折成两行，压住台基 */
   bottom: 72px;
   translate: -50% 0;
+}
+
+/* 滑轨横在底下时，退出按钮、“回到整座”和提示在同一处：有按钮就先收起提示，退出后它再回来。
+   和照片对照时不论宽窄都收起：底下是照片署名，不能盖住 */
+.stage-wrap:not(.rail):has(.nc-focus-pill:not([hidden])) .nc-hint,
+.stage-wrap:has(#overlay-credit:not([hidden])) .nc-hint {
+  opacity: 0;
 }
 
 .nc-names {
