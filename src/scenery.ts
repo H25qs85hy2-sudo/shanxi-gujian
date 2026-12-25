@@ -57,18 +57,22 @@ export function skyTexture(tone: keyof typeof SKIES = 'morning'): THREE.Texture 
       const x = cx + (rand() - 0.5) * size * 3.2;
       const y = cy + (rand() - 0.5) * size * flat;
       const r = size * (0.3 + rand() * 0.5);
-      const puff = ctx.createRadialGradient(x, y, 0, x, y, r);
-      puff.addColorStop(0, cloud);
-      puff.addColorStop(1, 'rgba(255, 255, 255, 0)');
-      ctx.fillStyle = puff;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(1, flat + 0.2);
-      ctx.translate(-x, -y);
-      ctx.beginPath();
-      ctx.arc(x, y, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      // 图的左右两头在天上是接着的：越过一头的云，在另一头接着画，不然天上有一条竖缝
+      for (const at of [x, x - w, x + w]) {
+        if (at + r <= 0 || at - r >= w) continue;
+        const puff = ctx.createRadialGradient(at, y, 0, at, y, r);
+        puff.addColorStop(0, cloud);
+        puff.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = puff;
+        ctx.save();
+        ctx.translate(at, y);
+        ctx.scale(1, flat + 0.2);
+        ctx.translate(-at, -y);
+        ctx.beginPath();
+        ctx.arc(at, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }
 
