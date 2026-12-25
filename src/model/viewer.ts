@@ -11,7 +11,7 @@ import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quali
 import { createStage, pinchZoom, scrollThrough, ZOOM_KEY } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
-import { useSmallPhotos } from '../roof/textures';
+import { sharpenPhotos, useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourStop } from './tour';
@@ -92,7 +92,8 @@ const AO = new URLSearchParams(location.search).get('ao') ?? 'on';
 export function startViewer(cfg: ViewerConfig) {
   // 返回给模型页的接口；模型异步建好之前先是空的，建好后补上
   const handle = { refreshCutBounds: () => {} };
-  if (new URLSearchParams(location.search).has('mini')) useSmallPhotos();
+  // 先用缩小的照片贴图，模型早几秒露出来；露出来以后再换成大的（下面 sharpen）
+  useSmallPhotos();
   const built = cfg.build();
   if (built instanceof Promise) {
     // 建模型这段时间先铺读入中的占位
@@ -1925,6 +1926,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     THREE.DefaultLoadingManager.onLoad = () => resolve();
     setTimeout(resolve, 15000);
   });
+  /** 后台把缩小的贴图换成大的：等出场动画放完，两份之间隔几帧。小窗用缩小的就够；开了省流量的读者也不换 */
+  async function sharpen() {
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    await sharpenPhotos(
+      (t) => stage.renderer.initTexture(t),
+      async () => {
+        do await new Promise((r) => setTimeout(r, 60));
+        while (entering && !entering.done);
+      },
+    );
+    // 给自动检查用：换完了
+    document.documentElement.dataset.photos = 'full';
+  }
   // 藏着的时候不画：画了要先编译一遍着色器，挂上遮蔽又得重编一遍。等都齐了，请浏览器在后台编译好再画
   stage.hold(true);
   Promise.all([texturesReady, aoReady])
@@ -1946,6 +1960,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         setPhoto(start);
         setSplit(true);
       }
+      if (!MINI) void sharpen();
       tell('model-ready', MINI ? {} : { precision: MODEL.precision, building: MODEL.building });
       // 给自动检查用（scripts/visual.mjs，2026-12-16）：用眼前这台相机（不是自动取景自己的算法）把看得见的构件顶点投到画面上，
       // 量出模型占到画面的哪一段（-1 到 1，左下到右上）。页面自己不用它

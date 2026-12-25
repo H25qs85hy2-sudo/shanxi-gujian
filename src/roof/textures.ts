@@ -98,7 +98,10 @@ export function latticeWindow() {
   });
 }
 
-/** 地图名片里的小窗只有三四百像素宽，用 textures/small/ 里缩小的一套（约 0.45 MB，大的一套 2.7 MB）。要在建模型之前调 */
+/**
+ * 先用 textures/small/ 里缩小的一套（约 0.24 MB，大的一套 1.4 MB），要在建模型之前调。
+ * 地图名片里的小窗只有三四百像素宽，一直用它；模型页用它先露出来，再调 sharpenPhotos() 在后台换成大的
+ */
 let dir = 'textures/';
 export function useSmallPhotos() {
   dir = 'textures/small/';
@@ -112,8 +115,7 @@ export function useSmallPhotos() {
  */
 export function photo(name: string, repeatX: number, repeatY: number, rotate = false, saturation = 1, contrast = 1) {
   const load = (kind: 'diff' | 'nor' | 'arm') => {
-    const url = `${import.meta.env.BASE_URL}${dir}${name}_${kind}.jpg`;
-    const texture = shared(url, kind === 'diff' ? saturation : 1, kind === 'diff' ? contrast : 1);
+    const texture = shared(`${name}_${kind}`, kind === 'diff' ? saturation : 1, kind === 'diff' ? contrast : 1);
     texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
     texture.repeat.set(repeatX, repeatY);
     if (rotate) texture.rotation = Math.PI / 2;
@@ -150,19 +152,29 @@ export function releasePhotos() {
 export const photosReady = () => Promise.all([...sharedImages.values()].map((s) => s.settled));
 
 interface SharedImage {
+  file: string;
+  saturation: number;
+  contrast: number;
+  /** 这份是缩小的 */
+  small: boolean;
   /** 读完了，或者读不到 */
   settled: Promise<void>;
   source: THREE.TextureSource<HTMLImageElement | HTMLCanvasElement | ImageData | null>;
   ready: boolean;
+  /** 等着读好的 */
   users: THREE.Texture[];
+  /** 用着这份图像的全部纹理：换成大的时要一个个换 */
+  all: THREE.Texture[];
 }
 const sharedImages = new Map<string, SharedImage>();
-function shared(url: string, saturation: number, contrast: number) {
-  const key = `${url}|${saturation}|${contrast}`;
+const photoUrl = (file: string) => `${import.meta.env.BASE_URL}${dir}${file}.webp`;
+function shared(file: string, saturation: number, contrast: number) {
+  const key = `${file}|${saturation}|${contrast}`;
   let s = sharedImages.get(key);
   if (!s) {
     let settle!: () => void;
-    const entry: SharedImage = { source: new THREE.TextureSource(null), ready: false, users: [], settled: new Promise((r) => { settle = r; }) };
+    const url = photoUrl(file);
+    const entry: SharedImage = { file, saturation, contrast, small: dir !== 'textures/', source: new THREE.TextureSource(null), ready: false, users: [], all: [], settled: new Promise((r) => { settle = r; }) };
     sharedImages.set(key, entry);
     const done = (data: HTMLImageElement | HTMLCanvasElement | ImageData) => {
       entry.source.data = data;
@@ -195,10 +207,40 @@ function shared(url: string, saturation: number, contrast: number) {
   }
   const texture = new THREE.Texture();
   texture.source = s.source;
+  s.all.push(texture);
   // 照片读好才上传；读好之前用的就等读好时一起通知
   if (s.ready) texture.needsUpdate = true;
   else s.users.push(texture);
   return texture;
+}
+
+/**
+ * 模型已经露出来了，把缩小的照片在后台换成大的，一次换一份，换好一份才换下一份。
+ * 显卡上一张贴图定了大小就不能改：先放掉旧的，同一步里把新的传上去，中间不画，所以不闪。
+ * @param upload 马上传上显卡（renderer.initTexture）
+ * @param turn 等到可以换下一份的时候（出场动画放完、隔开几帧）
+ */
+export async function sharpenPhotos(upload: (t: THREE.Texture) => void, turn: () => Promise<void>) {
+  dir = 'textures/';
+  // 颜色图最看得出，先换
+  const list = [...sharedImages.values()].filter((s) => s.small).sort((a, b) => Number(b.file.endsWith('_diff')) - Number(a.file.endsWith('_diff')));
+  // 下载、解码、调色都在后台线程；做不了的（没有后台线程、没下到）留着缩小的，照样能看
+  const loading = list.map((s) => offMain(photoUrl(s.file), s.saturation, s.contrast, 'low'));
+  for (const [i, s] of list.entries()) {
+    const data = await loading[i];
+    if (!data) continue;
+    await s.settled;
+    await turn();
+    const source = new THREE.TextureSource(data);
+    for (const t of s.all) {
+      t.dispose();
+      t.source = source;
+      t.needsUpdate = true;
+    }
+    Object.assign(s, { source, ready: true, small: false });
+    s.users.length = 0;
+    for (const t of s.all) upload(t);
+  }
 }
 
 // ---------- 后台线程（desaturate.worker.ts） ----------
@@ -229,14 +271,14 @@ function getWorker() {
   }
   return worker;
 }
-/** 在后台线程里读图并降饱和；做不了时给 null */
-function offMain(url: string, saturation: number, contrast: number): Promise<ImageData | null> {
+/** 在后台线程里读图、解码、调色；做不了时给 null */
+function offMain(url: string, saturation: number, contrast: number, priority: RequestPriority = 'auto'): Promise<ImageData | null> {
   const w = getWorker();
   if (!w) return Promise.resolve(null);
   return new Promise((resolve) => {
     const id = ++jobId;
     jobs.set(id, resolve);
-    w.postMessage({ id, url: new URL(url, location.href).href, saturation, contrast });
+    w.postMessage({ id, url: new URL(url, location.href).href, saturation, contrast, priority });
   });
 }
 

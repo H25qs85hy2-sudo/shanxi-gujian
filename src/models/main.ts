@@ -12,6 +12,7 @@ import { formatMeters, PERSON, PERSON_BODY, PERSON_WIDTH } from '../compare/layo
 type Id = keyof typeof sizes;
 type Item = (typeof models)[number] & { id: Id };
 const LIST = models as Item[];
+/** 一打开先摆哪座；vite.config.ts 的 earlyModelFiles 提前下载的也是它，改了两处一起改 */
 const FIRST: Id = 'muta';
 /** 窄屏：名字横排在上面（和 models.css 的断点一致） */
 const NARROW = matchMedia('(max-width: 960px)');

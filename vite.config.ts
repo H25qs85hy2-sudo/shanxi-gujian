@@ -74,9 +74,36 @@ function site(): Plugin {
       if (typeof page?.source !== 'string') throw new Error('没有找到构建好的 building.html，出不了每座建筑的页面');
       for (const [fileName, source] of Object.entries(buildingPages(page.source))) this.emitFile({ type: 'asset', fileName, source });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() });
+      earlyModelFiles(bundle as unknown as Out);
       this.emitFile({ type: 'asset', fileName: 'offline.json', source: JSON.stringify(offlineManifest(bundle as unknown as Out, version)) });
     } },
   };
+}
+
+// ---------- 模型页、模型总页：页面一到就开始要后面的文件 ----------
+// 模型要的东西一环扣一环：页面 → 脚本 → 贴图、遮蔽数据，模型总页还要多一层（总页 → 总页脚本 → 模型页 → 它的脚本 → 贴图）。
+// 每一环都要等一趟网络来回，线上一趟常要半秒以上。这里在 <head> 里放一小段脚本，把后面几环一次要齐，存进浏览器缓存；
+// 真用到时直接拿（框里的页面 HTML 浏览器另存一处，提前要了也用不上，不要）。剪影先要，贴图和遮蔽数据排在后面，不和页面自己的脚本、样式抢。
+function earlyModelFiles(bundle: Out) {
+  const html = (name: string) => bundle[name + '.html'] as { source?: string | Uint8Array } | undefined;
+  const ids: string[] = modelList().map((m: { id: string }) => m.id);
+  const worker = Object.keys(bundle).find((f) => /^assets\/desaturate\.worker-.*\.js$/.test(f));
+  const small = (readdirSync(new URL('./public/textures/small/', import.meta.url)) as string[]).filter((f) => f.endsWith('.webp')).map((f) => `./textures/small/${f}`);
+  if (!worker || !small.length) throw new Error('没有找到贴图或给贴图调色的后台脚本，模型页没法提前下载');
+  const files: Record<string, string[]> = {};
+  const get = `const g=(u,p)=>fetch(u,{priority:p}).then((r)=>r.arrayBuffer()).catch(()=>{});const late=(id)=>['./ao/'+id+'.ao',...${JSON.stringify(small)}].forEach((u)=>g(u,'low'));`;
+  const add = (name: string, script: string) => {
+    const page = html(name);
+    if (typeof page?.source !== 'string') throw new Error(`没有找到构建好的 ${name}.html`);
+    // 放在字符集、视口声明后面
+    page.source = page.source.replace(/(<meta name="viewport"[^>]*>)/, (m) => `${m}\n    <script>{${get}${script}}</script>`);
+  };
+  for (const id of ids) {
+    files[id] = [...String(html(id)?.source).matchAll(/(?:src|href)="(\.\/assets\/[^"]+\.(?:js|css))"/g)].map((m) => m[1]);
+    // 名片小窗、总页的台上、建筑页里都有外面的页面立着剪影，不用再要
+    add(id, `if(!/[?&](mini|bare)\\b/.test(location.search))g('./shapes/${id}.webp','high');g('./${worker}');late('${id}');`);
+  }
+  add('models', `const F=${JSON.stringify(files)};let id=new URLSearchParams(location.search).get('m');if(!Object.hasOwn(F,id))id='muta';g('./shapes/'+id+'.webp','high');[...F[id],'./${worker}'].forEach((u)=>g(u));late(id);`);
 }
 
 // ---------- 离线资料包的清单（2026-12-16，src/building/offline.ts） ----------
@@ -113,8 +140,8 @@ function offlineManifest(bundle: Out, version: string) {
     return e ? [html, ...closure(e, skip)] : [html];
   };
   const fonts = Object.keys(bundle).filter((f) => f.endsWith('.woff2'));
-  // 连同 small/ 里名片小窗用的一套
-  const textures = (readdirSync(new URL('./public/textures/', import.meta.url), { recursive: true }) as string[]).filter((f) => f.endsWith('.jpg')).map((f) => 'textures/' + f.replace(/\\/g, '/'));
+  // 连同 small/ 里先用的一套
+  const textures = (readdirSync(new URL('./public/textures/', import.meta.url), { recursive: true }) as string[]).filter((f) => f.endsWith('.webp')).map((f) => 'textures/' + f.replace(/\\/g, '/'));
   const photos = JSON.parse(readFileSync(new URL('./data/photos.json', import.meta.url), 'utf8')).units as Record<string, { file: string }[]>;
   const buildingCommon = page('building.html', (f) => !!jsonOf(f));
   const bundles: Record<string, { urls: string[]; bytes: number }> = {};

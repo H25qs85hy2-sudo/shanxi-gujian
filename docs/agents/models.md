@@ -22,13 +22,13 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 
 模型页嵌在地图名片、建筑页里时和外面的页面共用一条主线程，读入的重活都要拆成小段、段间让出（`kit.ts` 的 `runStepsAsync`、`runStepsSliced`、`yieldToMain`；嵌着时用消息通道让，外页每帧都画得上，别换回 `scheduler.yield`）。新加启动步骤先量一下外页会不会断帧。
 
-模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、立着这座的正面剪影（`.shape-wait`，由 `scripts/catalog.mjs` 的 `shapeWait` 写进九个模型页的 HTML，脚本没到时就看得到；图是 `public/shapes/`，地图名片的小窗用同一套，`?bare`、`?mini` 里不立）、铺读入中的占位（`.stage-loading`），也不渲染（`stage.hold`）；都齐了先 `stage.warmUp()`（着色器请浏览器在后台编译、贴图分几次传上显卡）再画第一帧，因为贴图没到时材质取到的颜色是黑的，建筑和地面会成一块黑剪影（网慢、第一次打开时看得见几秒）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
+模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图（缩小的一套，见 6.4“先小后大”）都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、立着这座的正面剪影（`.shape-wait`，由 `scripts/catalog.mjs` 的 `shapeWait` 写进九个模型页的 HTML，脚本没到时就看得到；图是 `public/shapes/`，地图名片的小窗用同一套，`?bare`、`?mini` 里不立）、铺读入中的占位（`.stage-loading`），也不渲染（`stage.hold`）；都齐了先 `stage.warmUp()`（着色器请浏览器在后台编译、贴图分几次传上显卡）再画第一帧，因为贴图没到时材质取到的颜色是黑的，建筑和地面会成一块黑剪影（网慢、第一次打开时看得见几秒）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
 
 ---
 
 ## 贴图和建模性能
 
-- **模型贴图和建模**：模型照片贴图已重压：颜色图 1024×1024；法线图、ARM 图和两张地面颜色图（`dry_ground_01`、`brick_floor_003`）2026-12-15 缩到 512×512（外部评估 8.4，四座模型三个视角截图逐像素比，平均差不到 0.5/255，肉眼看不出），贴图流量约 6 MB → 2.7 MB，每秒 400 KB 时佛光寺模型页露出模型 19.3 → 10.3 秒。原图在仓库历史 `d1f12ef^` 里，`scripts/compress-textures.sh` 从原图能逐字节复现。要降饱和的贴图（`textures.ts` 的 `shared`）2026-12-15 起交给后台线程 `src/roof/desaturate.worker.ts` 读图、解码、逐像素算，主线程只收算好的像素（`ImageData`）；读入计数另记一项，算好才算读完。浏览器没有 `OffscreenCanvas` 或后台线程起不来时照旧在主线程上做。四座模型三个视角截图和改前逐像素一样；处理器降速四倍时露出模型佛光寺约 2.7 → 2.3 秒、木塔约 4.0 → 3.2 秒。建模（2026-12-15）：`kit.ts` 的 `Collector` 收构件时只取位置、贴图坐标、顶点色三样，位置照 `Vector3.applyMatrix4` 的算法逐个转，不再每块复制整个几何体、连法线一起转（法线合成后本来就整批重算），九个模型几何数据和改前逐位一样，木塔建模慢处理器上约 1.85 → 1.28 秒；九个模型的建模都写成生成器，按参数表的段落（台基、柱、阑额、铺作、梁架、槫、墙门窗、屋面、合成；木塔按台基、一层、每个平坐和明层、塔顶、合成）分段，段与段之间让出主线程（`kit.ts` 的 `runStepsAsync`、`yieldToMain`）；模型页用 `buildXxxAsync`，同比例对比页仍用一口气建完的 `buildXxx`（`runSteps`），两者建出来的逐位一样；新模型照这个写法，段落注释 `// ---- ` 前加 `yield;`；`ViewerConfig.build` 可以返回 Promise，建好之前先铺读入占位。处理器降速四倍时最长的一段卡顿：木塔约 2.1 → 0.6 秒，其余八座约 1.1–1.6 → 0.6–0.8 秒，露出模型的总时间不变。还剩的：第一帧里编译着色器加传贴图约 0.5–0.8 秒（试过 `compileAsync` 并行编译，没见效，没用）
+- **模型贴图和建模**：照片贴图是 WebP：颜色图 1024×1024；法线图、ARM 图和两张地面颜色图（`dry_ground_01`、`brick_floor_003`）512×512，合计约 1.4 MB；缩小的一套约 0.24 MB。原图在仓库历史 `d1f12ef^` 里，`scripts/compress-textures.sh` 从原图生成；各种图的质量写在脚本里，反差小的灰泥墙要用高质量，不然细颗粒被磨平。要降饱和的贴图（`textures.ts` 的 `shared`）2026-12-15 起交给后台线程 `src/roof/desaturate.worker.ts` 读图、解码、逐像素算，主线程只收算好的像素（`ImageData`）；读入计数另记一项，算好才算读完。浏览器没有 `OffscreenCanvas` 或后台线程起不来时照旧在主线程上做。四座模型三个视角截图和改前逐像素一样；处理器降速四倍时露出模型佛光寺约 2.7 → 2.3 秒、木塔约 4.0 → 3.2 秒。建模（2026-12-15）：`kit.ts` 的 `Collector` 收构件时只取位置、贴图坐标、顶点色三样，位置照 `Vector3.applyMatrix4` 的算法逐个转，不再每块复制整个几何体、连法线一起转（法线合成后本来就整批重算），九个模型几何数据和改前逐位一样，木塔建模慢处理器上约 1.85 → 1.28 秒；九个模型的建模都写成生成器，按参数表的段落（台基、柱、阑额、铺作、梁架、槫、墙门窗、屋面、合成；木塔按台基、一层、每个平坐和明层、塔顶、合成）分段，段与段之间让出主线程（`kit.ts` 的 `runStepsAsync`、`yieldToMain`）；模型页用 `buildXxxAsync`，同比例对比页仍用一口气建完的 `buildXxx`（`runSteps`），两者建出来的逐位一样；新模型照这个写法，段落注释 `// ---- ` 前加 `yield;`；`ViewerConfig.build` 可以返回 Promise，建好之前先铺读入占位。处理器降速四倍时最长的一段卡顿：木塔约 2.1 → 0.6 秒，其余八座约 1.1–1.6 → 0.6–0.8 秒，露出模型的总时间不变。还剩的：第一帧里编译着色器加传贴图约 0.5–0.8 秒（试过 `compileAsync` 并行编译，没见效，没用）
 
 ## 6. 3D 规范
 
@@ -73,7 +73,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 ### 6.4 材质和渲染
 
 - 照片贴图同一张图、同一组降饱和参数只读一次、只加工一次，显卡上只放一份（`textures.ts` 的 `shared`，各处纹理对象共用 `THREE.Source`，只各自设重复次数和方向；2026-12-14 按外部评估 8.5）。改前改后模型截图逐像素比较一样。实测（本机 Chrome）：佛光寺模型页显卡贴图 70 → 34 张、降饱和 10 → 7 次（182 → 126 毫秒），木塔 71 → 35 张、16 → 9 次，三清殿 63 → 36 张；剩下的降饱和是参数组合确实不同，没改成构建时做（要多下载十几张图）
-- 木构、墙面、台基、瓦面、正脊、院子和土地用 Poly Haven 的照片贴图（CC0，在 `public/textures/`，清单在 `docs/sources.md`）。地图名片里的小窗（`?mini` 和示意殿堂的转台）用缩小的一套 `public/textures/small/`，建模型之前调 `useSmallPhotos()` 切换；加贴图时两套都用 `scripts/compress-textures.sh` 生成。这些是通用素材，不是山西古建筑的实物照片
+- 木构、墙面、台基、瓦面、正脊、院子和土地用 Poly Haven 的照片贴图（CC0，在 `public/textures/`，清单在 `docs/sources.md`）。**先小后大**：模型页都先用缩小的一套 `public/textures/small/` 露出来（建模型之前调 `useSmallPhotos()`），露出来、出场动画放完后 `sharpenPhotos()` 在后台换成大的，一次换一份，每份先放掉旧的、同一步传上新的，所以不闪；换完在 `<html>` 上记 `data-photos="full"`，自动检查用。地图名片里的小窗（`?mini` 和示意殿堂的转台）、开了省流量的读者、用不了后台线程的旧浏览器一直用缩小的；屋顶变形器和对比页直接用大的。加贴图时两套都用 `scripts/compress-textures.sh` 生成。这些是通用素材，不是山西古建筑的实物照片
 - 瓦面照片的黄色地衣比山西实物多，读入时把饱和度降到 0.2
 - 木纹裂缝太重时，用 `photo()` 降饱和度和对比度
 - 殿内地坪（各模型的 `floorIn`）砖地贴图本身偏深，底色统一取 (1.5, 1.38, 1.18)（2026-12-12）：原来的底色在拆结构藏起屋顶、从上往下看时像一块黑柏油；殿内视角里看着差不多，主要是天光反射

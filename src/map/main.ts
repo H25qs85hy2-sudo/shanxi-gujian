@@ -10,7 +10,7 @@ import { wireShare } from '../share/ui';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
 import { icon, type IconName } from '../icons';
 import { createCover, wantCover } from './cover';
-import { prefetchFull, prefetchModel, stopPrefetch } from './prefetch';
+import { prefetchModel, stopPrefetch } from './prefetch';
 import { setupSplitter } from './splitter';
 import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
 import { createStand } from './stand';
@@ -930,7 +930,6 @@ window.addEventListener('message', (e) => {
     box.classList.remove('loading');
     box.querySelector('.shape-wait')?.classList.add('gone');
   }
-  if (e.data?.type === 'model-ready' && e.source === box.querySelector('iframe')?.contentWindow) void prefetchFull();
   if (e.data?.type === 'model-interacted') box.classList.add('spun');
 });
 

@@ -97,6 +97,8 @@ try {
     if (!ready) fail(where, '90 秒内没有发出 model-ready');
     // 剪影写在页面 HTML 里（scripts/catalog.mjs 的 shapeWait），漏了等模型时就是一片空
     else if (!(await page.frameLocator(`iframe[src*="${id}.html"]`).locator('.stage-wrap > .shape-wait').count())) fail(where, '缺等模型时的剪影');
+    // 先用缩小的贴图露出来，再在后台换成大的（src/model/viewer.ts 的 sharpen）
+    else if (!(await page.frameLocator(`iframe[src*="${id}.html"]`).locator('html[data-photos="full"]').waitFor({ state: 'attached', timeout: 30000 }).then(() => true, () => false))) fail(where, '30 秒内没换上大贴图');
     else console.log(`  ✓ model-ready（${((Date.now() - t0) / 1000).toFixed(1)} 秒，${ready.precision ?? '未写精度'}）`);
     for (const e of errors) fail(where, `控制台报错 ${e.slice(0, 200)}`);
     await ctx.close();
