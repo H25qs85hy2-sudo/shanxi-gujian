@@ -1559,7 +1559,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     controls.update();
     camera.up.set(0, 1, 0);
   }
+  /** 打开照片对照之前镜头在哪 */
+  let beforePhoto: { p: THREE.Vector3; t: THREE.Vector3; fov: number } | null = null;
   function setPhoto(id: string | null) {
+    if (id && !photoOn) {
+      beforePhoto = flight ? { p: flight.p1, t: flight.t1, fov: flight.f1 } : { p: camera.position.clone(), t: controls.target.clone(), fov: camera.fov };
+    }
     photoOn = id;
     layRail(!!id);
     if (apartBar) apartBar.hidden = !!id;
@@ -1584,8 +1589,22 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     setExplodeTarget(0, true);
     placeForPhoto();
   }
+  /**
+   * 读者点了退出：照片的机位多半贴着檐下，视野收回来就只剩一面墙，所以镜头退回对照之前的地方。
+   * 自己转过模型的、单独看着一层的，回到原来的位置；没转过的回到原来那个视角，按现在的画面大小取景。
+   * 转动模型、点视角、开导览和剖切也会收起照片，那些自己管镜头，不走这里
+   */
+  function leavePhoto() {
+    const { fov } = camera;
+    setPhoto(null);
+    // 从照片的视野开始收，不先跳一下
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    if (!userMoved && !focus && lastView) goTo(lastView);
+    else if (beforePhoto) flyTo(beforePhoto.p, beforePhoto.t, beforePhoto.fov, true);
+  }
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-photo]')) {
-    b.addEventListener('click', () => setPhoto(photoOn === b.dataset.photo ? null : b.dataset.photo!));
+    b.addEventListener('click', () => (photoOn === b.dataset.photo ? leavePhoto() : setPhoto(b.dataset.photo!)));
   }
   photoOp.addEventListener('input', () => {
     if (!split) overlay.style.opacity = photoOp.value;
@@ -1697,7 +1716,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (!box) return;
     const items: [string, () => void][] = [];
     if (cut?.axis) items.push([`正在${{ x: '横剖', z: '纵剖', y: '平剖' }[cut.axis]} · 退出`, () => setCut(null, cutK)]);
-    if (photoOn) items.push(['正在和照片对照 · 退出', () => setPhoto(null)]);
+    if (photoOn) items.push(['正在和照片对照 · 退出', leavePhoto]);
     if (document.body.classList.contains('by-basis')) items.push(['正在看依据颜色 · 换回材质', () => document.querySelector<HTMLButtonElement>('[data-color="material"]')?.click()]);
     box.replaceChildren(...items.map(([label, act]) => {
       const b = document.createElement('button');
