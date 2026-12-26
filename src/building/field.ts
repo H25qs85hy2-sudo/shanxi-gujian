@@ -256,15 +256,9 @@ export function openField(o: FieldOptions) {
     else if (e.key === 'ArrowRight') show(i + 1, 1);
     else if (e.key === 'ArrowLeft') show(i - 1, -1);
   };
-  // 手机上按“后退”退出现场模式，不离开这一页；正开着大图时先关大图，还留在现场模式里
+  // 手机上按“后退”退出现场模式，不离开这一页；正开着大图时先关大图（photos.ts 自己接住）
   const onPop = () => {
-    if (history.state?.field) return;
-    const photo = document.querySelector<HTMLButtonElement>('.lightbox .lb-close');
-    if (!photo) return close(true);
-    photo.click();
-    const url = new URL(location.href);
-    url.searchParams.set('field', String(items[i].n));
-    history.pushState({ ...history.state, field: true }, '', url);
+    if (!history.state?.field) close(true);
   };
   document.addEventListener('keydown', onKey);
   window.addEventListener('popstate', onPop);

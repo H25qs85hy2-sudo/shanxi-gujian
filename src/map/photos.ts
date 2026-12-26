@@ -183,11 +183,24 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     const next = list[(i + 1) % list.length];
     new Image().src = BASE + next.file;
   }
-  function close() {
+  // 打开时在浏览记录里添一步：手机上按“后退”只关大图，不离开这一页（也不退出底下的现场模式）。
+  // 用 × 关的把这一步退掉；这两次后退都不让页面上别的 popstate 处理看到
+  const onPop = (e: PopStateEvent) => {
+    e.stopImmediatePropagation();
+    if (el.isConnected) hide();
+    window.removeEventListener('popstate', onPop, true);
+    requestAnimationFrame(() => (history.scrollRestoration = restore));
+  };
+  function hide() {
     el.remove();
     window.removeEventListener('keydown', key, true);
     if (box === el) box = null;
     release();
+  }
+  function close() {
+    if (!el.isConnected) return;
+    hide();
+    history.back();
   }
   function key(e: KeyboardEvent) {
     if (e.key === 'Escape') close();
@@ -198,6 +211,11 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     e.stopPropagation();
   }
   window.addEventListener('keydown', key, true);
+  window.addEventListener('popstate', onPop, true);
+  // 退回来时不让浏览器自己摆滚动位置：看图时页面上方读好了东西、变高了，摆回去会错开
+  const restore = history.scrollRestoration;
+  history.scrollRestoration = 'manual';
+  history.pushState(history.state, '', location.href);
   el.querySelector('.lb-prev')!.addEventListener('click', () => show(i - 1));
   el.querySelector('.lb-next')!.addEventListener('click', () => show(i + 1));
   el.querySelector('.lb-close')!.addEventListener('click', close);
