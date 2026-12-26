@@ -13,5 +13,9 @@ export const octagon = (y: number, side: number): V3[] => {
   });
 };
 
+/** 地上的一个圆（十六边形） */
+export const ring = (x: number, y: number, z: number, r: number): V3[] =>
+  Array.from({ length: 16 }, (_, k) => [x + r * Math.sin((k * Math.PI) / 8), y, z + r * Math.cos((k * Math.PI) / 8)] as V3);
+
 /** 毫米写成米，两位小数（先取整到厘米，免得 3.735 这类数被浮点舍错） */
 export const meters = (mm: number) => (Math.round(mm / 10) / 100).toFixed(2);

@@ -1,7 +1,7 @@
 // 四座单檐庑殿殿（华严寺大雄宝殿、善化寺大雄宝殿、永乐宫三清殿、万荣稷王庙大殿）的模型页共用：
 // 读参数表、生成模型、配好视角，交给 src/model/viewer.ts。
 import * as THREE from 'three';
-import { startViewer } from '../model/viewer';
+import { startViewer, type ViewerConfig } from '../model/viewer';
 import type { ModelTable } from '../model/kit';
 import type { TourParts } from '../model/tour';
 import { buildHallAsync, derive } from './hall';
@@ -17,6 +17,8 @@ export interface WudianPage {
   /** 殿里提亮多少，见 viewer.ts 的 indoors */
   indoors: number;
   tourParts?: TourParts;
+  /** 讲解标注（见 viewer.ts 的 guides）：柱网从生成模型的同一份尺寸里取 */
+  guides?: (h: ReturnType<typeof derive>) => ViewerConfig['guides'];
   /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾] 和说明 */
   photoPoses?: Record<string, { q: number[]; say?: string; note: string }>;
 }
@@ -55,6 +57,7 @@ export function startWudian(cfg: WudianPage) {
       const where = c.inner ? `第 ${c.i} 缝，离中线 ${Math.abs(c.z).toFixed(1)} 米（${c.z >= 0 ? '前' : '后'}）· 内柱` : `${h.ROWS[c.r]} 行第 ${c.i} 缝（${cfg.order}）· ${c.corner ? '角柱' : '檐柱'}`;
       return `<b>${c.inner ? '内柱' : colId}</b> ${where} · 柱头标高约 ${Math.round(c.top * 1000)} 毫米 · 下径 ${Math.round(c.dia * 1000)} 毫米`;
     },
+    guides: cfg.guides?.(h),
     photoPoses: cfg.photoPoses ?? {},
     indoors: cfg.indoors,
     maxDistance: size * 6 + 40,

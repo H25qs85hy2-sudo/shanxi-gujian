@@ -81,8 +81,8 @@ export interface ViewerConfig {
 
 type V3 = [number, number, number];
 export type GuideItem =
-  /** 地上的一块：pts 是一圈或几圈（几圈时按奇偶填，外圈套内圈就是一圈回廊）；strong 用朱砂，否则淡墨 */
-  | { t: 'zone'; rings: V3[][]; label?: string; at?: V3; strong?: boolean }
+  /** 地上的一块：pts 是一圈或几圈（几圈时按奇偶填，外圈套内圈就是一圈回廊）；strong 用朱砂，否则淡墨；ghost 是朱砂虚线圈，表示“本来该有、现在没有” */
+  | { t: 'zone'; rings: V3[][]; label?: string; at?: V3; strong?: boolean; ghost?: boolean }
   /** 尺寸线：从 a 到 b，两头画短竖，label 写在中间 */
   | { t: 'dim'; a: V3; b: V3; label: string }
   /** 编号小圆 */
@@ -93,6 +93,8 @@ export interface GuideSet {
   items: GuideItem[];
   /** 画面底下一行小字，说明数字是什么、从哪来 */
   note?: string;
+  /** 窄框里默认不放这行小字；图上的记号离了它看不懂的，照样放 */
+  noteOnPhone?: boolean;
 }
 
 // 环境光遮蔽（ao.ts）：Blender 烘好的，按顶点读进来。大块面先细分，和烘焙时同一套顶点。
@@ -1714,6 +1716,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     drawn = [];
     const sets = names.map((n) => cfg.guides?.[n]).filter((g): g is GuideSet => !!g);
     guideEl.hidden = !sets.length;
+    guideNote.classList.toggle('always', sets.some((g) => g.noteOnPhone));
     guideNote.textContent = sets.map((g) => g.note).filter(Boolean).join('；');
     // 区块先画、在最底下；尺寸线、编号压在上面
     const items = sets.flatMap((g) => g.items).sort((a, b) => Number(b.t === 'zone') - Number(a.t === 'zone'));
@@ -1721,7 +1724,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       const d: Drawn = { item };
       if (item.t === 'zone' || item.t === 'dim') {
         d.path = document.createElementNS(NS, 'path');
-        d.path.setAttribute('class', `g-${item.t}${'strong' in item && item.strong ? ' strong' : ''}`);
+        d.path.setAttribute('class', `g-${item.t}${'strong' in item && item.strong ? ' strong' : ''}${'ghost' in item && item.ghost ? ' ghost' : ''}`);
         guideSvg.append(d.path);
       }
       if (item.t === 'dim') {
@@ -1755,7 +1758,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     for (const d of drawn) {
       const it = d.item;
       if (it.t === 'zone') {
-        d.path!.setAttribute('d', it.rings.map((r) => 'M' + r.map((p) => scr(p).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join(''));
+        const rings = it.rings.map((r) => r.map((p) => [...scr(p)]));
+        // 虚线圈在窄框里只剩几个像素：放大到看得清（半宽 5.5 像素），线也改成实的，虚线在这么小的圈上是一堆碎点
+        if (it.ghost) {
+          const xs = rings[0].map((q) => q[0]);
+          const ys = rings[0].map((q) => q[1]);
+          const [cx, cy] = [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2];
+          const grow = 5.5 / Math.max(1, Math.max(...xs) - cx);
+          d.path!.classList.toggle('small', grow > 1);
+          if (grow > 1) for (const q of rings[0]) [q[0], q[1]] = [cx + (q[0] - cx) * grow, cy + (q[1] - cy) * grow];
+        }
+        d.path!.setAttribute('d', rings.map((r) => 'M' + r.map((q) => q.map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join(''));
         const at = it.at ?? (it.rings[0].reduce((a, p) => [a[0] + p[0] / it.rings[0].length, a[1] + p[1] / it.rings[0].length, a[2] + p[2] / it.rings[0].length], [0, 0, 0]) as V3);
         const [x, y] = scr(at);
         put(d.text, x, y);

@@ -15,6 +15,9 @@
       "huayan/12.jpg"
     ]
   },
+  "guides": {
+    "jianzhu": "减柱：尽间一缝六柱、中间一缝四柱，虚圈是照尽间排法会立内柱的地方"
+  },
   "params": {
     "bays": {
       "value": [

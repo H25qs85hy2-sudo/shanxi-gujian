@@ -1,6 +1,8 @@
 // 华严寺大雄宝殿：按周乾 2023 年论文里的尺寸生成的示意模型（四座单檐庑殿殿共用 src/wudian/）。
 import model from '../../data/models/huayandian.json';
+import { rect, ring } from '../model/guides';
 import type { ModelTable } from '../model/kit';
+import type { GuideItem } from '../model/viewer';
 import { basisDesc, startWudian } from '../wudian/page';
 
 startWudian({
@@ -10,6 +12,27 @@ startWudian({
   order: '从正面看自左向右，左手是南',
   corner: [-1, '东南角'],
   basisDesc: basisDesc('周乾 2023 年论文里写出的数，或从论文图上量的'),
+  // 减柱：论文写两头尽间的梁架用六柱、中间七间用四柱。挑一缝尽间、一缝明间对着看，
+  // 虚圈是照尽间那一缝的排法、这一缝本来会立内柱的地方（六缝都画圈太碎，也容易数成少了 24 根）。留下的内柱不在这些位置上（往中间挪了），
+  // 所以只画“照尽间排会在哪”，不说少的是哪几根
+  guides: ({ XS, ZS, platform }) => {
+    const y = platform[0] + 0.02;
+    const Db = ZS[0];
+    const strip = (i: number, label: string, strong: boolean): GuideItem => ({
+      t: 'zone', rings: [rect(y, XS[i - 1] - 1, XS[i - 1] + 1, -Db - 1, Db + 1)], label, strong, at: [XS[i - 1], y, Db + 2.4],
+    });
+    return {
+      jianzhu: {
+        items: [
+          strip(2, '尽间六柱', false),
+          strip(5, '中间四柱', true),
+          ...ZS.slice(1, -1).map((z): GuideItem => ({ t: 'zone', rings: [ring(XS[4], y, z, 0.8)], ghost: true })),
+        ],
+        note: '圆圈：照尽间排法会立四根内柱，实际只立两根',
+        noteOnPhone: true,
+      },
+    };
+  },
   photoPoses: {
     // 竖直视角用镜头的真实值（全画幅、17 毫米、没裁过，24 毫米高的画面是 70.4°）；其余六个数由前檐六根柱的柱头和门洞两边的墙脚反推
     '02': {
