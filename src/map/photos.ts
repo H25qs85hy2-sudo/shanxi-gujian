@@ -41,31 +41,64 @@ const small = (f: string) => f.replace(/\.jpg$/, '-s.jpg');
 const mid = (f: string) => f.replace(/\.jpg$/, '-m.jpg');
 const MID = 800;
 
+/** 这次打开页面以来读好过的图：再看到它就从读好的那一级开始，不用又糊一下 */
+const loaded = new Set<string>();
+const preload = (url: string) => {
+  const pre = new Image();
+  pre.onload = () => loaded.add(url);
+  pre.src = url;
+};
+
 /**
  * 换图不等大图：按 urls 的顺序（小图 → 中图 → 大图）一张张读，每张读好、解码完才换上，
- * 所以点了马上先出模糊的小图（小图条里已经读过，几乎不花时间），随后变清楚。第一级换上之前旧图还在，等久了怎么办由调用的地方管（轮播见 show）。
- * pos 是裁切位置，和图一起换：先改位置的话，还没换掉的旧图会跳一下。返回有没有换上过。
+ * 所以点了马上先出模糊的小图（小图条里已经读过，几乎不花时间），随后变清楚。第一级换上之前旧图还在，等久了由 waiting 管。
  * 换到别的照片后（isCurrent 返回 false），还没读完的这几张就不再换上。
+ * onSwap 在每一级换上时调用：裁切位置、画框尺寸和图一起换，先改的话还没换掉的旧图会跳一下。返回有没有换上过。
  */
-async function progressive(img: HTMLImageElement, urls: string[], isCurrent: () => boolean, pos = '', onFirst?: () => void) {
+async function progressive(img: HTMLImageElement, urls: string[], isCurrent: () => boolean, onSwap: () => void) {
   let shown = false;
-  for (let k = 0; k < urls.length; k++) {
+  let from = urls.length - 1;
+  while (from > 0 && !loaded.has(urls[from])) from--;
+  for (const url of urls.slice(from)) {
     const pre = new Image();
-    pre.src = urls[k];
+    pre.src = url;
     try {
       await pre.decode();
     } catch {
       continue; // 这一级读不到就跳过，接着读下一级
     }
+    loaded.add(url);
     if (!isCurrent()) return shown;
-    img.src = urls[k];
-    img.style.objectPosition = pos;
-    if (!shown) onFirst?.();
-    shown = true;
+    onSwap();
+    img.src = url;
     // 第一级是小图，先糊一点，等清楚的换上再淡掉
-    img.classList.toggle('is-low', k === 0 && urls.length > 1);
+    img.classList.toggle('is-low', url === urls[0] && urls.length > 1);
+    shown = true;
   }
   return shown;
+}
+
+/**
+ * 新图 0.12 秒还没到（网慢、小图也没读过），就收起旧图、放占位的浅光：图说已经换了，旧图留着会对不上。
+ * 占位加在 el 上（.skeleton）。begin 在换图时调用，框里还没有图就马上放；end 在新图换上时调用。
+ */
+function waiting(el: HTMLElement, img: HTMLImageElement, onWait?: () => void) {
+  let timer = 0;
+  const on = () => {
+    onWait?.();
+    el.classList.add('skeleton');
+  };
+  return {
+    begin() {
+      clearTimeout(timer);
+      if (!img.getAttribute('src')) on();
+      else timer = window.setTimeout(on, 120);
+    },
+    end() {
+      clearTimeout(timer);
+      el.classList.remove('skeleton');
+    },
+  };
 }
 
 /** 这张照片在 img 当前显示宽度下要读到哪一级：中图够清楚就不读大图 */
@@ -80,7 +113,7 @@ function stages(img: HTMLImageElement, p: Photo) {
 /** 空闲时预读前后两张的小图和中图，点“下一张”时就是现成的 */
 function preloadAround(list: Photo[], i: number) {
   const run = () => {
-    for (const f of [small, mid]) for (const d of [1, -1]) new Image().src = BASE + f(list[(i + d + list.length) % list.length].file);
+    for (const f of [small, mid]) for (const d of [1, -1]) preload(BASE + f(list[(i + d + list.length) % list.length].file));
   };
   if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 1500 });
   else setTimeout(run, 300);
@@ -125,26 +158,22 @@ export function wireGallery(root: HTMLElement) {
   const strip = [...fig.querySelectorAll<HTMLButtonElement>('.g-strip button')];
   let i = 0;
   let token = 0;
-  let wait = 0;
+  const wait = waiting(img.closest<HTMLElement>('.g-main')!, img);
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
     const mine = ++token;
-    // 新图 0.12 秒还没到（网慢、小图也没读过），就收起旧图、放占位的浅光：图说已经换了，旧图留着会对不上。第一次显示时框里没有图，马上放
-    const main = img.closest<HTMLElement>('.g-main')!;
-    const ready = () => {
-      clearTimeout(wait);
-      main.classList.remove('skeleton');
+    wait.begin();
+    const swap = () => {
+      wait.end();
+      img.style.objectPosition = focusPos(p.focus?.gallery);
     };
-    clearTimeout(wait);
-    if (!img.getAttribute('src')) main.classList.add('skeleton');
-    else wait = window.setTimeout(() => main.classList.add('skeleton'), 120);
-    progressive(img, stages(img, p), () => mine === token, focusPos(p.focus?.gallery), ready).then((shown) => {
+    progressive(img, stages(img, p), () => mine === token, swap).then((shown) => {
       if (mine !== token) return;
       // 一级都没读到（断网）：交给浏览器显示图说文字，不留上一张
       if (!shown) {
         img.src = BASE + small(p.file);
-        ready();
+        wait.end();
       }
       preloadAround(list, i);
     });
@@ -188,19 +217,38 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
   const img = el.querySelector('img')!;
   let i = start;
   let token = 0;
+  let resize = () => {};
+  const wait = waiting(img, img, () => resize());
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
     const mine = ++token;
-    // 全屏看图：先放已经读过的中图，大图读好再换
-    progressive(img, [BASE + mid(p.file), BASE + p.file], () => mine === token);
+    const next = list[(i + 1) % list.length];
+    const frame = () => {
+      // 画框按大图的尺寸定，小图、中图放进同一个框，换清楚的时候大小不变
+      img.style.setProperty('--w', String(p.w));
+      img.style.setProperty('--h', String(p.h));
+    };
+    resize = frame;
+    wait.begin();
+    progressive(img, [small, mid, String].map((f) => BASE + f(p.file)), () => mine === token, () => {
+      wait.end();
+      frame();
+    }).then((shown) => {
+      if (mine !== token) return;
+      if (!shown) {
+        img.src = BASE + small(p.file);
+        wait.end();
+        frame();
+      }
+      for (const f of [mid, String]) preload(BASE + f(next.file));
+    });
+    // 前后两张的小图很小，马上读；中图、大图等这一张读完再读，不抢网速
+    for (const q of [next, list[(i - 1 + list.length) % list.length]]) preload(BASE + small(q.file));
     img.alt = p.caption;
     el.querySelector('.lb-title')!.textContent = `${i + 1} / ${list.length}　${p.caption}${p.date ? `（${p.date}）` : ''}`;
     el.querySelector('.lb-credit')!.innerHTML = `${esc(p.author)} · ${esc(p.license)}${sourceLink(p)}`;
     onIndex(i);
-    // 预读下一张
-    const next = list[(i + 1) % list.length];
-    new Image().src = BASE + next.file;
   }
   function hide() {
     el.remove();

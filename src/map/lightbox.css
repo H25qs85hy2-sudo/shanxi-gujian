@@ -9,11 +9,35 @@
   background: rgba(20, 17, 14, 0.94);
 }
 
+/* 画框按大图的长宽（--w、--h，photos.ts 写）定：不放大，也不超出屏幕；小图、中图、大图都放进这个框 */
 .lightbox img {
-  max-width: calc(100vw - 120px);
-  max-height: calc(100vh - 110px);
+  flex: none;
+  width: min(var(--w) * 1px, 100vw - 120px, (100vh - 110px) * var(--w) / var(--h));
+  aspect-ratio: var(--w) / var(--h);
   object-fit: contain;
+  color: var(--line-soft);
   user-select: none;
+  transition: filter var(--motion-normal) var(--ease);
+}
+
+/* 先出的小图糊一点 */
+.lightbox img.is-low {
+  filter: blur(6px);
+}
+
+/* 新图还没到：把上一张移出画框，露出占位的浅光 */
+.lightbox img.skeleton {
+  color: transparent;
+  background-image: linear-gradient(100deg, rgba(255, 255, 255, 0.05) 35%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.05) 65%);
+  object-position: -200vw 0;
+  filter: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lightbox img {
+    transition: none;
+  }
 }
 
 .lightbox button {
