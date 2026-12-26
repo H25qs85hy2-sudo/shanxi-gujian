@@ -139,6 +139,7 @@ src/
     splitter.ts                   左边画面和右栏之间的拖动分隔线（地图页、模型页共用）
     data.ts era.ts                数据读入、年代换算
     boundaries.ts                 省界、市界（只有地图页用）
+    play.ts                       时间轴播放的次序：空档带过、一个朝代一批、旗舰停一下
     search.ts                     地图搜索的索引和排序
     cover.ts                      首页封面和开场
     stand.ts                      点选一座、镜头飞到后抠图从落点上立起来

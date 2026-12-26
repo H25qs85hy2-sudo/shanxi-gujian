@@ -1026,16 +1026,19 @@
   color: #f3dcd5;
 }
 
+/* 刻度的字小，能点的地方放大到 32 像素高、至少 24 宽（元、明相距只有 24） */
 .era-ticks {
   position: relative;
-  height: 22px;
-  margin: 2px 9px 0;
+  height: 34px;
+  margin: 0 9px;
 }
 
 .era-ticks button {
   position: absolute;
-  transform: translateX(-50%);
+  min-width: 24px;
+  height: 34px;
   padding: 0;
+  transform: translateX(-50%);
   font: inherit;
   font-family: var(--font-ui);
   font-size: var(--fs-xs);
@@ -1046,8 +1049,203 @@
   white-space: nowrap;
 }
 
+/* 最后一个（民国）靠右对齐，不伸出滑块 */
+.era-ticks button:last-child {
+  left: auto !important;
+  right: -9px;
+  text-align: right;
+  transform: none;
+}
+
 .era-ticks button:hover {
   color: var(--accent);
+}
+
+/* 计数一行两行都占两行高：一播放字数变多，也不把下面的按钮挤下去 */
+.map-panel .lead:has(#count) {
+  min-height: 3.4em;
+}
+
+/* ---------- 地图上的年代：拖时间轴、播放时才有 ---------- */
+.time-hud {
+  position: absolute;
+  top: 18px;
+  right: calc(var(--map-right, 0px) + 22px);
+  z-index: 3;
+  width: 250px;
+  text-align: right;
+  pointer-events: none;
+}
+
+.map-main.cover-on .time-hud {
+  display: none;
+}
+
+.time-hud p {
+  margin: 0;
+}
+
+.time-hud :is(.th-year, .th-note) {
+  text-shadow:
+    0 0 4px var(--panel),
+    0 0 8px var(--panel),
+    0 0 14px var(--panel);
+}
+
+.th-year {
+  font-size: var(--fs-md);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.th-year b {
+  font-size: 58px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--accent);
+}
+
+.th-era {
+  display: block;
+  font-size: var(--fs-xl);
+  font-weight: 700;
+  line-height: 1.4;
+  color: var(--ink);
+}
+
+.th-note {
+  font-size: var(--fs-ui);
+  line-height: 1.65;
+  color: var(--ink-2);
+}
+
+.th-note span {
+  display: block;
+}
+
+.th-close {
+  position: absolute;
+  top: -2px;
+  right: -8px;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  font: inherit;
+  font-size: var(--fs-xl);
+  line-height: 1;
+  color: var(--muted);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.th-close:hover {
+  color: var(--accent);
+}
+
+/* 电脑上右栏里就有滑块和按钮，这里只写年代 */
+.th-ctl {
+  display: none;
+}
+
+.time-hud:not(.finale) .th-year {
+  padding-right: 22px;
+}
+
+.time-hud.playing .th-close {
+  display: none;
+}
+
+.time-hud.playing .th-year {
+  padding-right: 0;
+}
+
+/* 地图上写着年代时，顶上的操作提示让开（占着位置，取景不变） */
+.has-time .map-hint {
+  visibility: hidden;
+}
+
+/* 播完：各时代留下多少处。放在右下角图例上面，不压住北边的地名 */
+.time-hud.finale {
+  top: auto;
+  bottom: calc(var(--credit-h, 44px) + 66px);
+  width: 292px;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  text-align: left;
+  background: rgb(255 253 249 / 0.94);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-2);
+  pointer-events: auto;
+}
+
+.time-hud.finale :is(.th-year, .th-note, .th-ctl) {
+  display: none;
+}
+
+.time-hud.finale .th-close {
+  top: 6px;
+  right: 6px;
+}
+
+.th-sum h3 {
+  margin: 0 24px 8px 0;
+  font-size: var(--fs-read);
+}
+
+.th-sum ol {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  height: 128px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.th-sum li {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: 0;
+  text-align: center;
+}
+
+.th-sum li b {
+  font-family: var(--font-ui);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--accent);
+}
+
+/* 柱子最高占 80 像素，留出上面的数字和下面的名字 */
+.th-sum li i {
+  flex: none;
+  min-height: 2px;
+  margin: 2px 5px 4px;
+  background: var(--accent);
+  border-radius: 2px 2px 0 0;
+}
+
+.th-sum li span {
+  font-size: var(--fs-2xs);
+  white-space: nowrap;
+  color: var(--ink-2);
+}
+
+.th-sum p {
+  margin: 8px 0 6px;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.th-sum a {
+  color: var(--accent);
+  font-size: var(--fs-ui);
+  font-weight: 700;
 }
 
 /* 播放按钮：时间轴最显眼的入口。播放时底下一条进度跟着走，不自动播 */
@@ -1096,7 +1294,7 @@
   background: var(--on-dark);
 }
 
-/* 三角：播放；方块：停止 */
+/* 三角：播放；两道竖线：暂停 */
 .play-ic::before {
   content: '';
   width: 0;
@@ -1107,12 +1305,12 @@
   border-color: transparent transparent transparent var(--accent);
 }
 
-.play-btn[aria-pressed='true'] .play-ic::before {
-  width: 10px;
-  height: 10px;
+[aria-pressed='true'] > .play-ic::before {
+  width: 4px;
+  height: 12px;
   margin-left: 0;
-  border: 0;
-  background: var(--accent);
+  border: solid var(--accent);
+  border-width: 0 4px;
 }
 
 .play-t {
@@ -3496,5 +3694,92 @@
 
   .cover-actions a {
     font-size: var(--fs-sm);
+  }
+}
+
+/* 手机上的年代：贴在屏幕底下一条，带暂停和滑块；地图在上面看得全 */
+@media (max-width: 760px) {
+  .time-hud,
+  .time-hud.finale {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 30;
+    width: auto;
+    box-sizing: border-box;
+    padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
+    text-align: left;
+    background: var(--panel);
+    border: 0;
+    border-top: 1px solid var(--line);
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    box-shadow: 0 -4px 18px rgb(60 40 20 / 0.14);
+    pointer-events: auto;
+  }
+
+  .time-hud :is(.th-year, .th-note) {
+    text-shadow: none;
+  }
+
+  .th-year b {
+    font-size: 34px;
+  }
+
+  .th-era {
+    display: inline;
+    margin-left: 10px;
+    font-size: var(--fs-lg);
+  }
+
+  .th-note {
+    min-height: 3.3em;
+  }
+
+  .time-hud .th-close {
+    top: 8px;
+    right: 8px;
+    width: 44px;
+    height: 44px;
+  }
+
+  .th-ctl {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .th-ctl input {
+    margin: 0;
+    height: 44px;
+  }
+
+  .th-play {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    background: var(--accent);
+    border: 0;
+    border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .has-time :is(.map-credit, .legend) {
+    margin-bottom: var(--hud-cover, 0px);
+  }
+}
+
+/* 地图窄时年份小一点，少压住东北角 */
+@media (min-width: 761px) and (max-width: 1240px) {
+  .th-year b {
+    font-size: 42px;
+  }
+
+  .time-hud:not(.finale) {
+    width: 190px;
   }
 }

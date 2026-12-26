@@ -13,6 +13,7 @@ import { createCover, wantCover } from './cover';
 import { prefetchModel, stopPrefetch } from './prefetch';
 import { setupSplitter } from './splitter';
 import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
+import { buildPlan, planAt, planLength, planSeek, type PlayStep } from './play';
 import { createStand } from './stand';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView } from './terrain3d';
@@ -369,7 +370,12 @@ function matches(u: Unit) {
   return true;
 }
 /** 拖到最右端（1912）才算进民国以后的 */
-const isLit = (u: Unit) => u.litYear <= state.year || state.year >= 1912;
+function isLit(u: Unit) {
+  // 播到一个朝代停住时，这一批按次序一处处亮
+  const i = hold?.order.get(u.id);
+  if (i !== undefined) return i < hold!.lit;
+  return u.litYear <= state.year || (state.year >= 1912 && !hold);
+}
 
 // ---------- 时间轴 ----------
 const TICKS: [string, number][] = [
@@ -398,7 +404,11 @@ for (const [name, y] of TICKS) {
   b.type = 'button';
   b.textContent = name;
   b.style.left = `${((y - MIN) / (MAX - MIN)) * 100}%`;
-  b.addEventListener('click', () => setYear(y));
+  b.addEventListener('click', () => {
+    dropPlay();
+    setYear(y);
+    if (y < MAX) showMap();
+  });
   ticksEl.append(b);
 }
 function eraOfYear(y: number) {
@@ -406,9 +416,9 @@ function eraOfYear(y: number) {
   let name = '唐以前';
   for (const [n, start] of TICKS) if (y >= start) name = n;
   if (y >= 907 && y < 960) name = '五代';
-  // 辽和北宋并立
-  if (y >= 916 && y < 1125 && name !== '金') name = y >= 960 ? '北宋、辽' : '五代、辽';
-  if (name === '金') name = y < 1127 ? '北宋、金' : '南宋、金';
+  // 辽（916–1125）和五代、北宋并立；金灭北宋（1127）以后是南宋、金，1234 年金亡，到 1271 年定国号为元以前是南宋、蒙古
+  if (y >= 916 && y < 1115) name = y >= 960 ? '北宋、辽' : '五代、辽';
+  if (name === '金') name = y < 1125 ? '北宋、辽、金' : y < 1127 ? '北宋、金' : y < 1234 ? '南宋、金' : '南宋、蒙古';
   return `${y} 年 · ${name}`;
 }
 function setYear(y: number) {
@@ -417,36 +427,172 @@ function setYear(y: number) {
   update();
 }
 yearSlider.addEventListener('input', () => {
-  stopPlay();
+  dropPlay();
   setYear(Number(yearSlider.value));
 });
 
+// ---------- 播放：按朝代走（排法见 play.ts） ----------
 let playing: number | null = null;
+/** 播到第几毫秒；暂停时留着，好接着播。自己拖了年份就清掉，按年份另算 */
+let playAt: number | null = null;
+let plan: PlayStep[] = [];
+let planKey = '';
+/** 正停在一个朝代上，这一批亮到第几处 */
+let hold: { order: Map<string, number>; lit: number } | null = null;
+let holdStep: PlayStep | null = null;
+/** 播完了：地图上写各朝代留下多少处，直到读者做别的 */
+let finale = false;
 const playBtn = $<HTMLButtonElement>('#play');
 const playTitle = playBtn.querySelector('b')!;
+const playNote = playBtn.querySelector('small')!;
+const PLAY_NOTE = playNote.textContent!;
+const hud = $<HTMLElement>('#time-hud');
+const hudYear = hud.querySelector<HTMLElement>('.th-year b')!;
+const hudEra = hud.querySelector<HTMLElement>('.th-era')!;
+const hudNote = hud.querySelector<HTMLElement>('.th-note')!;
+const hudSum = hud.querySelector<HTMLElement>('.th-sum')!;
+const hudPlay = hud.querySelector<HTMLButtonElement>('.th-play')!;
+const hudRange = hud.querySelector<HTMLInputElement>('input')!;
+
+/** 旗舰亮起时写的话：据以定年的是哪座殿，就写哪座殿（善化寺是普贤阁，不是大雄宝殿） */
+function flagLine(u: Unit) {
+  if (rankOf(u) !== 'S') return undefined;
+  const b = (u.curated?.buildings ?? []).filter((x) => x.year).sort((x, y) => x.year!.value - y.year!.value)[0];
+  if (!b) return undefined;
+  const name = shortName(u.name);
+  return `${b.year!.label.replace(/（.*?）.*$/, '')}　${name.endsWith(b.name) ? name : `${name} ${b.name}`}`;
+}
+const filterKey = () => Object.values(state).map((v) => (v instanceof Set ? [...v].join() : '')).join('|');
+function makePlan() {
+  planKey = filterKey();
+  plan = buildPlan(located.filter(matches), 618, MAX, flagLine);
+}
+/** 手机上地图和控制条都要在屏幕里：滚到地图露全 */
+function showMap() {
+  if (!SHEET_MQ.matches) return;
+  const r = wrap.getBoundingClientRect();
+  const over = r.bottom + hud.offsetHeight + 12 - innerHeight;
+  // 顶上有余地就连页头一起露着，没有就让地图顶到屏幕上沿
+  const y = Math.min(window.scrollY + r.top, Math.max(0, window.scrollY + over));
+  window.scrollTo({ top: y, behavior: STILL_MOTION ? 'auto' : 'smooth' });
+  // 屏幕矮，控制条还是盖住了地图底边：署名和图例往上让
+  const under = r.bottom - (y - window.scrollY) - (innerHeight - hud.offsetHeight);
+  wrap.style.setProperty('--hud-cover', `${Math.max(0, Math.round(under))}px`);
+}
 function stopPlay() {
   if (playing !== null) cancelAnimationFrame(playing);
   playing = null;
-  playTitle.textContent = '从唐开始播放';
-  playBtn.setAttribute('aria-pressed', 'false');
-  playBtn.style.removeProperty('--k');
 }
-playBtn.addEventListener('click', () => {
-  if (playing !== null) return stopPlay();
-  playTitle.textContent = '停止';
-  playBtn.setAttribute('aria-pressed', 'true');
-  const start = performance.now();
-  const from = 618;
-  const dur = 14000;
+/** 停下但不动年份；接着点就从这里往后播 */
+function pausePlay() {
+  if (playing === null) return;
+  stopPlay();
+  update();
+}
+/** 自己拖、点年份：不再是播放的进度 */
+function dropPlay() {
+  stopPlay();
+  playAt = null;
+  hold = null;
+  holdStep = null;
+  finale = false;
+}
+/** 收起地图上的年代，回到全部亮着 */
+function closeTime() {
+  dropPlay();
+  setYear(MAX);
+}
+function startPlay() {
+  if (selected) select(null);
+  finale = false;
+  if (!plan.length || planKey !== filterKey()) {
+    makePlan();
+    playAt = null;
+  }
+  if (playAt === null) playAt = state.year < MAX ? planSeek(plan, state.year) : 0;
+  let last = performance.now();
   const step = (t: number) => {
-    const k = Math.min(1, (t - start) / dur);
-    playBtn.style.setProperty('--k', String(k));
-    setYear(Math.round(from + (MAX - from) * k));
-    if (k < 1) playing = requestAnimationFrame(step);
-    else stopPlay();
+    if (planKey !== filterKey()) {
+      // 播着改了筛选：重排，从这一年接着走
+      makePlan();
+      playAt = planSeek(plan, state.year);
+    }
+    // 切到别的标签页再回来，不一下子跳过去
+    playAt = playAt! + Math.min(100, Math.max(0, t - last));
+    last = t;
+    const now = planAt(plan, playAt);
+    if (!now) {
+      dropPlay();
+      finale = true;
+      setYear(MAX);
+      return showMap();
+    }
+    const holdIds = holdStep?.ids;
+    holdStep = now.step.kind === 'run' ? null : now.step;
+    if (!now.step.ids) hold = null;
+    else {
+      if (!hold || holdIds !== now.step.ids) hold = { order: new Map(now.step.ids.map((id, i) => [id, i])), lit: 0 };
+      hold.lit = now.lit;
+    }
+    playing = requestAnimationFrame(step);
+    setYear(now.year);
   };
   playing = requestAnimationFrame(step);
+  updateTime();
+  showMap();
+}
+const togglePlay = () => (playing !== null ? pausePlay() : startPlay());
+playBtn.addEventListener('click', togglePlay);
+hudPlay.addEventListener('click', togglePlay);
+hud.querySelector('.th-close')!.addEventListener('click', closeTime);
+hudRange.addEventListener('input', () => {
+  dropPlay();
+  setYear(Number(hudRange.value));
 });
+// 手机上时间轴在地图下面：拖完松手，把地图滚回来，接着用底下那条拖
+yearSlider.addEventListener('change', () => state.year < MAX && showMap());
+
+/** 地图上的年代、播放按钮的字 */
+let litNow = 0;
+function updateTime(lit = litNow) {
+  litNow = lit;
+  const on = playing !== null;
+  const mid = state.year < MAX || hold !== null;
+  playTitle.textContent = on ? '暂停' : mid ? '接着播放' : '从唐开始播放';
+  playNote.textContent = !on && mid ? `从 ${state.year} 年往后；点刻度“唐”从头来` : PLAY_NOTE;
+  playBtn.setAttribute('aria-pressed', String(on));
+  if (on || (mid && playAt !== null)) playBtn.style.setProperty('--k', String(Math.min(1, (playAt ?? 0) / planLength(plan))));
+  else playBtn.style.removeProperty('--k');
+
+  hud.hidden = !!cover?.shown || !!selected || !(on || mid || finale);
+  wrap.classList.toggle('has-time', !hud.hidden);
+  if (hud.hidden) {
+    wrap.style.removeProperty('--hud-cover');
+    return;
+  }
+  hud.classList.toggle('playing', on);
+  hud.classList.toggle('finale', finale);
+  hudPlay.setAttribute('aria-pressed', String(on));
+  hudPlay.setAttribute('aria-label', on ? '暂停' : '接着播放');
+  hudRange.value = String(state.year);
+  hudRange.setAttribute('aria-valuetext', yearName.value);
+  hudYear.textContent = String(state.year);
+  hudEra.textContent = state.year >= MAX ? '民国' : eraOfYear(state.year).split(' · ')[1];
+  const lines = holdStep?.lines ?? [`亮着 ${lit} 处`];
+  const html = lines.map((l) => `<span>${esc(l)}</span>`).join('');
+  if (hudNote.innerHTML !== html) hudNote.innerHTML = html;
+  hudSum.hidden = !finale;
+  if (finale && !hudSum.dataset.key?.startsWith(filterKey() + '#')) {
+    hudSum.dataset.key = filterKey() + '#';
+    const list = units.filter(matches);
+    const rows = ERA_GROUPS.map((g) => [g, list.filter((u) => u.era.group === g).length] as const);
+    const top = Math.max(1, ...rows.map((r) => r[1]));
+    hudSum.innerHTML = `<h3>留到今天的，各时代有多少处</h3>
+      <ol>${rows.map(([g, n]) => `<li><b>${n}</b><i style="height:${Math.round((n / top) * 80)}px"></i><span>${g}</span></li>`).join('')}</ol>
+      <p>按名录里最早的遗存算，共 ${list.length} 条</p>
+      <a href="./topic.html">从唐到清：殿顶怎么变 →</a>`;
+  }
+}
 
 // ---------- 首页封面（src/map/cover.ts） ----------
 // 直接打开首页时先上封面；地形读好后由 createTerrainView 的回调调 cover.ready 放开场
@@ -515,6 +661,7 @@ function update() {
     }),
   );
   refreshTabs?.();
+  updateTime(lit);
 }
 let refreshTabs: (() => void) | null = null;
 
@@ -761,6 +908,8 @@ function leaveCard(last: string) {
 }
 function select(id: string | null) {
   const last = selected;
+  // 名片开着时地图上不写年代，关掉再写回来（等下面把 selected 换好）
+  queueMicrotask(() => updateTime());
   const at = document.activeElement;
   // 手机上整页一起滚：从下面的列表点进来的才滚回去，点地图的本来就在地图上
   if (id && !selected && !cover?.shown && !cover?.picking)
@@ -769,7 +918,12 @@ function select(id: string | null) {
       view,
       cam: view.camState?.(),
     };
-  if (id) camTouched = false;
+  if (id) {
+    camTouched = false;
+    // 点开一座就先停下，关掉名片再接着播
+    stopPlay();
+    finale = false;
+  }
   if (id && !card.contains(at)) cardFrom = at === qInput ? null : at;
   const back = !id && selected && (at === document.body || card.contains(at)) ? cardFrom : null;
   if (back instanceof HTMLElement) queueMicrotask(() => back.isConnected && back.focus({ preventScroll: true }));
@@ -1575,12 +1729,14 @@ function setupTabs() {
     if (m && pane.hidden) show(m, true);
   });
   explore.querySelector('[data-clue="routes"]')!.addEventListener('click', () => toRoutes());
-  explore.querySelector('[data-clue="play"]')!.addEventListener('click', () => {
+  explore.querySelector('[data-clue="play"]')!.addEventListener('click', (e) => {
+    // 不让上面那个“跳到按钮所在的页”又翻回探索
+    e.stopPropagation();
     show('time', true);
     if (playing === null) playBtn.click();
   });
   status.querySelector('.side-clear')!.addEventListener('click', () => {
-    stopPlay();
+    dropPlay();
     for (const set of [state.region, state.rank, state.mark, state.era, state.cat, state.form, state.hl] as Set<string>[]) set.clear();
     for (const b of filters.querySelectorAll('.chip[aria-pressed="true"]')) b.setAttribute('aria-pressed', 'false');
     state.year = MAX;
@@ -1590,11 +1746,12 @@ function setupTabs() {
     update();
   });
 
+  // 停在哪一年写在地图上（updateTime），不算一项条件：一算，上面多出一行，播放按钮就从指头底下跳走
   // 每次筛选变了：标签上标出这一页有几项条件，下面一行写一共几项（筛出几处在上面的计数里），能一步清掉
   refreshTabs = () => {
     const per: Record<Mode, number> = {
       explore: state.region.size + state.mark.size,
-      time: state.era.size + (state.year < MAX ? 1 : 0),
+      time: state.era.size,
       filter: state.rank.size + state.cat.size + state.form.size + state.hl.size,
     };
     let total = 0;

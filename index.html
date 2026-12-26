@@ -53,6 +53,17 @@
           <button type="button" class="credit-more" id="credit-more" aria-expanded="false" aria-controls="credit-full">© OpenStreetMap · 地图说明</button>
           <p id="credit-full">示意图，非标准地图。边界、河流据 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a>（ODbL）简化；<span class="credit-3d">地形据 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>（SRTM 等，<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">署名</a>），高度放大 <span id="exag"></span> 倍；</span>点位坐标来自 Wikidata（CC0），未逐一核实。</p>
         </div>
+        <!-- 拖时间轴、播放时写在地图上的年代（main.ts 的 updateTime）：电脑上浮在地图右上，手机上是贴底的控制条 -->
+        <section class="time-hud" id="time-hud" aria-label="地图上的年代" hidden>
+          <button type="button" class="th-close" aria-label="收起年代，回到全部亮着">×</button>
+          <p class="th-year"><b></b> 年<span class="th-era"></span></p>
+          <p class="th-note"></p>
+          <div class="th-ctl">
+            <button type="button" class="th-play" aria-pressed="false"><span class="play-ic" aria-hidden="true"></span></button>
+            <input type="range" min="600" max="1912" step="1" value="1912" aria-label="时间轴：从唐拖到清" />
+          </div>
+          <div class="th-sum" hidden></div>
+        </section>
       </div>
 
       <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-controls="panel" tabindex="0" aria-label="地图和详情栏的分隔线，拖动或按左右键调整宽度，双击恢复" title="拖动调整宽度 · 双击恢复"></div>
@@ -118,7 +129,7 @@
               <h3>时间轴</h3>
               <button type="button" id="play" class="play-btn" aria-pressed="false">
                 <span class="play-ic" aria-hidden="true"></span>
-                <span class="play-t"><b>从唐开始播放</b><small>十几秒看全省国保按年代一座座亮起来</small></span>
+                <span class="play-t"><b>从唐开始播放</b><small>二十几秒，看全省国保按朝代依次亮起来</small></span>
               </button>
               <div class="row">
                 <span class="label">拖到</span>
@@ -126,7 +137,7 @@
               </div>
               <input id="year" type="range" min="600" max="1912" step="1" value="1912" aria-label="时间轴：从唐拖到清" />
               <div class="era-ticks" id="era-ticks"></div>
-              <p class="how">亮着的点是这个年份已经有遗存的单位，按名录“年代”里最早的时代算，取那个朝代的开始年；整理过单体年代的（如佛光寺东大殿 857 年）用确切年份。唐以前的一直亮着，民国以后的拖到最右端才亮。</p>
+              <p class="how">亮着的点是这个年份已经有遗存的单位，按名录“年代”里最早的时代算，取那个朝代的开始年；整理过单体年代的（如佛光寺东大殿 857 年）用确切年份。播放时到了一个朝代，年份停住，这一批从北到南依次亮，次序不代表谁先谁后。唐以前的一直亮着，民国以后的拖到最右端才亮。</p>
             </section>
 
             <section class="side-clues">
