@@ -25,7 +25,7 @@ export interface Photo {
   cover?: boolean;
   /** 裁切焦点（2026-12-13）：照片铺满一个比例不同的框时，哪一点要留在画面里（0–1，从左上角量）。
    * banner：电脑上的建筑页头图和地图悬浮卡；mobile：手机头图（不写就用 banner）；card：总目录 4:5 卡片。都不写就是居中 */
-  focus?: { banner?: [number, number]; mobile?: [number, number]; card?: [number, number] };
+  focus?: { banner?: [number, number]; mobile?: [number, number]; card?: [number, number]; gallery?: [number, number] };
 }
 
 const BASE = import.meta.env.BASE_URL + 'photos/';
@@ -131,6 +131,7 @@ export function wireGallery(root: HTMLElement) {
       if (mine === token) preloadAround(list, i);
     });
     img.alt = p.caption;
+    img.style.objectPosition = focusPos(p.focus?.gallery);
     fig.querySelector('.g-cap')!.textContent = p.caption + (p.date ? `（${p.date}）` : '');
     fig.querySelector('.g-count')!.textContent = `${i + 1} / ${list.length}`;
     strip.forEach((b, k) => b.setAttribute('aria-current', String(k === i)));

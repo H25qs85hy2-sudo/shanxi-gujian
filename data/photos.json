@@ -2474,6 +2474,7 @@
         "file": "yuhuang/10.jpg",
         "w": 960,
         "h": 1280,
+        "focus": { "gallery": [0.5, 0.12] },
         "caption": "二十八宿里的轸水蚓",
         "kind": "彩塑",
         "date": "2024",

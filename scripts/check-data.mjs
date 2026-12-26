@@ -103,10 +103,10 @@ for (const [id, list] of Object.entries(photos)) {
       err(wp, '缺原图链接（维基共享资源文件页或 Flickr 照片页）');
     if (!p.caption) err(wp, '缺说明');
     if (!PHOTO_KINDS.includes(p.kind)) err(wp, `类别 ${p.kind} 不在 ${PHOTO_KINDS.join('、')} 里`);
-    // 裁切焦点：banner、mobile、card 三个可选，每个是 [x, y]，0–1
+    // 裁切焦点：banner、mobile、card、gallery 四个可选，每个是 [x, y]，0–1
     if (p.focus !== undefined) {
       for (const [k, v] of Object.entries(p.focus)) {
-        if (!['banner', 'mobile', 'card'].includes(k)) err(wp, `focus 里不认识 ${k}，只能写 banner、mobile、card`);
+        if (!['banner', 'mobile', 'card', 'gallery'].includes(k)) err(wp, `focus 里不认识 ${k}，只能写 banner、mobile、card、gallery`);
         else if (!Array.isArray(v) || v.length !== 2 || v.some((n) => typeof n !== 'number' || n < 0 || n > 1)) err(wp, `focus.${k} 要写 [x, y]，都在 0 到 1 之间`);
       }
     }
@@ -243,6 +243,12 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     for (const m of ph.marks ?? [])
       if (!m.label || !(m.x >= 0 && m.x <= 1 && m.y >= 0 && m.y <= 1)) err(`${w} 认形制 标注`, `标注要有 label，x、y 是 0–1 的比例：${JSON.stringify(m)}`);
   }
+  // 拆结构配的实拍、轮播先显示的那张：都要是这个单位的照片；头图线稿要和 cutouts.json 登记的一致
+  const ownPhoto = (f) => (photos[b.unitId] ?? []).some((p) => p.file === f);
+  for (const f of k.structure?.photos ?? []) if (!ownPhoto(f)) err(`${w} 拆结构 照片`, `${f} 不在 photos.json 这个单位下`);
+  if ((k.structure?.photos ?? []).length > 2) err(`${w} 拆结构 照片`, '最多两张');
+  if (b.galleryStart && !ownPhoto(b.galleryStart)) err(`${w} galleryStart`, `${b.galleryStart} 不在 photos.json 这个单位下`);
+  if (b.sketch && !Object.values(cutouts).some((c) => c.render !== undefined && c.file === b.sketch)) err(`${w} sketch`, `${b.sketch} 不是 cutouts.json 里登记的示意线稿`);
   (k.structure?.facts ?? []).forEach((x, i) => item(`${w} 拆结构 ${i + 1}`, x));
   // 拆结构的滚动讲解：scene 里的模型、视角、层、构件都要对得上
   const pageModels = b.models?.map((m) => m.id) ?? (b.model ? [b.model] : []);

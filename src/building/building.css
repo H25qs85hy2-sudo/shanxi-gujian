@@ -355,20 +355,92 @@ body.bp-page {
   position: absolute;
   right: 20px;
   bottom: 14px;
+  display: flex;
   max-width: min(46%, 520px);
   padding: 3px 9px;
-  overflow: hidden;
   font: inherit;
   font-size: var(--fs-2xs);
   color: var(--on-dark-muted);
   white-space: nowrap;
-  text-overflow: ellipsis;
   cursor: zoom-in;
   background: rgb(20 14 8 / 0.32);
   border: 0;
   border-radius: 999px;
   backdrop-filter: blur(6px);
   transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+/* 放不下时只截图说：作者和授权是授权条件，始终露全 */
+.bp-banner-credit i {
+  min-width: 0;
+  overflow: hidden;
+  font-style: normal;
+  text-overflow: ellipsis;
+}
+
+.bp-banner-credit span {
+  flex: none;
+}
+
+/* 没有照片的页：头图右边放封面那张示意线稿，反白成深底上的浅线 */
+.bp-banner-sketch {
+  position: absolute;
+  right: max(40px, calc(50% - 560px));
+  bottom: 24px;
+  z-index: -1;
+  width: min(44%, 560px);
+  margin: 0;
+  mix-blend-mode: screen; /* 反白以后线稿的白边变成黑的，滤色叠上去就看不见 */
+  text-align: right;
+}
+
+.bp-banner-sketch img {
+  display: block;
+  width: 100%;
+  max-height: calc(clamp(340px, 48vh, 460px) - 90px);
+  object-fit: contain;
+  object-position: right bottom;
+  filter: invert(1) sepia(0.35);
+}
+
+.bp-banner-sketch figcaption {
+  margin-top: 6px;
+  font-size: var(--fs-2xs);
+  color: var(--on-dark-muted);
+}
+
+/* 平板上右下角放不开，挪到地点、年代那几行上面 */
+@media (max-width: 1100px) {
+  .bp-banner-sketch {
+    top: 24px;
+    bottom: auto;
+    width: 42%;
+  }
+}
+
+/* 右边没有照片轮播：三句话横排成三栏，占满整行 */
+.bp-hero.is-wide {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.bp-hero.is-wide .bp-hero-photo {
+  display: none;
+}
+
+@media (min-width: 761px) {
+  .bp-hero.is-wide .bp-three {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 32px;
+  }
+
+  .bp-hero.is-wide .bp-three > div {
+    display: block;
+  }
+
+  .bp-hero.is-wide .bp-three dt {
+    margin-bottom: 6px;
+  }
 }
 
 .bp-banner-credit:hover {
@@ -1453,6 +1525,61 @@ button.bp-tl-tick {
   text-align: center;
 }
 
+/* 没有复原模型的页：示意小图右下角直接点开屋顶变形器。点开后占满整行，实拍和文字排到下面 */
+.bp-thumb-box.bp-model {
+  height: auto;
+  border: 0;
+}
+
+.bp-thumb-box.bp-model.open {
+  height: 640px;
+  aspect-ratio: auto;
+  border: 1px solid var(--line);
+}
+
+.bp-thumb-3d {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 4px 14px 4px 10px;
+  font: inherit;
+  font-family: var(--font-ui);
+  font-size: var(--fs-ui);
+  color: var(--accent);
+  background: var(--panel);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+/* 整张小图都能点 */
+.bp-thumb-3d::before {
+  content: '';
+  position: absolute;
+  inset: -400px -10px -10px -800px;
+}
+
+.bp-thumb-3d:hover {
+  color: var(--on-dark);
+  background: var(--accent);
+}
+
+.bp-thumb-3d:hover .icon .a {
+  stroke: currentColor;
+}
+
+.bp-thumb-box.failed .bp-thumb-3d {
+  display: none;
+}
+
+:is(.bp-compare, .bp-form):has(.bp-model.open) > * {
+  grid-column: 1 / -1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bp-form .bp-thumb-box img,
   .bp-compare .bp-thumb-box img {
@@ -1479,6 +1606,11 @@ button.bp-tl-tick {
   align-items: start;
 }
 
+/* 示意和这座殿差得远的（悬空寺）：实拍在前、放大 */
+.bp-compare.real-first {
+  grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr);
+}
+
 .bp-compare figure {
   margin: 0;
 }
@@ -1497,6 +1629,66 @@ button.bp-tl-tick {
   font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--muted);
+}
+
+/* 拆结构的实拍：两张按各自长宽比分宽度，高度取齐；只有一张时照片在左、文字在右 */
+.bp-struct-photos {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+  margin: 18px 0;
+}
+
+.bp-struct-photos figure {
+  flex: var(--ar) 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
+.bp-struct-photos button {
+  display: block;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  background: var(--line-soft);
+  border: 0;
+  border-radius: var(--r-md);
+  cursor: zoom-in;
+}
+
+.bp-struct-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: var(--ar);
+  object-fit: cover;
+  filter: var(--photo-filter);
+}
+
+.bp-struct-photos figcaption {
+  margin-top: 6px;
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.bp-struct-one {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+  margin-top: 18px;
+}
+
+.bp-struct-one .bp-struct-photos {
+  margin: 0;
+}
+
+.bp-struct-one + .todo {
+  margin-top: 18px;
+}
+
+.bp-struct-one > div > p:first-child {
+  margin-top: 0;
 }
 
 .bp-form-text {
@@ -1623,7 +1815,8 @@ button.bp-tl-tick {
 }
 
 @media (max-width: 760px) {
-  .bp-compare {
+  .bp-compare,
+  .bp-compare.real-first {
     grid-template-columns: minmax(0, 1fr);
   }
 }
@@ -1966,20 +2159,6 @@ button.bp-tl-tick {
   background: none;
   border: 0;
   cursor: pointer;
-}
-
-/* 示意 3D 没打开时：左边是上面画好的那张示意图，右边写明是什么 */
-.bp-model.has-thumb:not(.open) .bp-model-open {
-  flex-direction: row;
-  justify-content: flex-start;
-  gap: 24px;
-  text-align: left;
-}
-
-.bp-model-open img {
-  height: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: cover;
 }
 
 .bp-model-open span {
@@ -3060,10 +3239,44 @@ html.bp-modal-on {
 
   .bp-hero,
   .bp-form,
+  .bp-struct-one,
   .bp-onsite,
   .bp-practical {
     grid-template-columns: minmax(0, 1fr);
     gap: 24px;
+  }
+
+  .bp-struct-photos {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+  }
+
+  .bp-struct-photos figure {
+    flex: none;
+  }
+
+  /* 竖幅的裁成方的，不占掉整屏 */
+  .bp-struct-photos img {
+    aspect-ratio: max(var(--ar), 1);
+    object-position: 50% 25%;
+  }
+
+  /* 线稿垫在名字右边、地点上面 */
+  .bp-banner-sketch {
+    top: 34px;
+    right: 12px;
+    bottom: auto;
+    width: 58%;
+  }
+
+  .bp-banner-sketch figcaption {
+    font-size: 0;
+  }
+
+  .bp-banner-sketch figcaption::before {
+    content: '示意线稿';
+    font-size: var(--fs-2xs);
   }
 
   .bp-body {
@@ -3166,18 +3379,6 @@ html.bp-modal-on {
     --shot-w: 116px;
   }
 
-  .bp-model.has-thumb:not(.open) .bp-model-open {
-    gap: 12px;
-    padding-right: 14px;
-    font-size: var(--fs-read);
-  }
-
-  .bp-model-open img {
-    flex: none;
-    width: 46%;
-    height: auto;
-  }
-
   .bp-practical-top {
     display: block;
   }
@@ -3205,6 +3406,7 @@ html.bp-modal-on {
   body.bp-page > :not(main.bp),
   .bp > :not(.bp-banner, .bp-body, .bp-print-footer),
   .bp .bp-banner-media,
+  .bp .bp-banner-sketch,
   .bp .bp-banner::after,
   .bp .bp-banner-meta::before,
   .bp .bp-banner-actions,

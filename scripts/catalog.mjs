@@ -130,7 +130,9 @@ export function earlyBannerScript() {
     const style = [fo?.banner && `--focus:${pos(fo.banner)}`, (fo?.mobile ?? fo?.banner) && `--focus-m:${pos(fo.mobile ?? fo.banner)}`].filter(Boolean).join(';');
     const media = cover
       ? `<div class="bp-banner-media"><img class="bp-banner-img" src="./photos/${escHtml(cover.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${escHtml(cover.caption)}" fetchpriority="high" style="${style}" /></div>`
-      : '';
+      : b.sketch
+        ? `<figure class="bp-banner-sketch"><img src="./${escHtml(b.sketch)}" alt="示意线稿，不是照片" /><figcaption>示意线稿 · 通用殿堂，不是这座殿的复原</figcaption></figure>`
+        : '';
     html[b.id] = `<section class="bp-banner bp-early${cover ? '' : ' no-photo'}" aria-label="${escHtml(b.name)}">${media}<div class="bp-banner-in"><h1 style="--name-len:${len}">${escHtml(main)}${alt ? `<small>${escHtml(alt)}</small>` : ''}</h1><p class="bp-era-seal" aria-hidden="true">${escHtml(seal)}</p></div></section>`;
   }
   return `(() => {

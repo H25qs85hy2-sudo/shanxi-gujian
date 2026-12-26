@@ -43,6 +43,10 @@ interface Page {
   buildingId: string;
   name: string;
   place: string;
+  /** 名片旁的轮播先显示哪一张，不写就从封面的下一张开始 */
+  galleryStart?: string;
+  /** 没有照片、也没有模型的页：头图右边放封面用的那张示意线稿（data/cutouts.json 里登记的） */
+  sketch?: string;
   model?: string;
   /** 一页讲几座殿、各有模型时用，代替 model */
   models?: { id: string; title: string }[];
@@ -57,7 +61,7 @@ interface Page {
   stories?: { title: string; photo?: string; scene?: Scene; paras: Item[] }[];
   keys: {
     /** photo：和示意对照的实拍照片，marks 是本项目读图加的标注（x、y 是照片宽高的比例） */
-    form?: { text: string; facts: Item[]; photo?: { file: string; marks: { x: number; y: number; label: string }[] } };
+    form?: { text: string; facts: Item[]; photo?: { file: string; first?: boolean; marks: { x: number; y: number; label: string }[] } };
     grade?: {
       text: string;
       rule: Item;
@@ -67,7 +71,8 @@ interface Page {
       rows: (Citation & { label: string; a: string; b: string; kind: Kind })[];
     };
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 docs/agents/data.md 的 5.7） */
-    structure?: { text: string; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
+    /** photos：没有模型的页，拆结构配的实拍（一到两张，要拍到文字说的那座殿、那种做法） */
+    structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
   };
   /** match：和模型同一机位的实拍，左右拖着比（2026-12-14，外部评估 11.1）；照片的机位要在模型页 photoPoses 里算好 */
   onsite?: { note: string; match?: { photos: string[] }; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; links?: { label: string; url: string }[] })[] };
@@ -170,6 +175,10 @@ function storyLayouts(stories: NonNullable<Page['stories']>, unitId: string) {
   return items;
 }
 
+/** 头图右边的示意线稿。scripts/catalog.mjs 的 earlyBannerScript 里有同样一段，要一起改 */
+const sketchHtml = (file: string) =>
+  `<figure class="bp-banner-sketch"><img src="${esc(import.meta.env.BASE_URL + file)}" alt="示意线稿，不是照片" /><figcaption>示意线稿 · 通用殿堂，不是这座殿的复原</figcaption></figure>`;
+
 function render(p: Page) {
   const unit = units.find((u) => u.id === p.unitId)!;
   const card = unit.curated!.card!;
@@ -201,12 +210,12 @@ function render(p: Page) {
   // 有复原模型的（旗舰八座），头图上直接给入口：拆结构一节在好几屏以后
   const bannerModel = p.model ?? p.models?.[0]?.id;
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
-    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" style="${focusStyle(cover.photo.focus)}" /></div>` : ''}
+    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" style="${focusStyle(cover.photo.focus)}" /></div>` : p.sketch ? sketchHtml(p.sketch) : ''}
     <div class="bp-banner-in">
       <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
       <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>
       <div class="bp-banner-meta">
-      <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · <span class="bp-nw">${esc(unit.name)}</span> · <span class="bp-nw">第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保</span> ${tier}</span></p>
+      <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · <span${[...unit.name].length > 12 ? '' : ' class="bp-nw"'}>${esc(unit.name)}</span> · <span class="bp-nw">第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保</span> ${tier}</span></p>
       <p class="bp-sub">${[
         esc(era),
         building.form ? esc(building.form.value.join('、')) : '',
@@ -222,11 +231,11 @@ function render(p: Page) {
     </div>
     ${
       cover
-        ? `<button type="button" class="bp-banner-credit" data-photo="${esc(cover.photo.file)}" title="看大图和授权">${esc(cover.photo.caption)}<span> · ${esc(cover.photo.author)} · ${esc(cover.photo.license)}</span></button>`
+        ? `<button type="button" class="bp-banner-credit" data-photo="${esc(cover.photo.file)}" title="看大图和授权"><i>${esc(cover.photo.caption)}</i><span>&nbsp;· ${esc(cover.photo.author)} · ${esc(cover.photo.license)}</span></button>`
         : ''
     }
   </section>`;
-  const hero = `<header class="bp-hero" id="card">
+  const hero = `<header class="bp-hero${p.sketch ? ' is-wide' : ''}" id="card">
     <div class="bp-hero-text">
       <dl class="bp-three">
         ${(
@@ -242,7 +251,7 @@ function render(p: Page) {
       <!--path-->
       <p class="bp-review">${esc(p.review)}<a href="#errata">我发现了错误</a></p>
     </div>
-    <div class="bp-hero-photo">${galleryBlock(unit.id, cover ? photosOf(unit.id).indexOf(cover.photo) + 1 : 0)}</div>
+    <div class="bp-hero-photo">${galleryBlock(unit.id, p.galleryStart ? photosOf(unit.id).findIndex((x) => x.file === p.galleryStart) : cover ? photosOf(unit.id).indexOf(cover.photo) + 1 : 0)}</div>
   </header>`;
 
   // ---------- 时间轴 ----------
@@ -276,11 +285,8 @@ function render(p: Page) {
   const k = p.keys;
   const thumb = thumbFor(unit);
   const models = pageModels;
-  // 没有按测绘尺寸的模型（A 级）：认形制里嵌屋顶变形器，按这座殿的形制和年代摆好，标“示意”
-  const sketch3d =
-    thumb && !models.length
-      ? `<h4>示意 3D</h4><div class="bp-model" data-src="${esc(morphHref(thumb.state, true))}" data-title="${esc(p.name)}示意"><button type="button" class="bp-model-open"><span>在这里打开示意 3D<small>屋顶变形器按${esc(thumb.caption)}摆的通用殿堂，不是这座殿的复原</small></span></button></div>`
-      : '';
+  // 没有按测绘尺寸的模型（A 级）：示意小图上直接点开屋顶变形器，按这座殿的形制和年代摆好，标“示意”
+  const sketch3d = !!thumb && !models.length;
   // 认形制的实拍对照：照片上按读图结果标出正脊、山花、翼角这些部位
   const fp = k.form?.photo;
   const fph = fp ? photosOf(unit.id).find((x) => x.file === fp.file) : undefined;
@@ -296,7 +302,7 @@ function render(p: Page) {
           <figcaption><span class="tag real">实拍</span>${esc(fph.caption)}${fph.date ? `（${esc(fph.date)}）` : ''}。标注是本项目读图加的。<button type="button" class="bp-marks-toggle" aria-pressed="false">隐藏标注</button></figcaption>
         </figure>`
       : '';
-  const thumbFig = thumb ? `<figure class="bp-thumb"><div class="bp-thumb-box skeleton"><img data-thumb alt="${esc(thumb.caption)}" /></div><figcaption><span class="tag">示意</span>${esc(thumb.caption)}</figcaption></figure>` : '';
+  const thumbFig = thumb ? `<figure class="bp-thumb"><div class="bp-thumb-box skeleton${sketch3d ? ' bp-model' : ''}"${sketch3d ? ` data-src="${esc(morphHref(thumb.state, true))}" data-title="${esc(p.name)}示意"` : ''}><img data-thumb alt="${esc(thumb.caption)}" />${sketch3d ? `<button type="button" class="bp-thumb-3d" aria-label="在这里打开示意 3D">${icon('explode')}打开示意 3D</button>` : ''}</div><figcaption><span class="tag">示意</span>${esc(thumb.caption)}${sketch3d ? '。按形制和年代摆的通用殿堂，不是这座殿的复原' : ''}</figcaption></figure>` : '';
   const formText = k.form
     ? `<div><p class="bp-lead">${esc(k.form.text)}</p>${k.form.facts.map((x) => `<p>${cite.text(x)}</p>`).join('')}
         ${thumb ? `<p><a class="bp-go" href="${esc(morphHref(thumb.state))}">到屋顶变形器里拖一拖：庑殿、歇山、悬山怎么互相变过去&nbsp;→</a></p>` : ''}</div>`
@@ -306,9 +312,9 @@ function render(p: Page) {
     ? `<div class="bp-key" id="key-form"><h3><span>一</span>认形制</h3>
       ${
         thumbFig && realFig
-          ? `<div class="bp-compare">${thumbFig}${realFig}</div><div class="bp-form-text">${formText}</div>`
+          ? `<div class="bp-compare${fp?.first ? ' real-first' : ''}">${fp?.first ? realFig + thumbFig : thumbFig + realFig}</div><div class="bp-form-text">${formText}</div>`
           : `<div class="bp-form">${thumbFig || realFig}${formText}</div>`
-      }${sketch3d}</div>`
+      }</div>`
     : '';
   const g = k.grade;
   const compareIds = models.map((m) => m.id).filter((id) => COMPARE_MODELS.has(id));
@@ -341,6 +347,16 @@ function render(p: Page) {
   const scrolly = models.length > 0 && (k.structure?.facts ?? []).some((x) => x.scene);
   // 剖开看的条目不写视角，镜头由剖切摆
   const sceneAttr = (sc: Scene | undefined) => `data-scene="${esc(JSON.stringify({ model: models[0].id, ...(sc?.cut ? {} : { view: 'corner' }), ...sc }))}"`;
+  // 没有模型的页：导语下面先摆实拍，两张并排、高度取齐；只有一张时照片在左、文字在右
+  const structPhotos = (k.structure?.photos ?? []).flatMap((f) => photosOf(unit.id).filter((x) => x.file === f));
+  const structFigs = structPhotos.length
+    ? `<div class="bp-struct-photos">${structPhotos
+        .map(
+          (x) => `<figure style="--ar:${(x.w / x.h).toFixed(3)}"><button type="button" data-open-photo="${esc(x.file)}" title="看大图"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + x.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(x.caption)}" /></button><figcaption><span class="tag real">实拍</span>${esc(x.caption)}${x.date ? `（${esc(x.date)}）` : ''}</figcaption></figure>`,
+        )
+        .join('')}</div>`
+    : '';
+  const structFacts = (k.structure?.facts ?? []).map((x) => `<p>${cite.text(x)}</p>`).join('');
   const structKey = k.structure && scrolly
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <div class="bp-scrolly">
@@ -362,7 +378,7 @@ function render(p: Page) {
     : k.structure
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <p class="bp-lead">${esc(k.structure.text)}</p>
-      ${(k.structure.facts ?? []).map((x) => `<p>${cite.text(x)}</p>`).join('')}
+      ${structPhotos.length === 1 ? `<div class="bp-struct-one">${structFigs}<div>${structFacts}</div></div>` : `${structFigs}${structFacts}`}
       ${
         models.length
           ? `${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}${models
@@ -731,11 +747,6 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
           })
           .then(() => {
             box.classList.add('ready');
-            // 下面“示意 3D”没打开前也用这张图垫着，不留一块空框
-            const model = root.querySelector<HTMLElement>('#key-form .bp-model:not(.open)');
-            if (!model) return;
-            model.classList.add('has-thumb');
-            model.querySelector('button')!.insertAdjacentHTML('afterbegin', `<img src="${img.src}" alt="" />`);
           })
           .catch(() => box.classList.add('failed'))
           .finally(() => box.classList.remove('skeleton'));
