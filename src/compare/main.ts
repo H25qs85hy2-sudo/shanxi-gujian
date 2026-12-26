@@ -13,8 +13,9 @@ import { holdPhotos, photosReady, releasePhotos } from '../roof/textures';
 import { COMPARE_MODEL_IDS } from './ids';
 import { ENTRIES, type Entry, type ModelId } from './entries';
 import { failText } from '../no3d';
+import { reportEmbedHeight } from '../embed-height';
 import { dimensionsOf, renderSilhouette } from './silhouette';
-import { formatMeters, PERSON, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
+import { arrange, formatMeters, PERSON, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
 import { createScene, type Piece } from './scene';
 
 const DEFAULT: ModelId[] = ['nanchan', 'foguang', 'shengmudian', 'muta'];
@@ -85,10 +86,13 @@ function shapeOf(e: Entry, { group, box }: Model, side: Side): Shape {
 // 网址参数：?ids=nanchan,foguang 先选好这几座；&side=side 侧面；&mode=overlay 叠在一起（建筑页、古建入门链过来时用）
 const qs = new URLSearchParams(location.search);
 // ?embed：嵌在专题页里，去掉站点页头（和 roof.html?embed 一样）
-if (qs.has('embed')) {
+const EMBED = qs.has('embed');
+if (EMBED) {
   document.body.classList.add('embed');
   // 里面的链接在外面整页打开，不在小框里套一层
   document.head.insertAdjacentHTML('beforeend', '<base target="_top">');
+  // &solo：只要画面和下面的名目，按钮、换几座来比、说明都不放（同一页已经有一个全的）
+  document.body.classList.toggle('solo', qs.has('solo'));
 }
 const qIds = (qs.get('ids') ?? '').split(',').filter((id): id is ModelId => Object.hasOwn(ENTRIES, id));
 // 手机上三座以上并排会挤成一小条，没指定摆法时叠在一起
@@ -260,7 +264,20 @@ function paint(pieces: Piece[], move: number) {
     scene = createScene(flat);
   }
   shown = pieces;
+  fitRow(pieces);
   scene.show(pieces, { overlay: state.mode === 'overlay', side: state.side === 'front' ? '正面' : '侧面', move: STILL ? 0 : move });
+}
+/** 嵌在手机上并排时宽度先用完，剪影矮：画面收到刚好放下，不在上面空出一大片 */
+function fitRow(pieces: Piece[]) {
+  if (!EMBED) return;
+  const tight = pieces.length > 1 && state.look === 'flat' && state.mode === 'row' && innerWidth < 640;
+  if (!tight) {
+    if (pieces.length) stage.style.height = '';
+    return;
+  }
+  const { spanW, spanH } = arrange(pieces.map((p) => p.s), false);
+  // 上面留 28，脚下两行名字 50，和 scene.ts 里留的一样；左右各 24
+  stage.style.height = `${Math.round(Math.min(340, spanH * Math.min((flat.clientWidth - 48) / spanW, 8) + 78))}px`;
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -273,6 +290,7 @@ for (const id of state.picked) ENTRIES[id].load().catch(() => {}); // 取不到�
 
 let opened = false;
 let drawing = 0;
+let told = false;
 async function draw() {
   if (!infos.length) return;
   const ticket = ++drawing;
@@ -315,6 +333,7 @@ async function draw() {
         if (ticket !== drawing) return;
         stage3d = make3d(createStage);
       }
+      stage.style.height = ''; // 收矮过的（fitRow）放回来
       flat.hidden = true;
       stage3d.box.hidden = false;
       stage3d.st.setRunning(true);
@@ -336,6 +355,9 @@ async function draw() {
     console.error('同比例对比读入失败', error);
   } finally {
     if (ticket === drawing) stage.classList.remove('loading');
+    // 名目都写出来了再报高度，外面的框只变一次
+    if (EMBED && !told) reportEmbedHeight();
+    told = true;
   }
 }
 

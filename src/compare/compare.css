@@ -558,6 +558,30 @@ body.embed .cmp-title {
 }
 
 body.embed main.cmp {
-  --stage-h: clamp(260px, calc(100svh - 420px), 420px);
-  padding: 16px 16px 24px;
+  /* 框的高度跟着整页走（src/embed-height.ts），画面不能再按屏高算 */
+  --stage-h: 340px;
+  padding: 16px 16px 18px;
+}
+
+html:has(> body.embed .cmp),
+body.embed:has(.cmp) {
+  height: auto;
+  min-height: 0;
+}
+
+/* &solo：只留画面和名目 */
+body.solo :is(.cmp-head, .cmp-picks, .cmp-note) {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  body.embed main.cmp {
+    --stage-h: 300px;
+    padding: 12px 12px 14px;
+  }
+
+  /* 画好之前先按两座的高度占着，画好了由 main.ts 按实际的高度定 */
+  body.embed main.cmp .cmp-stage.is-row {
+    height: 160px;
+  }
 }

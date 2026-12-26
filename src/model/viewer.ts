@@ -1576,7 +1576,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         return !j || j > k ? 0 : j === k ? 1 : 0.5;
       });
   };
-  function setJumps(on: boolean) {
+  /** near：镜头离这一朵多近，1 是模型登记的距离 */
+  function setJumps(on: boolean, near = 1) {
     clearTimeout(jumpTimer);
     const seq = cfg.jumps ?? [];
     if (!on || !seq.length) {
@@ -1595,7 +1596,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     showPart(null, null);
     if (jumpNote.hidden && cfg.jumpsPose) {
       const ps = cfg.jumpsPose();
-      flyTo(ps.p, ps.t, ps.fov ?? camera.fov, true);
+      flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? camera.fov, true);
     }
     jumpNote.hidden = false;
     // 第 1 到 n 跳各亮 1.6 秒，出全以后停 3 秒，再从头来；减少动效时直接全亮
@@ -2125,7 +2126,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
@@ -2205,7 +2206,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       const list = Array.isArray(d.tags) ? d.tags : [];
       if (list.length || !autoTag) setTags(list);
     }
-    else if (d.cmd === 'jumps') setJumps(!!d.on);
+    else if (d.cmd === 'jumps') setJumps(!!d.on, typeof d.near === 'number' && d.near > 0 ? d.near : 1);
     else if (d.cmd === 'guides') setGuides(Array.isArray(d.names) ? d.names.filter((n): n is string => typeof n === 'string') : []);
   });
   // 陈列台：模型在画面上的外轮廓变了就告诉外面，外面好让被压着的字让开（一秒最多十次）

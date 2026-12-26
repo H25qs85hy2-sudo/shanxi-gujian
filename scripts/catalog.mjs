@@ -86,13 +86,16 @@ export function modelList(list = catalog()) {
   ).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 }
 
+/** 嵌在别的页里（?bare）：脚本还在路上时就先收起页头和面板，不闪出整个模型页（src/nanchan/nanchan.css） */
+const BARE = `<script>if(/[?&]bare\\b/.test(location.search))document.documentElement.classList.add('bare')</script>`;
+
 /** 从模型总页点进来（?look=museum）：脚本还在路上时底色、页头就先和总页的展台一样（src/style.css 的 .on-stand） */
 const STAND = `<script>{const q=new URLSearchParams(location.search);if(q.get('look')==='museum'&&!q.has('bare'))document.documentElement.classList.add('on-stand')}</script>`;
 
 /** 模型读好之前先立着的剪影（样式在 src/style.css 的 .shape-wait）。写进页面 HTML，脚本还在路上时就看得到；
  *  读好后 viewer.ts 让它淡掉。地图名片的小窗在 src/map/main.ts 里用同一套 */
 export function shapeWait(id) {
-  return `<div class="shape-wait" aria-hidden="true"><i style="-webkit-mask-image:url(./shapes/${id}.webp);mask-image:url(./shapes/${id}.webp)"></i><p>正在读入模型…</p></div>${STAND}`;
+  return `<div class="shape-wait" aria-hidden="true"><i style="-webkit-mask-image:url(./shapes/${id}.webp);mask-image:url(./shapes/${id}.webp)"></i><p>正在读入模型…</p></div>${BARE}${STAND}`;
 }
 
 /** 一座模型的尺寸参数合成的短签名：模型总页的剪影（data/model-shapes.json）是照哪一版参数照的 */

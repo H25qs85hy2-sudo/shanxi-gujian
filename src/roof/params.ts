@@ -190,7 +190,7 @@ export function effective(s: MorphState) {
 }
 
 /** 斗拱总共有几层（足材）：出跳的层数加上下垫托的层数，各时代大致相同 */
-const BRACKET_TIERS = 5.72;
+export const BRACKET_TIERS = 5.72;
 
 export function computeDims(state: MorphState): HallDims {
   const { era } = state;

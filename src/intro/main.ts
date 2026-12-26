@@ -102,7 +102,7 @@ const formSec = add(
   <h3>屋面陡不陡，斗拱大不大</h3>
   <p class="bp-lead">${esc(F.era.lead)}</p>
   <ol class="tp-thumbs">${ERA_REFS.map((r) => `<li><img data-era="${r.at}" alt="${esc(r.name)}的示意殿堂" /><b>${esc(r.name)}</b><small>${esc(r.basis)}</small></li>`).join('')}</ol>
-  <p class="in-small"><span class="tag">示意</span>三张都是屋顶变形器的示意殿堂，同样七间、同样庑殿顶，只换了时代的尺寸，不是哪一座建筑的复原。</p>
+  <p class="in-small"><span class="tag">示意</span>三张都是屋顶变形器的示意殿堂，同样五间、同样庑殿顶，只换了时代的尺寸，不是哪一座建筑的复原。</p>
   ${F.era.facts.map(fact).join('')}
   ${onsite(F.onsite)}`,
 );

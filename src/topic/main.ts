@@ -1,6 +1,6 @@
 // 专题：时代演变（2026-12-15，外部评估 11.3；作者看过样片定下，从古建入门末尾链过来）。
 // 不另写新事实：每一节的说法都取自站里已有、带出处的数据（古建入门 data/intro.json、两座建筑页、屋顶变形器的时代参照点
-// src/roof/references.ts），交互也都复用现成的（示意小图、屋顶变形器、同比例对比、佛光寺模型的逐跳点亮）。
+// src/roof/references.ts），交互也都复用现成的（屋顶变形器和它的时代参照点、同比例对比、佛光寺模型的逐跳点亮）。
 // 本页只负责按四个问题把它们串起来；问题和过渡的话不是事实，不标出处。
 import '../style.css';
 import '../map/map.css';
@@ -8,12 +8,14 @@ import '../building/building.css';
 import '../intro/intro.css';
 import './topic.css';
 import { fitEmbedHeights } from '../embed-height';
+import { photoPoster } from '../building/poster';
+import { photosOf } from '../map/photos';
 import intro from '../../data/intro.json';
 import foguangPage from '../../data/buildings/foguang.json';
-import nanchanPage from '../../data/buildings/nanchan.json';
-import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
 import { ERA_REFS, SOURCES, type EraRef, type SourceKey } from '../roof/references';
+import { openingHtml, wireOpening } from './opening';
+import { FOGUANG, NANCHAN, type HallPlan } from './plans';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 
 fitEmbedHeights();
@@ -48,7 +50,7 @@ const eraTable = `<div class="tp-scroll"><table class="bp-grade tp-era"><thead><
       const c = r[key] as { v: number; src: SourceKey; note: string };
       used.add(c.src);
       const k = KIND[c.src];
-      return `<td class="${k === '推测' ? 'tp-guess' : ''}"><b class="tnum">${esc(fmt(c.v))}</b><span class="tp-k tp-k-${k}" title="${esc(c.note)}">${k}</span><small>${esc(c.note)}</small></td>`;
+      return `<td class="${k === '推测' ? 'tp-guess' : ''}"><b class="tnum">${esc(fmt(c.v))}</b><span class="tp-k tp-k-${k}">${k}</span><small>${esc(c.note)}</small></td>`;
     }).join('')}</tr>`,
 ).join('')}</tbody></table></div>`;
 const usedList = [...used].filter((k) => k !== 'derived' && k !== 'assumed').map((k) => `<li>${esc(SOURCES[k])}</li>`).join('');
@@ -56,18 +58,16 @@ const ERA = intro.form.era;
 const q1 = add(
   'roof',
   '唐宋到明清，屋顶、出檐、斗拱怎么变？',
-  `<p class="bp-lead">${esc(ERA.lead)}</p>
-  <ol class="tp-thumbs">${ERA_REFS.map(
-    (r) => `<li><img data-era="${r.at}" alt="${esc(r.name)}的示意殿堂" /><b>${esc(r.name)}</b><small>${esc(r.basis)}</small></li>`,
-  ).join('')}</ol>
-  <p class="in-small"><span class="tag">示意</span>三张都是屋顶变形器的示意殿堂，同样七间、同样庑殿顶，只换了时代的尺寸，不是哪一座建筑的复原。</p>
-  <h3>换了哪些尺寸</h3>
-  ${eraTable}
-  <p class="in-small">“实测”是唐那一列取佛光寺东大殿量出来的数，“规定”是《营造法式》《工程做法》的条文按一种材等换算，“换算”是由别的数算出来的，“推测”是没找到出处、暂时假定的（淡色）。鼠标停在标签上看每个数是怎么来的。这一张表的出处：</p>
-  <ul class="tp-srcs in-small">${usedList}</ul>
+  `<p class="bp-lead">${esc(ERA.lead.replace(/^再看/, '先看'))}</p>
+  <details class="tp-fold" id="era-table">
+    <summary><span class="fold-sum">每个数怎么来的<small>唐、宋、清三个时代，各六个数，附出处</small></span><span class="fold-hint" aria-hidden="true"></span></summary>
+    ${eraTable}
+    <p class="in-small">“实测”是唐那一列取佛光寺东大殿量出来的数，“规定”是《营造法式》《工程做法》的条文按一种材等换算，“换算”是由别的数算出来的，“推测”是没找到出处、暂时假定的（淡色）。<span class="tp-tap">点标签看这个数是怎么来的。</span>这一张表的出处：</p>
+    <ul class="tp-srcs in-small">${usedList}</ul>
+  </details>
   ${fact(ERA.facts[1])}
-  <h3>中间怎么过渡：拖一拖</h3>
-  <p>拖“时代”滑块，从唐一路拖到清。<span class="tag">示意</span>滑块上只有唐、宋、清三个参照点，中间是按比例插出来的，元代没有自己的参照，拖到中间看到的不是哪个朝代的实物。</p>
+  <h3>换成立体的看</h3>
+  <p>开场那张剖面图的同一座示意殿堂，五间、庑殿顶。拖下面的“时代”滑块，从唐一路拖到清。<span class="tag">示意</span>滑块上只有唐、宋、清三个参照点，中间是按比例插出来的，元代没有自己的参照，拖到中间看到的不是哪个朝代的实物。</p>
   <div class="in-frame in-roof"><iframe src="./roof.html?embed&form=%E5%BA%91%E6%AE%BF&era=0" title="屋顶变形器" loading="lazy"></iframe></div>`,
 );
 
@@ -90,30 +90,37 @@ const q2 = add(
 
 // ---------- 叁 斗拱逐跳 ----------
 const jumpFact = foguangPage.keys.structure.facts.find((f) => (f as { scene?: { jumps?: boolean } }).scene?.jumps)!;
+// 没点开时先摆这朵斗拱的实拍：正面看，四跳一层层叠着。竖幅照片的中图只有六百像素宽，铺满这个框会糊，用大图
+const poster = photosOf(foguangPage.unitId).find((x) => x.file.endsWith('/06.jpg'));
 const q3 = add(
   'jumps',
   '斗拱怎么一跳一跳往外出？',
   `${fact(intro.grade.puzuo)}
   ${fact(jumpFact)}
-  <div class="in-frame in-model tp-model" id="jump-box"><button type="button" class="bp-model-open" data-open="foguang">打开佛光寺东大殿模型，看四跳依次亮起<small>要读入不少贴图，比较占内存</small></button></div>
+  <div class="in-frame in-model in-photo tp-model" id="jump-box">${poster ? photoPoster(poster).replace('-m.jpg', '.jpg') : ''}<button type="button" class="bp-model-open"><span>打开模型，看四跳依次亮起</span><small>要读入不少贴图，比较占内存</small></button></div>
   <p class="in-small">模型从前檐一朵柱头斗拱的旁边剖开，侧面看这一朵。模型里两层下昂外端都伸到第四跳头（实物下层只到第三跳），是模型的简化。</p>`,
 );
 
 // ---------- 肆 空间尺度 ----------
-const NS = nanchanPage.keys.structure;
-const FS = foguangPage.keys.structure;
+/** 图上的面阔、进深、柱位取自两座模型的参数表，出处也照那里的 */
+const GRID: Citation = { kind: '史料记载', src: ['zhang-2022', 'zhang-liu-zang-2007'], where: '南禅寺：表 4、表 5；佛光寺：表五、表六，第 37–38 页' };
+const area = (p: HallPlan) => p.w * p.d;
+const hall = (name: string, p: HallPlan) =>
+  `<div class="tp-plan">${p.svg}<b>${name}</b><span>面阔 ${p.w.toFixed(1)} 米，进深 ${p.d.toFixed(1)} 米</span><span>约 ${Math.round(area(p) / 5) * 5} 平方米</span></div>`;
 const inner = FG.rows.find((r) => r.label === '殿内柱子')!;
 const q4 = add(
   'space',
   '两座大殿的里面，空间差多少？',
-  `<div class="in-two">
-    <div><h4>南禅寺大殿</h4>${fact(NS.facts[0])}</div>
-    <div><h4>佛光寺东大殿</h4>${fact(FS.facts[0])}</div>
-  </div>
+  `<p class="bp-lead">光看殿身占地，佛光寺东大殿约是南禅寺大殿的${'一二三四五六七八九'[Math.round(area(FOGUANG) / area(NANCHAN)) - 1]}倍。${cite.ref(GRID)}</p>
+  <figure class="tp-plans">
+    ${hall('南禅寺大殿', NANCHAN)}
+    ${hall('佛光寺东大殿', FOGUANG)}
+    <figcaption><i class="tp-bar" aria-hidden="true"></i>5 米。两张柱网同一比例，前檐在下；圆点是柱子，红的是殿里的内柱。面阔、进深从柱中量到柱中，占地是两个数相乘。</figcaption>
+  </figure>
   <table class="bp-grade"><tbody><tr><th scope="row">${citationKind(inner)}${esc(inner.label)}</th><td>佛光寺：${esc(inner.a)}</td><td>南禅寺：${esc(inner.b)}${cite.ref(inner)}</td></tr></tbody></table>
   <h3>侧面叠在一起看</h3>
   <p>同一比例、从侧面照，两座的进深、柱高、屋顶高叠在一起比。</p>
-  <div class="in-frame tp-compare"><iframe src="./compare.html?embed&ids=nanchan,foguang&side=side&mode=overlay" title="同比例对比：侧面叠在一起" loading="lazy"></iframe></div>`,
+  <div class="in-frame tp-compare tp-solo"><iframe src="./compare.html?embed&solo&ids=nanchan,foguang&side=side&mode=overlay" title="同比例对比：侧面叠在一起" loading="lazy"></iframe></div>`,
 );
 
 const biblio = add('sources', '出处', cite.list());
@@ -127,7 +134,8 @@ const next = `<nav class="tp-next" aria-label="接着看">${NEXT.map(([href, kin
 const hero = `<header class="in-hero" id="top">
   <p class="tp-badge"><a href="./intro.html">古建入门</a> · 专题</p>
   <h1>从唐到清：殿顶怎么变</h1>
-  <p class="bp-lead">四个问题，用站里已有的示意殿堂、同比例对比和佛光寺模型来回答。每一节的说法都取自建筑页、古建入门里已有出处的条目；示意的地方都标出来。</p>
+  <p class="bp-lead">左边停在唐，右边一路变到清：屋面变陡，出檐变短，斗拱变小。</p>
+  ${openingHtml()}
   <ol class="in-keys tp-keys">${sections
     .slice(0, 4)
     .map(([sid, q], i) => `<li><a href="#${sid}"><b>${'一二三四'[i]}</b>${esc(q)}</a></li>`)
@@ -140,28 +148,77 @@ root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${q1 + 
 cite.wire(root);
 reveal(root, '.bp-sec > *');
 
-// 三张示意小图排队画
-(async () => {
-  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-era]')) {
-    img.src = await renderThumb({ t: 0, g: 0, era: Number(img.dataset.era), dbl: 0, jp: 0, zj: 0 });
+// 手机上格子窄，说明先收起：点标签，在这一行下面展开。电脑上说明就写在格子里，标签不用点
+const narrow = matchMedia('(max-width: 760px)');
+function wireNotes() {
+  root.querySelectorAll('.tp-note').forEach((x) => x.remove());
+  for (const tag of root.querySelectorAll<HTMLElement>('.tp-era .tp-k')) {
+    const el = document.createElement(narrow.matches ? 'button' : 'span');
+    el.className = tag.className;
+    el.textContent = tag.textContent;
+    tag.replaceWith(el);
+    if (!(el instanceof HTMLButtonElement)) continue;
+    el.type = 'button';
+    el.setAttribute('aria-expanded', 'false');
+    el.addEventListener('click', () => {
+      const open = el.getAttribute('aria-expanded') === 'true';
+      const row = el.closest('tr')!;
+      row.querySelector('.tp-note')?.remove();
+      row.querySelectorAll('[aria-expanded]').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+      if (open) return;
+      el.setAttribute('aria-expanded', 'true');
+      const note = document.createElement('td');
+      note.className = 'tp-note';
+      const cells = [...row.querySelectorAll('td')];
+      note.textContent = `${ERA_REFS[cells.indexOf(el.closest('td')!)].name}：${el.closest('td')!.querySelector('small')!.textContent}`;
+      row.append(note);
+    });
   }
-})().catch((e) => console.warn('示意小图没有画出来', e));
+}
+narrow.addEventListener('change', wireNotes);
+wireNotes();
+
+// 开场的剖面图；图下“每个数怎么来的”跳到尺寸表，顺手展开
+wireOpening(root, (at, key) => KIND[ERA_REFS.find((r) => r.at === at)![key].src]);
+const fold = root.querySelector<HTMLDetailsElement>('#era-table')!;
+const openFold = () => {
+  if (location.hash === '#era-table') fold.open = true;
+};
+root.querySelector('.tp-open a[href="#era-table"]')!.addEventListener('click', () => (fold.open = true));
+addEventListener('hashchange', openFold);
+openFold();
 
 // 佛光寺模型：点了才读；读好后横剖在一朵柱头铺作旁边，逐跳点亮（和建筑页拆结构第 3 条同一个画面）
 let frame: HTMLIFrameElement | null = null;
 const box = root.querySelector<HTMLElement>('#jump-box')!;
 box.querySelector('button')!.addEventListener('click', () => {
-  box.classList.add('open');
-  box.innerHTML = `<iframe src="./foguang.html?bare&nohint&look=museum&flow" title="佛光寺东大殿三维模型"></iframe>`;
-  frame = box.querySelector('iframe');
+  box.classList.add('open', 'loading');
+  box.querySelector('button')!.remove();
+  // 照片留到模型读好再撤（和古建入门的模型框一样）
+  box.insertAdjacentHTML('beforeend', `<iframe src="./foguang.html?bare&nohint&look=museum&flow" title="佛光寺东大殿三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`);
+  frame = box.querySelector('iframe')!;
+  // 没等到模型的消息时的兜底
+  frame.addEventListener('load', () => setTimeout(unveil, 20000), { once: true });
 });
+/** 模型读好（或读不出、由它自己写明原因）：撤掉照片 */
+function unveil() {
+  if (!box.classList.contains('loading')) return;
+  box.classList.remove('loading');
+  box.querySelector('.bp-match-credit')?.remove();
+  setTimeout(() => box.querySelector('.bp-match-poster')?.remove(), 700);
+}
 const scene = (jumpFact as { scene?: { cut?: { axis: string; k: number } } }).scene!;
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow) return;
-  if ((e.data as { type?: string }).type !== 'model-ready') return;
+  const { type } = e.data as { type?: string };
+  if (type === 'model-failed') unveil();
+  if (type !== 'model-ready') return;
   const send = (m: Record<string, unknown>) => frame!.contentWindow!.postMessage(m, location.origin);
   send({ cmd: 'cut', axis: scene.cut!.axis, k: scene.cut!.k });
-  send({ cmd: 'jumps', on: true });
+  // 这里只讲这一朵：镜头凑到建筑页的一半远；手机上框是方的，远一点才放得下四跳
+  send({ cmd: 'jumps', on: true, near: narrow.matches ? 0.78 : 0.5 });
+  // 镜头挪到剖面跟前再撤照片，免得先闪一下整座殿
+  setTimeout(unveil, 900);
 });
 
 // 目录跟着滚动高亮

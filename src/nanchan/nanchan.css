@@ -884,6 +884,7 @@ body:not(.by-basis) .nc-legend i {
 }
 
 .embed .site-header,
+.bare .site-header,
 .embed .nc-back {
   display: none;
 }

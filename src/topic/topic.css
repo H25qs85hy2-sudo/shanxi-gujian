@@ -11,6 +11,279 @@
   color: inherit;
 }
 
+/* ---------- 开场：半唐半清的横剖面（opening.ts） ---------- */
+.in-hero:has(.tp-open) {
+  padding: 24px 0 28px;
+}
+
+.in-hero:has(.tp-open) :is(h1, .bp-lead) {
+  margin: 0 0 4px;
+}
+
+.tp-open {
+  position: relative;
+  margin: 10px 0 0;
+}
+
+/* 图和下面的读数、滑块在一屏里看全。年代名摆在整栏的两头，不进图里，矮屏上图缩小了也不压坡度那行字 */
+.tp-pic {
+  position: relative;
+  width: min(100%, max(480px, (100svh - 408px) * 1.62));
+  margin: 0 auto;
+}
+
+.tp-pic svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tp-pic .base {
+  fill: color-mix(in srgb, var(--line-strong) 72%, var(--paper));
+}
+
+.tp-pic .room {
+  fill: var(--panel);
+}
+
+.tp-pic .beam {
+  fill: color-mix(in srgb, var(--ochre-line) 32%, var(--line));
+}
+
+.tp-pic .col {
+  fill: var(--accent);
+}
+
+.tp-pic .dg {
+  fill: color-mix(in srgb, var(--ochre) 80%, var(--ochre-line));
+  stroke: var(--panel);
+  stroke-width: 0.02;
+}
+
+.tp-pic .roof {
+  fill: var(--ink-2);
+}
+
+.tp-pic :is(.ghost, .dim, .drop, .ground, .axis) {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.05;
+}
+
+.tp-pic .ghost {
+  stroke: var(--accent);
+  stroke-width: 0.07;
+  stroke-dasharray: 0.28 0.2;
+  transition: opacity 0.4s;
+}
+
+.is-same .ghost,
+.is-same .tp-era-name.is-right small {
+  opacity: 0;
+}
+
+.tp-pic .drop {
+  stroke-dasharray: 0.14 0.12;
+  opacity: 0.55;
+}
+
+.tp-pic .axis {
+  stroke-width: 0.03;
+  stroke-dasharray: 0.3 0.2;
+  opacity: 0.45;
+}
+
+.tp-pic .tri {
+  fill: color-mix(in srgb, var(--ochre) 16%, transparent);
+  stroke: var(--ochre);
+  stroke-width: 0.05;
+}
+
+.tp-era-name {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.tp-era-name.is-left {
+  left: 0;
+}
+
+.tp-era-name.is-right {
+  right: 0;
+  color: var(--accent);
+  text-align: right;
+}
+
+.tp-era-name b {
+  font-size: var(--fs-2xl);
+}
+
+.tp-era-name small {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.tp-dim {
+  position: absolute;
+  font-size: var(--fs-body);
+  line-height: 1.2;
+  white-space: nowrap;
+  translate: 8px -20%;
+}
+
+.tp-dim.is-slope {
+  color: var(--ochre);
+}
+
+.tp-dim.is-slope.is-left {
+  translate: calc(-100% - 8px) -20%;
+}
+
+.tp-dim.is-eave {
+  font-weight: 700;
+  translate: -50% -125%;
+}
+
+.tp-dim.is-eave.is-out {
+  translate: 7px -50%;
+}
+
+.tp-vals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin: 12px 0 6px;
+  border: solid var(--line);
+  border-width: 1px 0;
+}
+
+.tp-vals > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  padding: 8px 16px;
+}
+
+.tp-vals > div + div {
+  border-left: 1px solid var(--line);
+}
+
+.tp-vals dt {
+  grid-column: 1 / -1;
+  font-size: var(--fs-ui);
+  color: var(--muted);
+}
+
+.tp-vals dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.tp-vals b {
+  font-size: var(--fs-xl);
+}
+
+.tp-vals i {
+  margin: 0 5px;
+  font-style: normal;
+  color: var(--muted);
+}
+
+.tp-kinds .tp-k {
+  margin: 0;
+}
+
+.tp-ctl {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+}
+
+.tp-slide {
+  position: relative;
+  flex: 1;
+  padding-bottom: 26px;
+}
+
+.tp-slide input {
+  margin: 6px 0 0;
+}
+
+/* 刻度对准滑块的圆心：圆钮宽 18，两头各缩进 9 */
+.tp-slide button {
+  position: absolute;
+  bottom: 0;
+  left: calc(9px + (100% - 18px) * var(--at));
+  padding: 2px 10px;
+  font: inherit;
+  font-size: var(--fs-ui);
+  color: var(--ink);
+  background: none;
+  border: 0;
+  cursor: pointer;
+  translate: -50% 0;
+}
+
+.tp-slide button:hover {
+  color: var(--accent);
+}
+
+.tp-play {
+  min-width: 150px;
+  padding: 9px 16px;
+  font-family: var(--font-ui);
+  font-size: var(--fs-body);
+  color: var(--on-dark);
+  background: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: var(--r-btn);
+  cursor: pointer;
+}
+
+.tp-play:hover {
+  background: var(--accent-deep);
+}
+
+.tp-open figcaption {
+  margin-top: 4px;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.tp-open figcaption a {
+  margin-left: 6px;
+  color: var(--accent);
+}
+
+/* 收起的尺寸表 */
+.tp-fold {
+  margin: 14px 0 18px;
+  border: solid var(--line);
+  border-width: 1px 0;
+  scroll-margin-top: 60px;
+}
+
+.tp-fold > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 4px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tp-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.tp-fold[open] .fold-hint::before {
+  content: '收起 ▴';
+}
+
 /* 开头四个问题：一行一个，比古建入门的三把钥匙窄 */
 .tp-keys {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -32,7 +305,6 @@
   margin: 0;
 }
 
-/* 唐、宋、清三张示意小图 */
 .tp-scroll {
   overflow-x: auto;
 }
@@ -82,9 +354,84 @@
   padding-left: 1.2em;
 }
 
+/* 点标签看依据，只有手机上要点 */
+.tp-tap {
+  display: none;
+}
+
+/* 两座殿的柱网，同一比例：--u 是一米多少像素 */
+.tp-plans {
+  --u: min(15.5px, (100vw - 300px) / 35.7); /* 平板上目录占着左边，佛光寺那张要缩一点才放得下 */
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px 24px;
+  margin: 16px 0;
+  padding: 20px 22px 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.tp-plan {
+  display: grid;
+  justify-items: center;
+  font-size: var(--fs-ui);
+  color: var(--muted);
+}
+
+.tp-plan b {
+  margin-top: 6px;
+  font-size: var(--fs-read);
+  color: var(--ink);
+}
+
+.tp-plan svg {
+  display: block;
+  width: calc(var(--w) * var(--u));
+  height: auto;
+}
+
+.tp-plan rect {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 0.12;
+}
+
+.tp-plan circle {
+  fill: var(--ink);
+}
+
+.tp-plan circle.in {
+  fill: var(--accent);
+}
+
+.tp-plans figcaption {
+  flex-basis: 100%;
+  font-size: var(--fs-xs);
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.tp-bar {
+  display: inline-block;
+  width: calc(5 * var(--u));
+  height: 5px;
+  margin-right: 6px;
+  vertical-align: 2px;
+  border: 1px solid var(--muted);
+  border-top: 0;
+}
+
+/* 高度由里面的页面报（embed-height.ts），这里是读好之前先占的 */
 .tp-compare {
-  height: 760px;
+  height: 620px;
   margin-top: 10px;
+}
+
+.tp-solo {
+  height: 450px;
 }
 
 .tp-model {
@@ -94,6 +441,58 @@
 @media (max-width: 760px) {
   .tp-keys {
     grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .in-hero:has(.tp-open) {
+    padding-top: 14px;
+  }
+  /* 手机上年代写在图上面，图里只留尺寸 */
+  .tp-open {
+    padding-top: 36px;
+  }
+  .tp-pic {
+    width: 100%;
+  }
+  .in-hero:has(.tp-open) h1 {
+    font-size: 8.2vw;
+    letter-spacing: 0.04em;
+  }
+  .tp-era-name b {
+    font-size: var(--fs-xl);
+  }
+  .tp-era-name small {
+    display: none;
+  }
+  .tp-dim {
+    font-size: var(--fs-xs);
+  }
+  .tp-vals > div {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 8px;
+  }
+  .tp-vals > div:first-child {
+    padding-left: 0;
+  }
+  .tp-vals dt {
+    font-size: var(--fs-sm);
+  }
+  .tp-vals dd {
+    font-size: var(--fs-ui);
+  }
+  .tp-vals b {
+    font-size: var(--fs-md);
+  }
+  .tp-vals i {
+    margin: 0 2px;
+  }
+  .tp-ctl {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .tp-slide button {
+    padding: 8px 16px;
+    bottom: -10px;
   }
   .tp-era td small {
     display: none;
@@ -112,10 +511,69 @@
   .tp-era th small {
     display: none;
   }
+  /* 三张图上下排，宽度刚好放下佛光寺 */
+  .tp-plans {
+    --u: calc((100vw - 72px) / 35.7);
+    padding: 16px 18px 14px;
+    justify-content: center;
+  }
+  .tp-tap {
+    display: inline;
+  }
   .tp-k {
-    margin-left: 0;
+    margin-left: 4px;
+    line-height: 1.6;
+    background: none;
+  }
+  /* 标签小，手指点的范围放大到四周 */
+  button.tp-k {
+    position: relative;
+  }
+  button.tp-k::after {
+    position: absolute;
+    inset: -12px -8px;
+    content: '';
+  }
+  button.tp-k[aria-expanded='true'] {
+    color: var(--on-dark);
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .tp-era .tp-note {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+    padding: 8px 10px;
+    font-size: var(--fs-sm);
+    line-height: 1.6;
+    color: var(--muted);
+    background: var(--panel);
+    border-radius: var(--r-sm);
   }
   .tp-compare {
-    height: 720px;
+    height: 860px;
+  }
+  .tp-solo {
+    height: 520px;
+  }
+}
+
+/* 最窄的手机：三个读数各不到一百像素宽 */
+@media (max-width: 350px) {
+  .tp-vals > div {
+    padding: 8px 5px;
+  }
+  .tp-vals dt {
+    font-size: var(--fs-xs);
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+  }
+  .tp-vals dd {
+    font-size: var(--fs-xs);
+  }
+  .tp-vals b {
+    font-size: var(--fs-read);
+  }
+  .tp-kinds .tp-k {
+    padding: 0 4px;
   }
 }
