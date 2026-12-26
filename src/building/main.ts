@@ -45,8 +45,9 @@ interface Page {
   place: string;
   /** 名片旁的轮播先显示哪一张，不写就从封面的下一张开始 */
   galleryStart?: string;
-  /** 没有照片、也没有模型的页：头图右边放封面用的那张示意线稿（data/cutouts.json 里登记的） */
+  /** 没有照片的页：头图右边放封面用的那张示意线稿（data/cutouts.json 里登记的），sketchNote 写明它照什么画、哪些是推测 */
   sketch?: string;
+  sketchNote?: string;
   model?: string;
   /** 一页讲几座殿、各有模型时用，代替 model */
   models?: { id: string; title: string }[];
@@ -176,8 +177,8 @@ function storyLayouts(stories: NonNullable<Page['stories']>, unitId: string) {
 }
 
 /** 头图右边的示意线稿。scripts/catalog.mjs 的 earlyBannerScript 里有同样一段，要一起改 */
-const sketchHtml = (file: string) =>
-  `<figure class="bp-banner-sketch"><img src="${esc(import.meta.env.BASE_URL + file)}" alt="示意线稿，不是照片" /><figcaption>示意线稿 · 通用殿堂，不是这座殿的复原</figcaption></figure>`;
+const sketchHtml = (file: string, note = '') =>
+  `<figure class="bp-banner-sketch"><img src="${esc(import.meta.env.BASE_URL + file)}" alt="示意线稿，不是照片" /><figcaption>示意线稿 · ${esc(note)}</figcaption></figure>`;
 
 function render(p: Page) {
   const unit = units.find((u) => u.id === p.unitId)!;
@@ -210,7 +211,7 @@ function render(p: Page) {
   // 有复原模型的（旗舰八座），头图上直接给入口：拆结构一节在好几屏以后
   const bannerModel = p.model ?? p.models?.[0]?.id;
   const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
-    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" style="${focusStyle(cover.photo.focus)}" /></div>` : p.sketch ? sketchHtml(p.sketch) : ''}
+    ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" style="${focusStyle(cover.photo.focus)}" /></div>` : p.sketch ? sketchHtml(p.sketch, p.sketchNote) : ''}
     <div class="bp-banner-in">
       <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
       <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>

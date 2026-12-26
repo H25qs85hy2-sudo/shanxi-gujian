@@ -249,6 +249,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   if ((k.structure?.photos ?? []).length > 2) err(`${w} 拆结构 照片`, '最多两张');
   if (b.galleryStart && !ownPhoto(b.galleryStart)) err(`${w} galleryStart`, `${b.galleryStart} 不在 photos.json 这个单位下`);
   if (b.sketch && !Object.values(cutouts).some((c) => c.render !== undefined && c.file === b.sketch)) err(`${w} sketch`, `${b.sketch} 不是 cutouts.json 里登记的示意线稿`);
+  if (b.sketch && !b.sketchNote) err(`${w} sketch`, '缺 sketchNote：写明线稿照什么画、哪些是推测');
   (k.structure?.facts ?? []).forEach((x, i) => item(`${w} 拆结构 ${i + 1}`, x));
   // 拆结构的滚动讲解：scene 里的模型、视角、层、构件都要对得上
   const pageModels = b.models?.map((m) => m.id) ?? (b.model ? [b.model] : []);

@@ -153,7 +153,7 @@ function offlineManifest(bundle: Out, version: string) {
     // 模型读好前先立着的剪影
     const shapes = b.models.map((m: string) => `shapes/${m}.webp`);
     const pics = (photos[b.unitId] ?? []).flatMap((p) => [p.file, p.file.replace(/\.jpg$/, '-m.jpg'), p.file.replace(/\.jpg$/, '-s.jpg')].map((f) => 'photos/' + f));
-    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...shapes, ...fonts, ...textures, ...pics, ...(b.sketch && !b.models.length ? [b.sketch] : []), 'favicon.svg'])];
+    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...shapes, ...fonts, ...textures, ...pics, ...(b.sketch ? [b.sketch] : []), 'favicon.svg'])];
     bundles[b.id] = { urls, bytes: urls.reduce((s, f) => s + size(f), 0) };
   }
   return { version, bundles };

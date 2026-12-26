@@ -3262,12 +3262,21 @@ html.bp-modal-on {
     object-position: 50% 25%;
   }
 
-  /* 线稿垫在名字右边、地点上面 */
+  /* 线稿垫在名字右边、地点上面；屏幕矮时头图也留够高，不和下面的字叠 */
+  .bp-banner:has(.bp-banner-sketch),
+  .bp-banner:has(.bp-banner-sketch) .bp-banner-in {
+    --banner-h: clamp(420px, 48vh, 460px);
+  }
+
+  .bp-banner:has(.bp-banner-sketch) {
+    height: var(--banner-h);
+  }
+
   .bp-banner-sketch {
-    top: 34px;
+    top: 26px;
     right: 12px;
     bottom: auto;
-    width: 58%;
+    width: min(58%, 100vw - 170px);
   }
 
   .bp-banner-sketch figcaption {
