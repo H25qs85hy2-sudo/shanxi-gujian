@@ -22,6 +22,12 @@ function dynasties(label, record) {
   return parts.flatMap((t) => DYNASTY.exec(t)?.[1] ?? []).map((d) => (/^(北汉|后.)$/.test(d) ? '五代' : d.replace(/^[北南]/, '')));
 }
 
+/** 一页讲几座殿的（数据里写了 halls）：各座的朝代按先后连起来，“辽金”。只写一座的年代会安到头图拍的另一座头上 */
+function hallsEra(b, buildings = []) {
+  const halls = (b.halls ?? []).map((h) => buildings.find((x) => x.id === h)).sort((x, y) => (x.year?.value ?? 0) - (y.year?.value ?? 0));
+  return [...new Set(halls.map((h) => h.year?.label[0]).filter(Boolean))].join('');
+}
+
 export function catalog() {
   const curated = read('data/curated.json').units;
   const unitsRaw = read('data/units.json');
@@ -46,8 +52,10 @@ export function catalog() {
       region: u?.region ?? '',
       place: b.place ?? '',
       year: bd?.year?.value ?? null,
-      // 页面上写的年代：单体有确切年份写年份，没有就照录名录
-      era: bd?.year?.label ?? (u ? `名录作“${u.record.era}”` : ''),
+      // 页面上写的年代：讲几座殿的写各座朝代，单体有确切年份写年份，没有就照录名录
+      era: hallsEra(b, c.buildings) || (bd?.year?.label ?? (u ? `名录作“${u.record.era}”` : '')),
+      // buildingId 那座单体自己的年代：总目录的线稿一座殿一张，写它自己的
+      hallEra: bd?.year?.label ?? '',
       model: !!(b.model || b.models?.length),
       models: b.model ? [b.model] : (b.models ?? []).map((m) => m.id),
       lat: u?.location?.lat ?? null,
@@ -125,8 +133,7 @@ export function earlyBannerScript() {
     const main = b.name.replace(/（.*）$/, '');
     const alt = b.name.slice(main.length);
     const len = [...main].length + [...alt].length * 0.5;
-    const halls = (b.halls ?? []).map((h) => curated[b.unitId].buildings.find((x) => x.id === h)).sort((x, y) => (x.year?.value ?? 0) - (y.year?.value ?? 0));
-    const seal = halls.length ? [...new Set(halls.map((h) => h.year?.label[0]).filter(Boolean))].join('') : bd?.year ? bd.year.label.split('（')[0] : (u?.record.era ?? '');
+    const seal = hallsEra(b, curated[b.unitId]?.buildings) || (bd?.year ? bd.year.label.split('（')[0] : (u?.record.era ?? ''));
     const fo = cover?.focus;
     const style = [fo?.banner && `--focus:${pos(fo.banner)}`, (fo?.mobile ?? fo?.banner) && `--focus-m:${pos(fo.mobile ?? fo.banner)}`].filter(Boolean).join(';');
     const media = cover

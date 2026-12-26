@@ -110,7 +110,7 @@ function lineView(root: HTMLElement, items: Item[], alive: () => boolean) {
         ({ b, id, main }) => `<li data-model="${id}"><a href="${page(b)}">
           <span class="ba-art skeleton"></span>
           <span class="ba-cap"><b>${esc(b.name)}</b><span class="ba-hall" data-name></span>
-          <span class="ba-meta">${main ? `<span>${esc(b.era)}</span>` : ''}<span data-tag></span></span></span>
+          <span class="ba-meta">${main ? `<span>${esc(b.hallEra || b.era)}</span>` : ''}<span data-tag></span></span></span>
         </a></li>`,
       )
       .join('')}</ul>${noneNote(none, '线稿')}`;

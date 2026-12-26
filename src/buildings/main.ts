@@ -29,7 +29,7 @@ const markOptions = ['want', 'been'] as const;
 type Item = (typeof list)[number];
 /** 筛选用的字：名称、所在地、年代、片区、层级、看点、屋顶形制 */
 const norm = (t: string) => t.toLowerCase().replace(/[·・。（）()“”"]/g, '');
-const keyOf = (b: Item) => [b.name, b.place, b.era, b.region, b.tier + '级', tierNames[b.tier] ?? '', ...b.tags].map(norm).join('|');
+const keyOf = (b: Item) => [b.name, b.place, b.era, b.hallEra, b.region, b.tier + '级', tierNames[b.tier] ?? '', ...b.tags].map(norm).join('|');
 const keys = new Map(list.map((b) => [b.id, keyOf(b)]));
 /** 搜索词按空格、顿号拆开，每个都要对上。写的是朝代（唐、唐代、北宋、明朝）就按朝代找，免得“清”撞上“清宁二年”、“元”撞上“天圣元年” */
 const DYNASTY = /^[北南]?(隋|唐|五代|宋|辽|金|元|明|清)(代|朝|时期|十国)?$/;

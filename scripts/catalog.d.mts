@@ -10,6 +10,8 @@ export interface CatalogEntry {
   place: string;
   year: number | null;
   era: string;
+  /** buildingId 那座单体自己的年代；没有确切年份是空串 */
+  hallEra: string;
   /** 有按测绘尺寸（或示意）的 3D 模型 */
   model: boolean;
   /** 模型页的 id（一页讲几座殿时有几个），没有模型是空数组 */
