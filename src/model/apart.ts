@@ -234,7 +234,7 @@ export function createApart({ camera, controls, model, wrap, baseMax, edges, spa
   const p = new THREE.Vector3();
   /** 摆层名：每层最靠右的一点拉一条细线到右边一列。alpha 给每块多浓 */
   function placeNames(alpha: (i: number) => number) {
-    const live: { n: (typeof names)[number]; a: number; x: number; y: number; ly: number }[] = [];
+    let live: { n: (typeof names)[number]; a: number; x: number; y: number; ly: number }[] = [];
     const due = names.map((n, i) => ({ n, a: n.u.meshes.some((m) => m.visible && m.parent?.visible) ? alpha(i) : 0, x: 0, y: 0, ly: 0 })).filter((q) => q.a > 0.01);
     if (!due.length && !shown) return;
     const w = wrap.clientWidth;
@@ -270,7 +270,9 @@ export function createApart({ camera, controls, model, wrap, baseMax, edges, spa
     // 按高低排开，至少隔 24 像素（矮屏排不下就挤一点）；先往下推，超出底边再整体往上推回来
     live.sort((a, b) => a.y - b.y);
     const { head, foot } = span();
-    const GAP = THREE.MathUtils.clamp((h - foot - head) / Math.max(1, live.length - 1), 18, 24);
+    // 很矮的手机上木塔十一个名字排不下：几层平坐先不标，留下各明层
+    if ((h - foot - head) / Math.max(1, live.length - 1) < 16) live = live.filter((q) => !q.n.u.name.endsWith('平坐'));
+    const GAP = THREE.MathUtils.clamp((h - foot - head) / Math.max(1, live.length - 1), 16, 24);
     live.forEach((q, i) => (q.ly = Math.max(q.y, i ? live[i - 1].ly + GAP : head)));
     for (let i = live.length - 1, floor = h - foot; i >= 0; i--, floor -= GAP) live[i].ly = Math.min(live[i].ly, floor);
     const on = new Set(live.map((q) => q.n));

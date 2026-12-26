@@ -600,6 +600,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
   // 完整页面上拆开时镜头跟着退、层名标在旁边（apart.ts）；建筑页讲解、地图名片有自己的取景
   let apartBar: HTMLElement | null = null;
+  /** 窄屏上“剖开看、看依据、比照片”在视角条下面另占一行：拆开后塔尖和层名都让到它下面（像素，从画面上沿量；没有这一行是 0） */
+  function apartHead() {
+    const gos = PLINTH || touring ? null : wrapEl.querySelector<HTMLElement>(':scope > .nc-gos');
+    const row = gos?.offsetHeight ? gos : gos && wrapEl.querySelector<HTMLElement>('.nc-views');
+    if (!row?.offsetHeight) return 0;
+    return row.getBoundingClientRect().bottom - canvas.getBoundingClientRect().top - stage.inset.top + 8;
+  }
   function apartEdges() {
     const { x, top, bottom } = safeEdges();
     const cr = canvas.getBoundingClientRect();
@@ -608,7 +615,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const fr = upright || PLINTH ? null : apartBar?.getBoundingClientRect();
     const low = touring ? captionEdge(wr) : fr && fr.height && fr.top < wr.bottom ? (2 * (wr.bottom - fr.top + 10)) / wr.height : 0;
     // 右边留一列层名；窄屏让不出这么宽，层名压着檐角一点
-    return { left: x, right: Math.max(x, Math.min(0.24, 200 / wr.width)), top, bottom: Math.max(bottom, low) };
+    return { left: x, right: Math.max(x, Math.min(0.24, 200 / wr.width)), top: Math.max(top, (2 * apartHead()) / wr.height), bottom: Math.max(bottom, low) };
   }
   const apart =
     MINI || (BARE && !PLINTH)
@@ -624,7 +631,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
           span: () =>
             PLINTH
               ? { head: railBelow() ? stage.inset.top + 14 : 70, foot: stage.inset.bottom + (railBelow() ? 42 : 12) }
-              : { head: 70, foot: (canvas.clientHeight * apartEdges().bottom) / 2 + 16 },
+              : { head: Math.max(70, apartHead() + 12), foot: (canvas.clientHeight * apartEdges().bottom) / 2 + 16 },
         });
   let lastView: View | null = null;
   let userMoved = false;
@@ -788,7 +795,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     updateRange(explode);
     if (instant) setExplode(exTo);
     showState();
-    apartBar?.classList.toggle('open', (ramp?.to ?? exTo) > 0.02);
+    const open = (ramp?.to ?? exTo) > 0.02;
+    if (apartBar && apartBar.classList.toggle('open', open) !== wrapEl.classList.contains('apart-short')) {
+      // 很矮的手机（320×568）：视角条、那一行按钮、滑轨去掉以后剩不到两百像素，拆开时先收起那一行，合拢再出来
+      const views = wrapEl.querySelector<HTMLElement>(':scope > .nc-gos') && wrapEl.querySelector<HTMLElement>('.nc-views');
+      const free = views ? canvas.getBoundingClientRect().bottom - views.getBoundingClientRect().bottom - 48 - 104 : Infinity;
+      wrapEl.classList.toggle('apart-short', open && free < 190);
+    }
     if (apartGo) apartGo.querySelector('span')!.textContent = (ramp?.to ?? exTo) > 0.5 ? '合拢' : '拆开';
   }
   function setExplodeTarget(k: number, instant = STILL) {

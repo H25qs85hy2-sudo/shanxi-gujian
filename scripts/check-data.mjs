@@ -349,6 +349,12 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (o.hall !== undefined && !b.plans?.[o.hall]) err(wo, `hall ${o.hall} 没有对应的平面`);
     if ((PLAN_MODELS.has(b.model) || b.plan || b.plans || o.at) && !o.far && (!Array.isArray(o.at) || o.at.length !== 2)) err(wo, '方位 at 要写 [x, z]（米，x 向东、z 向南）');
     if (o.photo && !photoFiles.has(o.photo)) err(wo, `照片 ${o.photo} 不在 data/photos.json 里`);
+    // 只显示照片的一截（同一张照片讲两处时）：竖幅照片按 [x, y] 裁成横的
+    if (o.photoPart !== undefined) {
+      const ph = Object.values(photos).flat().find((p) => p.file === o.photo);
+      if (!Array.isArray(o.photoPart) || o.photoPart.length !== 2 || o.photoPart.some((v) => !(v >= 0 && v <= 1))) err(wo, 'photoPart 要写 [x, y]，0 到 1');
+      if (!ph || ph.w >= ph.h) err(wo, 'photoPart 只给竖幅照片用');
+    }
     // 外站照片：版权不在本项目，只链到原网页，不放图
     for (const l of o.links ?? [])
       if (!l.label || !/^https:\/\//.test(l.url ?? '')) err(wo, '外站照片链接 links 每条要有 label 和 https 网址');

@@ -5,7 +5,7 @@
 // 没有 at 的看点不编站位。不用 GPS。离线：和建筑页共用离线资料包那一块（offline.ts），一次存下这一页、模型和全部照片。
 import { mountOffline } from './offline';
 import { holdFocus } from '../modal';
-import { openPhoto, sourceLink, type Photo } from '../map/photos';
+import { focusPos, openPhoto, sourceLink, type Photo } from '../map/photos';
 
 export interface FieldItem {
   n: number;
@@ -15,6 +15,8 @@ export interface FieldItem {
   far?: boolean;
   hall?: number;
   photo?: string;
+  /** 只显示照片的一截：竖幅照片按这个位置裁成横的 */
+  photoPart?: [number, number];
   links?: { label: string; url: string }[];
 }
 
@@ -189,7 +191,7 @@ export function openField(o: FieldOptions) {
     photoBox.classList.toggle('fd-has-map', !ph && !!map);
     $('.fd-body').classList.toggle('fd-single', !ph && !map);
     photoBox.innerHTML = ph
-      ? `<button type="button" class="fd-photo-open" aria-label="全屏看照片"><img src="${mid(ph.file)}" alt="${esc(ph.caption)}" /></button>
+      ? `<button type="button" class="fd-photo-open" aria-label="全屏看照片"><img src="${mid(ph.file)}" alt="${esc(ph.caption)}"${it.photoPart ? ` class="is-part" style="object-position:${focusPos(it.photoPart)}"` : ''} /></button>
          <figcaption>${esc(ph.caption)}<span>照片：${esc(ph.author)} · ${esc(ph.license)}${sourceLink(ph, '原图')}</span></figcaption>`
       : `<p>${
           it.links?.length

@@ -1322,6 +1322,7 @@ button.bp-tl-tick {
   width: 100%;
   aspect-ratio: 3 / 2;
   object-fit: cover;
+  object-position: var(--focus, 50% 50%); /* photos.json 的 focus.gallery */
   transition: scale 0.5s var(--ease);
 }
 
@@ -1339,26 +1340,29 @@ button.bp-tl-tick {
 .bp-stories article.wide {
   display: grid;
   grid-column: 1 / -1;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
 }
 
+/* 照片按自己的宽高比整张放，不跟着文字拉高：拉高就要裁掉两边的檐角 */
 .bp-stories article.wide .bp-story-img {
-  display: flex;
-  flex-direction: column;
+  align-self: center;
+  padding: 20px 0 16px 20px;
+}
+
+.bp-stories article.wide.flip .bp-story-img {
+  padding: 20px 20px 16px 0;
 }
 
 .bp-stories article.wide .bp-story-img button {
-  flex: 1;
+  border-radius: var(--r-sm);
 }
 
 .bp-stories article.wide .bp-story-img img {
-  height: 100%;
-  min-height: 260px;
-  aspect-ratio: auto;
+  aspect-ratio: var(--ar, 1.5);
 }
 
 .bp-stories article.wide .bp-story-img figcaption {
-  padding-bottom: 10px;
+  padding: 8px 2px 0;
 }
 
 .bp-stories article.wide .bp-story-text {
@@ -1366,18 +1370,21 @@ button.bp-tl-tick {
   padding: 24px 28px;
 }
 
+/* 平板上文字排得长：照片贴着上沿放，不悬在半空 */
+@media (max-width: 1000px) {
+  .bp-stories article.wide .bp-story-img {
+    align-self: start;
+  }
+}
+
 /* 竖幅照片：照片一栏窄些，整张不裁成横条 */
 .bp-stories article.wide.tall {
   grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.4fr);
 }
 
-.bp-stories article.wide.tall .bp-story-img img {
-  min-height: 340px;
-}
-
 /* 几个整行的故事左右交替：这一个照片在右 */
 .bp-stories article.wide.flip {
-  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 }
 
 .bp-stories article.wide.tall.flip {
@@ -1432,9 +1439,21 @@ button.bp-tl-tick {
     order: 0;
   }
 
+  .bp-stories article.wide .bp-story-img,
+  .bp-stories article.wide.flip .bp-story-img {
+    padding: 0;
+  }
+
+  .bp-stories article.wide .bp-story-img button {
+    border-radius: 0;
+  }
+
   .bp-stories article.wide .bp-story-img img {
-    min-height: 0;
     max-height: 70svh;
+  }
+
+  .bp-stories article.wide .bp-story-img figcaption {
+    padding: 6px 20px 0;
   }
 
   .bp-stories article.solo.cols .bp-story-text {
@@ -3942,6 +3961,17 @@ html.bp-modal-on {
   height: 100%;
   object-fit: contain;
   filter: var(--photo-filter);
+}
+
+/* 只显示一截的（photoPart）：裁成横的，贴着上沿放 */
+.fd-photo-open:has(.is-part) {
+  flex: none;
+}
+
+.fd-photo img.is-part {
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
 }
 
 .fd-photo figcaption {

@@ -1,6 +1,7 @@
 {
   "id": "muta",
   "unitId": "1-0071-3-024",
+  "galleryStart": "yingxian/05.jpg",
   "buildingId": "shijiata",
   "name": "应县木塔",
   "place": "朔州市应县",
@@ -409,6 +410,7 @@
         "n": 2,
         "title": "副阶的柱子",
         "photo": "yingxian/01.jpg",
+        "photoPart": [0.5, 1],
         "text": "贴着台基看最下一圈廊柱，二十四根，每面三间。柱子约 4.2 米高；里面的厚墙包着首层的大柱，约 8.8 米高。",
         "kind": "史料记载",
         "src": [

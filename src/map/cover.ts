@@ -927,6 +927,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         continue;
       }
       p.dot.style.translate = `${p.gx}px ${p.gy}px`;
+      // 镜头飞着时小印会从标题、介绍文字和按钮上漂过去：到了字上先隐去，过去了再出来
+      const onText = liveBlocks.some((b) => p.gx > b[0] && p.gx < b[2] && p.gy > b[1] && p.gy < b[3]);
+      p.dot.classList.toggle('veiled', onText);
       if (!placed) {
         p.leader.style.opacity = '0';
         continue;
@@ -1004,7 +1007,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       p.line.setAttribute('y2', endY.toFixed(1));
       // 定格静下来（CALM_STILL 之后）引线用 0.8 秒退到三成五；点名、悬停、聚焦的那根不退（外部评估 3.2，2026-12-15 作者定）
       const quiet = !detail && !!floatSince ? 1 - 0.65 * Math.min(1, Math.max(0, now - floatSince - CALM_STILL) / 800) : 1;
-      p.leader.style.opacity = p !== picked && Math.hypot(endX - x1, endY - y1) < 6 ? '0' : veiled ? '0' : dim ? String(0.3 * quiet) : quiet < 1 ? quiet.toFixed(3) : '';
+      p.leader.style.opacity = p !== picked && Math.hypot(endX - x1, endY - y1) < 6 ? '0' : veiled || onText ? '0' : dim ? String(0.3 * quiet) : quiet < 1 ? quiet.toFixed(3) : '';
     }
   }
   function preloadPhotos() {

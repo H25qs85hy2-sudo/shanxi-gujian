@@ -76,7 +76,7 @@ interface Page {
     structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
   };
   /** match：和模型同一机位的实拍，左右拖着比（2026-12-14，外部评估 11.1）；照片的机位要在模型页 photoPoses 里算好 */
-  onsite?: { note: string; match?: { photos: string[] }; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; links?: { label: string; url: string }[] })[] };
+  onsite?: { note: string; match?: { photos: string[] }; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; photoPart?: [number, number]; links?: { label: string; url: string }[] })[] };
   practical: { address?: Item; pending?: string };
 }
 
@@ -275,7 +275,7 @@ function render(p: Page) {
       <div class="bp-stories">${storyLayouts(p.stories, unit.id)
         .map(({ s, ph, cls }, i) => {
           const fig = ph
-            ? `<figure class="bp-story-img"><button type="button" data-open-photo="${esc(ph.file)}" title="看大图"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + ph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(ph.caption)}" /></button><figcaption><span class="tag real">实拍</span>${esc(ph.caption)}</figcaption></figure>`
+            ? `<figure class="bp-story-img"><button type="button" data-open-photo="${esc(ph.file)}" title="看大图"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + ph.file.replace(/\.jpg$/, '-m.jpg'))}" alt="${esc(ph.caption)}" style="--ar:${(ph.w / ph.h).toFixed(3)}${ph.focus?.gallery ? `;--focus:${focusPos(ph.focus.gallery)}` : ''}" /></button><figcaption><span class="tag real">实拍</span>${esc(ph.caption)}</figcaption></figure>`
             : '';
           return `<article class="${ph ? 'has-photo' : 'no-photo'}${cls}">${fig}<div class="bp-story-text"><p class="bp-story-n">${'一二三四五六七八九十'[i] ?? i + 1}</p><h3>${esc(s.title)}</h3>${s.paras.map((x) => `<p>${cite.text(x)}</p>`).join('')}${storyBtn(s.scene)}</div></article>`;
         })
@@ -439,9 +439,12 @@ function render(p: Page) {
                 ? `<a class="bp-spot-credit" href="${esc(photo.source)}">照片：${esc(photo.author)} · ${esc(photo.license)}</a>`
                 : `<span class="bp-spot-credit">照片：${esc(photo.author)} · ${esc(photo.license)}</span>`
               : '';
+            // photoPart：只显示照片的一截，不整张放
+            const whole = photo?.whole && !o.photoPart;
+            const at = o.photoPart ?? photo?.focus?.gallery;
             const thumb = photo
-              ? `<div class="bp-spot-photo">${photo.whole ? `<span class="photo-back" style="${backdrop(photo)}"></span>` : ''}
-                  <img${photo.whole ? ' class="is-whole"' : ''} fetchpriority="low" src="${import.meta.env.BASE_URL}photos/${esc(photo.file.replace(/\.jpg$/, '-s.jpg'))}" alt=""${photo.focus?.gallery ? ` style="--focus:${focusPos(photo.focus.gallery)}"` : ''} />
+              ? `<div class="bp-spot-photo">${whole ? `<span class="photo-back" style="${backdrop(photo)}"></span>` : ''}
+                  <img${whole ? ' class="is-whole"' : ''} fetchpriority="low" src="${import.meta.env.BASE_URL}photos/${esc(photo.file.replace(/\.jpg$/, '-s.jpg'))}" alt=""${at ? ` style="--focus:${focusPos(at)}"` : ''} />
                   <button type="button" data-photo="${esc(photo.file)}" aria-label="看照片" title="看照片"></button>
                 </div>`
               : '';
@@ -822,6 +825,14 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
         for (const [k, a] of links) k === e.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
+        // 手机上目录是横着的一条，放不下：亮着的那一项跟着滚到中间（只滚这一条，不动页面）
+        const on = links.get(e.target.id);
+        const bar = on?.parentElement;
+        if (on && bar && bar.scrollWidth > bar.clientWidth + 1)
+          bar.scrollTo({
+            left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2,
+            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+          });
       }
     },
     { rootMargin: '-30% 0px -60% 0px' },

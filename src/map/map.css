@@ -434,14 +434,19 @@
   font-size: var(--fs-xs);
   line-height: 16px;
   white-space: nowrap;
-  color: #5b5045;
+  color: #3f362d;
+  /* 笔画描粗一点点，浅色的晕加厚：拉近以后底下是深褐色的山，宋体小字的细笔画会糊进去。不用粗体，免得多下载一套字 */
+  -webkit-text-stroke: 0.4px currentcolor;
   text-shadow:
+    0 0 2px var(--panel),
     0 0 3px var(--panel),
     0 0 3px var(--panel),
-    0 0 2px var(--panel);
+    0 0 4px var(--panel),
+    0 0 5px var(--panel);
 }
 
 .labels .label.strong {
+  -webkit-text-stroke: 0;
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--ink);
@@ -3272,6 +3277,11 @@
 
 .cover-dot.on {
   opacity: 1;
+}
+
+.cover-dot.on.veiled {
+  opacity: 0;
+  transition-duration: 0.12s;
 }
 
 /* 点名用独立的动画层，重播光圈时小印本身不用先隐藏。 */

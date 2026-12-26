@@ -1568,6 +1568,7 @@ body:not(.bare) .nc-split-tag {
   }
 
   .nc-touring .nc-gos,
+  .apart-short > .nc-gos,
   .cut-on > .nc-gos,
   .by-basis .stage-wrap > .nc-gos {
     display: none;

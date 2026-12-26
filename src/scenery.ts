@@ -285,7 +285,8 @@ function hills(radius: number, base: number, amplitude: number, color: number, h
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   geometry.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   geometry.setIndex(idx);
-  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, fog: false }));
+  // 只画朝里的一面：手机上拆开木塔，镜头要退到两百多米、到了山圈外面，近处这一段山不画，不然把塔的下半截挡住
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false }));
 }
 
 /** 地面成片的深浅：院子的砖地有旧有新、边上渐渐变成土；土地有几块偏绿的草 */
