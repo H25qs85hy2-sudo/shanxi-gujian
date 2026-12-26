@@ -95,6 +95,9 @@ export function openField(o: FieldOptions) {
   let i = Math.max(0, items.findIndex((it) => it.n === (o.start ?? saved.at ?? items[0].n)));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const trigger = document.querySelector('.bp-field-trigger');
+  const wasAt = trigger?.getBoundingClientRect().top ?? -1;
+
   const el = document.createElement('div');
   el.className = 'bp-field';
   el.setAttribute('role', 'dialog');
@@ -235,6 +238,14 @@ export function openField(o: FieldOptions) {
     const url = new URL(location.href);
     url.searchParams.delete('field');
     history.replaceState(history.state, '', url);
+    requestAnimationFrame(() => {
+      history.scrollRestoration = 'auto';
+      if (!trigger) return;
+      // 刷新过、从别的页退回来的，底下的页面停在最上面：带回打开现场模式的那个按钮；
+      // 其余的对回打开时的位置（铺着全屏时页面锁住滚动，上方变高了浏览器不会自己补）
+      if (again) trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
+      else if (wasAt > 0 && wasAt < innerHeight) scrollBy({ top: trigger.getBoundingClientRect().top - wasAt, behavior: 'instant' });
+    });
   };
   const close = (fromPop = false) => {
     el.remove();
@@ -262,7 +273,13 @@ export function openField(o: FieldOptions) {
   };
   document.addEventListener('keydown', onKey);
   window.addEventListener('popstate', onPop);
-  history.pushState({ ...history.state, field: true }, '', location.href);
+  // 退出时不让浏览器自己摆滚动位置：这期间页面上方读好了东西、变高了，摆回去会错开。
+  // 刷新、从别的页退回来时，这一步已经在浏览记录里，不再添，不然“后退”要多按一次
+  const again = !!history.state?.field;
+  if (!again) {
+    history.scrollRestoration = 'manual';
+    history.pushState({ ...history.state, field: true }, '', location.href);
+  }
 
   $('.fd-close').addEventListener('click', () => close());
   $('.fd-prev').addEventListener('click', () => show(i - 1, -1));
