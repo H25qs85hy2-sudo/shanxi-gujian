@@ -1461,6 +1461,7 @@ body.roof-embed .hint {
 
 /* ================= 三句话分享图 ================= */
 .share-trigger,
+.share-send,
 .share-download {
   padding: 7px 12px;
   font: inherit;
@@ -1566,15 +1567,28 @@ html:has(.share-dialog[open]) {
   margin: 0 auto 12px;
 }
 
+.share-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.share-send,
 .share-download {
-  display: inline-block;
   color: var(--on-dark);
   background: var(--accent);
   text-decoration: none;
 }
 
+.share-send:hover,
 .share-download:hover {
   background: var(--accent-deep);
+}
+
+/* 有“发给朋友”时，下载退成次要按钮 */
+.share-send:not([hidden]) + .share-download {
+  color: var(--accent);
+  background: var(--surface);
 }
 
 .share-hint {

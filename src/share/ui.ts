@@ -1,3 +1,4 @@
+import { backCloses } from '../back';
 import type { ShareCard } from './card';
 
 export function wireShare(button: HTMLButtonElement, card: ShareCard) {
@@ -31,7 +32,10 @@ export function wireImageDialog(button: HTMLButtonElement, image: {
       <p class="share-status" role="status">正在生成……</p>
       <div class="share-result" hidden>
         <img />
-        <a class="share-download">下载图片</a>
+        <div class="share-actions">
+          <button type="button" class="share-send" hidden>发给朋友</button>
+          <a class="share-download">下载图片</a>
+        </div>
         <p class="share-hint"></p>
       </div>
     </div>`;
@@ -47,10 +51,12 @@ export function wireImageDialog(button: HTMLButtonElement, image: {
     dialog.addEventListener('close', () => {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
       dialog.remove();
-      button.focus();
+      button.focus({ preventScroll: true });
+      leave();
     }, { once: true });
     document.body.append(dialog);
     dialog.showModal();
+    const leave = backCloses(close);
 
     const status = dialog.querySelector<HTMLElement>('.share-status')!;
     try {
@@ -64,9 +70,24 @@ export function wireImageDialog(button: HTMLButtonElement, image: {
       const download = dialog.querySelector<HTMLAnchorElement>('.share-download')!;
       download.href = objectUrl;
       download.download = image.filename;
-      dialog.querySelector('.share-hint')!.textContent = matchMedia('(hover: none)').matches
-        ? '长按图片保存，再发给朋友'
-        : '下载后发给朋友';
+      const hint = dialog.querySelector('.share-hint')!;
+      const touch = matchMedia('(hover: none)').matches;
+      hint.textContent = touch ? '长按图片保存，再发给朋友' : '下载后发给朋友';
+      // 手机浏览器能把图直接交给系统的分享菜单；微信里打开的页面不行，仍是长按
+      const file = new File([blob], image.filename, { type: blob.type });
+      if (touch && navigator.canShare?.({ files: [file] })) {
+        const send = dialog.querySelector<HTMLButtonElement>('.share-send')!;
+        send.hidden = false;
+        hint.textContent = '也可以长按图片保存';
+        send.addEventListener('click', async () => {
+          try {
+            await navigator.share({ files: [file] });
+          } catch (error) {
+            // 读者自己取消的不用提示
+            if ((error as DOMException).name !== 'AbortError') hint.textContent = '没能打开分享菜单，请长按图片保存';
+          }
+        });
+      }
       dialog.querySelector<HTMLElement>('.share-result')!.hidden = false;
       status.hidden = true;
     } catch {

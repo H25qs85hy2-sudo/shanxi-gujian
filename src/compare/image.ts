@@ -1,4 +1,4 @@
-import qrcode from 'qrcode-generator';
+import { drawQR, loadImage, loadSeal, SITE, tinted } from '../share/canvas';
 import { arrange, formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, type Mode, type Shape, type Side } from './layout';
 
 interface ComparisonItem {
@@ -11,39 +11,28 @@ interface ComparisonItem {
 }
 
 const WIDTH = 1080;
-const HEIGHT = 1350;
 const INSET = 54;
 const CONTENT = WIDTH - 2 * INSET;
-const QR_SIZE = 176;
+const QR_SIZE = 245;
+const SEAL_SIZE = 84;
+/** 剪影从这里往下画 */
+const TOP = 262;
+/** 一排剪影最高画多高 */
+const MAX_ROW = 760;
+/** 并排超过这么多座就分两排，名字写在剪影下面 */
+const ONE_ROW = 4;
 const TITLE = '同比例对比';
-const SITE = '观晋｜看懂山西古建筑';
 const CREDIT = '剪影由本站模型照出，每个尺寸的依据见各模型页';
 const ROUGH = '标“示意”的模型不少尺寸是推测，只看大概';
+const SCAN = '扫码打开这一组，还能换着比';
 const PERSON_LABEL = `${PERSON} 米`;
 
-async function loadShape({ url }: Shape) {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  return img;
-}
-
-function drawQR(ctx: CanvasRenderingContext2D, url: string, x: number, y: number, ink: string, paper: string) {
-  const qr = qrcode(0, 'M');
-  qr.addData(url);
-  qr.make();
-  const count = qr.getModuleCount();
-  // 四格留白，按整像素画码点。
-  const step = Math.floor(QR_SIZE / (count + 8));
-  const inset = Math.floor((QR_SIZE - count * step) / 2);
-  ctx.fillStyle = paper;
-  ctx.fillRect(x, y, QR_SIZE, QR_SIZE);
-  ctx.fillStyle = ink;
-  for (let row = 0; row < count; row++) {
-    for (let col = 0; col < count; col++) {
-      if (qr.isDark(row, col)) ctx.fillRect(x + inset + col * step, y + inset + row * step, step, step);
-    }
-  }
+/** 按次序分成两排，让宽的那一排尽量窄（剪影才画得大） */
+function split(shapes: Shape[]) {
+  const span = (list: Shape[]) => arrange(list, false).spanW;
+  const cuts = shapes.slice(1).map((_, i) => i + 1);
+  const widest = (cut: number) => Math.max(span(shapes.slice(0, cut)), span(shapes.slice(cut)));
+  return cuts.reduce((best, cut) => widest(cut) < widest(best) ? cut : best);
 }
 
 export async function drawComparison(items: ComparisonItem[], side: Side, mode: Mode, url: string): Promise<Blob> {
@@ -61,20 +50,40 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
   const muted = variable('--muted');
   const font = variable('--font-serif');
   const fontFace = (token: string, weight: number) => `${weight} ${2 * Number.parseFloat(variable(token))}px ${font}`;
-  const text = [TITLE, subtitle, SITE, CREDIT, note, PERSON_LABEL, ...rows.flatMap(Object.values)].join('');
-  const [images] = await Promise.all([
-    Promise.all(items.map(({ shape }) => loadShape(shape))),
+  const text = [TITLE, subtitle, SITE, CREDIT, SCAN, note, PERSON_LABEL, '红色小人高；', ...rows.flatMap(Object.values)].join('');
+  const [images, seal] = await Promise.all([
+    Promise.all(items.map(({ shape }) => loadImage(shape.url))),
+    loadSeal(),
     document.fonts.load(fontFace('--fs-3xl', 700), text),
     document.fonts.load(fontFace('--fs-sm', 400), text),
   ]);
 
+  // 每一排各有一条地平线，所有剪影和人共用一个比例
+  const twoRows = !overlay && items.length > ONE_ROW;
+  const cut = twoRows ? split(items.map(({ shape }) => shape)) : items.length;
+  const lines = [items.slice(0, cut), items.slice(cut)].filter((list) => list.length)
+    .map((list) => ({ list, ...arrange(list.map(({ shape }) => shape), overlay) }));
+  const scale = Math.min(...lines.map(({ spanW, spanH }) => Math.min(CONTENT / spanW, MAX_ROW / spanH)));
+  const rowGap = twoRows ? 100 : 70;
+  let bottom = TOP;
+  const grounds = lines.map(({ spanH }) => {
+    const ground = bottom + spanH * scale;
+    bottom = ground + rowGap;
+    return ground;
+  });
+  const cols = Math.min(2, items.length);
+  const colW = (CONTENT - (cols - 1) * 36) / cols;
+  const rowH = 104;
+  const legendTop = bottom;
+  const footer = legendTop + Math.ceil(items.length / cols) * rowH + (note || twoRows ? 66 : 28);
+  // 图多高看内容，不留空白
+  const height = Math.ceil(footer + 24 + QR_SIZE + INSET);
+
   const canvas = document.createElement('canvas');
   canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.height = height;
   const ctx = canvas.getContext('2d');
-  const mask = document.createElement('canvas');
-  const maskCtx = mask.getContext('2d');
-  if (!ctx || !maskCtx) throw new Error('无法创建对比图画布');
+  if (!ctx) throw new Error('无法创建对比图画布');
 
   ctx.textBaseline = 'middle';
   const print = (text: string, x: number, y: number, token: string, color: string, maxWidth = CONTENT, weight = 400) => {
@@ -88,55 +97,55 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
   };
 
   ctx.fillStyle = paper;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, 0, WIDTH, height);
   print(TITLE, INSET, 106, '--fs-3xl', ink, CONTENT, 700);
   print(subtitle, INSET, 178, '--fs-md', accent);
   rule(222);
 
-  const footer = 1110;
-  const cols = Math.min(2, items.length);
-  const colW = (CONTENT - (cols - 1) * 36) / cols;
-  const rowH = 104;
-  const legendTop = footer - (note ? 66 : 28) - Math.ceil(items.length / cols) * rowH;
-  const ground = legendTop - 70;
-  const { lefts, spanW, spanH } = arrange(items.map(({ shape }) => shape), overlay);
-  // 所有剪影和人共用一个比例，画面需同时容下最高和最宽的摆法。
-  const scale = Math.min(CONTENT / spanW, (ground - 254) / spanH);
-  const left = (WIDTH - spanW * scale) / 2;
   const tints = items.map(({ tint }) => variable(tint));
   // 叠在一起时大的先画、淡，小的后画、实，和页面上一样
   const area = ({ shape }: ComparisonItem) => shape.w * shape.h;
-  const order = items.map((_, n) => n);
-  if (overlay) order.sort((a, b) => area(items[b]) - area(items[a]));
-  order.forEach((n, depth) => {
-    const { shape, precision } = items[n];
-    const w = shape.w * scale;
-    const h = shape.h * scale;
-    mask.width = Math.ceil(w);
-    mask.height = Math.ceil(h);
-    maskCtx.drawImage(images[n], 0, 0, mask.width, mask.height);
-    // 用剪影的透明度作遮罩，保留屋面和镂空处的轮廓。
-    maskCtx.globalCompositeOperation = 'source-in';
-    maskCtx.fillStyle = tints[n];
-    maskCtx.fillRect(0, 0, mask.width, mask.height);
-    ctx.save();
-    ctx.globalAlpha = opacityFor(overlay, precision, items.length > 1 ? depth / (items.length - 1) : 1);
-    ctx.drawImage(mask, left + lefts[n] * scale, ground - h, w, h);
-    ctx.restore();
-  });
+  lines.forEach(({ list, lefts, spanW }, line) => {
+    const start = line ? cut : 0;
+    const ground = grounds[line];
+    const left = (WIDTH - spanW * scale) / 2;
+    const order = list.map((_, n) => n);
+    if (overlay) order.sort((a, b) => area(list[b]) - area(list[a]));
+    order.forEach((n, depth) => {
+      const { shape, precision } = list[n];
+      const w = shape.w * scale;
+      const h = shape.h * scale;
+      ctx.save();
+      ctx.globalAlpha = opacityFor(overlay, precision, list.length > 1 ? depth / (list.length - 1) : 1);
+      ctx.drawImage(tinted(images[start + n], w, h, tints[start + n]), left + lefts[n] * scale, ground - h, w, h);
+      ctx.restore();
+    });
 
-  ctx.save();
-  ctx.translate(left, ground - PERSON * scale);
-  ctx.scale(PERSON_WIDTH * scale / 30, PERSON * scale / 85);
-  ctx.fillStyle = accent;
-  ctx.beginPath();
-  ctx.arc(15, 7, 7, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.fill(new Path2D(PERSON_BODY));
-  ctx.restore();
-  ctx.fillStyle = variable('--ink-2');
-  ctx.fillRect(left, ground, spanW * scale, 2);
-  print(PERSON_LABEL, left, ground + 24, '--fs-xs', accent);
+    ctx.save();
+    ctx.translate(left, ground - PERSON * scale);
+    ctx.scale(PERSON_WIDTH * scale / 30, PERSON * scale / 85);
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.arc(15, 7, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fill(new Path2D(PERSON_BODY));
+    ctx.restore();
+    ctx.fillStyle = variable('--ink-2');
+    ctx.fillRect(left, ground, spanW * scale, 2);
+    if (!twoRows) print(PERSON_LABEL, left, ground + 24, '--fs-xs', accent);
+    else {
+      ctx.textAlign = 'center';
+      list.forEach(({ name, shape }, n) => {
+        const w = shape.w * scale;
+        const x = left + lefts[n] * scale;
+        ctx.font = fontFace('--fs-xs', 700);
+        // 小殿的名字比剪影宽，两头别出画
+        const half = ctx.measureText(name).width / 2;
+        print(name, Math.min(WIDTH - INSET - half, Math.max(INSET + half, x + w / 2)), ground + 24, '--fs-xs', ink, CONTENT, 700);
+      });
+      ctx.textAlign = 'left';
+    }
+  });
 
   rows.forEach(({ name, era, details }, n) => {
     const x = INSET + n % cols * (colW + 36);
@@ -147,14 +156,18 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
     print(era, x + 24, y + 27, '--fs-xs', muted, colW - 24);
     print(details, x + 24, y + 54, '--fs-xs', muted, colW - 24);
   });
-  if (note) print(note, INSET, footer - 30, '--fs-xs', variable('--ochre'));
+  const remarks = [twoRows ? `红色小人高 ${PERSON} 米` : '', note].filter(Boolean).join('；');
+  if (remarks) print(remarks, INSET, footer - 30, '--fs-xs', variable('--ochre'));
 
   rule(footer);
   const qrX = WIDTH - INSET - QR_SIZE;
-  const qrY = HEIGHT - INSET - QR_SIZE;
-  drawQR(ctx, url, qrX, qrY, ink, variable('--surface'));
-  print(SITE, INSET, qrY + 60, '--fs-lg', ink, qrX - INSET - 24, 700);
-  print(CREDIT, INSET, qrY + 108, '--fs-sm', muted, qrX - INSET - 24);
+  const qrY = footer + 24;
+  drawQR(ctx, url, qrX, qrY, QR_SIZE, ink, variable('--surface'));
+  const siteX = INSET + (seal ? SEAL_SIZE + 22 : 0);
+  if (seal) ctx.drawImage(seal, INSET, qrY + 28, SEAL_SIZE, SEAL_SIZE);
+  print(SITE, siteX, qrY + 50, '--fs-lg', ink, qrX - siteX - 24, 700);
+  print(SCAN, siteX, qrY + 94, '--fs-ui', muted, qrX - siteX - 24);
+  print(CREDIT, INSET, qrY + 186, '--fs-sm', muted, qrX - INSET - 24);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('无法导出对比图')), 'image/png');

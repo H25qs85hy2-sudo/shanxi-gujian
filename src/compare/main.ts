@@ -125,6 +125,15 @@ function syncUrl() {
   history.replaceState(history.state, '', `${url.search.replace(/%2C/gi, ',')}${url.hash}`);
 }
 
+/** 对比图二维码的网址：只写和默认不同的，码才不会太密。三座以上的“并排”要写明，手机上不写会叠在一起（见 crowded） */
+function shareUrl(list: Info[], side: Side, mode: Mode) {
+  const url = new URL(location.pathname, location.href);
+  const params = [`ids=${list.map(({ e }) => e.id).join(',')}`];
+  if (side === 'side') params.push('side=side');
+  if (mode === 'overlay' || list.length > 2) params.push(`mode=${mode}`);
+  return `${url.href}?${params.join('&')}`;
+}
+
 // 3D 只能并排，切回剪影时恢复读者原先选的摆法。
 const effectiveMode = () => state.look === '3d' ? 'row' : state.mode;
 
@@ -197,9 +206,6 @@ wireImageDialog(save, {
     const list = selected();
     const { side } = state;
     const mode = effectiveMode();
-    syncUrl();
-    const url = new URL(location.href);
-    url.hash = '';
     const { drawComparison } = await import('./image');
     if (!isOpen()) return;
     const items = [];
@@ -209,7 +215,7 @@ wireImageDialog(save, {
       const shape = shapeOf(e, m, side);
       items.push({ name, era, precision, shape, tint: tintOf(e.id) });
     }
-    return drawComparison(items, side, mode, url.href);
+    return drawComparison(items, side, mode, shareUrl(list, side, mode));
   },
 });
 
