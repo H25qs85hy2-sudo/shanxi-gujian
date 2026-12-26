@@ -86,13 +86,16 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     }
     if (!restoreMaterials) {
       // 两套材质都挂同一张剖切面，切换依据颜色和高亮时自然沿用。
-      const materials = new Map<THREE.Material, boolean>();
+      const materials = new Map<THREE.Material, { solid: boolean; upper: boolean }>();
       for (const m of model.meshes) {
-        const solid = m.userData.material.side !== THREE.DoubleSide || THICK.includes(m.userData.part);
-        for (const mat of [m.userData.material, m.userData.basisMaterial]) materials.set(mat, solid);
+        const thin = m.userData.material.side === THREE.DoubleSide;
+        const thick = THICK.includes(m.userData.part);
+        const solid = !thin || thick;
+        const upper = thin && thick;
+        for (const mat of [m.userData.material, m.userData.basisMaterial]) materials.set(mat, { solid, upper });
       }
-      const restore = Array.from(materials, ([mat, solid]) => {
-        const { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey } = mat;
+      const restore = Array.from(materials, ([mat, { solid, upper }]) => {
+        const { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey, polygonOffset, polygonOffsetFactor, polygonOffsetUnits } = mat;
         // 接着材质原有的补丁（屋面、木构质感 weathering.ts）再填断面，不把它冲掉
         const both: THREE.Material['onBeforeCompile'] = (sh, r) => {
           onBeforeCompile.call(mat, sh, r);
@@ -100,7 +103,9 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
         };
         const key = () => `${customProgramCacheKey.call(mat)}|cut${solid ? 1 : 0}`;
         Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: planes, clipShadows: true, onBeforeCompile: both, customProgramCacheKey: key, needsUpdate: true });
-        return () => Object.assign(mat, { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey, needsUpdate: true });
+        // 平剖往下看，红墙的底面和下面砖脚的顶面重合，两边抢着显示成断续的细线：让墙身靠前一点（砖脚是单面材质）
+        if (upper) Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });
+        return () => Object.assign(mat, { side, clippingPlanes, clipShadows, onBeforeCompile, customProgramCacheKey, polygonOffset, polygonOffsetFactor, polygonOffsetUnits, needsUpdate: true });
       });
       restoreMaterials = () => restore.forEach((undo) => undo());
       renderer.localClippingEnabled = true;
@@ -118,7 +123,8 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     return box.isEmpty() ? bounds : box;
   }
 
-  function pose(axis: CutAxis) {
+  /** room：画面上下被按钮压着的那两截，占画面高的比例；剖面夹在中间，不够才缩小或挪开 */
+  function pose(axis: CutAxis, room = { top: 0, bottom: 0 }) {
     const fb = frameBox();
     const t = fb.getCenter(new THREE.Vector3());
     t[axis] = plane.constant;
@@ -127,11 +133,17 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     const halfHeight = Math.tan(THREE.MathUtils.degToRad(fov / 2));
     const width = axis === 'x' ? size.z : size.x;
     const height = axis === 'y' ? size.z : size.y;
-    const p = t.clone();
     // 画布已经为右侧面板留出一列。按剖切面本身的距离取景，高度约占七成；画布窄时先保证宽度放得下。
-    const distance = Math.max(height / 0.7, width / (camera.aspect * 0.9)) / (2 * halfHeight);
+    const span = Math.max(height / Math.min(0.7, 1 - room.top - room.bottom), width / (camera.aspect * 0.9));
+    const distance = span / (2 * halfHeight);
+    const gap = (1 - height / span) / 2;
+    // 正数是剖面往画面上方挪：镜头往下（平剖时往殿前）移
+    const lift = (Math.max(0, room.bottom - gap) - Math.max(0, room.top - gap)) * span;
+    if (axis === 'y') t.z += lift;
+    else t.y -= lift;
     // 剖面前面的都裁掉了，镜头离剖面总是一样远：切在哪里，剖面都一样大
-    p[axis] = t[axis] + distance;
+    const p = t.clone();
+    p[axis] += distance;
     return { p, t, fov };
   }
 

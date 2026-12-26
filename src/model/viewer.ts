@@ -708,7 +708,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     // 剖开着：镜头还在正对剖面的地方，就按新的宽窄重新对正，长的那一剖两头不切掉
     if (cut?.axis) {
       if (!cutAt || cutAt.distanceToSquared(camera.position) > 1e-4) return;
-      const { p, t, fov } = cut.pose(cut.axis);
+      const { p, t, fov } = cut.pose(cut.axis, cutRoom());
       cutAt.copy(p);
       stage.clearTrees({ p, t }, true);
       return placeCamera(p, t, fov);
@@ -906,6 +906,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (held) goBack();
   }
   const makeCut = () => createCut(stage, model, STILL, cfg.cutFrameSkip);
+  /** 剖切时画面上下被压着的地方：上面剖法那一条，下面退出按钮（滑轨横在底下时更高，见 nanchan.css 的 .nc-exits）。嵌在别的页面里没有这些 */
+  function cutRoom() {
+    const h = canvas.clientHeight - stage.inset.top - stage.inset.bottom;
+    return side && h > 0 ? { top: 66 / h, bottom: (upright ? 92 : 112) / h } : undefined;
+  }
   /** 读者选了一种剖法：先合拢，再切在该切的地方 */
   function pickCut(axis: CutAxis) {
     if (cut?.axis === axis) return;
@@ -948,7 +953,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       b.tabIndex = selected ? 0 : -1;
     }
     if (cut && axis && changed) {
-      const { p, t, fov } = cut.pose(axis);
+      const { p, t, fov } = cut.pose(axis, cutRoom());
       cutAt = p.clone();
       stage.clearTrees({ p, t }, STILL);
       flyTo(p, t, fov, true);
@@ -1534,7 +1539,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // 逐跳的镜头凑在一朵斗拱跟前；关掉时还剖着（佛光寺讲解下一条接着横剖看梁架），剖切方向没变不会自己挪镜头，
       // 这里飞回正对剖面的位置（2026-12-16 整条路径对比时看出来的：读到梁架那条，画面还停在斗拱特写）
       if (cut?.axis && cfg.jumpsPose) {
-        const { p, t, fov } = cut.pose(cut.axis);
+        const { p, t, fov } = cut.pose(cut.axis, cutRoom());
         flyTo(p, t, fov, true);
       }
       return;
