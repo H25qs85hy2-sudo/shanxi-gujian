@@ -564,7 +564,7 @@ function render(p: Page) {
         items: os.items as FieldItem[],
         photos: unitPhotos,
         plan: (hall) =>
-          !planned ? '' : p.plans ? planSvg(undefined, markersOf(hall ?? 0), p.plans[hall ?? 0]) : planSvg(p.model, markersOf(), p.plan),
+          !planned ? '' : p.plans ? planSvg(undefined, markersOf(hall ?? 0), p.plans[hall ?? 0], true) : planSvg(p.model, markersOf(), p.plan, true),
         planTitles: p.plans?.map((s) => s.title),
         origin: p.plan && 'outline' in p.plan ? '城中心' : p.model === 'muta' ? '塔身中心' : '殿身中心',
         cite: (it) => printCitation(it as unknown as Citation),
@@ -572,6 +572,10 @@ function render(p: Page) {
         matchHref: (file) => (model && matchIds.has(file) ? `./${model}.html?photo=${file.replace(/^.*\/|\.jpg$/g, '')}` : undefined),
         threeD,
         start,
+        next: async () => {
+          const { next } = await routeStops(p.id, p.unitId);
+          return next && { href: `./building.html?id=${next.b.id}`, name: next.b.name, place: next.b.place };
+        },
         onClose: label,
       });
     fieldBtn.addEventListener('click', () => open());
@@ -595,13 +599,27 @@ function printCitation(f: Citation) {
   return `<span class="bp-print-cite">${f.kind ? `<span class="cite-kind">${esc(f.kind)}</span>` : ''}${refs}${f.where ? `，${esc(f.where)}` : ''}${f.check ? `<span class="cite-check">· ${esc(f.check)}</span>` : ''}</span>`;
 }
 
+/** 手卡右上角的二维码，指向这一页（纸上的网址点不了）。屏幕上不显示 */
+async function printQr() {
+  const banner = root.querySelector('.bp-banner');
+  if (!banner || banner.querySelector('.bp-print-qr')) return;
+  const { default: qrcode } = await import('qrcode-generator');
+  if (banner.querySelector('.bp-print-qr')) return;
+  const qr = qrcode(0, 'M');
+  qr.addData(buildingUrl(id));
+  qr.make();
+  banner.insertAdjacentHTML('beforeend', `<div class="bp-print-qr" aria-hidden="true">${qr.createSvgTag({ cellSize: 1, margin: 0, scalable: true })}<span>扫码看这一页</span></div>`);
+}
+
 function wire(unit: Unit, thumbState: MorphState | undefined) {
   const print = root.querySelector<HTMLButtonElement>('.bp-print-trigger');
+  // 用浏览器菜单打印的不经过按钮，空下来先备好
+  if (print) (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 3000)))(() => void printQr());
   print?.addEventListener('click', async () => {
     print.disabled = true;
     const thumbs = root.querySelectorAll<HTMLImageElement>('.bp-spot-photo img');
     try {
-      await Promise.allSettled([...thumbs].map((img) => img.decode()));
+      await Promise.allSettled([printQr(), ...[...thumbs].map((img) => img.decode())]);
       window.print();
     } finally {
       print.disabled = false;
@@ -1134,26 +1152,32 @@ function wireScrolly() {
  * 再按建议路线（data/routes.json）给上一站、下一站，只连有建筑页的站；四条路线首尾相接成一圈。
  * 建筑页目录和路线到这里才按需读入，不压在首屏要下载的脚本里。
  */
-async function pageEnd(pageId: string, unitId: string) {
+/** 建议路线上的上一站、下一站：四条路线首尾相接成一圈，只留有建筑页的站 */
+async function routeStops(pageId: string, unitId: string) {
   const [{ default: list }, { default: routes }] = await Promise.all([import('virtual:catalog'), import('../../data/routes.json')]);
   const byUnit = new Map(list.map((b) => [b.unitId, b]));
+  const ring = routes.routes.flatMap((r) => r.stops.map((u) => ({ b: byUnit.get(u), region: r.region }))).filter((x): x is { b: (typeof list)[number]; region: string } => !!x.b);
+  const i = ring.findIndex((x) => x.b.id === pageId || x.b.unitId === unitId);
+  const at = (k: number) => (i < 0 ? undefined : ring[(k + ring.length) % ring.length]);
+  return { byUnit, prev: at(i - 1), next: at(i + 1) };
+}
+
+async function pageEnd(pageId: string, unitId: string) {
+  const { byUnit, prev, next } = await routeStops(pageId, unitId);
   // “附近的国保”里有建筑页的，补一个直接打开的链接
   for (const li of root.querySelectorAll<HTMLElement>('.bp-near li')) {
     const b = byUnit.get(li.dataset.unit!);
     if (b) li.insertAdjacentHTML('beforeend', `<a class="bp-near-page" href="./building.html?id=${esc(b.id)}" aria-label="打开${esc(b.name)}的建筑页">建筑页&nbsp;→</a>`);
   }
-  // 四条路线首尾相接成一圈，只留有建筑页的站
-  const ring = routes.routes.flatMap((r) => r.stops.map((u) => ({ b: byUnit.get(u), region: r.region }))).filter((x): x is { b: (typeof list)[number]; region: string } => !!x.b);
-  const i = ring.findIndex((x) => x.b.id === pageId || x.b.unitId === unitId);
   const main = root.querySelector('.bp-main');
   if (!main) return;
   const seal = document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
-  const link = (x: (typeof ring)[number] | undefined, dir: string) =>
+  const link = (x: typeof prev, dir: string) =>
     x ? `<a href="./building.html?id=${esc(x.b.id)}"><small>${dir} · ${esc(x.region)}路线</small><b>${esc(x.b.name)}</b><span>${esc(x.b.place)} · ${esc(x.b.era)}</span></a>` : '<span></span>';
   const box = document.createElement('footer');
   box.className = 'bp-end';
   box.innerHTML = `<p>观晋 · 看懂山西古建筑</p>${
-    i < 0 ? '' : `<nav class="bp-end-nav" aria-label="建议路线上的上一站、下一站">${link(ring[(i - 1 + ring.length) % ring.length], '← 上一站')}${link(ring[(i + 1) % ring.length], '下一站 →')}</nav>`
+    !next ? '' : `<nav class="bp-end-nav" aria-label="建议路线上的上一站、下一站">${link(prev, '← 上一站')}${link(next, '下一站 →')}</nav>`
   }<a class="bp-go" href="./buildings.html">全部建筑页&nbsp;→</a>`;
   if (seal) box.prepend(seal);
   main.append(box);

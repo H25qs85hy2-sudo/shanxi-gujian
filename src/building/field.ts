@@ -40,6 +40,8 @@ export interface FieldOptions {
   matchHref?: (photo: string) => string | undefined;
   /** 从第几处开始（看点编号） */
   start?: number;
+  /** 建议路线上的下一站，全部看过时给出 */
+  next?: () => Promise<{ href: string; name: string; place: string } | undefined>;
   onClose?: () => void;
 }
 
@@ -121,6 +123,7 @@ export function openField(o: FieldOptions) {
         <div class="fd-offline" aria-live="polite"></div>
       </div>
     </div>
+    <p class="fd-note" aria-live="polite" hidden></p>
     <footer class="fd-foot">
       <button type="button" class="fd-prev">‹ 上一处</button>
       <button type="button" class="fd-seen" aria-pressed="false"></button>
@@ -141,7 +144,39 @@ export function openField(o: FieldOptions) {
 
   const map = el.querySelector<HTMLElement>('.fd-map');
   const side = $<HTMLElement>('.fd-side');
-  const show = (k: number, step = 0) => {
+  const body = $<HTMLElement>('.fd-body');
+  const note = $<HTMLElement>('.fd-note');
+
+  // 方位图上的编号：图再小，圆点也不小于 22 像素（和建筑页上差不多大，认得清、点得准）
+  const fitMarks = () => {
+    for (const svg of el.querySelectorAll<SVGSVGElement>('.fd-sheet:not([hidden]) .plan')) {
+      const r = svg.getBoundingClientRect();
+      const px = Math.min(r.width / svg.viewBox.baseVal.width, r.height / svg.viewBox.baseVal.height);
+      if (!px) continue;
+      for (const m of svg.querySelectorAll<SVGGElement>('.mk')) {
+        m.dataset.s ??= /scale\(([\d.]+)\)/.exec(m.getAttribute('transform')!)![1];
+        const s = Math.max(Number(m.dataset.s), 22 / (1.24 * px));
+        m.setAttribute('transform', m.getAttribute('transform')!.replace(/scale\([\d.]+\)/, `scale(${s.toFixed(3)})`));
+      }
+    }
+  };
+  const resized = new ResizeObserver(fitMarks);
+  if (map) resized.observe(map);
+
+  // 漏看的翻回去时说一声；全部看过了给出下一站
+  let next: Awaited<ReturnType<NonNullable<FieldOptions['next']>>>;
+  const showNote = (missed?: number) => {
+    const all = items.every((it) => seen.has(it.n));
+    note.hidden = !all && !missed;
+    if (all) note.innerHTML = `<b>${items.length} 处都看过了</b>${next ? `<a href="${esc(next.href)}">建议路线下一站：${esc(next.name)}<small>${esc(next.place)}</small>&nbsp;→</a>` : ''}`;
+    else if (missed) note.textContent = `第 ${missed} 处前面跳过了，翻回来看`;
+  };
+  void o.next?.().then((n) => {
+    next = n;
+    if (items.every((it) => seen.has(it.n))) showNote();
+  });
+  const show = (k: number, step = 0, missed = false) => {
+    const was = i;
     i = (k + items.length) % items.length;
     const it = items[i];
     const ph = it.photo ? o.photos.find((p) => p.file === it.photo) : undefined;
@@ -166,15 +201,19 @@ export function openField(o: FieldOptions) {
       <p>${o.kindTag(it)}${esc(it.text)}</p>
       <p class="fd-cite">${o.cite(it)}</p>
       ${match ? `<a class="bp-go" href="${esc(match)}">这张照片和模型对上号&nbsp;→</a>` : ''}`;
-    text.scrollTop = 0;
+    // 换了一处就从顶上看起，不停在上一处滚到的地方
+    if (i !== was) body.scrollTop = side.scrollTop = photoBox.scrollTop = 0;
     // 方位图：这一处亮起，看过的淡一点；几张图时只露这一处所在的那张
     for (const sheet of el.querySelectorAll<HTMLElement>('.fd-sheet')) sheet.hidden = Number(sheet.dataset.hall) !== (it.hall ?? 0);
     for (const m of el.querySelectorAll<SVGGElement>('.fd-map .mk')) {
       const n = Number(m.dataset.n);
       m.classList.toggle('on', n === it.n);
+      if (n === it.n) m.parentNode!.append(m); // 挨得近时这一处压在上面
       m.classList.toggle('seen', seen.has(n) && n !== it.n);
       m.removeAttribute('tabindex');
     }
+    fitMarks();
+    showNote(missed ? it.n : undefined);
     if (dir) dir.textContent = it.at ? `方位图上第 ${it.n} 处，${direction(it.at, o.origin)}（按图上的位置算）` : it.far ? '这一处不在方位图范围内' : '这一处没有在方位图上标位置';
     for (const [k, d] of dots.entries()) {
       d.classList.toggle('seen', seen.has(items[k].n));
@@ -199,6 +238,7 @@ export function openField(o: FieldOptions) {
   };
   const close = (fromPop = false) => {
     el.remove();
+    resized.disconnect();
     document.documentElement.classList.remove('fd-open');
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('popstate', onPop);
@@ -216,9 +256,15 @@ export function openField(o: FieldOptions) {
     else if (e.key === 'ArrowRight') show(i + 1, 1);
     else if (e.key === 'ArrowLeft') show(i - 1, -1);
   };
-  // 手机上按“后退”退出现场模式，不离开这一页
+  // 手机上按“后退”退出现场模式，不离开这一页；正开着大图时先关大图，还留在现场模式里
   const onPop = () => {
-    if (!history.state?.field) close(true);
+    if (history.state?.field) return;
+    const photo = document.querySelector<HTMLButtonElement>('.lightbox .lb-close');
+    if (!photo) return close(true);
+    photo.click();
+    const url = new URL(location.href);
+    url.searchParams.set('field', String(items[i].n));
+    history.pushState({ ...history.state, field: true }, '', url);
   };
   document.addEventListener('keydown', onKey);
   window.addEventListener('popstate', onPop);
@@ -237,10 +283,11 @@ export function openField(o: FieldOptions) {
     const n = items[i].n;
     if (seen.has(n)) seen.delete(n);
     else seen.add(n);
-    // 标了看过，自动翻到下一处还没看的
-    const fresh = seen.has(n) && items.findIndex((it, k) => k > i && !seen.has(it.n));
-    if (fresh && fresh > 0) show(fresh, 1);
-    else show(i);
+    // 标了看过，自动翻到下一处还没看的；后面没有了就回到前面跳过的
+    const ahead = items.findIndex((it, k) => k > i && !seen.has(it.n));
+    const fresh = ahead >= 0 ? ahead : items.findIndex((it) => !seen.has(it.n));
+    if (!seen.has(n) || fresh < 0) show(i);
+    else show(fresh, fresh > i ? 1 : -1, fresh < i);
   });
   // 照片上左右滑翻页（竖着滑照常滚动）
   let sx = 0;

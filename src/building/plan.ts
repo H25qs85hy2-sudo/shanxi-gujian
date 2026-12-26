@@ -164,8 +164,8 @@ const f = (v: number) => v.toFixed(2);
 const rect = (r: Rect, cls: string) =>
   `<rect class="${cls}" x="${f(r.x0)}" y="${f(r.z0)}" width="${f(r.x1 - r.x0)}" height="${f(r.z1 - r.z0)}"/>`;
 
-/** 画成 SVG 字符串；标记带 data-n，页面上用来和列表联动 */
-export function planSvg(model: string | undefined, markers: Marker[], spec?: PlanSpec) {
+/** 画成 SVG 字符串；标记带 data-n，页面上用来和列表联动。tight：四周少留白，现场模式的小框里图能大一点 */
+export function planSvg(model: string | undefined, markers: Marker[], spec?: PlanSpec, tight = false) {
   const p = spec ? (isCity(spec) ? city(spec) : grid(spec)) : PLANS[model!]();
   const polyBox = (p.polys ?? []).map(({ pts }): Rect => ({ x0: Math.min(...pts.map((q) => q[0])), x1: Math.max(...pts.map((q) => q[0])), z0: Math.min(...pts.map((q) => q[1])), z1: Math.max(...pts.map((q) => q[1])) }));
   const all = [...polyBox, p.platform, p.eave, p.yuetai, ...p.walls].filter((r): r is Rect => !!r);
@@ -175,7 +175,7 @@ export function planSvg(model: string | undefined, markers: Marker[], spec?: Pla
   const ez1 = Math.max(...all.map((r) => r.z1), ...markers.map((m) => m.at[1]));
   // 字号、标记、留白按图的大小放大，南禅寺（约 16 米）是 1
   const k = Math.max(1, Math.max(ex1 - ex0, ez1 - ez0) / 16);
-  const pad = 1.6 * k;
+  const pad = (tight && !p.eave ? 1 : 1.6) * k; // 有檐口线的，右上角的字要让开指北针
   const x0 = ex0 - pad;
   const x1 = ex1 + pad;
   const z0 = ez0 - pad - 1.2 * k;
