@@ -43,10 +43,12 @@ const MID = 800;
 
 /**
  * 换图不等大图：按 urls 的顺序（小图 → 中图 → 大图）一张张读，每张读好、解码完才换上，
- * 所以点了马上先出模糊的小图（小图条里已经读过，几乎不花时间），随后变清楚；读的过程中旧图一直在，不会空白。
+ * 所以点了马上先出模糊的小图（小图条里已经读过，几乎不花时间），随后变清楚。第一级换上之前旧图还在，等久了怎么办由调用的地方管（轮播见 show）。
+ * pos 是裁切位置，和图一起换：先改位置的话，还没换掉的旧图会跳一下。返回有没有换上过。
  * 换到别的照片后（isCurrent 返回 false），还没读完的这几张就不再换上。
  */
-async function progressive(img: HTMLImageElement, urls: string[], isCurrent: () => boolean) {
+async function progressive(img: HTMLImageElement, urls: string[], isCurrent: () => boolean, pos = '', onFirst?: () => void) {
+  let shown = false;
   for (let k = 0; k < urls.length; k++) {
     const pre = new Image();
     pre.src = urls[k];
@@ -55,11 +57,15 @@ async function progressive(img: HTMLImageElement, urls: string[], isCurrent: () 
     } catch {
       continue; // 这一级读不到就跳过，接着读下一级
     }
-    if (!isCurrent()) return;
+    if (!isCurrent()) return shown;
     img.src = urls[k];
+    img.style.objectPosition = pos;
+    if (!shown) onFirst?.();
+    shown = true;
     // 第一级是小图，先糊一点，等清楚的换上再淡掉
     img.classList.toggle('is-low', k === 0 && urls.length > 1);
   }
+  return shown;
 }
 
 /** 这张照片在 img 当前显示宽度下要读到哪一级：中图够清楚就不读大图 */
@@ -71,10 +77,10 @@ function stages(img: HTMLImageElement, p: Photo) {
   return urls;
 }
 
-/** 空闲时预读前后两张的中图，点“下一张”时就是现成的 */
+/** 空闲时预读前后两张的小图和中图，点“下一张”时就是现成的 */
 function preloadAround(list: Photo[], i: number) {
   const run = () => {
-    for (const d of [1, -1]) new Image().src = BASE + mid(list[(i + d + list.length) % list.length].file);
+    for (const f of [small, mid]) for (const d of [1, -1]) new Image().src = BASE + f(list[(i + d + list.length) % list.length].file);
   };
   if ('requestIdleCallback' in window) requestIdleCallback(run, { timeout: 1500 });
   else setTimeout(run, 300);
@@ -119,19 +125,30 @@ export function wireGallery(root: HTMLElement) {
   const strip = [...fig.querySelectorAll<HTMLButtonElement>('.g-strip button')];
   let i = 0;
   let token = 0;
+  let wait = 0;
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
     const mine = ++token;
-    // 第一次显示时框里还没有图，先放占位的浅光
+    // 新图 0.12 秒还没到（网慢、小图也没读过），就收起旧图、放占位的浅光：图说已经换了，旧图留着会对不上。第一次显示时框里没有图，马上放
     const main = img.closest<HTMLElement>('.g-main')!;
-    if (!img.getAttribute('src')) main.classList.add('skeleton');
-    progressive(img, stages(img, p), () => mine === token).then(() => {
+    const ready = () => {
+      clearTimeout(wait);
       main.classList.remove('skeleton');
-      if (mine === token) preloadAround(list, i);
+    };
+    clearTimeout(wait);
+    if (!img.getAttribute('src')) main.classList.add('skeleton');
+    else wait = window.setTimeout(() => main.classList.add('skeleton'), 120);
+    progressive(img, stages(img, p), () => mine === token, focusPos(p.focus?.gallery), ready).then((shown) => {
+      if (mine !== token) return;
+      // 一级都没读到（断网）：交给浏览器显示图说文字，不留上一张
+      if (!shown) {
+        img.src = BASE + small(p.file);
+        ready();
+      }
+      preloadAround(list, i);
     });
     img.alt = p.caption;
-    img.style.objectPosition = focusPos(p.focus?.gallery);
     fig.querySelector('.g-cap')!.textContent = p.caption + (p.date ? `（${p.date}）` : '');
     fig.querySelector('.g-count')!.textContent = `${i + 1} / ${list.length}`;
     strip.forEach((b, k) => b.setAttribute('aria-current', String(k === i)));

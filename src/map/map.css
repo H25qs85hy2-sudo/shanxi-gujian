@@ -2218,6 +2218,19 @@
   object-fit: cover;
 }
 
+/* 新图还没到：收起上一张，露出 .skeleton 的浅光 */
+.g-main.skeleton {
+  border-radius: var(--r-sm);
+}
+
+.g-main.skeleton .g-open {
+  background: none;
+}
+
+.g-main.skeleton .g-open img {
+  visibility: hidden;
+}
+
 /* 换图时先出的小图糊一点，清楚的换上时淡开（src/map/photos.ts 的 progressive） */
 .g-open img {
   transition: filter var(--motion-normal) var(--ease), scale var(--motion-normal) var(--ease);
