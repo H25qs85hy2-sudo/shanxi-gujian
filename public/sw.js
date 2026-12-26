@@ -1,11 +1,11 @@
 // 离线缓存（2026-12-10）：大陆访问 GitHub Pages 很慢，读过的东西留在读者浏览器里，第二次打开、到了现场没信号也能看。
 // 只在生产构建里由 vite.config.ts 注入的小脚本注册；下面的版本号占位符在构建时换成真实版本号。
-// 带哈希的脚本样式：缓存优先；照片、贴图、地形：先给缓存、后台再更新；页面：网络优先，3 秒没回来先给缓存里的同一页。
+// 带哈希的脚本样式：缓存优先；照片、抠图、贴图、地形：先给缓存、后台再更新；页面：网络优先，3 秒没回来先给缓存里的同一页。
 const SCOPE_PATH = new URL(self.registration.scope).pathname;
 const CACHE_PREFIX = `guanjin:${self.registration.scope}:`;
 const CACHE_VERSION = `${CACHE_PREFIX}__BUILD_VERSION__:`;
 const PHOTO_LIMIT = 400;
-// 照片、贴图、地形几乎不变，又大，不跟着每次发布清掉（靠后台再验证更新）；页面和带哈希的脚本样式跟版本走
+// 照片、抠图、贴图、地形几乎不变，又大，不跟着每次发布清掉（靠后台再验证更新）；页面和带哈希的脚本样式跟版本走
 const PERSIST = ['photos', 'media'];
 const cacheName = (kind) => (PERSIST.includes(kind) ? CACHE_PREFIX : CACHE_VERSION) + kind;
 const NAVIGATION_TIMEOUT = 3000;
@@ -88,7 +88,7 @@ self.addEventListener('fetch', (event) => {
   if (request.mode === 'navigate') kind = 'pages';
   else if (/^assets\/.*-[\w-]{8}\.[^/]+$/.test(path)) kind = 'assets';
   else if (path.startsWith('photos/')) kind = 'photos';
-  else if (/^(textures\/|terrain\/|shapes\/|favicon\.svg$)/.test(path)) kind = 'media';
+  else if (/^(cutouts\/|textures\/|terrain\/|shapes\/|favicon\.svg$)/.test(path)) kind = 'media';
   // 遮蔽数据（src/model/ao.ts）和模型的顶点配套，模型一改就重烘：跟版本走，同一版里缓存优先
   else if (path.startsWith('ao/')) kind = 'ao';
   else return;
