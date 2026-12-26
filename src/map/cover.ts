@@ -591,7 +591,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       if (Math.hypot(p.gx - o.p.gx, p.gy - o.p.gy) > 45) v += 12000 + (o.p.region && p.region && o.p.region !== p.region ? 4000 : 0);
     }
     for (const b of blocks) {
-      const o = overlap(box, b);
+      // 定格后镜头左右漂（terrain3d.ts 的 DRIFT_AMP），图跟着挪：平板上左右各 25 像素上下，手机上左右 15、上下 6 到 9。
+      // 漂过去也不能碰到字，把这个幅度让出来。电脑上字离全省远，不用
+      const [mx, my] = narrow.matches ? [18, 10] : touch.matches ? [32, 10] : [0, 0];
+      const o = overlap(box, [b[0] - mx, b[1] - my, b[2] + mx, b[3] + my]);
       v += 2 * o;
       // 压到字的图会退到看不见（下面的 veiled，同一条界线）：手机、平板上字和全省挨得近，宁可挪远也别压
       if ((narrow.matches || touch.matches) && o > 0.04 * area(box)) v += 20000 + 30 * o;
