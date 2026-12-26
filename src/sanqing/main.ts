@@ -6,6 +6,7 @@ import { basisDesc, startWudian } from '../wudian/page';
 startWudian({
   name: 'sanqing',
   table: model as unknown as ModelTable,
+  indoors: 1.9,
   order: '自西向东',
   tourParts: { 铺作: 'ang' },
   corner: [1, '东南角'],

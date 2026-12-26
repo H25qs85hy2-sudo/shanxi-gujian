@@ -61,7 +61,8 @@ export function createStage(canvas: HTMLCanvasElement) {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap; // three 0.18x 起 PCFSoftShadowMap 已弃用，会报警告并自动退回这个
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 0.95;
+  let exposure = 0.95;
+  renderer.toneMappingExposure = exposure;
 
   const scene = new THREE.Scene();
   const sky = skyTexture();
@@ -107,7 +108,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   sun.shadow.radius = 3;
   scene.add(sun);
 
-  const { group: scenery, trees } = createScenery();
+  const { group: scenery, trees, hills } = createScenery();
   scene.add(scenery);
 
   // ---------- 陈列模式的底（2026-12-13 样片）----------
@@ -181,14 +182,15 @@ export function createStage(canvas: HTMLCanvasElement) {
   // ---------- 光线：上午（默认）、清晨、黄昏 ----------
   // 只是示意的光，方向不对应哪座殿的实际朝向；切换时约一秒半渐变过去。
   // 太阳离原点的距离保持不变（木塔等高建筑会把它挪远，见 viewer.ts 的 shadowSpan）
-  type LightState = { dir: THREE.Vector3; sun: THREE.Color; sunI: number; sky: THREE.Color; ground: THREE.Color; hemiI: number; bounceI: number; exposure: number; env: number; bg: number; fog: THREE.Color; rimI: number; museum: boolean };
-  const preset = (dir: [number, number, number], sunC: number, sunI: number, sky: number, ground: number, hemiI: number, bounceI: number, exposure: number, env: number, bg: number, fog: number, rimI = 0, museum = false): LightState => ({
-    dir: new THREE.Vector3(...dir).normalize(), sun: new THREE.Color(sunC), sunI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI, bounceI, exposure, env, bg, fog: new THREE.Color(fog), rimI, museum,
+  type LightState = { dir: THREE.Vector3; sun: THREE.Color; sunI: number; sky: THREE.Color; ground: THREE.Color; hemiI: number; bounceI: number; exposure: number; env: number; bg: number; fog: THREE.Color; rimI: number; museum: boolean; hill: THREE.Color };
+  const preset = (dir: [number, number, number], sunC: number, sunI: number, sky: number, ground: number, hemiI: number, bounceI: number, exposure: number, env: number, bg: number, fog: number, rimI = 0, museum = false, hill = 0xffffff): LightState => ({
+    dir: new THREE.Vector3(...dir).normalize(), sun: new THREE.Color(sunC), sunI, sky: new THREE.Color(sky), ground: new THREE.Color(ground), hemiI, bounceI, exposure, env, bg, fog: new THREE.Color(fog), rimI, museum, hill: new THREE.Color(hill),
   });
+  // 最后一个颜色染远山：山不受光，不跟着天色走就像贴上去的
   const LIGHTS = {
     morning: preset([-34, 40, 44], 0xffe7c4, 3.4, 0xcfdcec, 0xd9c7a6, 0.9, 0.7, 0.95, 1.0, 1.0, 0xd5dcdc),
-    dawn: preset([-52, 14, 26], 0xffc58f, 3.0, 0xb7c3d8, 0xc9ad8c, 0.75, 0.45, 0.92, 0.8, 1.0, 0xe2d6c8),
-    dusk: preset([50, 11, 30], 0xff9a5a, 2.8, 0x8e9cbc, 0xb28d6c, 0.65, 0.35, 0.9, 0.7, 1.0, 0xd8b9a0),
+    dawn: preset([-52, 14, 26], 0xffc58f, 3.0, 0xb7c3d8, 0xc9ad8c, 0.95, 0.5, 1.0, 0.95, 0.95, 0xe2d6c8, 0, false, 0xffe9d8),
+    dusk: preset([50, 11, 30], 0xff9a5a, 2.8, 0x9aa3bd, 0xb8977a, 1.15, 0.5, 1.1, 1.0, 0.84, 0xd8b9a0, 0, false, 0xe8b8a0),
     // 陈列：柔和的主光（略高、偏正面，檐下不至于全黑）、暖白补光、背后轮廓光；环境光换成中性的“室内”反射
     museum: preset([-30, 46, 40], 0xfff0de, 2.5, 0xf4eee4, 0xcdbfa8, 1.15, 0.9, 1.0, 0.55, 1.0, 0xebe3d6, 1.3, true),
   };
@@ -204,8 +206,8 @@ export function createStage(canvas: HTMLCanvasElement) {
   };
   const read = (): LightState => ({
     dir: sun.position.clone().normalize(), sun: sun.color.clone(), sunI: sun.intensity, sky: hemi.color.clone(), ground: hemi.groundColor.clone(), hemiI: hemi.intensity, bounceI: bounce.intensity,
-    exposure: renderer.toneMappingExposure, env: scene.environmentIntensity, bg: scene.backgroundIntensity, fog: (scene.fog as THREE.Fog).color.clone(),
-    rimI: rim.intensity, museum: museumFloor.visible,
+    exposure, env: scene.environmentIntensity, bg: scene.backgroundIntensity, fog: (scene.fog as THREE.Fog).color.clone(),
+    rimI: rim.intensity, museum: museumFloor.visible, hill: hills[0].color.clone(),
   });
   // 雾的远近按普通大殿定（镜头离看的中心几十米）；镜头退得更远时（木塔拆开、看全塔）雾跟着往后推同样的距离，
   // 不然整座塔落进雾里只剩淡影（2026-12-15）
@@ -232,7 +234,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     hemi.groundColor.copy(a.ground).lerp(b.ground, e);
     hemi.intensity = a.hemiI + (b.hemiI - a.hemiI) * e;
     bounce.intensity = a.bounceI + (b.bounceI - a.bounceI) * e;
-    renderer.toneMappingExposure = a.exposure + (b.exposure - a.exposure) * e;
+    exposure = a.exposure + (b.exposure - a.exposure) * e;
+    for (const m of hills) m.color.copy(a.hill).lerp(b.hill, e);
     scene.environmentIntensity = a.env + (b.env - a.env) * e;
     // 天在半路换：换之前背景先暗一点、换之后再亮回来，免得一下跳色
     if (!fade.swapped && k >= 0.5) {
@@ -249,6 +252,20 @@ export function createStage(canvas: HTMLCanvasElement) {
     (scene.fog as THREE.Fog).color.copy(a.fog).lerp(b.fog, e);
     rim.intensity = a.rimI + (b.rimI - a.rimI) * e;
     if (k >= 1) fade = null;
+  });
+  // 站在殿里：像眼睛适应暗处那样把曝光提上去，梁架才看得清；走出来再收回去。外面的光越暗提得越多，陈列的光本来就够
+  const INDOORS = { morning: 1.7, dawn: 1.75, dusk: 1.8, museum: 1.1 };
+  let light: keyof typeof LIGHTS = 'morning';
+  let indoors = 0;
+  let lift = 1;
+  let liftAt = performance.now();
+  beforeRender.push(() => {
+    const now = performance.now();
+    const dt = Math.min(0.1, (now - liftAt) / 1000);
+    liftAt = now;
+    const to = indoors ? 1 + (INDOORS[light] - 1) * indoors : 1;
+    lift = Math.abs(to - lift) < 0.003 ? to : lift + (to - lift) * (1 - Math.exp(-dt * 4));
+    renderer.toneMappingExposure = exposure * lift;
   });
   // 剖切时让开的树：半秒内往地里缩下去。退出剖切后镜头还在原处，树马上长回来又挡在眼前，
   // 所以等镜头转开、它不挡了或出了画面，再让它回来
@@ -366,7 +383,12 @@ export function createStage(canvas: HTMLCanvasElement) {
     },
     /** 换光线；instant 时不渐变 */
     setLight(name: keyof typeof LIGHTS, instant = false) {
+      light = name;
       fade = { from: read(), to: LIGHTS[name], t0: instant ? -1e9 : performance.now(), sky: skyOf(name), swapped: false };
+    },
+    /** 镜头在不在殿里：0 不在，1 在；本来就特别暗的殿可以大于 1 */
+    setIndoors(k: number) {
+      indoors = k;
     },
     /** 现在用的画质档 */
     quality: () => tier,

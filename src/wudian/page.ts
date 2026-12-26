@@ -14,6 +14,8 @@ export interface WudianPage {
   /** 斜看从哪个角（从正面看：-1 左前角，1 右前角）和这个角叫什么 */
   corner: [number, string];
   basisDesc: Record<string, string>;
+  /** 殿里提亮多少，见 viewer.ts 的 indoors */
+  indoors: number;
   tourParts?: TourParts;
   /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾] 和说明 */
   photoPoses?: Record<string, { q: number[]; say?: string; note: string }>;
@@ -53,6 +55,7 @@ export function startWudian(cfg: WudianPage) {
       return `<b>${c.inner ? '内柱' : colId}</b> ${where} · 柱头标高约 ${Math.round(c.top * 1000)} 毫米 · 下径 ${Math.round(c.dia * 1000)} 毫米`;
     },
     photoPoses: cfg.photoPoses ?? {},
+    indoors: cfg.indoors,
     maxDistance: size * 6 + 40,
     miniBack: 1.1,
     shadowSpan: size * 1.6 + 10,

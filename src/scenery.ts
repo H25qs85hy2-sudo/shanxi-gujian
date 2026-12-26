@@ -326,8 +326,8 @@ function groundPatch(mat: THREE.MeshStandardMaterial, kind: 'yard' | 'earth', ya
   mat.customProgramCacheKey = () => `ground-${kind}`;
 }
 
-/** 院子内外的一棵棵树放在 trees 里：剖切时镜头会退到它们跟前，要让开（stage.ts 的 clearTrees） */
-export function createScenery(): { group: THREE.Group; trees: THREE.Object3D[] } {
+/** 院子内外的一棵棵树放在 trees 里：剖切时镜头会退到它们跟前，要让开（stage.ts 的 clearTrees）；远山不受光，颜色由 stage.ts 跟着天色染（hills） */
+export function createScenery(): { group: THREE.Group; trees: THREE.Object3D[]; hills: THREE.MeshBasicMaterial[] } {
   const group = new THREE.Group();
   const rand = seeded(42);
 
@@ -369,9 +369,11 @@ export function createScenery(): { group: THREE.Group; trees: THREE.Object3D[] }
   group.add(treeBelt(rand));
 
   // 四层远山，最远的最淡；山脚的雾色和天空近地平线的颜色接上
-  group.add(hills(330, 14, 34, 0xa8b9c6, 0xd6dde0, 3));
-  group.add(hills(295, 8, 24, 0x8fa4b0, 0xd2d9da, 9));
-  group.add(hills(260, 4, 15, 0x788d86, 0xccd2cb, 17));
-  group.add(hills(225, 1, 8, 0x5f735c, 0xc4c9b8, 23));
-  return { group, trees };
+  const far: THREE.Mesh[] = [];
+  far.push(hills(330, 14, 34, 0xa8b9c6, 0xd6dde0, 3));
+  far.push(hills(295, 8, 24, 0x8fa4b0, 0xd2d9da, 9));
+  far.push(hills(260, 4, 15, 0x788d86, 0xccd2cb, 17));
+  far.push(hills(225, 1, 8, 0x5f735c, 0xc4c9b8, 23));
+  group.add(...far);
+  return { group, trees, hills: far.map((m) => m.material as THREE.MeshBasicMaterial) };
 }

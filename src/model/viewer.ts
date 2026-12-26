@@ -66,6 +66,8 @@ export interface ViewerConfig {
   guides?: Record<string, GuideSet>;
   /** 剖切取景时不算进去的构件 key（圣母殿的飞梁） */
   cutFrameSkip?: string[];
+  /** 殿里比别的更暗时多提一点亮（stage.setIndoors），默认 1 */
+  indoors?: number;
   /** 剖开时画面上那句“该看什么”，不写用通用的（木塔是一层层摞起来的，另写） */
   cutSay?: Partial<Record<CutAxis, string>>;
   /**
@@ -1045,10 +1047,27 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     });
   }
 
+  // ---------- 在殿里 ----------
+  // 镜头站在墙围着的范围里、屋顶还盖着：提高曝光（stage.setIndoors）。剖开、拆开、照片对照（机位的明暗照照片校过）不算
+  {
+    const walls = new THREE.Box3();
+    for (const m of model.meshes) if (m.userData.part === 'qiang') walls.expandByObject(m);
+    if (walls.isEmpty()) walls.setFromObject(model.layers['墙门窗']);
+    stage.beforeRender.push(() => {
+      const on = walls.containsPoint(camera.position) && !cut?.axis && !photoOn && exNow < 0.02 && model.layers['屋面'].visible;
+      stage.setIndoors(on ? (cfg.indoors ?? 1) : 0);
+      // 陈列时操作提示平常不垫底；殿里、檐下左下角是深色的木头，要垫（nanchan.css）
+      wrapEl.classList.toggle('dark-corner', on || lastView === 'eave');
+    });
+  }
+
   // ---------- 光线 ----------
   // ?look=museum：一打开就是陈列模式（2026-12-13 样片：建筑页拆结构、独立模型页都可以加这个参数对照）
+  // 完整页面里 dawn、dusk 也认：读者选了哪种光写在网址上，刷新、换一座都留着
+  type Light = 'morning' | 'dawn' | 'dusk' | 'museum';
   const MUSEUM = query.get('look') === 'museum';
-  if (MUSEUM) stage.setLight('museum', true);
+  let light: Light = MUSEUM ? 'museum' : side && (['dawn', 'dusk'] as const).find((l) => l === query.get('look')) || 'morning';
+  if (light !== 'morning') stage.setLight(light, true);
   // 屋面和木构质感（2026-12-16，外部评估 6.1，src/model/weathering.ts）：只在自然场景起作用
   weather(model.group);
   weatherStrength.value = MUSEUM ? 0 : 1;
@@ -1088,25 +1107,53 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       return { hash: aoHash, points: model.meshes.reduce((n, m) => n + vals.get(m)!.length, 0), data: btoa(s) };
     };
   }
+  // 照片是白天拍的，依据的颜色要和图例对得上：这两种时候借用上午光，退出后换回读者选的。陈列的光是中性的，看依据时不换
+  let showLight: (to: Light) => void = () => {};
+  let borrowed = false;
+  let borrowing = false;
+  function syncLight() {
+    const byBasis = document.body.classList.contains('by-basis');
+    const need = !!photoOn || (byBasis && light !== 'museum');
+    if (need !== borrowing) borrowed = borrowing = need;
+    showLight(borrowed ? 'morning' : light);
+  }
   if (!MINI && !BARE) {
     const sec = document.createElement('section');
     sec.innerHTML = `<h3>光线</h3>
       <div class="nc-seg" role="radiogroup" aria-label="光线">
-        <button type="button" role="radio" aria-checked="${!MUSEUM}" data-light="morning">上午</button>
+        <button type="button" role="radio" aria-checked="false" data-light="morning">上午</button>
         <button type="button" role="radio" aria-checked="false" data-light="dawn">清晨</button>
         <button type="button" role="radio" aria-checked="false" data-light="dusk">黄昏</button>
-        <button type="button" role="radio" aria-checked="${MUSEUM}" data-light="museum">陈列</button>
+        <button type="button" role="radio" aria-checked="false" data-light="museum">陈列</button>
       </div>
       <p class="desc nc-small">示意的光线，太阳方向不对应这座殿的实际朝向。“陈列”去掉天、山、树和院子，换成展台式的底和光，方便看清构件。</p>`;
     markToolTitle(sec.querySelector('h3')!, 'light');
     sec.dataset.tool = 'light';
     colorSec.before(sec);
-    for (const b of sec.querySelectorAll<HTMLButtonElement>('[data-light]'))
+    const buttons = sec.querySelectorAll<HTMLButtonElement>('[data-light]');
+    let shown = light;
+    showLight = (to) => {
+      for (const b of buttons) b.setAttribute('aria-checked', String(b.dataset.light === to));
+      if (to === shown) return;
+      shown = to;
+      stage.setLight(to, STILL);
+      weatherStrength.value = to === 'museum' ? 0 : 1;
+      document.documentElement.classList.toggle('on-stand', to === 'museum');
+    };
+    showLight(light);
+    for (const b of buttons)
       b.addEventListener('click', () => {
-        for (const o of sec.querySelectorAll('[data-light]')) o.setAttribute('aria-checked', String(o === b));
-        stage.setLight(b.dataset.light as 'morning' | 'dawn' | 'dusk' | 'museum', STILL);
-        weatherStrength.value = b.dataset.light === 'museum' ? 0 : 1;
-        document.documentElement.classList.toggle('on-stand', b.dataset.light === 'museum');
+        light = b.dataset.light as Light;
+        // 比照片、看依据时借用着上午光：读者自己又选了，就照他选的
+        borrowed = false;
+        showLight(light);
+        if (!side) return;
+        const url = new URL(location.href);
+        if (light === 'morning') url.searchParams.delete('look');
+        else url.searchParams.set('look', light);
+        history.replaceState(history.state, '', url);
+        // 手机上按钮在面板底下，模型还在屏幕外面，回去看得见光变
+        if (innerWidth <= 760 && wrapEl.getBoundingClientRect().bottom < innerHeight * 0.5) scrollTo({ top: 0, behavior: 'smooth' });
       });
   }
 
@@ -1904,6 +1951,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   function updateExits() {
     const box = document.querySelector<HTMLElement>('.nc-exits');
     if (!box) return;
+    syncLight();
     const items: [string, () => void][] = [];
     if (cut?.axis) items.push([`正在${{ x: '横剖', z: '纵剖', y: '平剖' }[cut.axis]} · 退出`, leaveCut]);
     if (photoOn) items.push(['正在和照片对照 · 退出', leavePhoto]);

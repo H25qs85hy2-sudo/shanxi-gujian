@@ -6,6 +6,7 @@ import { basisDesc, startWudian } from '../wudian/page';
 startWudian({
   name: 'jiwang',
   table: model as unknown as ModelTable,
+  indoors: 1.35,
   order: '自西向东',
   corner: [1, '东南角'],
   basisDesc: basisDesc('徐怡涛 2014 年论文里写出的数和做法'),

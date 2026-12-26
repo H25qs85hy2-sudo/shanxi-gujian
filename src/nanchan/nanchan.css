@@ -2072,8 +2072,9 @@ body:not(.bare) .nc-split-tag {
   translate: none;
 }
 
-/* 纸色展台上提示不用垫底，和模型总页一样 */
-:is(.plinth, .on-stand) .stage-wrap.rail .nc-hint {
+/* 纸色展台上提示不用垫底，和模型总页一样；殿里、檐下底是深色的，仍垫着 */
+.plinth .stage-wrap.rail .nc-hint,
+.on-stand .stage-wrap.rail:not(.dark-corner) .nc-hint {
   padding: 0;
   background: none;
   border: 0;

@@ -50,8 +50,9 @@ export function setupSide(id: string, photo: boolean) {
     opener.setAttribute('aria-expanded', String(on));
   };
   opener.addEventListener('click', () => {
-    // 正在用陈列光看的，换一座还是陈列
-    const look = document.documentElement.classList.contains('on-stand') ? '?look=museum' : '';
+    // 正在用哪种光看，换一座还是哪种（选了的写在网址上，见 viewer.ts 的“光线”）
+    const now = new URLSearchParams(location.search).get('look');
+    const look = now ? `?look=${encodeURIComponent(now)}` : '';
     for (const a of menu.querySelectorAll('a')) a.search = look;
     open(!!menu.hidden);
   });

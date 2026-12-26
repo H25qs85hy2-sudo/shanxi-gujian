@@ -6,6 +6,7 @@ import { basisDesc, startWudian } from '../wudian/page';
 startWudian({
   name: 'shanhuadian',
   table: model as unknown as ModelTable,
+  indoors: 1.35,
   order: '自西向东',
   corner: [1, '东南角'],
   basisDesc: basisDesc('资料里写出的数或做法'),
