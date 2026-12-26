@@ -19,7 +19,7 @@ import { photosOf } from '../map/photos';
 import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
 import type { MorphState } from '../roof/params';
-import { ERA_REFS } from '../roof/references';
+import { stillHtml } from '../topic/opening';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 
 fitEmbedHeights();
@@ -101,8 +101,8 @@ const formSec = add(
   <div class="in-frame in-roof"><iframe src="./roof.html?embed" title="屋顶变形器" loading="lazy"></iframe></div>
   <h3>屋面陡不陡，斗拱大不大</h3>
   <p class="bp-lead">${esc(F.era.lead)}</p>
-  <ol class="tp-thumbs">${ERA_REFS.map((r) => `<li><img data-era="${r.at}" alt="${esc(r.name)}的示意殿堂" /><b>${esc(r.name)}</b><small>${esc(r.basis)}</small></li>`).join('')}</ol>
-  <p class="in-small"><span class="tag">示意</span>三张都是屋顶变形器的示意殿堂，同样五间、同样庑殿顶，只换了时代的尺寸，不是哪一座建筑的复原。</p>
+  ${stillHtml('./topic.html')}
+  <p class="in-small"><span class="tag">示意</span>左半边是唐，右半边是清。<span class="tp-ghost-note">红虚线是唐的屋面。</span>同一座示意殿堂只换了时代的尺寸，不是哪一座建筑的复原。唐的出檐、清的斗拱跳数没找到出处，是推测的；每个数怎么来的，专题页里有。</p>
   ${F.era.facts.map(fact).join('')}
   ${onsite(F.onsite)}`,
 );
@@ -232,10 +232,10 @@ reveal(root, '.bp-sec > *');
 wireScaleFigure();
 
 // ---------- 交互 ----------
-// 形制和时代的小图：一张张排队画，共用一个离屏画布
+// 形制的小图：一张张排队画，共用一个离屏画布
 (async () => {
-  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-shape], img[data-era]')) {
-    const st: MorphState = { t: 0, g: 0, era: Number(img.dataset.era ?? 0.4), dbl: 0, jp: 0, zj: 0, ...SHAPE_STATE[img.dataset.shape!] };
+  for (const img of root.querySelectorAll<HTMLImageElement>('img[data-shape]')) {
+    const st: MorphState = { t: 0, g: 0, era: 0.4, dbl: 0, jp: 0, zj: 0, ...SHAPE_STATE[img.dataset.shape!] };
     img.src = await renderThumb(st);
   }
 })().catch((e) => console.warn('示意小图没有画出来', e));

@@ -1,6 +1,8 @@
 // 专题页开场：一座示意大殿的横剖面，左半边停在唐，右半边从唐变到宋、清，差别直接标在图上。
+// 古建入门“屋面陡不陡”放同一张的静图，右半边就是清（stillHtml）。
 // 尺寸全取屋顶变形器的时代参照点（src/roof/references.ts），屋面曲线也用变形器同一个算法；
 // 梁架只画个意思。x 从正中往外，y 向上，单位米。
+import './section.css';
 import { BRACKET_TIERS, computeDims, roofProfile } from '../roof/params';
 import { ERA_REFS, eraValue, nearestRef } from '../roof/references';
 
@@ -95,6 +97,30 @@ function marks(g: Geometry) {
   };
 }
 
+const spot = (x: number, y: number) => `left:${n(((x + HALF) / (HALF * 2)) * 100)}%;top:${n(((TOP - y) / (TOP + FOOT)) * 100)}%`;
+
+/** 不动的一张：左唐右清，整块链到专题页 */
+export function stillHtml(href: string) {
+  const [tang, qing] = [ERA_REFS[0], ERA_REFS.at(-1)!];
+  const q = all.at(-1)!;
+  const [l, r] = [marks(TANG), marks(q)];
+  return `<a class="tp-still" href="${href}">
+    <span class="tp-era-name is-left"><b>${tang.name}</b><small>${tang.basis}</small></span>
+    <span class="tp-era-name is-right"><b>${qing.name}</b><small>红虚线是唐的屋面</small></span>
+    <span class="tp-pic" style="display:block;aspect-ratio:${n(HALF * 2)} / ${n(TOP + FOOT)}">
+      <svg viewBox="${n(-HALF)} ${n(-TOP)} ${n(HALF * 2)} ${n(TOP + FOOT)}" role="img" aria-label="一座示意大殿的横剖面，左半边是唐，右半边是清：清的屋面更陡，出檐更短，斗拱更小"><g transform="scale(1,-1)">
+        <g transform="scale(-1,1)">${half(TANG)}${l.svg}</g><g>${half(q)}</g><path class="ghost" d="${line(surface(TANG, TILE))}"/><g>${r.svg}</g>
+        <path class="ground" d="M${n(-HALF)} 0H${n(HALF)}"/><path class="axis" d="M0 ${-FOOT}V${n(TOP)}"/>
+      </g></svg>
+      <span class="tp-dim is-eave" style="${spot(-l.eave[0], l.eave[1])}">${TANG.eave.toFixed(1)} 米</span>
+      <span class="tp-dim is-eave is-out" style="${spot(q.D, DIM_Y)}">${q.eave.toFixed(1)} 米</span>
+      <span class="tp-dim is-slope is-left" style="${spot(-l.slope[0], l.slope[1])}">进 1 米升 ${TANG.slope.toFixed(2)}</span>
+      <span class="tp-dim is-slope" style="${spot(...r.slope)}">进 1 米升 ${q.slope.toFixed(2)}</span>
+    </span>
+    <span class="tp-more">看它从唐一路变到清&nbsp;→</span>
+  </a>`;
+}
+
 const tag = (kind: string) => `<span class="tp-k tp-k-${kind}">${kind}</span>`;
 
 /** kindOf：参照点上的一个数是实测、规定、换算还是推测（和下面的尺寸表同一套） */
@@ -124,7 +150,7 @@ export function openingHtml() {
       <div class="tp-slide"><input type="range" min="0" max="1" step="0.005" value="0" aria-label="右半边的时代" />${ERA_REFS.map((r) => `<button type="button" data-at="${r.at}" style="--at:${r.at}">${r.name}</button>`).join('')}</div>
       <button type="button" class="tp-play">从唐到清放一遍</button>
     </div>
-    <figcaption><span class="tag">示意</span>不是哪一座殿的复原，梁架只画个意思。唐取佛光寺东大殿，宋、清取《营造法式》《工程做法》的规定，中间是按比例插出来的。<a href="#era-table">每个数怎么来的</a></figcaption>
+    <figcaption><span class="tag">示意</span><span class="tp-ghost-note">红虚线是唐的屋面。</span>不是哪一座殿的复原，梁架只画个意思。唐取佛光寺东大殿，宋、清取《营造法式》《工程做法》的规定，中间是按比例插出来的。<a href="#era-table">每个数怎么来的</a></figcaption>
   </figure>`;
 }
 

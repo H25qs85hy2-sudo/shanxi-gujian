@@ -164,37 +164,6 @@
   gap: 2px;
 }
 
-/* 唐、宋、清三张示意小图（专题“从唐到清”也用） */
-.tp-thumbs {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 16px 0 6px;
-  padding: 0;
-  list-style: none;
-}
-
-.tp-thumbs img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 4 / 3;
-  object-fit: contain;
-  background: var(--line-soft);
-  border-radius: var(--r);
-}
-
-.tp-thumbs b {
-  display: block;
-  margin-top: 6px;
-  font-size: var(--fs-lg);
-}
-
-.tp-thumbs small {
-  display: block;
-  font-size: var(--fs-xs);
-  color: var(--muted);
-}
-
 /* 模型在左，按钮和说明在右 */
 .in-count,
 .in-struct {
@@ -443,10 +412,6 @@
     border-right: 0;
     border-left: 0;
     border-radius: 0;
-  }
-
-  .tp-thumbs {
-    gap: 8px;
   }
 
   .in-shapes {

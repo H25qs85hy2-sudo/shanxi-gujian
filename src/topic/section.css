@@ -1,0 +1,218 @@
+/* 半唐半清的横剖面（opening.ts）：专题页开场和古建入门“屋面陡不陡”共用 */
+.tp-pic {
+  position: relative;
+}
+
+.tp-pic svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tp-pic .base {
+  fill: color-mix(in srgb, var(--line-strong) 72%, var(--paper));
+}
+
+.tp-pic .room {
+  fill: var(--panel);
+}
+
+.tp-pic .beam {
+  fill: color-mix(in srgb, var(--ochre-line) 32%, var(--line));
+}
+
+.tp-pic .col {
+  fill: var(--accent);
+}
+
+.tp-pic .dg {
+  fill: color-mix(in srgb, var(--ochre) 80%, var(--ochre-line));
+  stroke: var(--panel);
+  stroke-width: 0.02;
+}
+
+.tp-pic .roof {
+  fill: var(--ink-2);
+}
+
+.tp-pic :is(.ghost, .dim, .drop, .ground, .axis) {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 0.05;
+}
+
+.tp-pic .ghost {
+  stroke: var(--accent);
+  stroke-width: 0.07;
+  stroke-dasharray: 0.28 0.2;
+  transition: opacity 0.4s;
+}
+
+.is-same .ghost,
+.is-same .tp-era-name.is-right small {
+  opacity: 0;
+}
+
+.tp-pic .drop {
+  stroke-dasharray: 0.14 0.12;
+  opacity: 0.55;
+}
+
+.tp-pic .axis {
+  stroke-width: 0.03;
+  stroke-dasharray: 0.3 0.2;
+  opacity: 0.45;
+}
+
+.tp-pic .tri {
+  fill: color-mix(in srgb, var(--ochre) 16%, transparent);
+  stroke: var(--ochre);
+  stroke-width: 0.05;
+}
+
+.tp-era-name {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.tp-era-name.is-left {
+  left: 0;
+}
+
+.tp-era-name.is-right {
+  right: 0;
+  color: var(--accent);
+  text-align: right;
+}
+
+.tp-era-name b {
+  font-size: var(--fs-2xl);
+}
+
+.tp-era-name small {
+  display: block;
+  font-size: var(--fs-sm);
+  color: var(--muted);
+}
+
+.tp-dim {
+  position: absolute;
+  font-size: var(--fs-body);
+  line-height: 1.2;
+  white-space: nowrap;
+  translate: 8px -20%;
+}
+
+.tp-dim.is-slope {
+  color: var(--ochre);
+}
+
+.tp-dim.is-slope.is-left {
+  translate: calc(-100% - 8px) -20%;
+}
+
+.tp-dim.is-eave {
+  font-weight: 700;
+  translate: -50% -125%;
+}
+
+.tp-dim.is-eave.is-out {
+  translate: 7px -50%;
+}
+
+/* 古建入门里的一张静图：整块是链接，点它进专题页 */
+.tp-still {
+  position: relative;
+  display: block;
+  margin: 16px 0 8px;
+  padding: 16px 22px 12px;
+  color: inherit;
+  text-decoration: none;
+  background: var(--paper-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+}
+
+.tp-still:hover {
+  border-color: var(--accent);
+}
+
+.tp-still .tp-era-name {
+  top: 14px;
+}
+
+.tp-still .is-left {
+  left: 22px;
+}
+
+.tp-still .is-right {
+  right: 22px;
+}
+
+/* 选择器里带上 .tp-dim，别把坡度那行字也挪到左边 */
+.tp-still .tp-dim:is(.is-left, .is-right) {
+  right: auto;
+}
+
+/* 正文里的链接是朱砂色，这两样还照图上的颜色 */
+.tp-still :is(.tp-era-name.is-left, .tp-dim.is-eave) {
+  color: var(--ink);
+}
+
+.tp-still .tp-pic {
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+.tp-more {
+  display: block;
+  margin-top: 6px;
+  font-size: var(--fs-body);
+  color: var(--accent);
+  text-align: right;
+}
+
+/* 图上放不下“红虚线是唐的屋面”时，写在图下说明里 */
+.tp-ghost-note {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .tp-open .tp-ghost-note {
+    display: inline;
+  }
+  .tp-era-name b {
+    font-size: var(--fs-xl);
+  }
+  .tp-era-name small {
+    display: none;
+  }
+  .tp-dim {
+    font-size: var(--fs-xs);
+  }
+}
+
+/* 平板和手机：年代名放到图上面，不和坡度那行字挤 */
+@media (max-width: 1000px) {
+  .tp-still .tp-era-name small {
+    display: none;
+  }
+  .tp-still + p .tp-ghost-note {
+    display: inline;
+  }
+  .tp-still {
+    padding: 46px 12px 10px;
+  }
+  .tp-still .tp-era-name {
+    top: 8px;
+  }
+  .tp-still .is-left {
+    left: 12px;
+  }
+  .tp-still .is-right {
+    right: 12px;
+  }
+}
