@@ -2201,6 +2201,7 @@
 }
 
 .g-open {
+  position: relative;
   display: block;
   width: 100%;
   padding: 0;
@@ -2227,8 +2228,14 @@
   background: none;
 }
 
-.g-main.skeleton .g-open img {
+.g-main.skeleton .g-open :is(img, .photo-back) {
   visibility: hidden;
+}
+
+/* 整张放，不裁（photos.json 的 whole），底下垫 .photo-back */
+.g-open img.is-whole {
+  position: relative;
+  object-fit: contain;
 }
 
 /* 换图时先出的小图糊一点，清楚的换上时淡开（src/map/photos.ts 的 progressive） */

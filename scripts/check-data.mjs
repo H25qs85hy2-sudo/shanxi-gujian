@@ -104,6 +104,11 @@ for (const [id, list] of Object.entries(photos)) {
     if (!p.caption) err(wp, '缺说明');
     if (!PHOTO_KINDS.includes(p.kind)) err(wp, `类别 ${p.kind} 不在 ${PHOTO_KINDS.join('、')} 里`);
     // 裁切焦点：banner、mobile、card、gallery 四个可选，每个是 [x, y]，0–1
+    if (p.whole !== undefined) {
+      if (p.whole !== true) err(wp, 'whole 只能写 true，不用就删掉');
+      if (p.w >= p.h) err(wp, 'whole 只给竖幅照片用');
+      if (p.focus?.gallery) err(wp, '写了 whole 就是整张放，不用再写 focus.gallery');
+    }
     if (p.focus !== undefined) {
       for (const [k, v] of Object.entries(p.focus)) {
         if (!['banner', 'mobile', 'card', 'gallery'].includes(k)) err(wp, `focus 里不认识 ${k}，只能写 banner、mobile、card、gallery`);

@@ -2737,6 +2737,11 @@ button.bp-tl-tick {
   object-position: var(--focus, 50% 50%); /* photos.json 的 focus.gallery：竖幅塑像别切到头 */
 }
 
+.bp-spot-photo img.is-whole {
+  position: relative;
+  object-fit: contain;
+}
+
 @media (max-width: 1000px) {
   .bp-onsite {
     grid-template-columns: minmax(0, 1fr);
@@ -3637,6 +3642,10 @@ html.bp-modal-on {
     float: right;
     margin: 0 0 0.5mm 1.5mm;
     background: none;
+  }
+
+  .bp-spot-photo .photo-back {
+    display: none;
   }
 
   .bp-spot-photo img {

@@ -8,7 +8,7 @@ import '../map/map.css';
 import './building.css';
 import { units, type Unit } from '../map/data';
 import { sources } from '../sources';
-import { coverOf, focusPos, galleryBlock, openPhoto, photosOf, wireGallery, type Photo } from '../map/photos';
+import { backdrop, coverOf, focusPos, galleryBlock, openPhoto, photosOf, wireGallery, type Photo } from '../map/photos';
 /** 头图的裁切焦点：电脑、手机各一组，CSS 按窄屏挑（building.css 的 .bp-banner-img） */
 const focusStyle = (f: Photo['focus']) =>
   [f?.banner && `--focus:${focusPos(f.banner)}`, (f?.mobile ?? f?.banner) && `--focus-m:${focusPos(f.mobile ?? f.banner)}`].filter(Boolean).join(';');
@@ -440,8 +440,8 @@ function render(p: Page) {
                 : `<span class="bp-spot-credit">照片：${esc(photo.author)} · ${esc(photo.license)}</span>`
               : '';
             const thumb = photo
-              ? `<div class="bp-spot-photo">
-                  <img fetchpriority="low" src="${import.meta.env.BASE_URL}photos/${esc(photo.file.replace(/\.jpg$/, '-s.jpg'))}" alt=""${photo.focus?.gallery ? ` style="--focus:${focusPos(photo.focus.gallery)}"` : ''} />
+              ? `<div class="bp-spot-photo">${photo.whole ? `<span class="photo-back" style="${backdrop(photo)}"></span>` : ''}
+                  <img${photo.whole ? ' class="is-whole"' : ''} fetchpriority="low" src="${import.meta.env.BASE_URL}photos/${esc(photo.file.replace(/\.jpg$/, '-s.jpg'))}" alt=""${photo.focus?.gallery ? ` style="--focus:${focusPos(photo.focus.gallery)}"` : ''} />
                   <button type="button" data-photo="${esc(photo.file)}" aria-label="看照片" title="看照片"></button>
                 </div>`
               : '';

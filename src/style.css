@@ -101,6 +101,18 @@
   text-rendering: optimizeLegibility;
 }
 
+/* 整张放进框里的竖幅照片（photos.json 的 whole）：两边垫同一张照片，虚化压暗。用在轮播大图和“到现场必看”小图 */
+.photo-back {
+  position: absolute;
+  inset: -16px;
+  background: center / cover;
+  filter: blur(12px) brightness(0.72) saturate(0.8);
+}
+
+.photo-back[hidden] {
+  display: none;
+}
+
 /* 照片统一调性：建筑页的故事、认形制、看点照片，名片和建筑页的轮播，地图悬浮卡，模型页的构件实拍，总目录卡片 */
 :is(.bp-story-img, .bp-real-img, .bp-spot-photo, .hover-photo, .g-open, .g-strip, .nc-real, .bl-img) img {
   filter: var(--photo-filter);

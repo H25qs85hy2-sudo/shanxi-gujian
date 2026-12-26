@@ -26,6 +26,8 @@ export interface Photo {
   /** 裁切焦点（2026-12-13）：照片铺满一个比例不同的框时，哪一点要留在画面里（0–1，从左上角量）。
    * banner：电脑上的建筑页头图和地图悬浮卡；mobile：手机头图（不写就用 banner）；card：总目录 4:5 卡片。都不写就是居中 */
   focus?: { banner?: [number, number]; mobile?: [number, number]; card?: [number, number]; gallery?: [number, number] };
+  /** 塔、碑、匾这类又高又窄的：轮播大图和“到现场必看”小图整张放进框里，两边用同一张虚化垫底，不裁 */
+  whole?: boolean;
 }
 
 const BASE = import.meta.env.BASE_URL + 'photos/';
@@ -104,7 +106,9 @@ function waiting(el: HTMLElement, img: HTMLImageElement, onWait?: () => void) {
 /** 这张照片在 img 当前显示宽度下要读到哪一级：中图够清楚就不读大图 */
 function stages(img: HTMLImageElement, p: Photo) {
   const midW = Math.round((p.w * MID) / Math.max(p.w, p.h));
-  const need = (img.clientWidth || img.parentElement?.clientWidth || 600) * (window.devicePixelRatio || 1);
+  const box = img.clientWidth || img.parentElement?.clientWidth || 600;
+  // 整张放的（whole）只占框的中间一条：3:2 的框，按高度折算
+  const need = (p.whole ? ((box / 1.5) * p.w) / p.h : box) * (window.devicePixelRatio || 1);
   const urls = [BASE + small(p.file), BASE + mid(p.file)];
   if (need > midW * 1.1) urls.push(BASE + p.file);
   return urls;
@@ -129,6 +133,9 @@ export function coverOf(unitId: string) {
 export const focusPos = (f?: [number, number]) => (f ? `${Math.round(f[0] * 100)}% ${Math.round(f[1] * 100)}%` : '');
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 
+/** 整张放的照片（whole）垫在底下的虚化图，用小图就够 */
+export const backdrop = (p: Photo) => `background-image:url(&quot;${esc(BASE + small(p.file))}&quot;)`;
+
 /** 名片里的轮播：一张大图、左右箭头、一排小图 */
 /** start：先显示第几张（建筑页头图已经用了封面，轮播从下一张开始） */
 export function galleryBlock(unitId: string, start = 0) {
@@ -136,7 +143,7 @@ export function galleryBlock(unitId: string, start = 0) {
   if (!list.length) return '';
   return `<figure class="gallery" data-gallery="${esc(unitId)}" data-start="${start % list.length}">
     <div class="g-main">
-      <button type="button" class="g-open" title="全屏看图"><img alt="" /></button>
+      <button type="button" class="g-open" title="全屏看图"><span class="photo-back" hidden></span><img alt="" /></button>
       <button type="button" class="g-prev" aria-label="上一张">‹</button>
       <button type="button" class="g-next" aria-label="下一张">›</button>
       <span class="g-count"></span>
@@ -156,6 +163,7 @@ export function wireGallery(root: HTMLElement) {
   const list = photosOf(fig.dataset.gallery!);
   const img = fig.querySelector<HTMLImageElement>('.g-open img')!;
   const strip = [...fig.querySelectorAll<HTMLButtonElement>('.g-strip button')];
+  const back = fig.querySelector<HTMLElement>('.photo-back')!;
   let i = 0;
   let token = 0;
   const wait = waiting(img.closest<HTMLElement>('.g-main')!, img);
@@ -167,6 +175,9 @@ export function wireGallery(root: HTMLElement) {
     const swap = () => {
       wait.end();
       img.style.objectPosition = focusPos(p.focus?.gallery);
+      img.classList.toggle('is-whole', !!p.whole);
+      back.hidden = !p.whole;
+      if (p.whole) back.style.backgroundImage = `url("${BASE + small(p.file)}")`;
     };
     progressive(img, stages(img, p), () => mine === token, swap).then((shown) => {
       if (mine !== token) return;
