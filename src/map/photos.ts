@@ -104,7 +104,7 @@ export function galleryBlock(unitId: string, start = 0) {
     </div>
     <figcaption><span class="tag real">实拍</span><span class="g-cap"></span></figcaption>
     <div class="g-strip">${list
-      .map((p, i) => `<button type="button" data-i="${i}" title="${esc(p.caption)}"><img loading="lazy" src="${BASE + small(p.file)}" alt="${esc(p.caption)}" /></button>`)
+      .map((p, i) => `<button type="button" data-i="${i}" title="${esc(p.caption)}"><img loading="lazy" src="${BASE + small(p.file)}" alt="${esc(p.caption)}"${p.focus?.gallery ? ` style="object-position:${focusPos(p.focus.gallery)}"` : ''} /></button>`)
       .join('')}</div>
   </figure>`;
 }

@@ -2734,6 +2734,7 @@ button.bp-tl-tick {
   width: var(--shot-w);
   aspect-ratio: 4 / 3;
   object-fit: cover;
+  object-position: var(--focus, 50% 50%); /* photos.json 的 focus.gallery：竖幅塑像别切到头 */
 }
 
 @media (max-width: 1000px) {

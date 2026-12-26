@@ -441,7 +441,7 @@ function render(p: Page) {
               : '';
             const thumb = photo
               ? `<div class="bp-spot-photo">
-                  <img fetchpriority="low" src="${import.meta.env.BASE_URL}photos/${esc(photo.file.replace(/\.jpg$/, '-s.jpg'))}" alt="" />
+                  <img fetchpriority="low" src="${import.meta.env.BASE_URL}photos/${esc(photo.file.replace(/\.jpg$/, '-s.jpg'))}" alt=""${photo.focus?.gallery ? ` style="--focus:${focusPos(photo.focus.gallery)}"` : ''} />
                   <button type="button" data-photo="${esc(photo.file)}" aria-label="看照片" title="看照片"></button>
                 </div>`
               : '';
