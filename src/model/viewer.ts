@@ -12,7 +12,7 @@ import { createStage, pinchZoom, scrollThrough, ZOOM_KEY } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { createCutBar } from './cutbar';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
-import { sharpenPhotos, useSmallPhotos } from '../roof/textures';
+import { onPhotoArrive, sharpenPhotos, useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, PART_BASES, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourParts, type TourStop } from './tour';
@@ -2238,9 +2238,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       tell('model-outline', { points: apart.outline() });
     });
   }
-  // 贴图没读到之前，材质从贴图取到的颜色是黑的，建筑和地面成了一块黑剪影（网慢、第一次打开时看得见几秒）。
-  // 所以先藏起画布、铺读入中的占位；贴图都读好（LoadingManager.onLoad）、再画出两帧把贴图传上显卡，才淡出来，
-  // 这时才告诉外面的页面 model-ready。最多等 15 秒，读不到也照样露出来（2026-12-13）
+  // 贴图没读到之前，材质用的是照片的平均色（textures.ts 的 PLAIN），像没上纹理的素模型。
+  // 先藏起画布、立着剪影；贴图都读好（LoadingManager.onLoad）、再画出两帧把贴图传上显卡，才淡出来，
+  // 这时才告诉外面的页面 model-ready。最多等 15 秒，读不到也照样露出来，照片晚到了再换上
   wrap.classList.add('stage-loading', 'skeleton');
   const texturesReady = new Promise<void>((resolve) => {
     THREE.DefaultLoadingManager.onLoad = () => resolve();
@@ -2449,6 +2449,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) b.addEventListener('click', () => kickMini(1600));
     // 贴图读好时跑一阵、告诉名片 model-ready：见上面的 texturesReady
     kickMini(8000);
+    // 露出来以后才到的照片：再画一下换上去
+    onPhotoArrive(() => wrap.classList.contains('stage-loading') || kickMini(1200));
   }
 
   // 嵌在别的页面里（建筑页滚动讲解、故事弹窗、古建入门、地图名片）时，画面滚出视野就停下渲染，

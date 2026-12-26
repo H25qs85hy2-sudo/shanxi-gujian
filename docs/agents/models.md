@@ -22,7 +22,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 
 模型页嵌在地图名片、建筑页里时和外面的页面共用一条主线程，读入的重活都要拆成小段、段间让出（`kit.ts` 的 `runStepsAsync`、`runStepsSliced`、`yieldToMain`；嵌着时用消息通道让，外页每帧都画得上，别换回 `scheduler.yield`）。新加启动步骤先量一下外页会不会断帧。
 
-模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图（缩小的一套，见 6.4“先小后大”）都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、立着这座的正面剪影（`.shape-wait`，由 `scripts/catalog.mjs` 的 `shapeWait` 写进九个模型页的 HTML，脚本没到时就看得到；图是 `public/shapes/`，地图名片的小窗用同一套，`?bare`、`?mini` 里不立）、铺读入中的占位（`.stage-loading`），也不渲染（`stage.hold`）；都齐了先 `stage.warmUp()`（着色器请浏览器在后台编译、贴图分几次传上显卡）再画第一帧，因为贴图没到时材质取到的颜色是黑的，建筑和地面会成一块黑剪影（网慢、第一次打开时看得见几秒）。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
+模型准备好后会向父页面发 `{ type: 'model-ready', precision, building }`（`?mini` 只发 `type`）。2026-12-13 起要等贴图（缩小的一套，见 6.4“先小后大”）都读好（`THREE.DefaultLoadingManager.onLoad`）、再画出两帧才发，最多等 15 秒；在这之前画布藏着、立着这座的正面剪影（`.shape-wait`，由 `scripts/catalog.mjs` 的 `shapeWait` 写进九个模型页的 HTML，脚本没到时就看得到；图是 `public/shapes/`，地图名片的小窗用同一套，`?bare`、`?mini` 里不立）、铺读入中的占位（`.stage-loading`），也不渲染（`stage.hold`）；都齐了先 `stage.warmUp()`（着色器请浏览器在后台编译、贴图分几次传上显卡）再画第一帧。15 秒还没读齐的先用素色露出来，见 6.4“贴图没到先用素色”。`?bare` 模式下点了构件、或收到 `part` 指令，发 `{ type: 'model-part', part, name, layer, desc }`。拆开（`explode` 大于 0）后模型会自己往后退，把整座框进画面；合拢时不动镜头。
 
 ---
 
@@ -74,6 +74,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 ### 6.4 材质和渲染
 
 - 照片贴图同一张图、同一组降饱和参数只读一次、只加工一次，显卡上只放一份（`textures.ts` 的 `shared`，各处纹理对象共用 `THREE.Source`，只各自设重复次数和方向；2026-12-14 按外部评估 8.5）。改前改后模型截图逐像素比较一样。实测（本机 Chrome）：佛光寺模型页显卡贴图 70 → 34 张、降饱和 10 → 7 次（182 → 126 毫秒），木塔 71 → 35 张、16 → 9 次，三清殿 63 → 36 张；剩下的降饱和是参数组合确实不同，没改成构建时做（要多下载十几张图）
+- **贴图没到先用素色**：每张照片没到时，材质用一个像素的平均色顶着（`textures.ts` 的 `PLAIN`，颜色图、粗糙度图各一个，法线图用平的），照片到了再换上（`swap`）；空着的贴图取到的颜色是黑的，网慢时墙和木头会成黑块。加新的照片贴图要在 `PLAIN` 里补一行（颜色按线性光平均）。不动时停止渲染的小窗靠 `onPhotoArrive` 再画一下。大的一套等缩小的都到了才开始下，不抢网速
 - 木构、墙面、台基、瓦面、正脊、院子和土地用 Poly Haven 的照片贴图（CC0，在 `public/textures/`，清单在 `docs/sources.md`）。**先小后大**：模型页都先用缩小的一套 `public/textures/small/` 露出来（建模型之前调 `useSmallPhotos()`），露出来、出场动画放完后 `sharpenPhotos()` 在后台换成大的，一次换一份，每份先放掉旧的、同一步传上新的，所以不闪；换完在 `<html>` 上记 `data-photos="full"`，自动检查用。地图名片里的小窗（`?mini` 和示意殿堂的转台）、开了省流量的读者、用不了后台线程的旧浏览器一直用缩小的；屋顶变形器和对比页直接用大的。加贴图时两套都用 `scripts/compress-textures.sh` 生成。这些是通用素材，不是山西古建筑的实物照片
 - 瓦面照片的黄色地衣比山西实物多，读入时把饱和度降到 0.2
 - 木纹裂缝太重时，用 `photo()` 降饱和度和对比度

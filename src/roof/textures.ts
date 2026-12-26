@@ -151,6 +151,31 @@ export function releasePhotos() {
 }
 export const photosReady = () => Promise.all([...sharedImages.values()].map((s) => s.settled));
 
+/**
+ * 照片没读到时先用的素色：每张照片自己的平均色（颜色图按线性光平均，粗糙度图是 暗部、粗糙度、金属度）。
+ * 材质的贴图是空的时候取到的颜色是黑的，网慢时墙和木头就成了黑块。换了照片要照 textures/small/ 重算
+ */
+const PLAIN: Record<string, { diff: [number, number, number]; arm: [number, number, number] }> = {
+  brick_floor_003: { diff: [96, 79, 68], arm: [235, 205, 2] },
+  brick_wall_08: { diff: [108, 102, 100], arm: [223, 224, 3] },
+  dry_ground_01: { diff: [133, 123, 106], arm: [131, 211, 2] },
+  grey_roof_tiles: { diff: [99, 94, 78], arm: [177, 132, 2] },
+  plastered_wall_04: { diff: [142, 138, 137], arm: [255, 238, 0] },
+  red_plaster_weathered: { diff: [149, 103, 83], arm: [240, 215, 1] },
+  rough_wood: { diff: [108, 100, 89], arm: [200, 130, 1] },
+};
+/** 一个像素的素色，按同样的饱和度、对比度调过（平均色调对比度不变，只剩饱和度） */
+function plain(file: string, saturation: number, contrast: number) {
+  const [, name, kind] = file.match(/^(.+)_(diff|nor|arm)$/)!;
+  const c = kind === 'nor' ? [128, 128, 255] : (PLAIN[name]?.[kind as 'diff' | 'arm'] ?? [128, 128, 128]);
+  const grey = 0.3 * c[0] + 0.59 * c[1] + 0.11 * c[2];
+  const px = kind === 'diff' ? c.map((v) => grey + (v - grey) * saturation * contrast) : c;
+  return new ImageData(new Uint8ClampedArray([...px, 255]), 1, 1);
+}
+/** 晚到的照片换上以后要叫一声的：不动时停止渲染的画面（名片小窗）得再画一下 */
+const arrivals = new Set<() => void>();
+export const onPhotoArrive = (fn: () => void) => void arrivals.add(fn);
+
 interface SharedImage {
   file: string;
   saturation: number;
@@ -160,9 +185,8 @@ interface SharedImage {
   /** 读完了，或者读不到 */
   settled: Promise<void>;
   source: THREE.TextureSource<HTMLImageElement | HTMLCanvasElement | ImageData | null>;
+  /** 照片到了；没到时 source 是一个像素的素色 */
   ready: boolean;
-  /** 等着读好的 */
-  users: THREE.Texture[];
   /** 用着这份图像的全部纹理：换成大的时要一个个换 */
   all: THREE.Texture[];
 }
@@ -174,14 +198,13 @@ function shared(file: string, saturation: number, contrast: number) {
   if (!s) {
     let settle!: () => void;
     const url = photoUrl(file);
-    const entry: SharedImage = { file, saturation, contrast, small: dir !== 'textures/', source: new THREE.TextureSource(null), ready: false, users: [], all: [], settled: new Promise((r) => { settle = r; }) };
+    const entry: SharedImage = { file, saturation, contrast, small: dir !== 'textures/', source: new THREE.TextureSource(plain(file, saturation, contrast)), ready: false, all: [], settled: new Promise((r) => { settle = r; }) };
     sharedImages.set(key, entry);
     const done = (data: HTMLImageElement | HTMLCanvasElement | ImageData) => {
-      entry.source.data = data;
       entry.ready = true;
-      for (const t of entry.users) t.needsUpdate = true;
-      entry.users.length = 0;
+      swap(entry, data);
       settle();
+      for (const fn of arrivals) fn();
     };
     const onMain = () => new THREE.ImageLoader().load(url, (image) => done(saturation < 1 || contrast < 1 ? desaturated(image, saturation, contrast) : image), undefined, settle);
     const start = () => {
@@ -208,20 +231,29 @@ function shared(file: string, saturation: number, contrast: number) {
   const texture = new THREE.Texture();
   texture.source = s.source;
   s.all.push(texture);
-  // 照片读好才上传；读好之前用的就等读好时一起通知
-  if (s.ready) texture.needsUpdate = true;
-  else s.users.push(texture);
+  texture.needsUpdate = true;
   return texture;
+}
+/** 换掉一份图像。显卡上一张贴图定了大小就不能改，所以先放掉旧的，下次画时传新的 */
+function swap(s: SharedImage, data: HTMLImageElement | HTMLCanvasElement | ImageData) {
+  s.source = new THREE.TextureSource(data);
+  for (const t of s.all) {
+    t.dispose();
+    t.source = s.source;
+    t.needsUpdate = true;
+  }
 }
 
 /**
  * 模型已经露出来了，把缩小的照片在后台换成大的，一次换一份，换好一份才换下一份。
- * 显卡上一张贴图定了大小就不能改：先放掉旧的，同一步里把新的传上去，中间不画，所以不闪。
+ * 放掉旧的、把新的传上去在同一步里做完，中间不画，所以不闪。
  * @param upload 马上传上显卡（renderer.initTexture）
  * @param turn 等到可以换下一份的时候（出场动画放完、隔开几帧）
  */
 export async function sharpenPhotos(upload: (t: THREE.Texture) => void, turn: () => Promise<void>) {
   dir = 'textures/';
+  // 网慢时模型先用素色露出来，缩小的还在路上：等它们到了再要大的，别抢着下
+  await photosReady();
   // 颜色图最看得出，先换
   const list = [...sharedImages.values()].filter((s) => s.small).sort((a, b) => Number(b.file.endsWith('_diff')) - Number(a.file.endsWith('_diff')));
   // 下载、解码、调色都在后台线程；做不了的（没有后台线程、没下到）留着缩小的，照样能看
@@ -229,16 +261,9 @@ export async function sharpenPhotos(upload: (t: THREE.Texture) => void, turn: ()
   for (const [i, s] of list.entries()) {
     const data = await loading[i];
     if (!data) continue;
-    await s.settled;
     await turn();
-    const source = new THREE.TextureSource(data);
-    for (const t of s.all) {
-      t.dispose();
-      t.source = source;
-      t.needsUpdate = true;
-    }
-    Object.assign(s, { source, ready: true, small: false });
-    s.users.length = 0;
+    swap(s, data);
+    Object.assign(s, { ready: true, small: false });
     for (const t of s.all) upload(t);
   }
 }
