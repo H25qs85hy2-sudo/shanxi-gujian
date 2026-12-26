@@ -23,6 +23,8 @@ export interface MapView {
   /** 眼下的镜头（立体图是看的中心、相机位置、是否俯视；平面图是框），存进浏览记录，后退时摆回来 */
   camState?(): number[];
   setCamState?(s: number[]): void;
+  /** 飞回存下的镜头（关掉名片时用）；平面图没有动画，直接摆 */
+  flyBack?(s: number[]): void;
   /** 回到看全省；now 为真时不飞，直接到 */
   reset(now?: boolean): void;
   /** 首页开场：从全省正上方高处一路落到斜看全省，用时 dur 毫秒；平面图没有 */

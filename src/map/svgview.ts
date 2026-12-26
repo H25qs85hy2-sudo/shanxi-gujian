@@ -224,6 +224,9 @@ export function createSvgView(map: SVGSVGElement): MapView {
       view = { x: s[0], y: s[1], w: s[2], h: s[3] };
       apply();
     },
+    flyBack(s) {
+      this.setCamState!(s);
+    },
     zoom(f) {
       zoomAt(f);
     },

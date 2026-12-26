@@ -1478,8 +1478,10 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       flyTo(center.add(new THREE.Vector3(0, 0, size.z * 0.04)), Math.min(fullDist, Math.max(120, dist)), FULL_DIR);
     },
     camState() {
-      const t = controls.target;
-      const p = camera.position;
+      // 正飞往一个片区或全省时，记要去的地方，不记半路上的
+      const to = fly && !fly.pick && !fly.out ? fly : null;
+      const t = to?.toT ?? controls.target;
+      const p = to?.toP ?? camera.position;
       return [t.x, t.y, t.z, p.x, p.y, p.z, topDown ? 1 : 0].map((v) => Math.round(v * 100) / 100);
     },
     setCamState(s) {
@@ -1491,6 +1493,13 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       camera.position.set(s[3], s[4], s[5]);
       controls.update();
       dirty = true;
+    },
+    flyBack(s) {
+      if (s.length !== 7 || s.some((v) => !Number.isFinite(v))) return;
+      topDown = s[6] === 1;
+      const target = new THREE.Vector3(s[0], s[1], s[2]);
+      const off = new THREE.Vector3(s[3], s[4], s[5]).sub(target);
+      flyTo(target, off.length(), off.clone().normalize(), STILL ? 1 : 1100);
     },
     reset(now) {
       topDown = false;

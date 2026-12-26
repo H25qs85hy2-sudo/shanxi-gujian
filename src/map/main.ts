@@ -3,7 +3,7 @@ import '../style.css';
 import './map.css';
 import { ERA_GROUPS, parseEra } from './era';
 import { coverOf, focusPos, galleryBlock, photosOf, wireGallery } from './photos';
-import { makeIndex, normalizeSearch, type Hit } from './search';
+import { dynastyOf, makeIndex, normalizeSearch, type Hit } from './search';
 import { kmBetween, nearby } from './geo';
 import routesJson from '../../data/routes.json';
 import { wireShare } from '../share/ui';
@@ -98,6 +98,8 @@ function syncView() {
 function syncRegions(reset = false) {
   view.setRegions(state.region);
   view.setRoutes(routeLines());
+  // 名片开着时换了片区：关掉时留在新的片区，不再飞回原来的地方
+  if (cardBack) cardBack.cam = undefined;
   const picked = units.filter((u) => state.region.has(u.region));
   if (picked.length) view.fitTo(picked);
   else if (reset) {
@@ -241,6 +243,8 @@ function chips<T extends string>(container: string, options: readonly T[], set: 
     b.className = 'chip';
     b.setAttribute('aria-pressed', String(set.has(v)));
     b.innerHTML = `${esc(label(v))} <span class="n">${n}</span>`;
+    // 一处都没有的不能点（“我标的”的数字另算，见 refreshMarkFilter）
+    b.disabled = !n && !set.has(v) && !label(v).match(/想去|去过/);
     b.addEventListener('click', () => {
       if (set.has(v)) set.delete(v);
       else set.add(v);
@@ -273,8 +277,28 @@ function pickedRoutes() {
   return ROUTES.filter((r) => state.region.has(r.region));
 }
 const routeLines = () => pickedRoutes().map((r) => r.stops.map((id) => [byId.get(id)!.location!.lng, byId.get(id)!.location!.lat] as [number, number]));
+/** 选中的路线上每一站的序号，写在地图的名字前面，和右栏列表、名片里的一致 */
+const routeNo = new Map<string, number>();
+/** 这处在眼下选中的哪条路线上，第几站 */
+function routeAt(id: string) {
+  const route = pickedRoutes().find((r) => r.stops.includes(id));
+  return route && { route, i: route.stops.indexOf(id) };
+}
+/** 名片里的路线条：第几站，上一站、下一站可以直接翻 */
+function routeStepper(id: string) {
+  const at = routeAt(id);
+  if (!at) return '';
+  const { route, i } = at;
+  const side = (k: number, text: string, cls: string) => {
+    const to = route.stops[k];
+    return to ? `<button type="button" class="${cls}" data-step-to="${esc(to)}"><small>${text}</small><span>${esc(shortName(byId.get(to)!.name))}</span></button>` : `<span class="${cls}"></span>`;
+  };
+  return `<nav class="route-step" aria-label="${esc(route.region)}路线">${side(i - 1, '‹ 上一站', 'rs-prev')}<p><b>${i + 1}</b> / ${route.stops.length}<small>${esc(route.region)}路线</small></p>${side(i + 1, '下一站 ›', 'rs-next')}</nav>`;
+}
 function renderRoutes() {
   const list = pickedRoutes();
+  routeNo.clear();
+  for (const r of list) r.stops.forEach((id, i) => routeNo.set(id, i + 1));
   routesEl.hidden = !list.length;
   routesEl.innerHTML = list
     .map((r) => {
@@ -302,7 +326,7 @@ function renderRoutes() {
   for (const b of routesEl.querySelectorAll<HTMLButtonElement>('[data-goto]')) b.addEventListener('click', () => select(b.dataset.goto!));
 }
 chips('#f-rank', RANK_GROUPS, state.rank, (v) => units.filter((u) => rankGroup(u) === v).length);
-chips('#f-era', ERA_GROUPS, state.era, (v) => units.filter((u) => u.era.group === v).length);
+const eraChips = chips('#f-era', ERA_GROUPS, state.era, (v) => units.filter((u) => u.era.group === v).length);
 chips('#f-cat', CATEGORIES, state.cat, (v) => units.filter((u) => u.record.category === v).length);
 const formChips = chips('#f-form', FORMS, state.form, (v) => units.filter((u) => u.forms.has(v)).length);
 const highlightChips = chips('#f-hl', HIGHLIGHTS, state.hl, (v) => units.filter((u) => u.highlights.has(v)).length);
@@ -328,6 +352,7 @@ function refreshMarkFilter() {
     chip.hidden = empty;
     chip.querySelector('.n')!.textContent = String(counts[mark]);
     chip.setAttribute('aria-pressed', String(state.mark.has(mark)));
+    chip.disabled = !counts[mark] && !state.mark.has(mark);
   });
 }
 
@@ -466,13 +491,15 @@ function update() {
   const filtered = Object.values(state).some((v) => v instanceof Set && v.size);
   // 点筛选时读屏报一声还剩多少处；播放、拖时间轴时数字一直在变，不报
   countEl.setAttribute('aria-live', playing !== null || document.activeElement === yearSlider ? 'off' : 'polite');
+  const list = filtered ? units.filter(matches).sort((a, b) => a.litYear - b.litYear) : [];
   countEl.textContent = filtered
-    ? `筛出 ${shown} 处，其中 ${lit} 处在这个年份已经亮起`
+    ? !list.length
+      ? '没有同时符合这些条件的，去掉一个试试'
+      : [`筛出 ${list.length} 处`, shown < list.length ? `${shown} 处在图上` : '', state.year < MAX ? `${lit} 处在这个年份已经亮起` : ''].filter(Boolean).join('，')
     : `名录 ${units.length} 条（${units.length - MERGED} 处国保，另 ${MERGED} 项合并单列），${located.length} 条标在图上，现在亮着 ${lit} 处`;
   countEl.title = filtered ? '' : COUNT_NOTE;
 
   // 有筛选时列出结果，按亮起的先后排
-  const list = filtered ? units.filter(matches).sort((a, b) => a.litYear - b.litYear) : [];
   listSection.hidden = !list.length;
   $<HTMLElement>('#list-title').textContent = `筛出的单位（按年代先后，${list.length} 处）`;
   listEl.replaceChildren(
@@ -706,8 +733,43 @@ function syncHash(id: string | null) {
 
 /** 打开名片时焦点在哪：关掉后还回去。搜索框不还，手机上会弹出键盘 */
 let cardFrom: Element | null = null;
+/** 打开名片前右栏滚到哪儿、镜头在哪儿：关掉时回去。中间换看别的（下一站、附近）不改 */
+let cardBack: { scroll: number | null; view: MapView; cam?: number[] } | null = null;
+/** 名片开着时读者自己动过地图：关掉时就不飞回去了 */
+let camTouched = false;
+const touchCam = () => (camTouched = true);
+wrap.addEventListener('wheel', touchCam, { passive: true });
+$<HTMLElement>('.map-tools').addEventListener('click', touchCam);
+{
+  let from: [number, number] | null = null;
+  wrap.addEventListener('pointerdown', (e) => (from = [e.clientX, e.clientY]), true);
+  wrap.addEventListener('pointermove', (e) => {
+    if (from && e.buttons && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 8) touchCam();
+  }, true);
+}
+function leaveCard(last: string) {
+  const back = cardBack;
+  cardBack = null;
+  if (!back) return;
+  if (back.scroll !== null) {
+    if (SHEET_MQ.matches) window.scrollTo(0, back.scroll);
+    else panelEl.scrollTop = back.scroll;
+  }
+  if (camTouched) return;
+  if (back.cam && back.view === view) view.flyBack?.(back.cam);
+  else if (routeAt(last)) syncRegions();
+}
 function select(id: string | null) {
+  const last = selected;
   const at = document.activeElement;
+  // 手机上整页一起滚：从下面的列表点进来的才滚回去，点地图的本来就在地图上
+  if (id && !selected && !cover?.shown && !cover?.picking)
+    cardBack = {
+      scroll: !SHEET_MQ.matches ? panelEl.scrollTop : $<HTMLElement>('#filters').contains(at) ? window.scrollY : null,
+      view,
+      cam: view.camState?.(),
+    };
+  if (id) camTouched = false;
   if (id && !card.contains(at)) cardFrom = at === qInput ? null : at;
   const back = !id && selected && (at === document.body || card.contains(at)) ? cardFrom : null;
   if (back instanceof HTMLElement) queueMicrotask(() => back.isConnected && back.focus({ preventScroll: true }));
@@ -723,6 +785,7 @@ function select(id: string | null) {
     sheet.close();
     refreshCardMarks = undefined;
     unmountTurntable();
+    if (last) leaveCard(last);
     return;
   }
   const u = byId.get(id)!;
@@ -816,6 +879,7 @@ function select(id: string | null) {
     <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
     <h2>${esc(u.name)}</h2>
     ${c?.card ? `<p class="card-sub">${hallName ? `${esc(hallName)} · ${esc(hall?.year?.label ?? eraText(u))}` : esc(eraText(u))} · ${esc(r.prefecture)}${esc(r.county)}</p>` : ''}
+    ${routeStepper(u.id)}
     ${media}
     ${lead}
     ${actions}
@@ -896,6 +960,14 @@ function select(id: string | null) {
     });
   }
   for (const b of card.querySelectorAll<HTMLButtonElement>('[data-goto]')) b.addEventListener('click', () => select(b.dataset.goto!));
+  for (const b of card.querySelectorAll<HTMLButtonElement>('[data-step-to]')) {
+    b.addEventListener('click', () => {
+      const same = b.className;
+      select(b.dataset.stepTo!);
+      // 名片重画了，焦点留在同一个方向的按钮上，可以接着按
+      (card.querySelector<HTMLElement>(`button.${same}`) ?? card.querySelector<HTMLElement>('.route-step button'))?.focus({ preventScroll: true });
+    });
+  }
   card.querySelector('.close')!.addEventListener('click', () => select(null));
   const widen = card.querySelector<HTMLButtonElement>('.widen')!;
   widen.addEventListener('click', () => {
@@ -939,7 +1011,15 @@ const filterSuggestions = [
   { group: '片区', chips: regionChips },
   { group: '形制', chips: formChips },
   { group: '看点', chips: highlightChips },
-].flatMap(({ group, chips }) => chips.map((chip) => ({ ...chip, group, key: normalizeSearch(chip.value) })));
+].flatMap(({ group, chips }) => chips.filter((chip) => chip.count).map((chip) => ({ ...chip, group, key: normalizeSearch(chip.value) })));
+const eraSuggestions = eraChips.map((chip) => ({ ...chip, group: '朝代', key: normalizeSearch(chip.value) }));
+/** 搜的就是一个朝代（“唐”“宋代”）时，对应“年代”页的哪个按钮 */
+function eraSuggestion(key: string) {
+  const d = dynastyOf(key);
+  if (!d) return undefined;
+  const group = /^(唐|五代|后.|北汉)$/.test(d) ? '唐五代' : /^(宋|北宋|辽|金)$/.test(d) ? '宋辽金' : /^[元明清]$/.test(d) ? d : '唐以前';
+  return eraSuggestions.find((s) => s.value === group);
+}
 const qInput = $<HTMLInputElement>('#q');
 const qPop = $<HTMLElement>('#q-pop');
 const qList = $<HTMLOListElement>('#q-list');
@@ -949,8 +1029,12 @@ let qItems: (Hit | (typeof filterSuggestions)[number])[] = [];
 let qActive = -1;
 /** 把命中的那几个字标出来 */
 const mark = (text: string, q: string) => {
-  const i = q ? text.toLowerCase().indexOf(q.toLowerCase()) : -1;
-  return i < 0 ? esc(text) : `${esc(text.slice(0, i))}<mark>${esc(text.slice(i, i + q.length))}</mark>${esc(text.slice(i + q.length))}`;
+  // 几个词的标头一个对得上的；“唐代”在年代里标“唐”
+  for (const w of q.split(/\s+/).flatMap((x) => (dynastyOf(x) && dynastyOf(x) !== x ? [x, dynastyOf(x)!] : [x]))) {
+    const i = w ? text.toLowerCase().indexOf(w.toLowerCase()) : -1;
+    if (i >= 0) return `${esc(text.slice(0, i))}<mark>${esc(text.slice(i, i + w.length))}</mark>${esc(text.slice(i + w.length))}`;
+  }
+  return esc(text);
 };
 function qOpen(on: boolean) {
   qPop.hidden = !on;
@@ -972,7 +1056,7 @@ function qRender() {
   qItems = [];
   if (!q) return qOpen(false);
   // 只给一条建议，完整匹配优先，其余按筛选按钮的顺序找。只打一个字（如“晋”“山”）时不猜，免得打扰正常搜名字。
-  const suggestion = key && (filterSuggestions.find((s) => s.key === key) ?? (key.length >= 2 ? filterSuggestions.find((s) => s.key.includes(key)) : undefined));
+  const suggestion = key && (filterSuggestions.find((s) => s.key === key) ?? eraSuggestion(key) ?? (key.length >= 2 ? filterSuggestions.find((s) => s.key.includes(key)) : undefined));
   const hits = search(q);
   if (suggestion) qItems.push(suggestion);
   qItems.push(...hits.slice(0, Q_MAX));
@@ -992,7 +1076,7 @@ function qRender() {
     })
     .join('');
   qMore.textContent = !qItems.length
-    ? '没找到。换个字试试，或按县名、朝代搜。'
+    ? '没找到。换个字试试，或按县名、朝代搜，如“平顺”“唐代”。'
     : hits.length > Q_MAX
       ? `共 ${hits.length} 处，这里列前 ${Q_MAX} 处，多打几个字缩小范围`
       : '';
@@ -1007,9 +1091,13 @@ function qPick(i: number) {
   const suggest = 'button' in item;
   qInput.value = suggest ? '' : item.u.name;
   qOpen(false);
+  qFrom = null;
   qInput.blur();
   if (suggest) {
     if (item.button.getAttribute('aria-pressed') !== 'true') item.button.click();
+    // 手机上右栏在地图下面：留在地图上看结果。电脑上滚到路线
+    if (SHEET_MQ.matches) window.scrollTo({ top: 0, behavior: STILL_MOTION ? 'auto' : 'smooth' });
+    else if (item.group === '片区') toRoutes();
     return;
   }
   select(item.u.id);
@@ -1020,7 +1108,24 @@ function qPick(i: number) {
   }
 }
 qInput.addEventListener('input', qRender);
-qInput.addEventListener('focus', () => qInput.value.trim() && qRender());
+// 手机上搜索框在屏幕下半，键盘一弹出来就挡住结果：点进去时把它移到屏幕顶上，什么都没选就退回原处
+let qFrom: number | null = null;
+function qLift() {
+  if (!SHEET_MQ.matches || document.activeElement !== qInput) return;
+  const box = $<HTMLElement>('.map-search').getBoundingClientRect();
+  if (Math.abs(box.top) > 1) window.scrollBy(0, box.top);
+  // 结果只占键盘上面露出来的那一段
+  const seen = window.visualViewport?.height ?? innerHeight;
+  qPop.style.maxHeight = `${Math.max(160, Math.round(seen - box.height - 8))}px`;
+}
+window.visualViewport?.addEventListener('resize', qLift);
+qInput.addEventListener('focus', () => {
+  if (SHEET_MQ.matches) {
+    qFrom = window.scrollY;
+    qLift();
+  }
+  if (qInput.value.trim()) qRender();
+});
 qInput.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
   const n = qItems.length;
@@ -1051,7 +1156,12 @@ qList.addEventListener('click', (e) => {
   const li = (e.target as Element).closest<HTMLElement>('[data-i]');
   if (li) qPick(Number(li.dataset.i));
 });
-qInput.addEventListener('blur', () => setTimeout(() => qOpen(false), 120));
+qInput.addEventListener('blur', () => {
+  setTimeout(() => qOpen(false), 120);
+  if (qFrom !== null) window.scrollTo(0, qFrom);
+  qFrom = null;
+  qPop.style.maxHeight = '';
+});
 // 按 / 键到搜索框（正在别的输入框里打字时不抢）
 window.addEventListener('keydown', (e) => {
   if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -1238,9 +1348,11 @@ function layoutLabels() {
     }
     // 建筑立着时，它的名字签挪到脚下当题签，后面加个箭头：点它、点建筑都进建筑页
     const plinth = pr === 0 && !!art;
-    if (plinth !== el.classList.contains('plinth')) {
+    const no = String(routeNo.get(u.id) ?? '');
+    if (plinth !== el.classList.contains('plinth') || no !== (el.dataset.no ?? '')) {
       el.classList.toggle('plinth', plinth);
-      el.innerHTML = plinth ? `${esc(shortName(u.name))}${stand.sketch ? '<small>示意</small>' : ''}<i>→</i>` : esc(shortName(u.name));
+      el.dataset.no = no;
+      el.innerHTML = `${no && `<b class="no">${no}</b>`}${esc(shortName(u.name))}${plinth ? `${stand.sketch ? '<small>示意</small>' : ''}<i>→</i>` : ''}`;
       delete el.dataset.w;
     }
     // 落点被这张图盖住的旗舰、标准（大同华严寺和善化寺只隔一公里）：名字摆到图的两边，点名字能换过去
@@ -1402,6 +1514,7 @@ function setupTabs() {
     <li><a href="./compare.html?ids=nanchan,foguang"><b>两座唐代木构并排看</b><small>${esc(page('nanchan').name)}（${yr('nanchan')}）、${esc(page('foguang').name)}（${yr('foguang')}），同比例对比</small></a></li>
     <li><a href="./building.html?id=shengmudian"><b>从晋祠圣母殿看北宋殿堂</b><small>${esc(page('shengmudian').name)} · ${esc(page('shengmudian').era)}</small></a></li>
     <li><a href="./building.html?id=muta#keys"><b>看一座木塔怎么搭起来</b><small>${esc(page('muta').name)} · ${esc(page('muta').era)} · 拆结构</small></a></li>
+    <li><button type="button" data-clue="routes"><b>四条建议路线，一站站看过去</b><small>晋北、晋中、晋东南、晋南，选一片，地图上连出先后</small></button></li>
     <li><button type="button" data-clue="play"><b>看建筑按年代一座座亮起来</b><small>到“年代”里从唐开始播放</small></button></li>`;
   const group = (tier: 'S' | 'A', label: string) => {
     const list = catalog.filter((c) => c.tier === tier);
@@ -1449,7 +1562,7 @@ function setupTabs() {
       ? 'filter'
       : state.era.size || state.year < MAX
         ? 'time'
-        : saved && panes.has(saved)
+        : !state.region.size && saved && panes.has(saved)
           ? saved
           : 'explore',
   );
@@ -1461,6 +1574,7 @@ function setupTabs() {
     const m = pane && MODES.find((x) => panes.get(x) === pane);
     if (m && pane.hidden) show(m, true);
   });
+  explore.querySelector('[data-clue="routes"]')!.addEventListener('click', () => toRoutes());
   explore.querySelector('[data-clue="play"]')!.addEventListener('click', () => {
     show('time', true);
     if (playing === null) playBtn.click();
@@ -1496,6 +1610,17 @@ function setupTabs() {
   };
   refreshTabs();
 }
+
+/** 滚到“片区”和它下面的路线，让开吸在顶上的搜索框和标签条 */
+function toRoutes(smooth = true) {
+  const search = $<HTMLElement>('.map-search');
+  const phone = SHEET_MQ.matches;
+  const top = $<HTMLElement>('#f-region').closest('section')!.getBoundingClientRect().top - (phone ? 0 : panelEl.getBoundingClientRect().top);
+  const stuck = search.offsetHeight + (parseFloat(getComputedStyle(search).top) || 0) + $<HTMLElement>('.side-tabs').offsetHeight + 8;
+  (phone ? window : panelEl).scrollBy({ top: top - stuck, behavior: smooth && !STILL_MOTION ? 'smooth' : 'auto' });
+}
+// 网址里带了片区（别人发来的）：右栏直接露出路线
+if (state.region.size && !savedMap?.scroll && !cover?.shown && !location.hash && !SHEET_MQ.matches) requestAnimationFrame(() => toRoutes(false));
 
 openFromHash();
 window.addEventListener('hashchange', openFromHash);

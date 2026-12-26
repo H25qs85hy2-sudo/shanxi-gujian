@@ -469,6 +469,28 @@
   border: 1.5px solid var(--accent);
 }
 
+/* 选中路线时，站名前面是第几站 */
+.labels .label .no {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 5px;
+  font-size: var(--fs-2xs);
+  line-height: 1;
+  letter-spacing: 0;
+  vertical-align: 1px;
+  color: var(--on-dark);
+  text-shadow: none;
+  background: var(--accent);
+  border-radius: 50%;
+}
+
+.labels .label.rank-s .no {
+  color: var(--accent);
+  background: var(--on-dark);
+}
+
 .labels .label.sel:not(.rank-s, .rank-ss) {
   color: var(--accent);
 }
@@ -988,6 +1010,12 @@
   color: var(--muted);
 }
 
+.chip:disabled {
+  color: var(--muted);
+  background: none;
+  cursor: default;
+}
+
 .chip[aria-pressed='true'] {
   color: var(--on-dark);
   background: var(--accent);
@@ -1430,6 +1458,65 @@
   margin: 0 0 10px;
   font-size: var(--fs-sm);
   color: var(--muted);
+}
+
+/* 名片在选中的路线上时：第几站，左右翻到上一站、下一站 */
+.route-step {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: stretch;
+  margin: 0 0 10px;
+  background: var(--accent-tint);
+  border-radius: var(--r-md);
+}
+
+.route-step p {
+  align-self: center;
+  margin: 0;
+  padding: 4px 6px;
+  font-size: var(--fs-xs);
+  text-align: center;
+  color: var(--ink-2);
+}
+
+.route-step p b {
+  font-size: var(--fs-read);
+  color: var(--accent);
+}
+
+.route-step small {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+
+.route-step button {
+  min-width: 0;
+  min-height: 44px;
+  padding: 5px 10px;
+  font: inherit;
+  font-size: var(--fs-ui);
+  text-align: left;
+  color: var(--ink);
+  background: none;
+  border: 0;
+  border-radius: var(--r-md);
+  cursor: pointer;
+}
+
+.route-step .rs-next {
+  text-align: right;
+}
+
+.route-step button span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.route-step button:hover {
+  color: var(--accent);
 }
 
 /* 图像区：实拍照片和 3D 共用一块 */
