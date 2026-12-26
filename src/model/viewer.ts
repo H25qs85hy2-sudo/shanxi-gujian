@@ -1454,7 +1454,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // ---------- 讲解里的代表构件标注（2026-12-13） ----------
   // { cmd: 'tags', tags: [{ part, col? }] }：在每类构件里挑一个代表（写了 col 就是那一根柱），拉引线写构件名。
   // 讲内柱、檐柱时两类各标一根，读者看得出哪几根是内柱。标签往画面外侧放，免得两个挤在一起
-  type Tag = { el: HTMLElement; line: SVGLineElement; dot: SVGCircleElement; text: HTMLElement; obj: THREE.Mesh; local: THREE.Vector3 };
+  type Tag = { el: HTMLElement; line: SVGLineElement; dot: SVGCircleElement; text: HTMLElement; obj: THREE.Mesh; local: THREE.Vector3; /** 标签摆在构件的哪边、多高 */ at?: [number, number] };
   let tags: Tag[] = [];
   /** 外面的页面压在右上角的名字签有多宽多高 */
   let badge: [number, number] = [0, 0];
@@ -1485,8 +1485,18 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
           if (cut.contains(w) && cut.depth(w) < 4) near.push(new THREE.Vector3().fromBufferAttribute(pos, i));
         }
         if (near.length) {
-          const c = near.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(near.length);
-          local = near.reduce((best, v) => (v.distanceToSquared(c) < best.distanceToSquared(c) ? v : best));
+          const middle = (list: THREE.Vector3[]) => {
+            const c = list.reduce((a, v) => a.add(v), new THREE.Vector3()).divideScalar(list.length);
+            return { c, at: list.reduce((best, v) => (v.distanceToSquared(c) < best.distanceToSquared(c) ? v : best)) };
+          };
+          const all = middle(near);
+          local = all.at;
+          // 前后各有一根的（稷王庙的乳栿），重心落在两根中间的空处，最近的点在梁头、压着柱子：只取前面那一根再找
+          const across = cut.axis === 'x' ? 'z' : 'x';
+          if (Math.abs(all.at[across] - all.c[across]) > 0.8) {
+            const front = near.filter((v) => v[across] > all.c[across]);
+            if (front.length) local = middle(front).at;
+          }
         }
       }
       addTag(part, obj, local);
@@ -1514,13 +1524,20 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const found = whereSeen(stage, model, autoTag.part, cut?.axis ? cut.contains : undefined);
     if (found) addTag(autoTag.part, found.obj, found.obj.worldToLocal(found.point.clone()));
   });
+  /** 标签离构件多远：依次试上、更高、下、更低，再远一档 */
+  const TAG_DY = [-44, -84, 44, 84, -124, 124, -164, 164];
+  type Seg = [number, number, number, number];
+  const crossing = ([ax, ay, bx, by]: Seg, [cx, cy, dx, dy]: Seg) => {
+    const turn = (px: number, py: number, qx: number, qy: number, rx: number, ry: number) => (qx - px) * (ry - py) - (qy - py) * (rx - px);
+    return turn(ax, ay, bx, by, cx, cy) * turn(ax, ay, bx, by, dx, dy) < 0 && turn(cx, cy, dx, dy, ax, ay) * turn(cx, cy, dx, dy, bx, by) < 0;
+  };
   stage.beforeRender.push(() => {
     if (!tags.length) return;
     const w = wrapEl.clientWidth;
     const h = wrapEl.clientHeight;
-    const placed: { x: number; y: number; w: number }[] = [];
     const io = stage.inset;
     const art = drawing?.el.classList.contains('nc-draw-inset') ? drawing.el : null;
+    const live: { t: Tag; x: number; y: number; lw: number }[] = [];
     for (const t of tags) {
       const show = !photoOn && !!t.obj.parent?.visible && !!t.obj.parent?.parent?.visible;
       t.obj.updateWorldMatrix(true, false);
@@ -1531,28 +1548,83 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         continue;
       }
       t.el.hidden = false;
-      const x = (pv.x * 0.5 + 0.5) * w;
-      const y = (-pv.y * 0.5 + 0.5) * h;
-      const lw = t.text.offsetWidth + 4;
-      // 画面左半边的往左上标，右半边的往右上标；出了画面或和前面已放的标签撞上，依次试另一侧、拉高一档、放到下方
-      const box = (dx: number, dy: number) => ({ x: dx < 0 ? x + dx - lw : x + dx, y: y + dy - 12, w: lw });
-      const hits = (b: { x: number; y: number; w: number }) =>
-        b.x < io.left + 6 || b.x + b.w > w - io.right - 6 || b.y < io.top + 64 || b.y > h - io.bottom - 30 || /* 顶上 64 像素是视角条 */
-        (b.x + b.w > w - badge[0] - 6 && b.y < badge[1] + 6) ||
-        (!!art && b.x < art.offsetLeft + art.offsetWidth + 6 && b.y < art.offsetTop + art.offsetHeight + 6) ||
-        placed.some((q) => b.x < q.x + q.w + 6 && q.x < b.x + b.w + 6 && Math.abs(b.y - q.y) < 30);
-      const side = x < (w + io.left - io.right) / 2 ? -1 : 1;
-      let dx = side * 56;
-      let dy = -44;
-      search: for (const s of [side, -side])
-        for (const yy of [-44, -84, 44, 84]) {
-          if (!hits(box(s * 56, yy))) {
-            dx = s * 56;
-            dy = yy;
-            break search;
-          }
+      live.push({ t, x: (pv.x * 0.5 + 0.5) * w, y: (-pv.y * 0.5 + 0.5) * h, lw: t.text.offsetWidth + 4 });
+    }
+    // 从高到低排：高处的构件先挑位置，标签的上下次序才和构件一致
+    live.sort((p, q) => p.y - q.y);
+    type Box = { x: number; y: number; w: number };
+    const boxOf = (p: (typeof live)[number], dx: number, dy: number): Box => ({ x: dx < 0 ? p.x + dx - p.lw : p.x + dx, y: p.y + dy - 12, w: p.lw });
+    // 出了画面、压着视角条（顶上 64 像素）、名字签、小线稿
+    const out = (b: Box) =>
+      b.x < io.left + 6 || b.x + b.w > w - io.right - 6 || b.y < io.top + 64 || b.y > h - io.bottom - 30 ||
+      (b.x + b.w > w - badge[0] - 6 && b.y < badge[1] + 6) ||
+      (!!art && b.x < art.offsetLeft + art.offsetWidth + 6 && b.y < art.offsetTop + art.offsetHeight + 6);
+    /** 引线穿过一个标签没有：沿线取几点看 */
+    const through = ([x1, y1, x2, y2]: Seg, b: Box) =>
+      [0, 0.2, 0.4, 0.6, 0.8, 0.95].some((k) => {
+        const px = x1 + (x2 - x1) * k;
+        const py = y1 + (y2 - y1) * k;
+        return px > b.x - 3 && px < b.x + b.w + 3 && py > b.y - 3 && py < b.y + 27;
+      });
+    const put: { box: Box; seg: Seg }[] = [];
+    /** 第 i 个标签放在 (dx, dy) 行不行：不和前面放好的叠、引线不交叉、谁也不穿过谁 */
+    const fits = (i: number, dx: number, dy: number, strict: boolean) => {
+      const p = live[i];
+      const box = boxOf(p, dx, dy);
+      if (out(box)) return null;
+      const seg: Seg = [p.x, p.y, p.x + dx, p.y + dy];
+      for (let j = 0; j < i; j++) {
+        const q = put[j];
+        if (box.x < q.box.x + q.box.w + 6 && q.box.x < box.x + box.w + 6 && Math.abs(box.y - q.box.y) < 30) return null;
+        // 高处的构件，名字也在高处（两个差不多高的不论）
+        if (strict && p.y - live[j].y > 5 && box.y < q.box.y) return null;
+        if (strict && (crossing(seg, q.seg) || through(seg, q.box) || through(q.seg, box))) return null;
+      }
+      return { box, seg };
+    };
+    // 上一帧的摆法还放得下就不动，镜头转、页面滚时标签不来回跳
+    const keep = live.every((p, i) => {
+      const f = p.t.at && fits(i, p.t.at[0], p.t.at[1], true);
+      if (f) put[i] = f;
+      return !!f;
+    });
+    if (!keep) {
+      // 排得开的摆法里挑最顺的：左半边的往左标、右半边的往右标，离构件近。换到对面、拉远都记代价，取总代价最小的
+      const sideOf = (x: number) => (x < (w + io.left - io.right) / 2 ? -1 : 1);
+      let best: [number, number][] | null = null;
+      let least = Infinity;
+      let tries = 0;
+      const at: [number, number][] = [];
+      const place = (i: number, cost: number, strict: boolean) => {
+        if (cost >= least) return;
+        if (i === live.length) {
+          [least, best] = [cost, at.slice()];
+          return;
         }
-      placed.push(box(dx, dy));
+        for (const s of [1, -1])
+          for (const [k, dy] of TAG_DY.entries()) {
+            if (++tries > 4000) return;
+            // 平时横着拉 56 像素；靠边放不下时短一些
+            for (const reach of [56, 34]) {
+              const dx = s * sideOf(live[i].x) * reach;
+              const f = fits(i, dx, dy, strict);
+              if (!f) continue;
+              put[i] = f;
+              at[i] = [dx, dy];
+              place(i + 1, cost + k + (s < 0 ? 5 : 0) + (reach < 56 ? 0.5 : 0), strict);
+            }
+          }
+      };
+      place(0, 0, true);
+      // 画面太窄、怎么都排不开时才允许引线交叉
+      if (!best) {
+        tries = 0;
+        place(0, 0, false);
+      }
+      live.forEach((p, i) => (p.t.at = best?.[i] ?? [sideOf(p.x) * 56, -44]));
+    }
+    for (const { t, x, y, lw } of live) {
+      const [dx, dy] = t.at!;
       const lx = x + dx;
       const ly = y + dy;
       t.dot.setAttribute('cx', x.toFixed(1));

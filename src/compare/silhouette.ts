@@ -9,12 +9,30 @@ const MAX_SHAPE_PX = 2048;
 
 /** 墙头和阑额、瓦和椽之间有几厘米的缝，正对着看会透光，剪影上成了一道白线：上下各补这么多，米 */
 const SEAM = 0.025;
-function seal(src: HTMLCanvasElement, px: number) {
+/** “示意”的几座檐下有更宽的缝，成了一串断开的白线：上下都有实体、高不过这么多的缝填上，米。外轮廓不动 */
+const SLIT = 0.18;
+function fillSlits(ctx: CanvasRenderingContext2D, w: number, h: number, max: number) {
+  const img = ctx.getImageData(0, 0, w, h);
+  const d = img.data;
+  for (let x = 0; x < w; x++) {
+    let last = -1; // 上一个实的像素
+    for (let y = 0; y < h; y++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3] < 250) continue;
+      if (last >= 0 && y - last > 1 && y - last - 1 <= max)
+        for (let k = last; k <= y; k++) d.fill(255, (k * w + x) * 4, (k * w + x) * 4 + 4); // 连缝边半透明的一起填实
+      last = y;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function seal(src: HTMLCanvasElement, px: number, slit: number) {
   const out = document.createElement('canvas');
   out.width = src.width;
   out.height = src.height;
   const ctx = out.getContext('2d')!;
   for (let d = -px; d <= px; d++) ctx.drawImage(src, 0, d);
+  fillSlits(ctx, out.width, out.height, slit);
   return out;
 }
 
@@ -44,7 +62,7 @@ export function renderSilhouette(renderer: THREE.WebGLRenderer, group: THREE.Obj
   try {
     scene.add(group);
     renderer.render(scene, cam);
-    return { url: seal(renderer.domElement, Math.max(1, Math.round(SEAM * ppm))).toDataURL('image/png'), w, h };
+    return { url: seal(renderer.domElement, Math.max(1, Math.round(SEAM * ppm)), Math.round(SLIT * ppm)).toDataURL('image/png'), w, h };
   } finally {
     scene.remove(group);
     parent?.add(group);

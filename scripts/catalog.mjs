@@ -125,7 +125,8 @@ export function earlyBannerScript() {
     const main = b.name.replace(/（.*）$/, '');
     const alt = b.name.slice(main.length);
     const len = [...main].length + [...alt].length * 0.5;
-    const seal = bd?.year ? bd.year.label.split('（')[0] : (u?.record.era ?? '');
+    const halls = (b.halls ?? []).map((h) => curated[b.unitId].buildings.find((x) => x.id === h)).sort((x, y) => (x.year?.value ?? 0) - (y.year?.value ?? 0));
+    const seal = halls.length ? [...new Set(halls.map((h) => h.year?.label[0]).filter(Boolean))].join('') : bd?.year ? bd.year.label.split('（')[0] : (u?.record.era ?? '');
     const fo = cover?.focus;
     const style = [fo?.banner && `--focus:${pos(fo.banner)}`, (fo?.mobile ?? fo?.banner) && `--focus-m:${pos(fo.mobile ?? fo.banner)}`].filter(Boolean).join(';');
     const media = cover

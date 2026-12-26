@@ -189,7 +189,7 @@ src/
   compare/main.ts                 同比例对比
   compare/entries.ts              ENTRIES 登记各模型（生成程序、对应的单体 id），对比页和总目录图鉴共用
   compare/scene.ts                剪影的画面：地面线、人、高度线、名字签，开场和换选择时的镜头
-  compare/silhouette.ts           用正投影照出剪影（对比页、总目录图鉴、建筑页读等级共用），上下各补 2.5 厘米盖住墙头透光的细缝
+  compare/silhouette.ts           用正投影照出剪影（对比页、总目录图鉴、建筑页读等级共用），上下各补 2.5 厘米盖住墙头透光的细缝，檐下高不过 18 厘米的缝填实（改了照法要重跑 npm run shapes）
   topic/main.ts                   专题“从唐到清”：把古建入门、建筑页的已有条目和变形器、对比、模型按四个问题串起来
   topic/opening.ts                专题页开场的半唐半清横剖面，古建入门用它的静图；图的样式在 section.css
   topic/plans.ts                  两座唐殿同比例的柱网图

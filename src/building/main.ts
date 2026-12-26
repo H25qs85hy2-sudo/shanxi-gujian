@@ -41,6 +41,8 @@ interface Page {
   id: string;
   unitId: string;
   buildingId: string;
+  /** 一页讲几座殿、头图下面每座都写名字、年代、屋顶时用（curated.json 里的单体 id，头图照片拍的那座放第一） */
+  halls?: string[];
   name: string;
   place: string;
   /** 名片旁的轮播先显示哪一张，不写就从封面的下一张开始 */
@@ -73,7 +75,8 @@ interface Page {
     };
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 docs/agents/data.md 的 5.7） */
     /** photos：没有模型的页，拆结构配的实拍（一到两张，要拍到文字说的那座殿、那种做法） */
-    structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & { scene?: Scene })[]; pending?: string };
+    /** facts 的 photo：讲的东西模型里没有做时，画面换成这张实拍；photoZoom 是 [x, y, 倍数]，凑近看照片的这一处 */
+    structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & { scene?: Scene; photo?: string; photoZoom?: [number, number, number] })[]; pending?: string };
   };
   /** match：和模型同一机位的实拍，左右拖着比（2026-12-14，外部评估 11.1）；照片的机位要在模型页 photoPoses 里算好 */
   onsite?: { note: string; match?: { photos: string[] }; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; photoPart?: [number, number]; links?: { label: string; url: string }[] })[] };
@@ -210,7 +213,11 @@ function render(p: Page) {
   const nameHtml = esc(nameMain) + (nameAlt ? `<small>${esc(nameAlt)}</small>` : '');
   const nameLen = [...nameMain].length + [...nameAlt].length * 0.5;
   // 头图上竖排名字旁边的朱砂年代签：只写年代本身（括注里的说明留在下面一行）；单体没定年份的照录名录年代
-  const eraSeal = building.year ? building.year.label.split('（')[0] : unit.record.era;
+  // 一页讲几座殿的：年代签按先后写各座的朝代，下面每座殿一行写全，不把一座的年代安到另一座的照片上
+  const halls = (p.halls ?? []).map((h) => unit.curated!.buildings!.find((b) => b.id === h)!);
+  const eraSeal = halls.length
+    ? [...new Set([...halls].sort((a, b) => (a.year?.value ?? 0) - (b.year?.value ?? 0)).map((h) => h.year?.label[0]).filter(Boolean))].join('')
+    : building.year ? building.year.label.split('（')[0] : unit.record.era;
   // 头图：整幅封面照片，标题压在照片上；没有照片的单位用墨色底
   const cover = coverOf(unit.id);
   // 有复原模型的（旗舰八座），头图上直接给入口：拆结构一节在好几屏以后
@@ -222,12 +229,12 @@ function render(p: Page) {
       <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>
       <div class="bp-banner-meta">
       <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · <span${[...unit.name].length > 12 ? '' : ' class="bp-nw"'}>${esc(unit.name)}</span> · <span class="bp-nw">第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保</span> ${tier}</span></p>
-      <p class="bp-sub">${[
-        esc(era),
-        building.form ? esc(building.form.value.join('、')) : '',
-      ]
-        .filter(Boolean)
-        .join(' · ')}</p>
+      ${(halls.length
+        ? halls.map((h) => [h.name, h.year?.label.split('（')[0], h.form?.value.join('、')])
+        : [[era, building.form?.value.join('、')]]
+      )
+        .map((parts) => `<p class="bp-sub${halls.length ? ' is-hall' : ''}">${parts.filter(Boolean).map((x) => esc(x!)).join(' · ')}</p>`)
+        .join('')}
       <div class="bp-banner-actions">
         ${bannerModel ? `<a class="bp-banner-model" href="./${esc(bannerModel)}.html">${icon('explode')}拆开看模型</a>` : ''}
         <button type="button" class="share-trigger share-trigger-banner" aria-haspopup="dialog">生成分享图</button>
@@ -289,7 +296,8 @@ function render(p: Page) {
 
   // ---------- 三把钥匙 ----------
   const k = p.keys;
-  const thumb = thumbFor(unit);
+  // 讲几座殿的页，示意摆头图照片拍的那座，和右边的实拍是同一座
+  const thumb = thumbFor(halls.length ? { ...unit, curated: { ...unit.curated!, buildings: halls } } : unit);
   const models = pageModels;
   // 没有按测绘尺寸的模型（A 级）：示意小图上直接点开屋顶变形器，按这座殿的形制和年代摆好，标“示意”
   const sketch3d = !!thumb && !models.length;
@@ -324,10 +332,9 @@ function render(p: Page) {
     : '';
   const g = k.grade;
   const compareIds = models.map((m) => m.id).filter((id) => COMPARE_MODELS.has(id));
-  // 本页已有佛光寺东大殿时，换南禅寺大殿做参照。
-  const [referenceId, referenceName] = compareIds.includes('foguang')
-    ? ['nanchan', '南禅寺大殿']
-    : ['foguang', '佛光寺东大殿'];
+  // 参照的就是读等级对比的那座；没写的用佛光寺东大殿
+  const [referenceId, referenceName] =
+    g?.withModel && COMPARE_MODELS.has(g.withModel) ? [g.withModel, g.with] : ['foguang', '佛光寺东大殿'];
   const compareLink = compareIds.length
     ? `<p class="bp-go-row"><a class="bp-go" href="./compare.html?ids=${[...new Set([...compareIds, referenceId])].join(',')}">和${referenceName}按同一比例摆在一起看&nbsp;→</a></p>`
     : '';
@@ -369,12 +376,16 @@ function render(p: Page) {
         <div class="bp-steps">
           <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
           ${(k.structure.facts ?? [])
-            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${cite.text(x)}</p>${x.scene ? '' : '<p class="bp-step-none">这一条模型里看不到</p>'}</div>`)
+            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'}${x.photo ? ` data-shot="${esc(x.photo)}"${x.photoZoom ? ` data-zoom="${x.photoZoom.join()}"` : ''}` : ''} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${cite.text(x)}</p>${x.scene ? '' : `<p class="bp-step-none">${x.photo ? '模型里没有做这座殿，画面是实拍照片' : '这一条模型里看不到'}</p>`}</div>`)
             .join('')}
           ${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}
         </div>
         <div class="bp-stage">
           ${models.map((md) => `<div class="bp-stage-frame" data-model="${esc(md.id)}" data-title="${esc(md.title || p.name)}"${md === models[0] ? '' : ' hidden'}><button type="button" class="bp-model-open">读入 3D 模型<small>要读入不少贴图，比较占内存</small></button></div>`).join('')}
+          ${[...new Set((k.structure.facts ?? []).flatMap((x) => (x.photo ? [x.photo] : [])))]
+            .flatMap((f) => photosOf(unit.id).filter((x) => x.file === f))
+            .map((x) => `<figure class="bp-stage-shot" data-file="${esc(x.file)}" style="--ar:${(x.w / x.h).toFixed(3)}" inert><button type="button" data-open-photo="${esc(x.file)}" title="看大图和授权"><img loading="lazy" src="${esc(import.meta.env.BASE_URL + 'photos/' + x.file)}" alt="${esc(x.caption)}" /></button><figcaption><span class="tag real">实拍</span>${esc(x.caption)}${x.date ? `（${esc(x.date)}）` : ''} · ${esc(x.author)} · ${esc(x.license)}</figcaption></figure>`)
+            .join('')}
           <div class="bp-stage-lane"></div>
           <div class="bp-stage-top"><span class="bp-stage-title"></span><span class="bp-stage-prec" hidden></span></div>
           <p class="bp-stage-cap" aria-live="polite"></p>
@@ -512,7 +523,7 @@ function render(p: Page) {
   const printFooter = os ? `<footer class="bp-print-footer"><span>观晋｜看懂山西古建筑</span><span>${esc(pageUrl)}</span></footer>` : '';
   // 三句话之后的“接着读”（2026-12-14 按外部评估 5.2）：按读者想做什么，跳到这页已有的几节；
   // 每条下面的小字只取这页数据里已有的（故事题目、形制、看点数），不另写新内容
-  const forms = building.form?.value.join('、');
+  const forms = halls.length ? halls.map((h) => h.form?.value.join('、')).filter(Boolean).join('、') : building.form?.value.join('、');
   const paths = [
     p.stories?.length && {
       href: '#stories', ic: 'book' as const, title: '听一段故事',
@@ -1041,6 +1052,7 @@ function wireScrolly() {
   const lane = box.querySelector<HTMLElement>('.bp-stage-lane')!;
   const links = box.querySelector<HTMLElement>('.bp-stage-links')!;
   const topBox = box.querySelector<HTMLElement>('.bp-stage-top')!;
+  const shots = [...box.querySelectorAll<HTMLElement>('.bp-stage-shot')];
   const inset = { left: 0, bottom: 0 };
   /** 量一遍版面；卡片占的地方变了返回 true */
   const layout = () => {
@@ -1097,6 +1109,17 @@ function wireScrolly() {
       s.classList.toggle('on', i === at);
       s.classList.toggle('past', i < at);
     });
+    // 讲的那座殿没有做模型：画面换成实拍照片，模型先隐去
+    for (const f of shots) {
+      const here = f.dataset.file === el.dataset.shot;
+      f.classList.toggle('on', here);
+      f.inert = !here;
+      if (!here) continue;
+      const [x, y, zoom] = (el.dataset.zoom ?? '0.5,0.5,1').split(',').map(Number);
+      f.style.setProperty('--at', `${x * 100}% ${y * 100}%`);
+      f.style.setProperty('--zoom', String(zoom));
+    }
+    stage.classList.toggle('has-shot', !!el.dataset.shot);
     const sc = JSON.parse(el.dataset.scene!) as Scene;
     // 模型里看不到的那几条：模型复原成整座、不高亮，视角不动
     current = Object.keys(sc).length ? sc : { model: shown };

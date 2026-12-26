@@ -251,7 +251,14 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   // 拆结构配的实拍、轮播先显示的那张：都要是这个单位的照片；头图线稿要和 cutouts.json 登记的一致
   const ownPhoto = (f) => (photos[b.unitId] ?? []).some((p) => p.file === f);
   for (const f of k.structure?.photos ?? []) if (!ownPhoto(f)) err(`${w} 拆结构 照片`, `${f} 不在 photos.json 这个单位下`);
+  for (const [i, x] of (k.structure?.facts ?? []).entries()) {
+    if (x.photo && !ownPhoto(x.photo)) err(`${w} 拆结构 ${i + 1}`, `照片 ${x.photo} 不在 photos.json 这个单位下`);
+    if (x.photo && x.scene) err(`${w} 拆结构 ${i + 1}`, 'photo 和 scene 只写一个：模型里有的摆模型，没有的才放照片');
+    const z = x.photoZoom;
+    if (z && !(x.photo && z.length === 3 && z[0] >= 0 && z[0] <= 1 && z[1] >= 0 && z[1] <= 1 && z[2] >= 1 && z[2] <= 2)) err(`${w} 拆结构 ${i + 1}`, 'photoZoom 写成 [x, y, 倍数]，x、y 是 0–1，倍数 1–2，要有 photo');
+  }
   if ((k.structure?.photos ?? []).length > 2) err(`${w} 拆结构 照片`, '最多两张');
+  for (const h of b.halls ?? []) if (!curated[b.unitId]?.buildings?.some((x) => x.id === h)) err(`${w} halls`, `${h} 不在 curated.json 这个单位的 buildings 里`);
   if (b.galleryStart && !ownPhoto(b.galleryStart)) err(`${w} galleryStart`, `${b.galleryStart} 不在 photos.json 这个单位下`);
   if (b.sketch && !Object.values(cutouts).some((c) => c.render !== undefined && c.file === b.sketch)) err(`${w} sketch`, `${b.sketch} 不是 cutouts.json 里登记的示意线稿`);
   if (b.sketch && !b.sketchNote) err(`${w} sketch`, '缺 sketchNote：写明线稿照什么画、哪些是推测');
