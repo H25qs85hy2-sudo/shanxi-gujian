@@ -302,6 +302,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     // cut：剖开看，写了就不写 view（镜头由剖切摆）
     if (sc.cut !== undefined) {
       if (!['x', 'z', 'y'].includes(sc.cut?.axis) || !(typeof sc.cut?.k === 'number' && sc.cut.k >= 0 && sc.cut.k <= 1)) err(ws, 'scene.cut 写成 { axis: x / z / y, k: 0–1 }');
+      if (sc.cut?.tilt !== undefined && !(sc.cut.axis === 'y' && typeof sc.cut.tilt === 'number' && sc.cut.tilt > 0 && sc.cut.tilt <= 75)) err(ws, 'scene.cut.tilt 只给平剖（axis: y），写 0–75 的度数');
       if (sc.view !== undefined) err(ws, 'scene 写了 cut 就不写 view，镜头由剖切摆到正对剖面处');
     }
   }

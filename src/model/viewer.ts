@@ -717,7 +717,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     // 剖开着：镜头还在正对剖面的地方，就按新的宽窄重新对正，长的那一剖两头不切掉
     if (cut?.axis) {
       if (!cutAt || cutAt.distanceToSquared(camera.position) > 1e-4) return;
-      const { p, t, fov } = cut.pose(cut.axis, cutRoom());
+      const { p, t, fov } = cut.pose(cut.axis, cutRoom(), cutTilt);
       cutAt.copy(p);
       stage.clearTrees({ p, t }, true);
       return placeCamera(p, t, fov);
@@ -949,10 +949,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (cutView?.from instanceof THREE.Vector3) cutView.from[axis] += step;
     stage.clearTrees({ p: camera.position, t: controls.target }, true);
   }
-  function setCut(axis: CutAxis | null, k: number) {
+  /** 平剖斜着看的度数（讲解指令给的）；读者自己剖切一律正对着 */
+  let cutTilt = 0;
+  function setCut(axis: CutAxis | null, k: number, tilt = 0) {
     if (axis) rememberView();
     if (axis && photoOn) setPhoto(null);
-    const changed = axis !== (cut?.axis ?? null);
+    const changed = axis !== (cut?.axis ?? null) || (!!axis && tilt !== cutTilt);
+    cutTilt = tilt;
     if (axis && changed) apart?.begin(false);
     if (axis) cut ??= makeCut();
     cutK = k;
@@ -968,7 +971,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       b.tabIndex = selected ? 0 : -1;
     }
     if (cut && axis && changed) {
-      const { p, t, fov } = cut.pose(axis, cutRoom());
+      const { p, t, fov } = cut.pose(axis, cutRoom(), tilt);
       cutAt = p.clone();
       stage.clearTrees({ p, t }, STILL);
       flyTo(p, t, fov, true);
@@ -1600,7 +1603,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // 逐跳的镜头凑在一朵斗拱跟前；关掉时还剖着（佛光寺讲解下一条接着横剖看梁架），剖切方向没变不会自己挪镜头，
       // 这里飞回正对剖面的位置（2026-12-16 整条路径对比时看出来的：读到梁架那条，画面还停在斗拱特写）
       if (cut?.axis && cfg.jumpsPose) {
-        const { p, t, fov } = cut.pose(cut.axis, cutRoom());
+        const { p, t, fov } = cut.pose(cut.axis, cutRoom(), cutTilt);
         flyTo(p, t, fov, true);
       }
       return;
@@ -2139,7 +2142,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
-    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
+    const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();
@@ -2191,7 +2194,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       for (const layer of LAYERS) setLayerVisible(layer, !off.has(layer));
     } else if (d.cmd === 'cut' && !MINI && (d.axis === null || readCutAxis(d.axis))) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
-      setCut(d.axis, k);
+      setCut(d.axis, k, d.axis === 'y' && typeof d.tilt === 'number' && Number.isFinite(d.tilt) ? THREE.MathUtils.clamp(d.tilt, 0, 75) : 0);
     } else if (d.cmd === 'view' && d.view) {
       goTo(d.view, !d.now);
       // ms：绕着模型慢慢转过去（模型总页开场）

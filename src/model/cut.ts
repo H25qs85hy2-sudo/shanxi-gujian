@@ -113,19 +113,23 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     updateBounds();
   }
 
-  function frameBox() {
-    if (!frameSkip.length) return bounds;
+  /** seen：只框现在显示着的（讲解里藏了台基、屋面，剩下的骨架就凑近些看） */
+  function frameBox(seen = false) {
+    if (!frameSkip.length && !seen) return bounds;
     const box = new THREE.Box3();
     model.group.updateWorldMatrix(true, true);
-    model.group.traverse((o) => {
+    model.group[seen ? 'traverseVisible' : 'traverse']((o) => {
       if ((o as THREE.Mesh).isMesh && !frameSkip.includes(o.userData.part)) box.expandByObject(o);
     });
     return box.isEmpty() ? bounds : box;
   }
 
-  /** room：画面上下被按钮压着的那两截，占画面高的比例；剖面夹在中间，不够才缩小或挪开 */
-  function pose(axis: CutAxis, room = { top: 0, bottom: 0 }) {
-    const fb = frameBox();
+  /**
+   * room：画面上下被按钮压着的那两截，占画面高的比例；剖面夹在中间，不够才缩小或挪开。
+   * tilt：平剖时镜头从正上方往殿前、往右歪多少度（建筑页的讲解用），柱子立起来看；0 是正对着往下看
+   */
+  function pose(axis: CutAxis, room = { top: 0, bottom: 0 }, tilt = 0) {
+    const fb = frameBox(tilt > 0);
     const t = fb.getCenter(new THREE.Vector3());
     t[axis] = plane.constant;
     const size = fb.getSize(new THREE.Vector3());
@@ -143,7 +147,10 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
     else t.y -= lift;
     // 剖面前面的都裁掉了，镜头离剖面总是一样远：切在哪里，剖面都一样大
     const p = t.clone();
-    p[axis] += distance;
+    if (axis === 'y' && tilt) {
+      const a = THREE.MathUtils.degToRad(tilt);
+      p.add(new THREE.Vector3(Math.sin(a) * 0.42, Math.cos(a), Math.sin(a) * 0.91).multiplyScalar(distance));
+    } else p[axis] += distance;
     return { p, t, fov };
   }
 

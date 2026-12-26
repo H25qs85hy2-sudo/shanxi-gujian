@@ -11,7 +11,7 @@ iframe.contentWindow.postMessage({ cmd: 'layer', layer: '铺作' }, location.ori
 iframe.contentWindow.postMessage({ cmd: 'part', part: '构件 key' }, location.origin);        // 讲一类构件，并标出名字，null 取消
 iframe.contentWindow.postMessage({ cmd: 'view', view: 'front' }, location.origin);           // front / corner / eave / inside / top；加 now: true 不飞，直接到；加 ms: 1700 用这么久绕着模型慢慢转过去
 iframe.contentWindow.postMessage({ cmd: 'hide', layers: ['屋面', '椽'] }, location.origin);   // 藏起这几层，其余都显示
-iframe.contentWindow.postMessage({ cmd: 'cut', axis: 'x', k: 0.5 }, location.origin);       // 剖切：x 横剖、z 纵剖、y 平剖，k 是位置 0–1；axis: null 取消
+iframe.contentWindow.postMessage({ cmd: 'cut', axis: 'x', k: 0.5 }, location.origin);       // 剖切：x 横剖、z 纵剖、y 平剖，k 是位置 0–1；axis: null 取消；y 可加 tilt（度）斜着看
 iframe.contentWindow.postMessage({ cmd: 'tour', on: true }, location.origin);              // 自动导览“带我看一遍”：开始 / 停止
 iframe.contentWindow.postMessage({ cmd: 'tags', tags: [{ part: 'neizhu', col: 'C2' }] }, location.origin); // 指明标哪几个代表构件（不写就自己标一个）；剖开时取剖面后 4 米内露出的那一榀
 iframe.contentWindow.postMessage({ cmd: 'guides', names: ['bays', 'depth'] }, location.origin); // 讲解标注（区块、尺寸线、编号），名字见参数表 guides，[] 取消
@@ -68,6 +68,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
   - 台基：参数表给了 `yuetai`（宽、深、比台明低；深从前檐柱中线量）就在台明前面接月台，构件 `yuetai`；再给 `mandao` 用斜坡、否则用踏道，给 `shilan` 加石栏杆。稷王庙没有资料，仍是台明前直接接踏道
   - 屋面 `uc = 1`，默认不推山；参数表给了 `tuishan`（善化寺大雄宝殿）就把正脊每头多伸出这么多（`RoofSpec.push`，戗脊在平面上变弯、两山变陡，槫、椽、梁架跟着算，角线位置一律用 `RoofSurface.hipX`）；推山的、有瓦条戗脊的（善化寺、华严寺两座大雄宝殿）打开 `gridOnTiles`，底瓦网格对着瓦垄排，不然烘出来屋面上有一块块深浅不同的三角形或竖条；起翘段默认离檐角 7 米，参数表给了 `liftLen`（华严寺大雄宝殿 17 米）就照它，檐角往外冲的一段仍是 7 米；上面的槫伸不到的那几缝，梁架只做到够得着的那层（`kMaxAt`）
   - 四座精度都标“示意”，地图名片说明写在 `MODEL_CAPTION`
+  - “檐下”视角默认从殿角外斜看转角；两头尽间是大片实墙、手机上拍到的大半是墙的，`main.ts` 写 `nearEave: true`，站近了对准前檐那排斗拱（现在只有三清殿）
   - 颜色四座共用一套（按华严寺大雄宝殿照片定）；和照片差得多的，在 `hall.ts` 的 `LOOKS` 里按参数表 `unitId` 单独定墙、门窗框、槅扇图案、柱子、阑额、栱眼壁、琉璃剪边、脊和鸱吻的颜色，以及匾上的字（现在只有三清殿）。三清殿屋顶的龙吻、正脊浮雕和圆饰、两层的戗脊、垂兽走兽在 `src/wudian/ornament.ts`，参数表有 `ridgeBall` 就用它们，尺寸在参数表（`qiangjiW`、`qiangjiFront`、`chuishou`、`chuishouAt`、`zoushou`、`taoshou`、`ridgeBall`）。华严寺大雄宝殿是另一种：瓦条垒的灰戗脊（脚下压带条、瓦条脊身、顶上扣筒瓦，垂兽往外是矮脊加小兽），正脊也是同样的垒法（`zhengjiWa`，瓦条的高度由正脊总高减出来），参数表有 `qiangjiWa` 就走这条。它的琉璃鸱吻、壶门带格窗（`humen`、`gechuang`）、两块匾（`shubian`、`hengbian`、`bianPos`）在 `src/wudian/datong.ts`：参数表有 `humen` 就用，花纹画在按轮廓坐标贴的贴图上，门板贴图只分左右间、明间两种宽度；门两边的檐柱另用 `columnMen`。善化寺大雄宝殿也走这一套，参数表多一个 `jimian`（抹红）：脊身换成抹红的墙面、鸱吻换成灰陶龙吻、匾不写字；`gechuang` 只给三个数就是没有横披的三扇格窗。往同一个部件、同一种材质里加几何时，要么都带法线、要么都不带，混着放 `Collector` 合成会把整组悄悄丢掉（`ridgeSweep` 不带法线，加圆管要先 `deleteAttribute('normal')`）；`ridgeSweep` 的面朝里、镜像摆放（某个方向缩放是负的）的几何体面会翻到里侧，双面材质看着没事，烘出来却是黑的，要先 `flipFaces`；例外是三清殿戗脊下的脊座，别翻，翻了正面看是一条浅色宽带，照片上没有；烘完要看一眼图，冒烟测试查不出来。起翘默认按 (1 − u)² 往屋脊收，翼角里的屋面会比从地面看的视线还平、看不见瓦；参数表给了 `liftEase` 就改按 smoothstep 收到这个 u（`RoofSpec.liftEase`，四座庑殿殿都给了 0.5）。尺寸仍在参数表：琉璃剪边沿坡多长 `jianbian`（屋面的 `glazeLen`，把每垄筒瓦檐口那几节另出一份几何体 `ribsGlaze`，瓦当跟着换琉璃）、殿名匾 `bian`（宽、高、上沿前倾）。同比例对比页也走这套，所以颜色一样
 
 ### 6.4 材质和渲染

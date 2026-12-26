@@ -17,6 +17,8 @@ export interface WudianPage {
   /** 殿里提亮多少，见 viewer.ts 的 indoors */
   indoors: number;
   tourParts?: TourParts;
+  /** “檐下”站近些、对准檐柱上那排斗拱：两头有大片实墙的殿，手机窄框里原来的机位大半是墙 */
+  nearEave?: boolean;
   /** 和实拍照片对照：照片编号 → 拍摄位置 [x, y, z, 水平转角, 俯仰, 竖直视角（度）, 侧倾] 和说明 */
   photoPoses?: Record<string, { q: number[]; say?: string; note: string }>;
 }
@@ -42,6 +44,7 @@ export function startWudian(cfg: WudianPage) {
         case 'corner':
           return { p: new THREE.Vector3(s * (Wb + size * 2.2), H + top * 0.75, Db + size * 2.6), t: new THREE.Vector3(0, H + top * 0.38, 0) };
         case 'eave':
+          if (cfg.nearEave) return { p: new THREE.Vector3(s * (Wb - 1.6), H + 1.7, Db + h.EAVE + 3.4), t: new THREE.Vector3(s * (Wb - 4.6), H + colH + 1.5, Db + 0.3), fov: 26 };
           return { p: new THREE.Vector3(s * (Wb + 4), H + colH * 0.55, Db + h.EAVE + 6), t: new THREE.Vector3(s * (Wb - 3), H + colH + 1, Db - 1) };
         case 'inside':
           return { p: new THREE.Vector3(0.6, H + 1.6, Db - 1.2), t: new THREE.Vector3(-Wb * 0.25, H + top * 0.55, -Db * 0.6), fov: 72 };

@@ -102,8 +102,9 @@ interface Scene {
   guides?: string[];
   /** 斗拱逐跳点亮（模型参数表要登记 jumpSeq） */
   jumps?: boolean;
-  /** 剖开看：axis 是 x 横剖、z 纵剖、y 平剖，k 是位置 0–1；写了就不另写 view，镜头自己飞到正对剖面处 */
-  cut?: { axis: 'x' | 'z' | 'y'; k: number };
+  /** 剖开看：axis 是 x 横剖、z 纵剖、y 平剖，k 是位置 0–1；写了就不另写 view，镜头自己飞到正对剖面处；
+   * tilt 只给平剖：镜头从正上方往殿前歪多少度，斜着看才看得出柱子的高 */
+  cut?: { axis: 'x' | 'z' | 'y'; k: number; tilt?: number };
 }
 
 const REPO = 'https://github.com/H25qs85hy2-sudo/shanxi-gujian';
@@ -155,10 +156,14 @@ function storyLayouts(stories: NonNullable<Page['stories']>, unitId: string) {
   items.forEach((it, i) => {
     if (it.ph && (it.ph.h > it.ph.w * 0.87 || i === 0 || it.len >= 180)) it.full = true;
   });
-  // 落单的半行
+  // 半行的两个一对：都有照片或都没有，文字长短也差不多。不然矮的那张会被拉高、空着大半；配不成对的各占一行
+  const alike = (a: (typeof items)[number], b?: (typeof items)[number]) => !!b && !a.ph === !b.ph && Math.min(a.len, b.len) >= Math.max(a.len, b.len) * 0.7;
   let run: typeof items = [];
   const close = () => {
-    if (run.length % 2) run[run.length - 1].full = true;
+    for (let i = 0; i < run.length; i++) {
+      if (alike(run[i], run[i + 1])) i++;
+      else run[i].full = true;
+    }
     run = [];
   };
   for (const it of items) {
@@ -1016,11 +1021,17 @@ function wireScrolly() {
     if (!f || iframes.has(id)) return;
     f.classList.add('open', 'loading', 'skeleton');
     // layermap：模型画面左上角一张小线稿，标出讲到哪一层（2026-12-14，外部评估 6.3）
-    f.innerHTML = `<iframe src="./${id}.html?bare&nohint&layermap${LOOK}" title="${esc(f.dataset.title!)}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`;
+    f.innerHTML = `<iframe src="./${id}.html?bare&nohint&layermap${LOOK}" title="${esc(f.dataset.title!)}三维模型"></iframe><div class="shape-wait"><i aria-hidden="true" style="-webkit-mask-image:url(./shapes/${id}.webp);mask-image:url(./shapes/${id}.webp)"></i><p>正在读入 3D 模型……</p></div>`;
     const frame = f.querySelector('iframe')!;
     iframes.set(id, frame);
-    // 万一模型页没发 model-ready，读完几秒后也把占位撤掉
-    frame.addEventListener('load', () => setTimeout(() => f.classList.remove('loading', 'skeleton'), 4000), { once: true });
+    // 万一模型页没发 model-ready，也把占位撤掉。模型页自己最多等贴图 15 秒，要比它晚，不然剪影撤了模型还没来
+    frame.addEventListener('load', () => setTimeout(() => shownUp(id), 20000), { once: true });
+  };
+  /** 模型画出来了（或读不出来）：撤掉占位，剪影慢慢淡 */
+  const shownUp = (id: string) => {
+    const f = frames.get(id);
+    f?.classList.remove('loading', 'skeleton');
+    f?.querySelector('.shape-wait')?.classList.add('gone');
   };
   for (const [id, f] of frames) f.querySelector('button')?.addEventListener('click', () => load(id));
 
@@ -1069,7 +1080,7 @@ function wireScrolly() {
     send(id, { cmd: 'hide', layers: sc.hide ?? [] });
     send(id, { cmd: 'explode', k: sc.explode ?? 0 });
     // 剖开看时镜头由剖切自己摆到正对剖面处，不另换视角
-    send(id, { cmd: 'cut', axis: sc.cut?.axis ?? null, k: sc.cut?.k });
+    send(id, { cmd: 'cut', axis: sc.cut?.axis ?? null, k: sc.cut?.k, tilt: sc.cut?.tilt });
     if (sc.view && !sc.cut) send(id, { cmd: 'view', view: sc.view, now: now || still });
     if (sc.part) send(id, { cmd: 'part', part: sc.part });
     else send(id, { cmd: 'layer', layer: sc.layer ?? null });
@@ -1106,11 +1117,11 @@ function wireScrolly() {
     const d = e.data as { type: string; precision?: string; name?: string | null; layer?: string | null };
     if (d.type === 'model-ready') {
       ready.add(id);
-      frames.get(id)?.classList.remove('loading', 'skeleton');
+      shownUp(id);
       if (d.precision) precision.set(id, `精度：${d.precision}`);
       if (id === shown) apply(current, true);
     } else if (d.type === 'model-failed') {
-      frames.get(id)?.classList.remove('loading', 'skeleton');
+      shownUp(id);
       // 一开始就打不开 3D：不留一整屏空的，收回成一条条文字，上面一块说明。画到一半断掉的不收，还能重新读入
       if (!ready.size) box.classList.add('no-model');
     } else if (d.type === 'model-part' && id === shown) {

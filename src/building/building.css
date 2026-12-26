@@ -586,9 +586,10 @@ body.bp-page {
   color: var(--muted);
 }
 
-/* 小字按“ · ”分段，每段不折开 */
+/* 小字按“ · ”分段，每段尽量不折开；一段就比这格还宽的（故事题目长），在格子里折行，不压到旁边一格 */
 .bp-path small span {
-  white-space: nowrap;
+  display: inline-block;
+  max-width: 100%;
 }
 
 .bp-review {
@@ -1414,8 +1415,10 @@ button.bp-tl-tick {
   column-span: all;
 }
 
+/* 段落可以跨栏接着排，两栏才一样长；每边至少留两行 */
 .bp-stories article.solo.cols .bp-story-text p {
-  break-inside: avoid-column;
+  orphans: 2;
+  widows: 2;
 }
 
 @media (max-width: 760px) {
@@ -2315,6 +2318,19 @@ button.bp-tl-tick {
 .bp-stage-frame > .bp-loading {
   box-sizing: border-box;
   padding: 0 0 var(--in-bottom, 0) var(--in-left, 0); /* 让开卡片（main.ts 的 layout 量的） */
+}
+
+/* 读模型的那几秒先立着这座建筑的剪影，让开卡片；比模型略小，模型淡进来时盖得住 */
+.bp-stage-frame > .shape-wait {
+  inset: 0 0 var(--in-bottom, 0) var(--in-left, 0);
+}
+
+.bp-stage-frame > .shape-wait i {
+  inset: 16% 18% 20%;
+}
+
+.bp-stage-frame > .shape-wait p {
+  bottom: 12%;
 }
 
 .bp-stage-frame[hidden] {

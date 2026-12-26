@@ -10,6 +10,7 @@ startWudian({
   order: '自西向东',
   tourParts: { 铺作: 'ang' },
   corner: [1, '东南角'],
+  nearEave: true,
   basisDesc: basisDesc('杜仙洲 1963 年文章里写出的数'),
   photoPoses: {
     // 原图没有拍摄信息，竖直视角按手机主摄（原图 5712×4284）取 56.8°；相机高度定在 1.6 米（人站在殿前甬道上）
