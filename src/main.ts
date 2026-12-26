@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import './style.css';
+import { STACK } from './mq';
 import { reportEmbedHeight } from './embed-height';
 import { createStage, scrollThrough, ZOOM_KEY } from './stage';
 import { Hall } from './roof/hall';
@@ -30,7 +31,7 @@ function pageScrolls() {
   scrollThrough(stage.renderer.domElement, stage.camera, stage.controls);
   $('.hint').textContent = TOUCH ? '左右划转动 · 双指缩放' : `拖动旋转 · ${ZOOM_KEY} 加滚轮缩放`;
 }
-const stacked = matchMedia('(max-width: 760px)'); // 和 style.css 里手机版式的断点一致
+const stacked = matchMedia(STACK); // 和 style.css 里手机版式的断点一致
 if (EMBED || stacked.matches) pageScrolls();
 else stacked.addEventListener('change', pageScrolls, { once: true });
 const hall = new Hall();

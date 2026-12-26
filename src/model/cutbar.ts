@@ -1,5 +1,6 @@
 // 剖切在画面上的一套：入口按钮“剖开看”、剖开时代替视角条的一条（横剖、纵剖、平剖和移动剖面的滑块）、一句“该看什么”。
 // 只在完整模型页用，样式和照片对照（photobar.ts）同一套：说明宽屏浮在左下角，窄屏排在画面正下方。
+import { STACK } from '../mq';
 import { icon } from '../icons';
 import type { CutAxis } from './cut';
 
@@ -43,7 +44,7 @@ export function createCutBar(o: {
   say.hidden = true;
   say.innerHTML = '<p aria-live="polite"></p>';
 
-  const narrow = matchMedia('(max-width: 760px)');
+  const narrow = matchMedia(STACK);
   const place = () => {
     if (narrow.matches) (o.wrap.parentElement!.querySelector(':scope > .nc-card') ?? o.wrap).after(say);
     else o.wrap.append(say);

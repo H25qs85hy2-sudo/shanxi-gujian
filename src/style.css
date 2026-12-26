@@ -742,7 +742,7 @@ main {
 }
 
 /* 窄屏上滑轨和操作提示占着画面底下，剪影和字往上让 */
-@media (max-width: 760px) {
+@media (--stack) {
   .stage-wrap > .shape-wait i {
     inset: 22% 10% 158px;
   }
@@ -1284,7 +1284,7 @@ input[type='range']:disabled {
 }
 
 /* 窄屏（以后再专门做手机）：三维视图在上，面板在下，整页滚动 */
-@media (max-width: 760px) {
+@media (--stack) {
   html,
   body {
     height: auto;
@@ -1346,7 +1346,7 @@ body.roof-embed .hint {
 
 /* 单独打开、画面在上操作在下时（760 像素是上面“窄屏”的断点）：画面停在屏幕上方，高约三分之一屏，
    底下留出大半屏给操作 */
-@media (max-width: 760px) {
+@media (--stack) {
   body.roof:not(.roof-embed) main {
     grid-template-rows: clamp(min(200px, 46svh), 36svh, 320px) auto;
   }
@@ -1647,5 +1647,23 @@ html:has(.share-dialog[open]) {
 
   .src-list li {
     margin-bottom: 7px;
+  }
+}
+
+/* 手机横过来：屏幕只有三四百像素高，页头压矮；下拉菜单每行矮一点，还放不下就在里面滚 */
+@media (--lying) {
+  .site-header {
+    padding-block: 6px;
+  }
+
+  .nav-drop {
+    max-height: calc(100svh - 60px);
+    padding-block: 10px 8px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .site-nav .nav-col a {
+    padding-block: 2px;
   }
 }

@@ -1,5 +1,6 @@
 // 照片对照在画面上的一套：入口按钮“比照片”、对照时代替视角条的一条（换照片、换方式）、一句话说明。
 // 只在完整模型页用；宽屏入口在右上角的小工具里、说明浮在左下角，窄屏入口在视角条下面、说明排在画面正下方。
+import { STACK } from '../mq';
 import { icon } from '../icons';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
@@ -39,7 +40,7 @@ export function createPhotoBar(o: {
   say.innerHTML = '<p aria-live="polite"></p><details><summary>怎么对的</summary><p></p></details>';
   const [line, note] = say.querySelectorAll('p');
 
-  const narrow = matchMedia('(max-width: 760px)');
+  const narrow = matchMedia(STACK);
   const place = () => {
     if (narrow.matches) {
       (o.wrap.parentElement!.querySelector(':scope > .nc-card') ?? o.wrap).after(say);

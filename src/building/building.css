@@ -2605,6 +2605,61 @@ button.bp-tl-tick {
   }
 }
 
+/* 手机横过来：上下叠着模型只剩一百多像素高，改回电脑那样，卡片在左、模型在右 */
+@media (--lying) {
+  .bp-scrolly {
+    --card: clamp(210px, 34vw, 300px);
+    --gut: 12px;
+  }
+
+  .bp-stage-lane {
+    inset: 0 auto 0 0;
+    width: calc(var(--gut) + var(--card) + 12px);
+    height: auto;
+    pointer-events: none;
+  }
+
+  .bp-steps {
+    width: var(--card);
+    margin: 0 0 0 var(--gut);
+    padding: 36vh 0;
+  }
+
+  .bp-step {
+    max-width: none;
+    margin: 0 0 60vh;
+    padding: 10px 12px 10px 14px;
+    font-size: var(--fs-ui);
+  }
+
+  .bp-step .bp-lead {
+    font-size: var(--fs-ui);
+  }
+
+  .bp-step.past {
+    opacity: 0;
+  }
+
+  .bp-stage-cap,
+  .bp-stage-links {
+    bottom: 8px;
+  }
+
+  .bp-stage-cap {
+    left: calc(var(--gut) + var(--card) + 12px);
+    max-width: calc(100% - var(--gut) - var(--card) - 220px);
+  }
+
+  .bp-stage-links {
+    right: 8px;
+  }
+
+  .bp-stage-top {
+    top: 8px;
+    right: 8px;
+  }
+}
+
 /* 模型框窄时，视角条一排伸到右边，名字签和精度签挪到视角条下面 */
 @media (max-width: 520px) {
   .bp-stage-top {

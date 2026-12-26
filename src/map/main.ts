@@ -1,6 +1,7 @@
 import catalog from 'virtual:catalog';
 import '../style.css';
 import './map.css';
+import { LYING, SMALL_COVER, STACK } from '../mq';
 import { ERA_GROUPS, parseEra } from './era';
 import { coverOf, focusPos, galleryBlock, photosOf, wireGallery } from './photos';
 import { dynastyOf, makeIndex, normalizeSearch, type Hit } from './search';
@@ -113,7 +114,8 @@ function syncRegions(reset = false) {
 const mapTools = $<HTMLElement>('.map-tools');
 const hint = $<HTMLElement>('#map-hint');
 const touch = matchMedia('(hover: none)').matches;
-const terrainHint = touch ? '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角' : hint.textContent;
+// 手机横过来，提示和署名排在同一行，写短一点
+const terrainHint = !touch ? hint.textContent : matchMedia(LYING).matches ? '双指缩放、转视角' : '拖动平移 · 双指捏合缩放 · 双指左右滑动转视角';
 const flatHint = touch ? '拖动平移 · 点建筑看详情' : '拖动平移 · 滚轮缩放';
 hint.textContent = flatHint;
 const helpGroup = document.createElement('div');
@@ -1602,9 +1604,20 @@ const panelEl = $<HTMLElement>('#panel');
  * （只给立体地图用；悬浮卡、标签量可见宽度时用 rightCover(true)，封面上是 0）
  */
 function rightCover(visibleOnly = false) {
-  if (matchMedia('(max-width: 760px)').matches) return 0;
-  if ($<HTMLElement>('#map-main').classList.contains('cover-on')) return visibleOnly ? 0 : -Math.round(Math.min(380, wrap.clientWidth * 0.26));
+  if (stackedNow()) return 0;
+  if (onCover()) return visibleOnly ? 0 : -coverLeft();
   return Math.round(wrap.getBoundingClientRect().right - $<HTMLElement>('#splitter').getBoundingClientRect().left);
+}
+const onCover = () => $<HTMLElement>('#map-main').classList.contains('cover-on');
+/** 眼下是不是地图在上、内容在下。平板竖着拿时地图页是，封面不是：封面和电脑上一样，标题竖排在左边 */
+function stackedNow() {
+  return matchMedia(STACK).matches && (!onCover() || matchMedia(SMALL_COVER).matches);
+}
+/** 封面左边让出多宽给标题和按钮：手机横过来字都在左半边；平板横着时按钮那一排伸得远，再多让一点，不然永乐宫压到字、被收起来 */
+function coverLeft() {
+  const w = wrap.clientWidth;
+  if (matchMedia(LYING).matches || matchMedia('(pointer: coarse) and (orientation: landscape) and (max-width: 1100px)').matches) return Math.round(w * 0.42);
+  return Math.round(Math.min(380, w * 0.26));
 }
 const insetObserver = new ResizeObserver(() => {
   labelsVersion = -1;
@@ -1621,13 +1634,18 @@ insetObserver.observe(panelEl);
 function fitInsets(animate = 0) {
   wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
   if (!view.setInsets) return;
-  if (!matchMedia('(max-width: 760px)').matches) {
+  if (!stackedNow()) {
     // 点图时分隔线还在滑，用右栏最终占的宽度，避免飞到仍会被盖住的位置。
     const right = cover?.picking ? panelEl.offsetWidth + $<HTMLElement>('#splitter').offsetWidth : rightCover();
     // 封面上（2026-12-19 作者指出）：最南边永乐宫的名字签挂在点下面，原来全省上下撑满，名字签贴着底边署名。
     // 底下让出署名的高度再加一个名字签，全省缩一点、往上收；顶上不动（上面的建筑图离页头本来就近）
-    const coverOn = $<HTMLElement>('#map-main').classList.contains('cover-on');
-    return view.setInsets(0, coverOn ? credit.offsetHeight + 34 : 0, right, animate);
+    let low = onCover() ? credit.offsetHeight + 34 : 0;
+    // 平板竖着：左下角那句话和按钮正在全省底下，全省摆到它们上面
+    const foot = onCover() && matchMedia(STACK).matches ? document.querySelector<HTMLElement>('.cover-foot') : null;
+    if (foot) low = wrap.getBoundingClientRect().bottom - foot.getBoundingClientRect().top + 16;
+    // 手机横过来：底下只剩一行署名；封面上最北边几座的图立在点上头，留出它们的高度
+    if (matchMedia(LYING).matches) return view.setInsets(onCover() ? 40 : 30, credit.offsetHeight + (onCover() ? 18 : 6), right, animate);
+    return view.setInsets(0, Math.round(low), right, animate);
   }
   const box = wrap.getBoundingClientRect();
   let top = $<HTMLElement>('.map-tools').getBoundingClientRect().bottom - box.top + 6;

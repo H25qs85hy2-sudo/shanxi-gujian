@@ -527,6 +527,13 @@ main.cmp .cmp-stage {
   color: var(--accent);
 }
 
+/* 平板竖着：屏幕又高又窄，剪影按宽度排满就不再长高，画面照屏高算上半截全是空的 */
+@media (--tall) {
+  main.cmp {
+    --stage-h: clamp(340px, 54vw, 540px);
+  }
+}
+
 @media (max-width: 760px) {
   main.cmp {
     --stage-h: clamp(320px, calc(100svh - 348px), 560px);

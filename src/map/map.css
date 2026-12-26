@@ -2144,7 +2144,7 @@
   color: var(--muted);
 }
 
-@media (max-width: 760px) {
+@media (--stack) {
   .map-wrap {
     height: 60vh;
   }
@@ -2185,7 +2185,7 @@
   border-color: var(--accent);
 }
 
-@media (max-width: 760px) {
+@media (--stack) {
   .map-main {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2371,7 +2371,7 @@
 /* ---------- 手机（窄于 760 像素）：地图上的按钮、提示、图例、署名 ----------
  * 电脑上按钮在左边竖排一列，手机上地图本来就窄，竖排会挡住晋南一大片；
  * 工具条改成顶上横着的一条（放不下折成两行），按钮小一号；操作提示挪到底下署名上面。 */
-@media (max-width: 760px) {
+@media (--stack) {
   .map-tools {
     top: 8px;
     left: 8px;
@@ -2430,7 +2430,9 @@
   .map-search input {
     font-size: var(--fs-read); /* 小于 16 像素时 iPhone 一聚焦就把页面放大 */
   }
+}
 
+@media (--stack), (--lying) {
   /* 手机上全文要占三四行，把地图顶高：收成右下角一行，“© OpenStreetMap”按授权要求一直露着，点开往上展开全文（main.ts） */
   .map-credit {
     left: auto;
@@ -2473,8 +2475,10 @@
   .map-credit.open p {
     display: block;
   }
+}
 
-  /* 封面上和“建筑照片署名”排在同一行 */
+/* 封面上和“建筑照片署名”排在同一行 */
+@media (--small-cover) {
   .map-main.cover-on .map-credit {
     right: calc(6% - 6px);
     bottom: 10px;
@@ -2482,7 +2486,7 @@
 }
 
 /* 手机、平板（没有鼠标）：能双指捏合缩放，就不放＋、－两个按钮，让一排按钮在小屏上也放得下；“全省”留着 */
-@media (max-width: 760px) and (hover: none) {
+@media (max-width: 760px) and (hover: none), (--tall), (--lying) {
   .map-zoom [data-zoom='in'],
   .map-zoom [data-zoom='out'] {
     display: none;
@@ -2609,7 +2613,7 @@
   initial-value: 0px;
 }
 
-@media (min-width: 761px) {
+@media (--side) {
   /* 封面上右栏挪到窗口右边外面，别让它撑出横向滚动条 */
   .map-main {
     overflow-x: clip;
@@ -2676,7 +2680,7 @@
 }
 
 /* 手机上：封面时地图占满一屏，右栏（在下面）先不出来 */
-@media (max-width: 760px) {
+@media (--stack) {
   .map-main.cover-on > .map-wrap,
   .cover-boot .map-main > .map-wrap {
     height: calc(100svh - var(--header-h, 100px));
@@ -2994,7 +2998,7 @@
 }
 
 /* 窄窗口里底边的地图说明折成两行，照片署名再往上让一行，免得压在字上 */
-@media (min-width: 761px) and (max-width: 1099px) {
+@media (min-width: 761px) and (max-width: 1099px) and (orientation: landscape), (min-width: 761px) and (max-width: 1099px) and (pointer: fine) {
   .cover-credits {
     bottom: 57px;
   }
@@ -3099,7 +3103,7 @@
   color: var(--accent);
 }
 
-@media (max-width: 760px) {
+@media (--small-cover) {
   .site-header::before {
     background: var(--paper);
   }
@@ -3456,7 +3460,7 @@
   height: 6px;
 }
 
-@media (max-width: 760px) {
+@media (--small-cover) {
   .pin-art img {
     height: calc(var(--art-h) * var(--phone-k, 0.7)); /* cover.ts 的 phoneK：0.7，矮屏再缩 */
   }
@@ -3498,7 +3502,7 @@
   display: none;
 }
 
-@media (max-width: 760px) {
+@media (--stack) {
   .card.sheet {
     position: fixed;
     left: 0;
@@ -3614,7 +3618,7 @@
  * 竖屏上山西是一条竖长的省，左边再竖排一列“观晋”和副题，航线、建筑总要压到标题上；页头隐去印章字标又空出一截。
  * 手机上改成：页头照常露出印章和“观晋”（不空一截，也不再飞印章），封面顶上一行横排“看懂山西古建筑”，
  * 中间整段让给全省和航线（main.ts 的 fitInsets 把标题、底部按钮都算进让位），底下一句话和按钮收紧。 */
-@media (max-width: 760px) {
+@media (--small-cover) {
   :is(.cover-boot, .cover-mode) .site-header > .site-name {
     opacity: 1;
     visibility: visible;
@@ -3728,7 +3732,7 @@
 }
 
 /* 手机上的年代：贴在屏幕底下一条，带暂停和滑块；地图在上面看得全 */
-@media (max-width: 760px) {
+@media (--stack) {
   .time-hud,
   .time-hud.finale {
     position: fixed;
@@ -3804,12 +3808,125 @@
 }
 
 /* 地图窄时年份小一点，少压住东北角 */
-@media (min-width: 761px) and (max-width: 1240px) {
+@media (min-width: 761px) and (max-width: 1240px) and (orientation: landscape), (min-width: 761px) and (max-width: 1240px) and (pointer: fine) {
   .th-year b {
     font-size: 42px;
   }
 
   .time-hud:not(.finale) {
     width: 190px;
+  }
+}
+
+/* ---------- 手机横过来（src/mq.ts 的 LYING）：左右分栏，画面只有三百多像素高 ---------- */
+@media (--lying) {
+  /* 封面：左边一列字，右边是全省，互不压着 */
+  .cover {
+    background: linear-gradient(90deg, rgb(244 239 230 / 0.94), rgb(244 239 230 / 0.8) 34%, rgb(244 239 230 / 0) 52%);
+  }
+
+  .cover-title {
+    top: 13%;
+    left: 5%;
+    right: auto;
+  }
+
+  .cover-sub {
+    font-size: var(--fs-2xl);
+  }
+
+  .cover-foot {
+    right: auto;
+    bottom: 10px;
+    left: 5%;
+    width: max(38%, 17.5em);
+  }
+
+  .cover-lead {
+    margin-bottom: 14px;
+    font-size: var(--fs-ui);
+    line-height: 1.8;
+  }
+
+  .cover-lead br {
+    display: inline;
+  }
+
+  .cover-pick-hint {
+    display: none;
+  }
+
+  .cover-actions {
+    flex-wrap: wrap;
+    gap: 12px 18px;
+  }
+
+  .cover-enter {
+    margin-right: 50%;
+  }
+
+  .cover-foot .cover-credits {
+    margin-top: 16px;
+  }
+
+  .cover-loading {
+    left: 44%;
+  }
+
+  /* 地图：工具条矮一号，提示挪到底下，和署名一行 */
+  .map-tools {
+    top: 8px;
+    left: 8px;
+    padding: 3px;
+  }
+
+  .map-tools button {
+    width: 32px;
+    height: 32px;
+  }
+
+  .map-tools > * + * {
+    margin-top: 2px;
+    padding-top: 2px;
+  }
+
+  .map-hint {
+    top: auto;
+    bottom: 8px;
+    left: 54px;
+    transform: none;
+    font-size: var(--fs-2xs);
+  }
+
+  .map-credit {
+    right: calc(var(--map-right) + 6px);
+  }
+
+  /* 年份收小，贴在右上角，不压地名 */
+  .time-hud,
+  .time-hud:not(.finale) {
+    top: 6px;
+    right: calc(var(--map-right) + 10px);
+    width: 112px;
+  }
+
+  .th-year b {
+    font-size: 28px;
+  }
+
+  .th-era {
+    font-size: var(--fs-ui);
+  }
+
+  /* 亮起来的是哪座，地图上的红签写着，这里不再写一遍 */
+  .time-hud:not(.finale) .th-note {
+    display: none;
+  }
+
+  .legend {
+    right: calc(var(--map-right) + 8px);
+    bottom: calc(var(--credit-h, 26px) + 10px);
+    max-height: calc(100% - 60px);
+    overflow-y: auto;
   }
 }

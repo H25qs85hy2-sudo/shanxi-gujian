@@ -1,5 +1,5 @@
 // 手机上的名片改成贴底面板（2026-12-16，外部评估 10.1）。
-// 原来手机上名片排在地图下面，点了一座页面往下滚，地图就看不见了。现在窄于 760 像素时名片贴在屏幕底部，三档高度：
+// 原来手机上名片排在地图下面，点了一座页面往下滚，地图就看不见了。现在画面在上、内容在下的版式（src/mq.ts 的 STACK）名片贴在屏幕底部，三档高度：
 //   收起  约 15%：名字、地区、年代
 //   半开  约 45%：照片或 3D、一句特点、“深入了解”
 //   全开  约 85%：三句话、出处、名录
@@ -7,11 +7,13 @@
 // 只有握把这一条响应拖动；名片内容照常上下滚，地图照常平移缩放，三样手势不打架。
 // 每换一档告诉地图（onChange），地图把被盖住的那一截让出来，选中的点摆在露出来的那段中间。
 
+import { STACK } from '../mq';
+
 export type SheetState = 'peek' | 'half' | 'full';
 const ORDER: SheetState[] = ['peek', 'half', 'full'];
 const NAMES: Record<SheetState, string> = { peek: '收起', half: '半开', full: '全开' };
 
-export const SHEET_MQ = matchMedia('(max-width: 760px)');
+export const SHEET_MQ = matchMedia(STACK);
 
 /** 三档的高度（像素），按可视区域高度算；收起那档至少要放得下名字和年代 */
 function heights(): Record<SheetState, number> {

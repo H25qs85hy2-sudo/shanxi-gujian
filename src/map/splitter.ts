@@ -1,5 +1,7 @@
 // 左边画面和右栏之间的分隔线：拖动改宽度，双击恢复，键盘左右键也能调；宽度记在本机，下次打开还是那样。
 // 地图页（地图和详情栏）、模型页（模型和面板，src/model/side.ts）共用，样式在 src/style.css 的“分隔线”。
+import { LYING } from '../mq';
+
 const MIN = 300;
 
 /** key 是记宽度的键名，width 是默认宽度，keep 是左边画面至少留整行的几成 */
@@ -16,7 +18,9 @@ export function setupSplitter(main: HTMLElement, splitter: HTMLElement, { key: K
   let beforeWide: number | null = null;
   const listeners: (() => void)[] = [];
 
-  const max = () => Math.max(MIN, main.clientWidth * (1 - MAP_MIN));
+  // 手机横过来（mq.ts 的 LYING）：左边画面至少留一半多，不然只剩一条
+  const lying = matchMedia(LYING);
+  const max = () => Math.max(MIN, main.clientWidth * (1 - (lying.matches ? Math.max(0.54, MAP_MIN) : MAP_MIN)));
   function set(w: number, save = true) {
     width = Math.round(Math.min(max(), Math.max(MIN, w)));
     if (save) wanted = width;

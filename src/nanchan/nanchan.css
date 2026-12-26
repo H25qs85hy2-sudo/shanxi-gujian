@@ -113,7 +113,7 @@
   display: none;
 }
 
-@media (min-width: 761px) {
+@media (--side) {
   .nc-main {
     grid-template-columns: minmax(0, 1fr) 10px var(--panel-w, 350px);
     overflow-x: clip;
@@ -285,7 +285,7 @@
 }
 
 /* 手机上不分左右：没有收起，“换一座”在面板第一行右边 */
-@media (max-width: 760px) {
+@media (--stack) {
   .nc-side-tools {
     display: none;
   }
@@ -368,7 +368,7 @@
 }
 
 /* 手机上排在模型正下方，不压着模型 */
-@media (max-width: 760px) {
+@media (--stack) {
   .nc-card {
     position: relative;
     top: auto;
@@ -956,7 +956,7 @@ html.mini main {
   padding: 3px;
 }
 
-@media (max-width: 760px) {
+@media (--stack) {
   main.nc-touring {
     grid-template-rows: 62vh auto auto;
   }
@@ -1528,7 +1528,7 @@ body:not(.bare) .nc-split-tag {
   margin: 8px 0 0;
 }
 
-@media (max-width: 760px) {
+@media (--stack) {
   .nc-cmp {
     top: 10px;
     left: 10px;
@@ -2204,6 +2204,88 @@ body:not(.bare) .nc-split-tag {
 
 @media (max-height: 640px) and (max-width: 960px) {
   .plinth .stage-wrap.rail:has(> .nc-apart) .nc-hint {
+    display: none;
+  }
+}
+
+/* 视角条和小工具差一点放不下时，两条都收紧一点（side.ts 的 fit） */
+.snug > :is(.nc-views, .nc-side-tools) :is(button, .nc-switch > button) {
+  padding-inline: 5px;
+}
+
+.snug > .nc-views .nc-tour-start {
+  padding-inline: 8px;
+}
+
+/* ---------- 手机横过来（只管完整的模型页；嵌着的框照旧）：画面矮，条都贴边、矮一号 ---------- */
+@media (--lying) {
+  .nc-main .nc-views,
+  .nc-main .nc-side-tools {
+    top: 8px;
+    padding: 2px;
+  }
+
+  .nc-main .nc-views {
+    left: 10px;
+    max-width: calc(100% - 20px - var(--side-tools, 0px));
+  }
+
+  .nc-main .nc-side-tools {
+    right: 10px;
+  }
+
+  .nc-main .stacked > .nc-side-tools {
+    top: calc(12px + var(--views-h, 44px));
+  }
+
+  .nc-main .rail .nc-apart {
+    --len: min(34svh, 150px);
+    --rail-foot: 12px;
+    gap: 4px;
+  }
+
+  .nc-main .stage-wrap.rail:has(> .nc-apart) .nc-hint {
+    bottom: 10px;
+    left: 12px;
+  }
+
+  .nc-main .stage-wrap.rail.stacked .nc-apart {
+    --len: 84px;
+  }
+
+  .nc-main .nc-cmp {
+    top: 8px;
+  }
+
+  /* 导览条排成一行：左边字，右边圆点和按钮 */
+  .nc-main .nc-tour {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 4px 14px;
+    align-items: center;
+    bottom: 8px;
+    padding: 6px 12px;
+    text-align: left;
+  }
+
+  .nc-main .nc-tour[hidden] {
+    display: none;
+  }
+
+  .nc-main .nc-tour-caption {
+    grid-row: 1 / 3;
+  }
+
+  .nc-main .nc-tour-progress {
+    margin: 0;
+  }
+
+  .nc-main .nc-card {
+    top: 56px;
+    max-height: calc(100% - 66px);
+  }
+  /* 拆结构的滚动讲解：视角跟着文字自己换，手指也能转，不放视角条，高度留给模型 */
+  body.lecture .nc-views {
     display: none;
   }
 }

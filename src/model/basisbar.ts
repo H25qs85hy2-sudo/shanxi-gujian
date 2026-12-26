@@ -1,5 +1,6 @@
 // 看依据在画面上的一套：入口按钮“看依据”、色块图例、一句话说明（这座模型几项实测、几项推测）。
 // 只在完整模型页用；图例在视角条下面，窄屏说明排在画面正下方。
+import { STACK } from '../mq';
 import { icon } from '../icons';
 
 export function createBasisBar(o: {
@@ -35,7 +36,7 @@ export function createBasisBar(o: {
   say.querySelector('details')!.append(o.legend);
   box.append(key, say);
 
-  const narrow = matchMedia('(max-width: 760px)');
+  const narrow = matchMedia(STACK);
   const place = () => {
     if (narrow.matches) {
       o.wrap.append(key);

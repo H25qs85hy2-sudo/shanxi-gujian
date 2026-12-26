@@ -3,6 +3,7 @@
 import '../style.css';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
+import { LYING, STACK } from '../mq';
 import { drawLayers, type LayerDrawing } from './layerdraw';
 import sourcesJson from '../../data/sources.json';
 import { icon, type IconName } from '../icons';
@@ -152,6 +153,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   if (BARE) {
     document.documentElement.classList.add('bare');
     document.body.classList.add('bare');
+    if (LAYERMAP) document.body.classList.add('lecture');
   }
   // 建筑页的滚动讲解（?bare&nohint）：画面底下要写说明，操作提示由外面的页面写
   if (query.has('nohint')) document.body.classList.add('nohint');
@@ -310,7 +312,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const was = upright;
     if (PLINTH) upright = innerWidth > 960;
     else if (side) {
-      upright = innerWidth > 760 && wrapEl.clientWidth >= 620 && wrapEl.clientHeight >= 480;
+      // 手机横过来画面又宽又矮，横在底下的滑轨会压掉一截，也竖在右边
+      upright = matchMedia(LYING).matches || (!matchMedia(STACK).matches && wrapEl.clientWidth >= 620 && wrapEl.clientHeight >= 480);
       const right = upright && !photo ? RAIL_ROOM : 0;
       if (stage.inset.right !== right) stage.setInset({ right });
     }
@@ -1171,7 +1174,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         else url.searchParams.set('look', light);
         history.replaceState(history.state, '', url);
         // 手机上按钮在面板底下，模型还在屏幕外面，回去看得见光变
-        if (innerWidth <= 760 && wrapEl.getBoundingClientRect().bottom < innerHeight * 0.5) scrollTo({ top: 0, behavior: 'smooth' });
+        if (matchMedia(STACK).matches && wrapEl.getBoundingClientRect().bottom < innerHeight * 0.5) scrollTo({ top: 0, behavior: 'smooth' });
       });
   }
 
@@ -2294,7 +2297,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // badge 是外面压在右上角的名字签，构件标签不摆到它底下；corner: [右, 上] 是陈列台左下角那几行字的右边和上边，取景时绕开
       const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.round(v)) : 0);
       const next = { left: n(d.left), right: n(d.right), top: n(d.top), bottom: n(d.bottom) };
-      stage.setInset(next);
+      // 手机横过来的滚动讲解：底下的图注和链接占去四分之一屏，取景整个往上挪，不然上面白空一截、模型很小
+      stage.setInset(LAYERMAP && !next.bottom && matchMedia(LYING).matches ? { ...next, bottom: 84 } : next);
       for (const [k, v] of Object.entries(next)) wrapEl.style.setProperty(`--in-${k}`, `${v}px`);
       if (Array.isArray(d.badge)) badge = [n(d.badge[0]), n(d.badge[1])];
       if (PLINTH) {
@@ -2418,7 +2422,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
       // ?bare&layermap（建筑页滚动讲解）：小图压在画面左上角，标出讲到哪一层，不能点（2026-12-14，外部评估 6.3）
       // 画面太小（手机上讲解的模型框只有半屏）时不放，免得挡住模型
-      if (!MINI && (!BARE || (LAYERMAP && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420))) {
+      if (!MINI && (!BARE || (LAYERMAP && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420 && !matchMedia(LYING).matches))) {
         const layerOf = (m: THREE.Object3D) => MODEL.parts[m.userData.part]?.layer;
         const make = () => {
           // 线稿要把模型全拆开照一次，等搭完再照

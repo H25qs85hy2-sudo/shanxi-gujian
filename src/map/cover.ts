@@ -8,6 +8,7 @@
 // 只在立体地形读不出来、退回平面图时还用。旧的 ?cover=a 链接照样进封面。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
+import { SMALL_COVER } from '../mq';
 import { CUTOUTS, cutoutCredit, fillBoost } from './cutouts';
 import { coverOf } from './photos';
 
@@ -93,7 +94,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     // 手机上右下角和底边的地图署名挤在一起：挪进按钮组下面，跟着排版走
     const box = credits.parentElement!;
     const foot = el.querySelector<HTMLElement>('.cover-foot')!;
-    const small = matchMedia('(max-width: 760px)');
+    const small = matchMedia(SMALL_COVER);
     const seat = () => (small.matches ? foot.append(box) : foot.after(box));
     seat();
     small.addEventListener('change', seat);
@@ -108,7 +109,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const fitHeader = () => main.style.setProperty('--header-h', `${header?.offsetHeight ?? 0}px`);
   fitHeader();
   // 电脑封面上地形伸到页头底下（页头只留一层淡纸色），不然山河在页头下沿齐齐切断。手机上地图放得低，用不着
-  const phone = matchMedia('(max-width: 760px)');
+  const phone = matchMedia(SMALL_COVER);
   let bleedTimer = 0;
   function bleed(on: boolean) {
     clearTimeout(bleedTimer);
@@ -184,7 +185,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     gy: number;
     vis: boolean;
   }
-  const narrow = matchMedia('(max-width: 760px)');
+  const narrow = matchMedia(SMALL_COVER);
+  const touch = matchMedia('(pointer: coarse)');
   const ART_AREA = 120 * 168;
   const REST_S = 0.6;
   const REST_A = 0.433; // 外部评估 3.2 建议缩到 40–46 像素，作者看过样片不改（2026-12-15）
@@ -491,7 +493,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function buildLand() {
     land = null;
     // 手机上全省差不多占满一屏，硬要图不出省界只会挤成一堆（320 宽实测名字签互压），只在电脑上限
-    if (wrap.clientWidth < 760) return;
+    if (narrow.matches) return;
     const ring = view?.finalOutline?.();
     if (!ring || ring.length < 3) return;
     const w = Math.ceil(wrap.clientWidth / LAND_CELL);
@@ -591,8 +593,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     for (const b of blocks) {
       const o = overlap(box, b);
       v += 2 * o;
-      // 手机上压到字的图会退到看不见（下面的 veiled，同一条界线）：宁可挪远也别压。原来只按面积轻罚，大同那几座总停在标题上
-      if (narrow.matches && o > 0.04 * area(box)) v += 20000 + 30 * o;
+      // 压到字的图会退到看不见（下面的 veiled，同一条界线）：手机、平板上字和全省挨得近，宁可挪远也别压
+      if ((narrow.matches || touch.matches) && o > 0.04 * area(box)) v += 20000 + 30 * o;
     }
     // 出画面：名字签被切掉一截就读不出是哪座，比压到别的图贵（2026-12-18 从 3 提到 12，320 宽封面上稷王庙的名字签出了左边）
     v += 12 * (area(box) - overlap(box, bounds));
@@ -663,7 +665,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     for (const p of list) {
       let n = 0;
       for (const o of list) if (o !== p && Math.hypot(o.gx - p.gx, o.gy - p.gy) < R) n++;
-      p.dk = wrap.clientWidth < 760 ? 1 : Math.max(0.68, 1 - 0.07 * Math.max(0, n - 1));
+      p.dk = narrow.matches ? 1 : Math.max(0.68, 1 - 0.07 * Math.max(0, n - 1));
     }
     (window as unknown as { __guanjinCoverDk?: unknown }).__guanjinCoverDk = Object.fromEntries(list.map((p) => [p.id, +(p.dk ?? 1).toFixed(2)])); // 只给 scripts 量用
     /** 按几种起始顺序各排一遍，取总代价最小的 */

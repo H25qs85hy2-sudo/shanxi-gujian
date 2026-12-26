@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { catalog, earlyBannerScript, shapeWait, siteHeader, modelList } from './scripts/catalog.mjs';
+import { MEDIA } from './src/mq.ts';
 import { buildingPages, sitemap, withShareMeta } from './scripts/share-meta.mjs';
 
 const REGISTER_SW = `
@@ -24,6 +25,22 @@ const SPECULATION_RULES = {
     eagerness: 'moderate',
   }],
 };
+
+// 样式里的 @media (--stack) 这类名字换成 src/mq.ts 里的条件，和脚本用的是同一份
+function mediaNames(): Plugin {
+  return {
+    name: 'guanjin-media',
+    enforce: 'pre',
+    transform(code, id) {
+      if (!/\.css(\?|$)/.test(id) || !code.includes('(--')) return;
+      return code.replace(/@media[^{]*\{/g, (rule) => rule.replace(/\(--([a-z-]+)\)( and)?/g, (all, name: string, and?: string) => {
+        // 条件里有逗号（几种情况任一种），后面不能再接 and
+        if (!MEDIA[name] || and) throw new Error(`${id} 里的 @media ${all} 没有在 src/mq.ts 登记，或者后面接了 and`);
+        return MEDIA[name];
+      }));
+    },
+  };
+}
 
 // 页头导航和建筑页目录：只在 scripts/catalog.mjs 一处维护。
 // 每个页面 HTML 里的 <header class="site-header">…</header> 在构建（和开发服务器）时换成生成的页头；
@@ -162,7 +179,7 @@ function offlineManifest(bundle: Out, version: string) {
 // base 用相对路径，这样部署在 GitHub Pages 的子路径下也能正常加载
 export default defineConfig({
   base: './',
-  plugins: [site()],
+  plugins: [mediaNames(), site()],
   build: {
     // 字体子集的分片很小，默认会被塞进 CSS 里，那样每页都要一次下完；字体文件一律单独放，用到哪片才下载
     assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),

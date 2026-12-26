@@ -1,6 +1,7 @@
 // 完整模型页的右栏：拖分隔线改宽度（和地图页同一套，src/map/splitter.ts），一键收起让模型铺满；
 // 点构件，说明浮在画面上（窄屏放在画面正下方）。右上角一条小工具：换一座、收起面板。
-// 嵌在别的页面里（?embed、?bare、?mini）不用。窄于 760 像素时画面在上、面板在下，不分左右，“换一座”挪到面板第一行。
+// 嵌在别的页面里（?embed、?bare、?mini）不用。窄窗口、竖着的手机和平板上（src/mq.ts 的 STACK）画面在上、面板在下，不分左右，“换一座”挪到面板第一行。
+import { LYING, STACK } from '../mq';
 import models from 'virtual:models';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
 import { icon } from '../icons';
@@ -72,7 +73,7 @@ export function setupSide(id: string, photo: boolean) {
   const gos = document.createElement('div');
   gos.className = 'nc-gos';
 
-  const narrow = matchMedia('(max-width: 760px)');
+  const narrow = matchMedia(STACK);
   const back = panel.querySelector<HTMLElement>('.nc-back')!;
   const place = () => {
     if (narrow.matches) {
@@ -88,13 +89,29 @@ export function setupSide(id: string, photo: boolean) {
   if (views) new ResizeObserver(() => views.offsetHeight && wrap.style.setProperty('--views-h', `${views.offsetHeight}px`)).observe(views);
 
   // 画面窄时按钮只留图标，视角条让开它们
-  new ResizeObserver(() => {
-    tools.classList.toggle('tight', wrap.clientWidth < 700);
-    // 平板竖着：两条并排放不下，小工具另起一行
-    const stacked = !narrow.matches && wrap.clientWidth < 660;
-    wrap.classList.toggle('stacked', stacked);
-    wrap.style.setProperty('--side-tools', narrow.matches || stacked ? '0px' : `${tools.offsetWidth + 8}px`);
-  }).observe(wrap);
+  // 视角条和小工具并排：放不下时一步步收紧（小工具去掉图标 → 两条都缩小间距），还放不下，小工具另起一行
+  const fit = () => {
+    const step = (tight: boolean, snug: boolean, stacked: boolean) => {
+      tools.classList.toggle('tight', tight);
+      wrap.classList.toggle('snug', snug);
+      wrap.classList.toggle('stacked', stacked);
+    };
+    const room = wrap.clientWidth - 40;
+    const barWidth = () => (views ? [...views.children].reduce((w, el) => w + (el.getBoundingClientRect().width || -2) + 2, 14) : 0);
+    const over = () => !narrow.matches && barWidth() + tools.offsetWidth > room;
+    // 窗口窄、面板又开着：画面太窄，直接另起一行（手机横过来画面矮，先试着挤一行）
+    step(wrap.clientWidth < 700, false, !narrow.matches && wrap.clientWidth < 660 && !matchMedia(LYING).matches);
+    const down = wrap.classList.contains('stacked');
+    if (!down && over()) step(true, false, false);
+    if (!down && over()) step(true, true, false);
+    if (!down && over()) step(true, matchMedia(LYING).matches, true);
+    const own = narrow.matches || wrap.classList.contains('stacked');
+    wrap.style.setProperty('--side-tools', own ? '0px' : `${tools.offsetWidth + 8}px`);
+  };
+  new ResizeObserver(fit).observe(wrap);
+  // 字体换上来、“带我看一遍”后加进来，宽度会变
+  document.fonts?.ready.then(fit);
+  if (views) new MutationObserver(fit).observe(views, { childList: true });
 
   // ---------- 构件说明卡：宽屏浮在画面上，窄屏排在画面正下方 ----------
   const card = document.createElement('div');
@@ -116,9 +133,15 @@ export function setupSide(id: string, photo: boolean) {
     fold.setAttribute('aria-label', on ? '展开面板' : '收起面板');
     fold.title = on ? '展开右边的面板：分层、剖切、光线' : '收起右边的面板，模型铺满画面';
   }
+  // 这次访问里收起过就一直收着
+  let was = false;
+  try {
+    was = sessionStorage.getItem(FOLD_KEY) === '1';
+  } catch {}
   function setFolded(on: boolean, save = true) {
     folded = on;
     if (save) {
+      was = on;
       try {
         sessionStorage.setItem(FOLD_KEY, on ? '1' : '0');
       } catch {}
@@ -127,13 +150,12 @@ export function setupSide(id: string, photo: boolean) {
   }
   fold.addEventListener('click', () => setFolded(!folded));
   narrow.addEventListener('change', render);
-  // 这次访问里收起过就一直收着；从“和照片对照”的链接进来要用面板，先展开
-  let was = false;
-  try {
-    was = sessionStorage.getItem(FOLD_KEY) === '1';
-  } catch {}
+  // 从“和照片对照”的链接进来要用面板，先展开
   main.classList.add('still');
-  setFolded(was && !photo, false);
+  // 手机横过来画面矮，面板先收着，让模型占满；自己点过“展开、收起”的照他的
+  const lying = matchMedia(LYING);
+  setFolded((was || lying.matches) && !photo, false);
+  lying.addEventListener('change', () => setFolded(was || lying.matches, false));
   requestAnimationFrame(() => requestAnimationFrame(() => main.classList.remove('still')));
 
   return {
