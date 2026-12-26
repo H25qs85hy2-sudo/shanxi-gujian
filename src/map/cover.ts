@@ -179,6 +179,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     move: Move | null;
     k: number; // 眼下的大小（平滑过去）
     lh: number; // 眼下名字签的高
+    nx: number; // 漂到字边上时让开的那一点，不计入排布
+    ny: number;
     hx: number; // 放大时挪进屏幕的那一点，不计入排布
     hy: number;
     gx: number;
@@ -330,7 +332,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       id, s, region: meta.region, el: pin, art: artEl, dot, leader, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
       eraWidth: era.offsetWidth + 20, floatPeriod: 5000 + Math.random() * 2000, floatPhase: Math.random() * Math.PI * 2,
       t0: performance.now(), ready: !a, rest, hover: false, focus: false, cand: -1, ox: 0, oy: 0, move: null,
-      k: 0, lh: 0, hx: 0, hy: 0, gx: 0, gy: 0, vis: false,
+      k: 0, lh: 0, hx: 0, hy: 0, nx: 0, ny: 0, gx: 0, gy: 0, vis: false,
     };
     entry.k = kOf(entry) * 0.3;
     entry.lh = lhOf(entry);
@@ -989,7 +991,20 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         : 0;
       // 按实际外框兜底，收在画面里：放大比平移快的那几帧，和小屏上排布找不到不出画面的位置时（2026-12-18 起小图也收）
       const [left, top, right, bottom] = g.box;
-      const [clipX, clipY] = fitShift([left, top + floatY, right, bottom + floatY]);
+      let [clipX, clipY] = fitShift([left, top + floatY, right, bottom + floatY]);
+      // 手机、平板：定格后跟着镜头漂到字边上的，沿着字的边让开一点，不隐去（320 宽标题右边只放得下一张图，排的时候留不出整段漂移）；
+      // 要让 24 像素以上的才照旧隐去
+      let nx = 0;
+      let ny = 0;
+      if (floatSince && !detail && !p.move && (narrow.matches || touch.matches)) {
+        const [ex, ey] = escapeBlocks([left + clipX, top + floatY + clipY, right + clipX, bottom + floatY + clipY]);
+        if (Math.hypot(ex, ey) <= 24) [nx, ny] = [ex, ey];
+      }
+      p.nx += (nx - p.nx) * f;
+      p.ny += (ny - p.ny) * f;
+      adjusting ||= Math.abs(p.nx - nx) > 0.1 || Math.abs(p.ny - ny) > 0.1;
+      clipX += p.nx;
+      clipY += p.ny;
       const dx = g.cx + clipX;
       const dy = floatY + clipY;
       // 按收进画面以后实际画的位置判断压没压字（2026-12-19：原来按收之前的外框算，镜头拉高时永乐宫被往上收进按钮那块却没退）
