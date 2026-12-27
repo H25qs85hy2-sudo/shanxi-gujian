@@ -1261,6 +1261,7 @@ function qPick(i: number) {
   if (view === svgView && item.u.location) {
     view.fitTo([item.u]);
     view.zoom(2); // 只框一个点放得太大，退一些，看得见周围
+    keepPickClear();
   }
 }
 qInput.addEventListener('input', qRender);
@@ -1630,6 +1631,17 @@ function flatBottom() {
   const tops = [credit, hint].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0 && r.top > box.top + box.height / 2).map((r) => r.top);
   return Math.max(0, Math.round(box.bottom - Math.min(box.bottom, ...tops)));
 }
+/** 平面图上选中的点被升起的名片盖住时，把地图往上挪到露出来；名片开着换看北边的，再往下挪回来。上下各留一行名字的地方；读者自己动过地图就不挪 */
+function keepPickClear(animate = 0) {
+  const top = sheet.coverTop();
+  if (view !== svgView || !selected || camTouched || top === null) return;
+  const y = wrap.getBoundingClientRect().top;
+  // 点正好在左上角那排按钮的宽度里：摆到按钮下面，名字也放得下
+  const tools = mapTools.getBoundingClientRect();
+  const x = view.screenPos(selected)?.x ?? Infinity;
+  const above = Math.max(56, 56 - y, x < tools.right + 40 ? tools.bottom - y + 40 : 0);
+  view.reveal?.(selected, above, top - y - 56, STILL_MOTION ? 0 : animate || 320);
+}
 const insetObserver = new ResizeObserver(() => {
   labelsVersion = -1;
   fitInsets();
@@ -1645,7 +1657,11 @@ insetObserver.observe(panelEl);
 function fitInsets(animate = 0) {
   wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
   if (!view.setInsets) return;
-  if (view === svgView) return view.setInsets(0, flatBottom());
+  if (view === svgView) {
+    view.setInsets(0, flatBottom());
+    keepPickClear(animate);
+    return;
+  }
   if (!stackedNow()) {
     // 点图时分隔线还在滑，用右栏最终占的宽度，避免飞到仍会被盖住的位置。
     const right = cover?.picking ? panelEl.offsetWidth + $<HTMLElement>('#splitter').offsetWidth : rightCover();

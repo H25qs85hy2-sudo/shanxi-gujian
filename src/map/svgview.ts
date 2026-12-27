@@ -17,6 +17,8 @@ const project = (lng: number, lat: number): [number, number] => [lng * K * 100, 
 const regionOfCity = (city: string) => REGIONS.find((r) => REGION_CITIES[r].includes(city))!;
 export const REGION_CLASS: Record<Region, string> = { 晋北: 'r-n', 晋中: 'r-c', 晋东南: 'r-se', 晋南: 'r-s' };
 
+const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 export function createSvgView(map: SVGSVGElement): MapView {
   const gCities = svgEl('g', { class: 'cities' });
   const gProvince = svgEl('g', { class: 'province' });
@@ -104,18 +106,52 @@ export function createSvgView(map: SVGSVGElement): MapView {
   let insetT = 0;
   let insetB = 0;
   /** view 是要看的那块（不管画面多大），这里把它摆进没被盖住的那一段正中 */
-  function frame() {
+  /** 露出来那一段的正中离画面顶多远（mid），一个地图单位合多少像素（k） */
+  function fit() {
     const W = map.clientWidth;
     const H = map.clientHeight;
-    if (!W || !H) return; // 收起来的时候量不到，再露面时 ResizeObserver 会补
+    if (!W || !H) return null; // 收起来的时候量不到，再露面时 ResizeObserver 会补
     const free = Math.max(H * 0.5, H - insetT - insetB);
-    const k = Math.min(W / view.w, free / view.h);
+    return { W, H, mid: insetT + free / 2, k: Math.min(W / view.w, free / view.h) };
+  }
+  function frame() {
+    const f = fit();
+    if (!f) return;
+    const { W, H, mid, k } = f;
     const x = view.x + view.w / 2 - W / 2 / k;
-    const y = view.y + view.h / 2 - (insetT + free / 2) / k;
+    const y = view.y + view.h / 2 - mid / k;
     map.setAttribute('viewBox', `${x} ${y} ${W / k} ${H / k}`);
     ver++;
   }
   new ResizeObserver(frame).observe(map);
+
+  // 名片升起、关掉时上下挪一段（只平移，不改大小），读者一动地图就停
+  let glide = 0;
+  /** 正在挪的话，挪完停在哪儿 */
+  let glideTo: number | null = null;
+  function stopGlide() {
+    cancelAnimationFrame(glide);
+    glideTo = null;
+  }
+  function slideY(to: number, ms: number) {
+    stopGlide();
+    if (Math.abs(to - view.y) < 0.01) return;
+    if (ms <= 0) {
+      view.y = to;
+      return frame();
+    }
+    const from = view.y;
+    const t0 = performance.now();
+    glideTo = to;
+    const step = (now: number) => {
+      const t = Math.min(1, Math.max(0, now - t0) / ms);
+      view.y = from + (to - from) * (1 - (1 - t) ** 3);
+      frame();
+      if (t < 1) glide = requestAnimationFrame(step);
+      else glideTo = null;
+    };
+    glide = requestAnimationFrame(step);
+  }
 
   function apply() {
     frame();
@@ -127,6 +163,7 @@ export function createSvgView(map: SVGSVGElement): MapView {
   }
 
   function zoomAt(factor: number, cx = view.x + view.w / 2, cy = view.y + view.h / 2) {
+    stopGlide();
     const w = Math.min(FULL.w * 1.2, Math.max(FULL.w / 12, view.w * factor));
     const f = w / view.w;
     view = { x: cx - (cx - view.x) * f, y: cy - (cy - view.y) * f, w, h: view.h * f };
@@ -148,6 +185,7 @@ export function createSvgView(map: SVGSVGElement): MapView {
   let drag: { x: number; y: number; moved: boolean } | null = null;
   map.addEventListener('pointerdown', (e) => {
     if ((e.target as Element).classList.contains('dot')) return;
+    stopGlide();
     const [x, y] = toMap(e);
     drag = { x, y, moved: false };
     map.setPointerCapture(e.pointerId);
@@ -228,10 +266,12 @@ export function createSvgView(map: SVGSVGElement): MapView {
       else w = h * ratio;
       const cx = (Math.max(...px) + Math.min(...px)) / 2;
       const cy = (Math.max(...py) + Math.min(...py)) / 2;
+      stopGlide();
       view = { x: cx - w / 2, y: cy - h / 2, w, h };
       apply();
     },
     reset() {
+      stopGlide();
       view = { ...FULL };
       apply();
     },
@@ -241,14 +281,30 @@ export function createSvgView(map: SVGSVGElement): MapView {
       insetB = bottom;
       frame();
     },
-    camState: () => [view.x, view.y, view.w, view.h].map((v) => Math.round(v * 100) / 100),
+    reveal(id, above, below, ms) {
+      const u = byId.get(id);
+      const f = fit();
+      if (!u || !f) return;
+      const [cx, cy] = project(u.location!.lng, u.location!.lat);
+      // 放大以后点在左右画面外的，上下挪也露不出来
+      if (Math.abs(cx - (view.x + view.w / 2)) * f.k > f.W / 2) return;
+      const y = glideTo ?? view.y;
+      const at = f.mid + (cy - (y + view.h / 2)) * f.k;
+      const to = Math.min(Math.max(at, above), below);
+      if (to !== at) slideY(y + (at - to) / f.k, ms);
+    },
+    camState: () => [view.x, glideTo ?? view.y, view.w, view.h].map((v) => Math.round(v * 100) / 100),
     setCamState(s) {
       if (s.length !== 4 || s.some((v) => !Number.isFinite(v)) || s[2] <= 0 || s[3] <= 0) return;
+      stopGlide();
       view = { x: s[0], y: s[1], w: s[2], h: s[3] };
       apply();
     },
     flyBack(s) {
-      this.setCamState!(s);
+      // 只上下挪过的（名片升起时让开的那一段）慢慢挪回去，别的直接摆
+      const [x, , w, h] = this.camState!();
+      if (s.length === 4 && s[0] === x && s[2] === w && s[3] === h) slideY(s[1], STILL ? 0 : 320);
+      else this.setCamState!(s);
     },
     zoom(f) {
       zoomAt(f);

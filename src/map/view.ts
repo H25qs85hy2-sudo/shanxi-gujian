@@ -23,7 +23,9 @@ export interface MapView {
   /** 眼下的镜头（立体图是看的中心、相机位置、是否俯视；平面图是框），存进浏览记录，后退时摆回来 */
   camState?(): number[];
   setCamState?(s: number[]): void;
-  /** 飞回存下的镜头（关掉名片时用）；平面图没有动画，直接摆 */
+  /** 点不在画面 above 到 below（像素，从画面顶算）这一段时，把地图上下挪到它刚好露出来，大小不变；立体地图没有，它自己会飞过去 */
+  reveal?(id: string, above: number, below: number, ms: number): void;
+  /** 飞回存下的镜头（关掉名片时用）；平面图上只上下挪过的滑回去，别的直接摆 */
   flyBack?(s: number[]): void;
   /** 回到看全省；now 为真时不飞，直接到 */
   reset(now?: boolean): void;
