@@ -34,7 +34,7 @@ export interface MapView {
   rotate?(deg: number): void;
   /**
    * 画面被盖住的地方（像素）：看全省时把全省摆在露出来的那一块中间。手机上是上下的按钮、提示；电脑上是右边浮着的右栏（right 为负数时是左边让出，封面上给竖排标题）。
-   * animate：让开的过程用多少毫秒（进地图时和镜头一起走），0 是立刻。平面图没有（它的框直接让出右栏，见 map.css）
+   * animate：让开的过程用多少毫秒（进地图时和镜头一起走），0 是立刻。平面图只管上下、立刻让（它的框直接让出右栏，见 map.css）
    */
   setInsets?(top: number, bottom: number, right?: number, animate?: number): void;
   /**

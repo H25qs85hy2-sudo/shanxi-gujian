@@ -1619,6 +1619,17 @@ function coverLeft() {
   if (matchMedia(LYING).matches || matchMedia('(pointer: coarse) and (orientation: landscape) and (max-width: 1100px)').matches) return Math.round(w * 0.42);
   return Math.round(Math.min(380, w * 0.26));
 }
+/**
+ * 平面图底下让出多少：全省最南边永乐宫就在画面最底下，要摆到署名（手机上还有提示）上面。
+ * 顶上不用让：按钮在左上角，那里没有地图。名片升起时也不让，免得点一下整张图缩一次。
+ */
+function flatBottom() {
+  if (onCover()) return 0;
+  const box = wrap.getBoundingClientRect();
+  // 电脑上提示在顶上，不算
+  const tops = [credit, hint].map((el) => el.getBoundingClientRect()).filter((r) => r.height > 0 && r.top > box.top + box.height / 2).map((r) => r.top);
+  return Math.max(0, Math.round(box.bottom - Math.min(box.bottom, ...tops)));
+}
 const insetObserver = new ResizeObserver(() => {
   labelsVersion = -1;
   fitInsets();
@@ -1634,6 +1645,7 @@ insetObserver.observe(panelEl);
 function fitInsets(animate = 0) {
   wrap.style.setProperty('--credit-h', `${credit.offsetHeight}px`);
   if (!view.setInsets) return;
+  if (view === svgView) return view.setInsets(0, flatBottom());
   if (!stackedNow()) {
     // 点图时分隔线还在滑，用右栏最终占的宽度，避免飞到仍会被盖住的位置。
     const right = cover?.picking ? panelEl.offsetWidth + $<HTMLElement>('#splitter').offsetWidth : rightCover();

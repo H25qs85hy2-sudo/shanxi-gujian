@@ -100,8 +100,25 @@ export function createSvgView(map: SVGSVGElement): MapView {
     gPoints.append(dot);
   }
 
+  // 上下被提示、署名盖住的高度（像素），见 setInsets
+  let insetT = 0;
+  let insetB = 0;
+  /** view 是要看的那块（不管画面多大），这里把它摆进没被盖住的那一段正中 */
+  function frame() {
+    const W = map.clientWidth;
+    const H = map.clientHeight;
+    if (!W || !H) return; // 收起来的时候量不到，再露面时 ResizeObserver 会补
+    const free = Math.max(H * 0.5, H - insetT - insetB);
+    const k = Math.min(W / view.w, free / view.h);
+    const x = view.x + view.w / 2 - W / 2 / k;
+    const y = view.y + view.h / 2 - (insetT + free / 2) / k;
+    map.setAttribute('viewBox', `${x} ${y} ${W / k} ${H / k}`);
+    ver++;
+  }
+  new ResizeObserver(frame).observe(map);
+
   function apply() {
-    map.setAttribute('viewBox', `${view.x} ${view.y} ${view.w} ${view.h}`);
+    frame();
     const s = view.w / FULL.w;
     map.style.setProperty('--s', String(s));
     for (const [id, dot] of dots) dot.setAttribute('r', (pointRadius(byId.get(id)!) * 0.8 * s * (id === selected ? 1.4 : 1)).toFixed(3));
@@ -217,6 +234,12 @@ export function createSvgView(map: SVGSVGElement): MapView {
     reset() {
       view = { ...FULL };
       apply();
+    },
+    setInsets(top, bottom) {
+      if (top === insetT && bottom === insetB) return;
+      insetT = top;
+      insetB = bottom;
+      frame();
     },
     camState: () => [view.x, view.y, view.w, view.h].map((v) => Math.round(v * 100) / 100),
     setCamState(s) {
