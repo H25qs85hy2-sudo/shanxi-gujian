@@ -382,6 +382,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function restAll(featuredOrder = false) {
     if (final) return;
     final = true;
+    layout = null;
     for (const id of featured ?? []) addPin(id, true);
     for (const p of pins) p.rest = true;
     // 正常播放沿用到站顺序，跳过用 featured；排布自己的排序只用于避让。
@@ -454,12 +455,14 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   let resizeT = 0;
   addEventListener('resize', () => {
     blocks = [];
+    layout = null; // 正在算的按旧大小，不要了
     // 窗口大小变了：定格的图按眼下的位置重排一次
     clearTimeout(resizeT);
     resizeT = window.setTimeout(() => {
       if (!final || !shown) return;
       measure(true);
       layoutAll(pins.filter((p) => p.vis && p.ready), performance.now(), false);
+      if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
     }, 200);
   });
   interface Other { p: Pin; box: Box; seg: Seg; name: Box | null }
@@ -489,7 +492,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
    * 省界里是 2，省界外 LAND_MARGIN 像素以内是 1（可以伸出去一点，作者：出一些省界反而散得开、好看），再远是 0。
    * outside(box) 给出外框落在省界外（out）和落在余地以外（far）的比例（按 5 × 4 个点数）。航线途中、平面图时没有，按 0 算
    */
-  let land: { mask: Uint8Array; w: number; h: number } | null = null;
+  interface Land { mask: Uint8Array; w: number; h: number }
+  let land: Land | null = null;
   const LAND_CELL = 6;
   const LAND_MARGIN = 42;
   function buildLand() {
@@ -640,8 +644,55 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const g = candGeom(o, o.cand);
       return { p: o, box: g.box, seg: g.seg, name: g.name };
     });
-  /** 定格：所有看得见的图一起重排，几轮下来引线不交叉、不相撞，挪得尽量少 */
+  /**
+   * 定格：所有看得见的图一起重排，几轮下来引线不交叉、不相撞，挪得尽量少。
+   * 一共要算两百毫秒上下，正赶上镜头拉高，所以拆成小段，每帧画之前算几毫秒（stepLayout），算完一次性换上。
+   * 段与段之间画面照常画：算到一半的位置、大小只在算的时候换进来（swapWork），画的时候看到的还是原来那份。
+   * 各图的位置、画面大小在开头定住，分几段算出来的都和一口气算的一样。减少动效时没有动画可卡，一口气算完
+   */
+  type PinState = Pick<Pin, 'gx' | 'gy' | 'dk' | 'cand' | 'lwRest'>;
+  let layout: { list: Pin[]; steps: Generator<void, void, void>; work: { crowd: number; land: Land | null; geomCache: Map<Pin, CandGeom[]> | null; pins: PinState[] } } | null = null;
   function layoutAll(list: Pin[], now: number, ahead = true) {
+    layout = {
+      list,
+      steps: layoutSteps(list, ahead),
+      work: { crowd, land: null, geomCache: null, pins: list.map(({ gx, gy, dk, cand, lwRest }) => ({ gx, gy, dk, cand, lwRest })) },
+    };
+    if (STILL) stepLayout(now, Infinity);
+  }
+  /** 眼下画面用的一份和正在算的一份对换 */
+  function swapWork({ list, work }: NonNullable<typeof layout>) {
+    [crowd, work.crowd] = [work.crowd, crowd];
+    [land, work.land] = [work.land, land];
+    [geomCache, work.geomCache] = [work.geomCache, geomCache];
+    list.forEach((p, i) => {
+      const { gx, gy, dk, cand, lwRest } = p;
+      Object.assign(p, work.pins[i]);
+      work.pins[i] = { gx, gy, dk, cand, lwRest };
+    });
+  }
+  function stepLayout(now: number, ms = 7) {
+    const job = layout!;
+    const t0 = performance.now();
+    let done = false;
+    swapWork(job);
+    while (!done && performance.now() - t0 < ms) done = !!job.steps.next().done;
+    swapWork(job);
+    if (!done) return;
+    layout = null;
+    crowd = job.work.crowd;
+    job.list.forEach((p, i) => {
+      const { dk, cand } = job.work.pins[i];
+      p.dk = dk;
+      if (p.cand >= 0) moveTo(p, cand, now, 1400);
+      else {
+        p.ox = 0;
+        p.oy = lhOf(p) + 6; // 新冒出来的（跳过时还没走到的那些）从小印上长出来
+        moveTo(p, cand, now, GROW_MS);
+      }
+    });
+  }
+  function* layoutSteps(list: Pin[], ahead: boolean): Generator<void, void, void> {
     // 先把各点换成镜头最后停下时的位置来排（排完下一帧又按眼下的位置画，偏移是同一份）
     if (ahead)
       for (const p of list) {
@@ -651,7 +702,6 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
           p.gy = f.gy;
         }
       }
-    const start = new Map(list.map((p) => [p, p.cand >= 0 ? ([p.ox, p.oy] as [number, number]) : null]));
     // 从头排，不看航线途中各张图摆在哪儿：那取决于读图、动画的快慢，每次打开不一样，定格的样子就跟着变（2026-12-19）
     const keep = new Map(list.map((p) => [p, -1]));
     // 逐张挑对自己最好的位置，几轮到不再变。这样会卡在局部最好处（晋北十来张图挤在一起时，一张图压着别家的小印就挪不开），
@@ -674,12 +724,15 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     }
     (window as unknown as { __guanjinCoverDk?: unknown }).__guanjinCoverDk = Object.fromEntries(list.map((p) => [p.id, +(p.dk ?? 1).toFixed(2)])); // 只给 scripts 量用
     /** 按几种起始顺序各排一遍，取总代价最小的 */
-    const run = (list2: Pin[][]) => {
+    const run = function* (list2: Pin[][]): Generator<void, { total: number; cands: Map<Pin, number> }, void> {
       let total = Infinity;
       let cands = new Map<Pin, number>();
       for (const order of list2) {
         for (const p of order) p.cand = keep.get(p)!;
-        for (const p of order) if (p.cand < 0) p.cand = best(p, othersOf(order, p), [], null, false).ci;
+        for (const p of order) {
+          if (p.cand < 0) p.cand = best(p, othersOf(order, p), [], null, false).ci;
+          yield;
+        }
         for (let pass = 0; pass < 10; pass++) {
           let changed = false;
           for (const p of order) {
@@ -688,6 +741,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
               p.cand = ci;
               changed = true;
             }
+            yield;
           }
           if (!changed) break;
         }
@@ -707,7 +761,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     for (const k of [1, 0.9]) {
       crowd = k;
       geomCache = new Map();
-      const r = run(orders);
+      const r = yield* run(orders);
       if (r.total + shrinkCost(k) < pick.total) pick = { total: r.total + shrinkCost(k), crowd: k, cands: r.cands };
     }
     crowd = pick.crowd;
@@ -784,6 +838,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         for (const [q, c] of first) q.cand = c;
         let cur = 0;
         for (let it = 0; it < N && order.length > 1; it++) {
+          if (it % 50 === 0) yield;
           const temp = 30000 * Math.pow(30 / 30000, it / N);
           const q = order[Math.floor(rand() * order.length)];
           const ci = rand() < 0.75 ? near[Math.floor(rand() * near.length)] : Math.floor(rand() * CANDS.length);
@@ -800,16 +855,6 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         }
       }
       for (const [q, c] of bestMap) q.cand = c;
-    }
-    land = null;
-    geomCache = null;
-    for (const p of order) {
-      if (start.get(p)) moveTo(p, p.cand, now, 1400);
-      else {
-        p.ox = 0;
-        p.oy = lhOf(p) + 6; // 新冒出来的（跳过时还没走到的那些）从小印上长出来
-        moveTo(p, p.cand, now, GROW_MS);
-      }
     }
   }
   function updateCallout(now: number, ready: boolean, engaged: boolean) {
@@ -839,7 +884,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const elapsed = callout ? now - callout.t0 : 0;
     // 停留段的大小已经不变；小印还在漾或快到下一座时，要及时恢复逐帧刷新。
     const calling = callout ? elapsed < PING_MS || elapsed >= CALL_RAMP + CALL_HOLD : nextCallAt > 0 && now >= nextCallAt;
-    const busy = playing || !final || !!pending || sliding() || engaged || calling || adjusting;
+    const busy = playing || !final || !!pending || !!layout || sliding() || engaged || calling || adjusting;
     if (el.classList.contains('done')) {
       if (engaged) calmEngagedAt = now;
       const want = !!floatSince && now - floatSince > CALM_STILL && now - calmEngagedAt > 3000 && now - calmInputAt < 90000;
@@ -874,7 +919,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       measure(true);
       layoutAll(pins.filter((p) => p.ready && !(narrow.matches && !p.s)), now);
     }
-    if (final && !pending) {
+    if (layout) stepLayout(now);
+    if (final && !pending && !layout) {
       // 定格以后才读好、或才进画面的图：再等其余的（最多 1.5 秒）一起整批重排。原来是各自挑个空处长出来、别的不动，
       // 后来的几张只能挤进剩下的缝里，常压住别家的签、挂到别处（2026-12-19 查出：网慢、跳过、减少动效时第一次只排到十来张）。
       // 重排时已摆好的图按挪动距离算代价，不会大挪
@@ -897,7 +943,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     }
     // 主角的框：走过的小图被它挡住时变淡
     const activeBoxes = live.filter((p) => !p.rest && p.cand >= 0).map((p) => geom(p, CANDS[p.cand].dx, CANDS[p.cand].dy, 1, lhOf(p)).box);
-    const positioned = final && !pending && !playing && !sliding() && !cameraMoving;
+    const positioned = final && !pending && !layout && !playing && !sliding() && !cameraMoving;
     if (positioned && !floatSince) {
       floatSince = now;
       el.classList.add('settled');

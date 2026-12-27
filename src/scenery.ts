@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { runSteps, runStepsSliced } from './model/kit';
 import { photo } from './roof/textures';
 import { NOISE } from './model/weathering';
 
@@ -328,7 +329,19 @@ function groundPatch(mat: THREE.MeshStandardMaterial, kind: 'yard' | 'earth', ya
 }
 
 /** 院子内外的一棵棵树放在 trees 里：剖切时镜头会退到它们跟前，要让开（stage.ts 的 clearTrees）；远山不受光，颜色由 stage.ts 跟着天色染（hills） */
-export function createScenery(): { group: THREE.Group; trees: THREE.Object3D[]; hills: THREE.MeshBasicMaterial[] } {
+interface Scenery { group: THREE.Group; trees: THREE.Object3D[]; hills: THREE.MeshBasicMaterial[] }
+/** 分段种好、等着用的一份 */
+let planted: Scenery | null = null;
+/** 十几棵树要算五十来毫秒：模型页先分段种好，建舞台时直接用 */
+export async function plantScenery() {
+  planted = await runStepsSliced(scenerySteps());
+}
+export function createScenery(): Scenery {
+  const done = planted ?? runSteps(scenerySteps());
+  planted = null;
+  return done;
+}
+function* scenerySteps(): Generator<void, Scenery, void> {
   const group = new THREE.Group();
   const rand = seeded(42);
 
@@ -360,13 +373,14 @@ export function createScenery(): { group: THREE.Group; trees: THREE.Object3D[]; 
   ];
   const broad = new Set([2, 5, 9, 12]);
   const trees: THREE.Object3D[] = [];
-  spots.forEach(([x, z], i) => {
+  for (const [i, [x, z]] of spots.entries()) {
     const tree = broad.has(i) ? scholarTree(rand) : cypress(rand);
     tree.position.set(x + (rand() - 0.5) * 4, 0, z + (rand() - 0.5) * 4);
     tree.rotation.y = rand() * Math.PI * 2;
     group.add(tree);
     trees.push(tree);
-  });
+    yield;
+  }
   group.add(treeBelt(rand));
 
   // 四层远山，最远的最淡；山脚的雾色和天空近地平线的颜色接上

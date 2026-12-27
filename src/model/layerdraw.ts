@@ -15,6 +15,46 @@ export interface LayerDrawing {
 
 const NONE = 255;
 
+function drawMaterials(near: number, far: number) {
+  const idMats = LAYERS.map((_, i) => new THREE.MeshBasicMaterial({ color: new THREE.Color((i + 1) / 16, 0, 0), side: THREE.DoubleSide }));
+  const normalMat = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
+  const depthMat = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { uNear: { value: near }, uFar: { value: far } },
+    vertexShader: `varying float vZ;
+      #include <common>
+      void main() {
+        #include <begin_vertex>
+        #include <project_vertex>
+        vZ = -mvPosition.z;
+      }`,
+    fragmentShader: `varying float vZ; uniform float uNear; uniform float uFar;
+      void main() {
+        float d = clamp((vZ - uNear) / (uFar - uNear), 0.0, 1.0) * 255.0;
+        gl_FragColor = vec4(floor(d) / 255.0, fract(d), 0.0, 1.0);
+      }`,
+  });
+  return { idMats, normalMat, depthMat };
+}
+
+/** 线稿用的着色器先编译好（单个网格、成排的椽各一套）。编好的一直留着，拖宽重描时也用 */
+let warm: Promise<unknown> | null = null;
+export function warmDrawing(renderer: THREE.WebGLRenderer): Promise<unknown> {
+  if (warm) return warm;
+  const { idMats, normalMat, depthMat } = drawMaterials(1, 2);
+  const tmp = new THREE.Scene();
+  const geo = new THREE.BufferGeometry();
+  for (const mat of [idMats[0], normalMat, depthMat]) tmp.add(new THREE.Mesh(geo, mat), new THREE.InstancedMesh(geo, mat, 1));
+  // 画到离屏的图上和画到画布上用的着色器不一样，编译时要指着离屏的图
+  const prev = renderer.getRenderTarget();
+  const rt = new THREE.WebGLRenderTarget(1, 1);
+  renderer.setRenderTarget(rt);
+  warm = renderer.compileAsync(tmp, new THREE.OrthographicCamera());
+  renderer.setRenderTarget(prev);
+  rt.dispose();
+  return warm;
+}
+
 export function drawLayers(
   renderer: THREE.WebGLRenderer,
   model: BuiltModel,
@@ -62,24 +102,7 @@ export function drawLayers(
   cam.near = near;
   cam.far = far;
 
-  const idMats = LAYERS.map((_, i) => new THREE.MeshBasicMaterial({ color: new THREE.Color((i + 1) / 16, 0, 0), side: THREE.DoubleSide }));
-  const normalMat = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide });
-  const depthMat = new THREE.ShaderMaterial({
-    side: THREE.DoubleSide,
-    uniforms: { uNear: { value: near }, uFar: { value: far } },
-    vertexShader: `varying float vZ;
-      #include <common>
-      void main() {
-        #include <begin_vertex>
-        #include <project_vertex>
-        vZ = -mvPosition.z;
-      }`,
-    fragmentShader: `varying float vZ; uniform float uNear; uniform float uFar;
-      void main() {
-        float d = clamp((vZ - uNear) / (uFar - uNear), 0.0, 1.0) * 255.0;
-        gl_FragColor = vec4(floor(d) / 255.0, fract(d), 0.0, 1.0);
-      }`,
-  });
+  const { idMats, normalMat, depthMat } = drawMaterials(near, far);
 
   const prevTarget = renderer.getRenderTarget();
   const prevClear = renderer.getClearColor(new THREE.Color());

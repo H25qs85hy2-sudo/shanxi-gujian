@@ -252,7 +252,8 @@ for (const b of root.querySelectorAll<HTMLButtonElement>('[data-open]')) {
     box.classList.add('open', 'loading');
     b.remove();
     // 照片留到模型读好再撤。数出跳、拆结构都是看构件，和建筑页讲解一样用陈列模式；flow：手机上在模型上下划仍能翻页
-    box.insertAdjacentHTML('beforeend', `<iframe src="./${which}.html?bare&look=museum&flow" title="${NAMES[which]}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`);
+    // 佛光寺的照片是斗拱特写，模型一开始就在檐下，照片撤掉时接得上
+    box.insertAdjacentHTML('beforeend', `<iframe src="./${which}.html?bare&look=museum&flow${which === 'foguang' ? '&view=eave' : ''}" title="${NAMES[which]}三维模型"></iframe><p class="bp-loading">正在读入 3D 模型……</p>`);
     const frame = (frames[which] = box.querySelector('iframe')!);
     // 没等到模型的消息时的兜底
     frame.addEventListener('load', () => setTimeout(() => unveil(which), 20000), { once: true });
@@ -298,7 +299,6 @@ window.addEventListener('message', (e) => {
     ready.add(which);
     if (which === 'foguang') {
       for (const b of countBox.parentElement!.querySelectorAll<HTMLButtonElement>('[data-part]')) b.disabled = false;
-      send('foguang', { cmd: 'view', view: 'eave' });
     } else {
       explode.disabled = false;
       // 读好之前点过的层、拖过的滑块，补发一次

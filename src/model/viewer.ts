@@ -4,7 +4,7 @@ import '../style.css';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
 import { LYING, STACK } from '../mq';
-import { drawLayers, type LayerDrawing } from './layerdraw';
+import { drawLayers, warmDrawing, type LayerDrawing } from './layerdraw';
 import sourcesJson from '../../data/sources.json';
 import { icon, type IconName } from '../icons';
 import { openPhoto, photosOf, sourceLink } from '../map/photos';
@@ -12,12 +12,13 @@ import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quali
 import { createStage, pinchZoom, scrollThrough, ZOOM_KEY } from '../stage';
 import { createCut, type CutAxis } from './cut';
 import { createCutBar } from './cutbar';
+import { plantScenery } from '../scenery';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { onPhotoArrive, sharpenPhotos, useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
-import { BASES, BASIS_COLOR, LAYERS, PART_BASES, paramText, runSteps, runStepsSliced, type BuiltModel, type Layer, type ModelTable } from './kit';
+import { BASES, BASIS_COLOR, LAYERS, PART_BASES, paramText, runSteps, runStepsSliced, yieldToMain, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourParts, type TourStop } from './tour';
-import { createApart, extremes, uprightRange } from './apart';
+import { createApart, extremes, extremesSteps, uprightRange } from './apart';
 import { convexHull, touches } from './hull';
 import { createAssemble } from './assemble';
 import { createBasisBar } from './basisbar';
@@ -102,7 +103,19 @@ export interface GuideSet {
 // ?ao=none 不用（对照），?ao=export 给 npm run ao 导出顶点
 const AO = new URLSearchParams(location.search).get('ao') ?? 'on';
 
+// 贴图读完了没有。从建模型之前就记着：模型分段建，贴图常在舞台建好之前就全读完了，那时再去听“读完”就等不到了
+let reading = false;
+let onRead = () => {};
+function watchReading() {
+  THREE.DefaultLoadingManager.onStart = () => (reading = true);
+  THREE.DefaultLoadingManager.onLoad = () => {
+    reading = false;
+    onRead();
+  };
+}
+
 export function startViewer(cfg: ViewerConfig) {
+  watchReading();
   // 返回给模型页的接口；模型异步建好之前先是空的，建好后补上
   const handle = { refreshCutBounds: () => {} };
   // 先用缩小的照片贴图，模型早几秒露出来；露出来以后再换成大的（下面 sharpen）
@@ -114,6 +127,10 @@ export function startViewer(cfg: ViewerConfig) {
     void built.then(async (m) => {
       // 细分也分段做：嵌在地图、建筑页里时，外面的画面不断
       const hash = AO === 'none' ? 0 : await runStepsSliced(prepareSteps(m.meshes));
+      // 建舞台要一口气做完，里面重的两样（种树、挑最靠外的顶点）先分段算好
+      await runStepsSliced(extremesSteps(m.meshes));
+      await plantScenery();
+      await yieldToMain();
       Object.assign(handle, runViewer(cfg, m, hash));
     });
   } else {
@@ -739,7 +756,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       goTo(b.dataset.view as View);
     });
   }
-  goTo('corner', false);
+  // ?view=eave：一开始就在这个视角（古建入门的斗拱照片撤掉时，底下就是檐下，不先闪一下整座殿）
+  const VIEWS: View[] = ['front', 'corner', 'eave', 'inside', 'top'];
+  goTo(VIEWS.find((v) => v === query.get('view')) ?? 'corner', false);
 
   function markToolTitle(heading: HTMLElement, name: IconName) {
     heading.classList.add('nc-tool-title');
@@ -2332,7 +2351,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 这时才告诉外面的页面 model-ready。最多等 15 秒，读不到也照样露出来，照片晚到了再换上
   wrap.classList.add('stage-loading', 'skeleton');
   const texturesReady = new Promise<void>((resolve) => {
-    THREE.DefaultLoadingManager.onLoad = () => resolve();
+    if (!reading) return resolve();
+    onRead = resolve;
     setTimeout(resolve, 15000);
   });
   /** 后台把缩小的贴图换成大的：等出场动画放完，两份之间隔几帧。小窗用缩小的就够；开了省流量的读者也不换 */
@@ -2462,7 +2482,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
           clearTimeout(redraw);
           if (Math.abs(want - drawnAt) >= 4) redraw = window.setTimeout(make, 350);
         });
-        'requestIdleCallback' in window ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300);
+        const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300));
+        // 线稿另用三种着色器，先在后台编译好，照的时候不用停下来等
+        void warmDrawing(stage.renderer).then(soon, soon);
       }
     });
 

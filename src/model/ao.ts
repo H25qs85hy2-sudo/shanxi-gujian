@@ -66,9 +66,10 @@ class EdgeMap {
 /**
  * 大块面顶点太少，遮蔽出不了渐变：把边长超过 maxLen 米的三角形对半切，直到都不超过（所有顶点属性按中点插值）。
  * 切出来的顶点顺序、数值和烘好的 public/ao/*.ao 一一对应：改快可以，切的先后、中点的精度（双精度算、最后才存成单精度）不能变，不然要全部重烘。
- * 每个中点的两头记在 userData.pairs 里，解遮蔽数据（unpackSteps）时要用，解完就删
+ * 每个中点的两头记在 userData.pairs 里，解遮蔽数据（unpackSteps）时要用，解完就删。
+ * 一个网格里也分段（佛光寺的平闇一个网格就切出近百万个三角形，一口气切要占住主线程一百多毫秒）
  */
-export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.BufferGeometry {
+function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number): Generator<void, THREE.BufferGeometry, void> {
   const L2 = maxLen * maxLen;
   // 没有索引的（合并过的方块等）每个三角形自己三个顶点，照样切
   const idx: ArrayLike<number> = geo.index ? geo.index.array : Uint32Array.from({ length: geo.getAttribute('position').count }, (_, i) => i);
@@ -113,9 +114,11 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
   };
   const out = new Grow(new Uint32Array(idx.length * 2));
   const stack: number[] = [];
+  let work = 0;
   for (let t = 0; t < idx.length; t += 3) {
     stack.push(idx[t], idx[t + 1], idx[t + 2]);
     while (stack.length) {
+      if (++work % CHUNK === 0) yield;
       const c = stack.pop()!, b = stack.pop()!, a = stack.pop()!;
       const ab = len2(a, b), bc = len2(b, c), ca = len2(c, a);
       const m = Math.max(ab, bc, ca);
@@ -148,6 +151,7 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
   for (const { n, size, src, buf } of data) {
     const Type = (src.array as Float32Array).constructor as Float32ArrayConstructor;
     g.setAttribute(n, new THREE.BufferAttribute(new Type(buf.a.subarray(0, buf.n)), size, src.normalized));
+    yield;
   }
   const last = out.a.subarray(0, out.n);
   g.setIndex(new THREE.BufferAttribute(count > 65535 ? last.slice() : new Uint16Array(last), 1));
@@ -155,10 +159,13 @@ export function tessellate(geo: THREE.BufferGeometry, maxLen: number): THREE.Buf
   return g;
 }
 
-/** 大块面细分，再算出指纹（一个网格一段）。模型加进场景前做一次，烘焙和读回用的是同一套顶点 */
+/** 分段做的活，每处理这么多个三角形（或顶点）让一次：一段约半毫秒 */
+const CHUNK = 4096;
+
+/** 大块面细分，再算出指纹（网格里也分段）。模型加进场景前做一次，烘焙和读回用的是同一套顶点 */
 export function* prepareSteps(meshes: AnyMesh[]): Generator<void, number, void> {
   for (const m of meshes) {
-    if (!(m instanceof THREE.InstancedMesh)) m.geometry = tessellate(m.geometry, 0.4);
+    if (!(m instanceof THREE.InstancedMesh)) m.geometry = yield* tessellateSteps(m.geometry, 0.4);
     yield;
   }
   return yield* fingerprintSteps(meshes);
@@ -204,6 +211,7 @@ function* fingerprintSteps(meshes: AnyMesh[]): Generator<void, number, void> {
   for (const m of meshes) mix(countOf(m));
   const v = new THREE.Vector3();
   const m4 = new THREE.Matrix4();
+  let work = 0;
   for (const mesh of meshes) {
     mesh.updateWorldMatrix(true, false);
     const pos = mesh.geometry.getAttribute('position');
@@ -218,6 +226,7 @@ function* fingerprintSteps(meshes: AnyMesh[]): Generator<void, number, void> {
         mix(Math.round(v.x * 100));
         mix(Math.round(v.y * 100));
         mix(Math.round(v.z * 100));
+        if (++work % CHUNK === 0) yield;
       }
     }
     yield;
@@ -327,7 +336,113 @@ export function packAo(meshes: AnyMesh[], vals: Map<AnyMesh, Float32Array>) {
   return out;
 }
 
-/** 解开，一个网格一段 */
+/**
+ * 细分是为了放得下遮蔽的深浅。解开以后，中点的遮蔽正好是两头平均的地方（多数构件的多数面），切和不切画出来一样：
+ * 把这些再并回去，三角形少一大半，转动、投影、传上显卡都省。原来的顶点一个不动，只扔用不着的中点。
+ * 一个中点要并就在它四周的三角形里一起并：只并一边，那条棱上一边有点、一边没点，会漏出针眼。
+ * 靠的是 tessellateSteps 的输出次序：同一刀切出来的两半总挨着，后一半在前。
+ * @param r 各顶点的遮蔽（0–63），和 g 的顶点一一对应
+ * @returns 扔掉中点以后的遮蔽
+ */
+function* mergeSteps(g: THREE.BufferGeometry, r: Uint8Array<ArrayBuffer>, pairs: Uint32Array): Generator<void, Uint8Array<ArrayBuffer>, void> {
+  if (!g.index || g.groups.length) return r;
+  const base = g.userData.base as number;
+  const mids = pairs.length / 2;
+  const tri = Uint32Array.from(g.index.array);
+  let n = tri.length;
+  const uses = new Uint32Array(mids);
+  for (let i = 0; i < n; i++) if (tri[i] >= base) uses[tri[i] - base]++;
+  const flat = new Uint8Array(mids);
+  for (let k = 0; k < mids; k++) flat[k] = Math.abs(2 * r[base + k] - r[pairs[k * 2]] - r[pairs[k * 2 + 1]]) <= 1 ? 1 : 0;
+  yield;
+  /** 并成的三角形 */
+  let pa = 0, pb = 0, pc = 0;
+  /** i、i + 3 起的两个三角形是不是同一刀切开的两半：是就给出那一刀的中点（从 0 数），不是给 -1。三种分别是切 ab、bc、ca 边 */
+  const halves = (i: number) => {
+    const x0 = tri[i], x1 = tri[i + 1], x2 = tri[i + 2], y0 = tri[i + 3], y1 = tri[i + 4], y2 = tri[i + 5];
+    let d = x0, e0 = y0, e1 = x2;
+    if (y1 === x0 && y2 === x2) {
+      e1 = x1;
+      pa = y0; pb = x1; pc = x2;
+    } else if (y2 === x1 && y0 === x0) {
+      d = x1;
+      e0 = y1;
+      pa = x0; pb = y1; pc = x2;
+    } else if (y2 === x0 && y1 === x1) {
+      pa = y0; pb = y1; pc = x2;
+    } else return -1;
+    if (d < base) return -1;
+    d -= base;
+    const p = pairs[d * 2], q = pairs[d * 2 + 1];
+    return flat[d] && ((p === e0 && q === e1) || (p === e1 && q === e0)) ? d : -1;
+  };
+  const found = new Uint32Array(mids);
+  /** 第一遍认出的一对记在这里（中点 + 1，不是一对的是 0），第二遍不用再认 */
+  const pair = new Uint32Array(n / 3);
+  let work = 0;
+  for (let pass = 0; pass < 16; pass++) {
+    found.fill(0);
+    for (let i = 0; i + 3 < n; i += 3) {
+      const d = halves(i);
+      pair[i / 3] = d + 1;
+      if (d >= 0) {
+        found[d] += 2;
+        i += 3;
+      }
+      if (++work % CHUNK === 0) yield;
+    }
+    let out = 0;
+    for (let i = 0; i < n; ) {
+      const d = i + 3 < n ? pair[i / 3] - 1 : -1;
+      if (d >= 0 && found[d] === uses[d] && halves(i) === d) {
+        // 两半共用的那个尖角，并完少算一次
+        if (pc >= base && pc === tri[i + 2] && pc === tri[i + 5]) uses[pc - base]--;
+        if (pb >= base && pb === tri[i + 1] && pb === tri[i + 4]) uses[pb - base]--;
+        if (pa >= base && pa === tri[i] && pa === tri[i + 3]) uses[pa - base]--;
+        tri[out++] = pa;
+        tri[out++] = pb;
+        tri[out++] = pc;
+        i += 6;
+      } else
+        // 是一对但不能并的，两个一起照抄，和上面那一遍数的次序一致
+        for (const end = d >= 0 ? i + 6 : i + 3; i < end; ) tri[out++] = tri[i++];
+      if (++work % CHUNK === 0) yield;
+    }
+    const less = n - out;
+    n = out;
+    if (less < n * 0.03) break;
+  }
+  // 扔掉没人用的中点
+  const to = new Int32Array(mids).fill(-1);
+  const keep: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const k = tri[i] - base;
+    if (k < 0) continue;
+    if (to[k] < 0) {
+      to[k] = base + keep.length;
+      keep.push(k + base);
+    }
+    tri[i] = to[k];
+  }
+  yield;
+  const count = base + keep.length;
+  for (const [name, attr] of Object.entries(g.attributes) as [string, THREE.BufferAttribute][]) {
+    const { itemSize: size, array: src } = attr;
+    const Type = (src as Float32Array).constructor as Float32ArrayConstructor;
+    const a = new Type(count * size);
+    a.set((src as Float32Array).subarray(0, base * size));
+    for (let i = 0, o = base * size; i < keep.length; i++) for (let k = 0; k < size; k++) a[o++] = src[keep[i] * size + k];
+    g.setAttribute(name, new THREE.BufferAttribute(a, size, attr.normalized));
+    yield;
+  }
+  g.setIndex(new THREE.BufferAttribute(count > 65535 ? tri.slice(0, n) : new Uint16Array(tri.subarray(0, n)), 1));
+  const v = new Uint8Array(count);
+  v.set(r.subarray(0, base));
+  for (let i = 0; i < keep.length; i++) v[base + i] = r[keep[i]];
+  return v;
+}
+
+/** 解开，再把用不着的细分并回去 */
 function* unpackSteps(data: Uint8Array, meshes: AnyMesh[]): Generator<void, Map<AnyMesh, Float32Array>, void> {
   const res = new Map<AnyMesh, Float32Array>();
   const q = new Int8Array(data.buffer, data.byteOffset + meshes.length * 2);
@@ -338,12 +453,14 @@ function* unpackSteps(data: Uint8Array, meshes: AnyMesh[]): Generator<void, Map<
     const sb = data[k * 2], sm = data[k * 2 + 1];
     const n = countOf(m), b = baseOf(m);
     const pairs = m.geometry.userData.pairs as Uint32Array;
-    const r = new Uint8Array(n);
+    let r = new Uint8Array(n);
     let at = 40;
     for (let i = 0; i < b; i++) r[i] = at = clamp63(at + q[ib++] * sb);
     for (let i = b, j = 0; i < n; i++) r[i] = clamp63(((r[pairs[j++]] + r[pairs[j++]] + 1) >> 1) + q[im++] * sm);
-    const a = new Float32Array(n);
-    for (let i = 0; i < n; i++) a[i] = r[i] / 63;
+    yield;
+    if (pairs) r = yield* mergeSteps(m.geometry, r, pairs);
+    const a = new Float32Array(r.length);
+    for (let i = 0; i < r.length; i++) a[i] = r[i] / 63;
     res.set(m, a);
     delete m.geometry.userData.pairs;
     yield;

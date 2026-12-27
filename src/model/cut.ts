@@ -10,9 +10,16 @@ const FACE = new THREE.Color(0xeadfc6).toArray().map((c) => c.toFixed(6)).join('
 const THICK = ['qiang', 'gongyan', 'fotan'];
 /**
  * 剖开时的着色：背面（看到构件里面）填断面色；正面暗处按倍数提亮（平加会把斜撑和板壁冲成一片），屋顶底下的梁架才看得清，亮处不动。
+ * 断面填在构件的背面上，常和旁边构件的正面正好重合（佛坛的底和地面、台基的底和院子），谁在前全看舍入，断面会碎成一条条：
+ * 背面往镜头这边让 4 毫米，断面就总在前面。
  * solid 为假的是本来就两面都看得见的薄片（瓦面、望板、槅扇），背面仍是它自己的颜色
  */
-const paint = (solid: boolean): THREE.Material['onBeforeCompile'] => (shader) => {
+const paint = (solid: boolean, { near, far }: THREE.PerspectiveCamera): THREE.Material['onBeforeCompile'] => (shader) => {
+  const perMetre = ((far * near) / (far - near)).toExponential(6);
+  // 在顶点里按面的朝向挪深度，不在片元里写 gl_FragDepth：那样每个像素只剩一个深度，椽子、格扇的边全是锯齿
+  if (solid)
+    shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
+    if (dot(transformedNormal, mvPosition.xyz) > 0.0) gl_Position.z -= 0.008 * ${perMetre} / gl_Position.w + 3e-7 * gl_Position.w;`);
   shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
     if (${solid ? '!gl_FrontFacing' : 'false'}) gl_FragColor.rgb = vec3(${FACE}) + totalEmissiveRadiance * 0.2;
     else {
@@ -24,7 +31,7 @@ const paint = (solid: boolean): THREE.Material['onBeforeCompile'] => (shader) =>
 };
 
 /** frameSkip：取景时不算进去的构件（圣母殿殿前的飞梁，算进去殿就缩得很小），剖切面位置仍按整座算 */
-export function createCut({ camera, renderer, scene }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean, frameSkip: string[] = []) {
+export function createCut({ camera, renderer, scene, recompile }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean, frameSkip: string[] = []) {
   const plane = new THREE.Plane();
   const planes = [plane];
   const bounds = new THREE.Box3();
@@ -99,7 +106,7 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
         // 接着材质原有的补丁（屋面、木构质感 weathering.ts）再填断面，不把它冲掉
         const both: THREE.Material['onBeforeCompile'] = (sh, r) => {
           onBeforeCompile.call(mat, sh, r);
-          paint(solid)(sh, r);
+          paint(solid, camera)(sh, r);
         };
         const key = () => `${customProgramCacheKey.call(mat)}|cut${solid ? 1 : 0}`;
         Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: planes, clipShadows: true, onBeforeCompile: both, customProgramCacheKey: key, needsUpdate: true });
@@ -109,6 +116,7 @@ export function createCut({ camera, renderer, scene }: ReturnType<typeof createS
       });
       restoreMaterials = () => restore.forEach((undo) => undo());
       renderer.localClippingEnabled = true;
+      void recompile();
     }
     updateBounds();
   }

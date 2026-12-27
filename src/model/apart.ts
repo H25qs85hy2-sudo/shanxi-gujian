@@ -48,19 +48,32 @@ function extremeIndices(count: number, at: (i: number, out: THREE.Vector3) => vo
       }
     }
   }
-  return [...new Set(hit)];
+  return hit;
+}
+const unique = (a: number[]) => [...new Set(a)];
+/** 细分过的（ao.ts）只看原来的顶点：中点不会比两头更靠外 */
+function outerVertices(g: THREE.BufferGeometry, dirs: number[][]) {
+  const pos = g.getAttribute('position');
+  return extremeIndices(g.userData.base ?? pos.count, (i, out) => out.fromBufferAttribute(pos, i), dirs);
 }
 /** 几何体在 ±x、±y、±z 和水平四个斜向（dirs 可以换）上最靠外的顶点序号（按构件自己的坐标，算一次存着） */
 const vertexCache = new Map([DIRS, DIRS_SLANT].map((d) => [d, new WeakMap<THREE.BufferGeometry, number[]>()]));
 export function extremes(g: THREE.BufferGeometry, dirs = DIRS) {
   const cache = vertexCache.get(dirs)!;
   let hit = cache.get(g);
-  if (!hit) {
-    const pos = g.getAttribute('position');
-    // 细分过的（ao.ts）只看原来的顶点：中点不会比两头更靠外
-    cache.set(g, (hit = extremeIndices(g.userData.base ?? pos.count, (i, out) => out.fromBufferAttribute(pos, i), dirs)));
-  }
+  if (!hit) cache.set(g, (hit = unique(outerVertices(g, dirs))));
   return hit;
+}
+/** 大网格的先分段挑好存着：一座模型要挑两三遍，一口气挑几十毫秒 */
+export function* extremesSteps(meshes: StackUnit['meshes']): Generator<void, void, void> {
+  for (const m of meshes) {
+    if ((m as THREE.InstancedMesh).isInstancedMesh || m.geometry.getAttribute('position').count <= 256) continue;
+    // DIRS_SLANT 的前几个方向就是 DIRS，挑一遍两份都有了
+    const hit = outerVertices(m.geometry, DIRS_SLANT);
+    vertexCache.get(DIRS)!.set(m.geometry, unique(hit.slice(0, DIRS.length)));
+    vertexCache.get(DIRS_SLANT)!.set(m.geometry, unique(hit));
+    yield;
+  }
 }
 /** 成排的椽：最靠外的几根（按每根的位置），外框的角会落在半空，不能用 */
 const instanceCache = new WeakMap<THREE.InstancedMesh, number[]>();
@@ -69,7 +82,7 @@ function outerInstances(m: THREE.InstancedMesh) {
   let hit = instanceCache.get(m);
   if (!hit) {
     const e = im4.elements;
-    instanceCache.set(m, (hit = extremeIndices(m.count, (i, out) => (m.getMatrixAt(i, im4), out.set(e[12], e[13], e[14])), DIRS_SLANT)));
+    instanceCache.set(m, (hit = unique(extremeIndices(m.count, (i, out) => (m.getMatrixAt(i, im4), out.set(e[12], e[13], e[14])), DIRS_SLANT))));
   }
   return hit;
 }

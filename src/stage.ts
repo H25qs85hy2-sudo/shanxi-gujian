@@ -50,6 +50,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     showNo3d(canvas);
     throw error;
   }
+  // 查着色器有没有编译错要等显卡答话，每个程序停一两毫秒：只在开发和自动检查（冒烟测试）时查
+  renderer.debug.checkShaderErrors = import.meta.env.DEV || navigator.webdriver;
   // 手机内存紧时浏览器会收走 WebGL，画面变空白；three.js 能在还回来时接着画，还没还之前说一声
   let clearLost = () => {};
   canvas.addEventListener('webglcontextlost', () => { clearLost = showNo3d(canvas, true); });
@@ -349,6 +351,63 @@ export function createStage(canvas: HTMLCanvasElement) {
     if (watch && now > watch.until) watch = null;
   }
 
+  // 阴影只在投影的东西变了的时候重画：转镜头时它不变，却占着一帧的一半。
+  // 不靠各处来报“我动了”（拆开、藏层、出场、剖切、换光线、换模型，漏一处影子就停在旧样子），
+  // 每帧把会影响影子的数抄一遍和上一帧比：几百个网格，不到半毫秒。矩阵这时已经更新过，正好在画影子之前
+  const shadowKey: number[] = [];
+  sun.shadow.autoUpdate = false;
+  canvas.addEventListener('webglcontextrestored', () => (shadowKey.length = 0));
+  let warming = false;
+  scene.onBeforeRender = () => {
+    if (warming) return;
+    let n = 0;
+    let changed = !sun.shadow.map;
+    const put = (v: number) => {
+      if (shadowKey[n] !== v) {
+        shadowKey[n] = v;
+        changed = true;
+      }
+      n++;
+    };
+    const putAll = (a: ArrayLike<number>) => {
+      for (let i = 0; i < a.length; i++) put(a[i]);
+    };
+    putAll(sun.matrixWorld.elements);
+    putAll(sun.target.matrixWorld.elements);
+    const c = sun.shadow.camera;
+    for (const v of [sun.shadow.mapSize.x, c.left, c.right, c.top, c.bottom, c.near, c.far, Number(renderer.localClippingEnabled)]) put(v);
+    scene.traverseVisible((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || !mesh.castShadow) return;
+      const { index, attributes } = mesh.geometry;
+      const pos = attributes.position as THREE.BufferAttribute;
+      put(mesh.id);
+      put(mesh.geometry.id);
+      put(pos.version);
+      put(index ? index.count : pos.count);
+      putAll(mesh.matrixWorld.elements);
+      const inst = mesh as THREE.InstancedMesh;
+      if (inst.isInstancedMesh) {
+        put(inst.count);
+        put(inst.instanceMatrix.version);
+      }
+      for (const m of [mesh.material].flat()) {
+        put(m.side);
+        put(Number(m.visible));
+        if (renderer.localClippingEnabled && m.clipShadows)
+          for (const p of m.clippingPlanes ?? []) {
+            putAll(p.normal.toArray());
+            put(p.constant);
+          }
+      }
+    });
+    if (shadowKey.length !== n) {
+      shadowKey.length = n;
+      changed = true;
+    }
+    if (changed) sun.shadow.needsUpdate = true;
+  };
+
   let held = false;
   const loop = () => {
     if (resized) fitCanvas();
@@ -429,6 +488,53 @@ export function createStage(canvas: HTMLCanvasElement) {
         })(),
       );
       await Promise.race([compiled, new Promise((r) => setTimeout(r, 3000))]);
+      // 顶点也分批传：第一次画才往显卡上传，佛光寺一百多兆、木塔两百多兆，全挤在一帧里要停一两百毫秒。
+      // 这时画布还藏着，每批单独画一遍（只有这一批在 WARM 那一层上），影子留到都传完再画
+      const WARM = 31;
+      const cam = camera.clone();
+      cam.layers.set(WARM);
+      const lights: THREE.Object3D[] = [];
+      const meshes: THREE.Mesh[] = [];
+      scene.traverse((o) => {
+        if ((o as THREE.Light).isLight) lights.push(o);
+      });
+      scene.traverseVisible((o) => {
+        if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh);
+      });
+      for (const l of lights) l.layers.enable(WARM);
+      await runStepsSliced(
+        (function* () {
+          const used = new Set<unknown>();
+          for (let i = 0; i < meshes.length; ) {
+            const batch: [THREE.Mesh, boolean][] = [];
+            for (let n = 0; i < meshes.length && n < 240000; i++) {
+              const m = meshes[i];
+              batch.push([m, m.frustumCulled]);
+              // 没用过的材质第一次画还要认一遍着色器，算得重些
+              n += m.geometry.attributes.position.count + (used.has(m.material) ? 1000 : 20000);
+              used.add(m.material);
+              m.layers.enable(WARM);
+              m.frustumCulled = false;
+            }
+            warming = true;
+            renderer.render(scene, cam);
+            warming = false;
+            for (const [m, culled] of batch) {
+              m.layers.disable(WARM);
+              m.frustumCulled = culled;
+            }
+            yield;
+          }
+        })(),
+      );
+      for (const l of lights) l.layers.disable(WARM);
+    },
+    /** 材质换了着色器（第一次剖开）：在后台编译好再接着画，这一会儿画面停在上一帧，外面的页面照样滚动。还没露出来时不用，warmUp 会编 */
+    async recompile() {
+      if (held) return;
+      held = true;
+      await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
+      held = false;
     },
     /** 看不见的时候停下渲染，省电 */
     setRunning(on: boolean) {

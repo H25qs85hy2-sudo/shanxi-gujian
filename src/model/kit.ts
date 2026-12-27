@@ -300,21 +300,64 @@ export function stagger(k: number, i: number, n: number, lag = 0.1) {
   return t * t * (3 - 2 * t);
 }
 
-// 嵌在地图、建筑页里时和外面的页面共用一条主线程。scheduler.yield 会插到外页画帧的前面，外页十分之一秒才画得上一帧；
-// 用消息通道让就是排队，外页每帧都画得上（setTimeout 也排队，但每次至少等四毫秒）
+// 嵌在地图、建筑页里时和外面的页面共用一条主线程。scheduler.yield、消息通道让出来以后，浏览器常常接着跑下一段，
+// 攒到一百毫秒才画一帧，外页滚动、镜头就一顿一顿。所以每帧做够一份就等外页画过一帧再接着做：
+// 读者正在滚动外页时一份很小，每帧都赶得上；没在滚动时多做些，模型早点露出来。
+// 等的是最外面那页的帧：嵌着的框在屏幕外时，自己的 requestAnimationFrame 不走
 const waiting: (() => void)[] = [];
 const channel = typeof window !== 'undefined' && window.top !== window ? new MessageChannel() : null;
 if (channel) channel.port1.onmessage = () => waiting.shift()?.();
+/** 这一帧里已经做了这么多毫秒，就等下一帧（runStepsSliced 一段约 8 毫秒） */
+const SHARE_SCROLL = 6;
+const SHARE_REST = 22;
+let frameStart = 0;
+let scrolledAt = -Infinity;
+let scrollY0: number | undefined;
+/** 外页这一阵有没有在滚动。每次让出时看一眼滚到哪了，不在外页上挂监听：嵌着的框撤掉以后，监听会把整座模型留在内存里 */
+function outerScrolling() {
+  try {
+    const y = window.top!.scrollY;
+    if (scrollY0 !== undefined && y !== scrollY0) scrolledAt = performance.now();
+    scrollY0 = y;
+  } catch {
+    /* 外页不是自己的网站，看不到，按没在滚动算 */
+  }
+  return performance.now() - scrolledAt < 300;
+}
+function outerFrame(cb: () => void) {
+  try {
+    window.top!.requestAnimationFrame(cb);
+  } catch {
+    requestAnimationFrame(cb);
+  }
+}
 
-/** 让出主线程一下。独立打开的页面有 scheduler.yield 用它（排在别的任务前面接着做），没有就退回 setTimeout */
+/** 让出主线程一下。独立打开的页面没在滚动时用 scheduler.yield（排在别的任务前面接着做），没有就退回 setTimeout */
 export function yieldToMain(): Promise<void> {
-  if (channel)
-    return new Promise((r) => {
-      waiting.push(r);
-      channel.port2.postMessage(0);
-    });
+  const scrolling = outerScrolling();
   const s = (globalThis as { scheduler?: { yield?: () => Promise<void> } }).scheduler;
-  return s?.yield ? s.yield() : new Promise((r) => setTimeout(r, 0));
+  const soon = () => (s?.yield ? s.yield() : new Promise<void>((r) => setTimeout(r, 0)));
+  if (channel || scrolling)
+    return new Promise((r) => {
+      const go = () => {
+        if (!channel) return void soon().then(r);
+        waiting.push(r);
+        channel.port2.postMessage(0);
+      };
+      // 标签页在后台时没有帧可等，也没有画面要顾
+      if (document.hidden || performance.now() - frameStart < (scrolling ? SHARE_SCROLL : SHARE_REST)) return go();
+      let done = false;
+      const next = () => {
+        if (done) return;
+        done = true;
+        frameStart = performance.now();
+        go();
+      };
+      outerFrame(next);
+      // 等的时候切到了后台、外框不画：别卡在这里
+      setTimeout(next, 100);
+    });
+  return soon();
 }
 
 /** 把分段的生成器一口气跑完 */
