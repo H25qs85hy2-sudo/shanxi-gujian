@@ -1522,5 +1522,56 @@
     "url": "https://www.zdic.net/",
     "accessed": "2026-12-25",
     "note": "网络字典。只取栿、槫、襻、闇、戗、橑、劄几个字的读音和有关义项；橑另有 lǎo 一读，作者定用 liáo。"
+  },
+  "sxwwj-erxianmiao": {
+    "title": "晋城二仙庙（第四批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb_31163/202109/t20210908_1984846.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍。正殿建筑面积印作“l269平方米”，明显有误，没有用。"
+  },
+  "xu-2025-erxian": {
+    "title": "中国古代建筑模数——晋城二仙庙正殿",
+    "author": "徐小刚",
+    "publisher": "Preprints.org 预印本（未经同行评审）",
+    "date": "2025",
+    "url": "https://www.preprints.org/frontend/manuscript/b82168740c8712d41a8c15235b86109a/download_pub/supplementary",
+    "accessed": "2026-12-28",
+    "note": "中文稿 PDF，共 24 页，通读；英文版 https://doi.org/10.20944/preprints202501.1994.v1 。取：布局、正殿构架和铺作、柱底平面实测尺寸（表 2）、修缮和勘测经过。实测数字是转引《晋城二仙庙修缮工程竣工报告》（北岳文艺出版社，2019）和吕舟、郑宇、姜铮《晋城二仙庙小木作帐龛调查研究报告》（科学出版社，2017），两本原书都没读到。作者推算的营造尺和模数没有用。"
+  },
+  "zezhou-2025-erxian": {
+    "title": "小南村二仙庙：低调的宋代瑰宝",
+    "publisher": "泽州县文化和旅游局（泽州县人民政府信息公开网站）",
+    "date": "2025-07-03",
+    "url": "http://xxgk.zezhou.gov.cn/xzfgzbm/whj/fdzdgknr/gzdt/202507/t20250703_2163361.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "段数从标题下“小南村二仙庙，位于……”算第 1 段。取：布局、政和七年碑的原句、柱子和阑额的做法、塑像数，以及转引 2017 年帐龛调查研究报告的评价。"
+  },
+  "xinhua-2026-erxian": {
+    "title": "在晋东南山村守护“国保”古庙",
+    "author": "高宇洁",
+    "publisher": "新华每日电讯（新华社）",
+    "date": "2026-08-14",
+    "url": "https://www.163.com/dy/article/L4AE5KBG05346RC6.html",
+    "accessed": "2026-12-28",
+    "note": "读的是网易转载。段数从“清晨，院中扫地声刚落”算第 1 段。署名只见照片作者，文字作者待核。取：“天桥”传说、1958 年差点拆殿、守庙经过、2014 年修缮、开放经过、正侧面斗拱的差别。"
+  },
+  "xinhuaen-2026-erxian": {
+    "title": "Ancient temple draws visitors as cultural tourism booms in Shanxi",
+    "publisher": "新华社（人民网英文版转载）",
+    "date": "2026-10-05",
+    "url": "https://en.people.cn/n3/2026/1005/c90000-20505719.html",
+    "accessed": "2026-12-28",
+    "note": "取：2024 年 8 月起每周日试开放、10 月全面开放。"
+  },
+  "sohu-2019-jincheng": {
+    "title": "文物看山西之晋城地区",
+    "publisher": "搜狐号文章",
+    "date": "2019",
+    "url": "https://www.sohu.com/a/326832420_340293",
+    "accessed": "2026-12-28",
+    "note": "汇编各处国保的介绍，没写作者和原始出处。只取二仙的传说（文中说据二仙诸庙的碑志材料）。"
   }
 }

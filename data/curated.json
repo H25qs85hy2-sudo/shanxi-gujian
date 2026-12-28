@@ -1693,6 +1693,80 @@
      }
     }
    ]
+  },
+  "4-0097-3-019": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "泽州县东南村的一座民间祠庙，供奉乐氏二仙。正殿北宋绍圣四年（1097）动工，政和七年（1117）完工，殿旁的宋碑写明了年月。",
+     "kind": "史料记载",
+     "src": [
+      "zezhou-2025-erxian",
+      "sxwwj-erxianmiao"
+     ]
+    },
+    "feature": {
+     "text": "正殿只有三间，殿里却装着一座木头做的小城：两边楼阁对立，当中一道虹桥飞架，桥上还有一座小殿。",
+     "kind": "史料记载",
+     "src": [
+      "zezhou-2025-erxian",
+      "sxwwj-erxianmiao"
+     ]
+    },
+    "value": {
+     "text": "天宫和虹桥连成一体的宋代小木作，已知只有这一处；桥下的二仙像也是宋塑。",
+     "kind": "史料记载",
+     "src": [
+      "zezhou-2025-erxian"
+     ],
+     "check": "“孤例”是泽州县文旅局转引 2017 年《晋城二仙庙小木作帐龛调查研究报告》的话，原书没读到"
+    }
+   },
+   "highlights": {
+    "value": [
+     "彩塑"
+    ],
+    "src": [
+     "zezhou-2025-erxian",
+     "sxwwj-erxianmiao"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "zhengdian",
+     "name": "正殿",
+     "year": {
+      "value": 1097,
+      "label": "北宋绍圣四年（动工，1117 年完工）",
+      "src": [
+       "zezhou-2025-erxian",
+       "sxwwj-erxianmiao"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-erxianmiao",
+       "xu-2025-erxian"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "彩塑"
+      ],
+      "src": [
+       "zezhou-2025-erxian",
+       "sxwwj-erxianmiao"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
   }
  }
 }

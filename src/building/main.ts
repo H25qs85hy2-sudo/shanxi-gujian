@@ -138,7 +138,8 @@ if (load)
     if (!p.plan && !p.plans && p.model && MODEL_PLAN_IDS.includes(p.model)) await loadModelPlans();
     useOwnUrl(id);
     render(p);
-  }).catch(() => {
+  }).catch((e) => {
+    console.error(e); // 数据写错、渲染抛错也会走到这里，留下报错，冒烟测试才抓得到
     // 多半是没网：离线缓存里只有读过的页（public/sw.js），这一页的内容还没读过
     root.innerHTML = `<section class="bp-missing"><h1>这一页没读出来</h1><p>${navigator.onLine ? '网络不太好，' : '现在没有网络，'}这一页的内容还没读过，离线时打不开。连上网后<a href="${esc(location.href)}">再试一次</a>；到现场前在建筑页“到现场必看”里点“存下离线资料包”，没信号时也能看。</p></section>`;
   });

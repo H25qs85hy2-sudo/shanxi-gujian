@@ -320,9 +320,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (!PAGE_KINDS.includes(pl.kind)) err(wp, `类型 kind 不对：${pl.kind}`);
     if (!pl.where) err(wp, '缺出处里的位置 where');
     if (b.plans && !pl.title) err(wp, '缺标题 title');
+    const pt = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'number');
     // 城池平面（城墙页）：写城墙线 outline，不写柱网
     if (pl.outline) {
-      const pt = (p) => Array.isArray(p) && p.length === 2 && p.every((v) => typeof v === 'number');
       if (!Array.isArray(pl.outline) || pl.outline.length < 3 || !pl.outline.every(pt)) err(wp, '城墙线 outline 要写成 [x, z] 米数点列（至少 3 点）');
       if (pl.gates && !pl.gates.every(pt)) err(wp, '城门 gates 要写成 [x, z]');
       for (const t of pl.texts ?? []) if (!pt(t.at) || !t.text) err(wp, '图上的字 texts 每条要有 at 和 text');
@@ -332,6 +332,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (!nums(pl.bays) || !nums(pl.depths)) err(wp, '开间 bays、进深 depths 要写成米数数组');
     if (!['S', 'W', 'N', 'E'].includes(pl.facing)) err(wp, '朝向 facing 要写 S / W / N / E');
     if (pl.front?.length !== pl.bays?.length) err(wp, '前檐门窗 front 要和开间一一对应');
+    for (const t of pl.texts ?? []) if (!pt(t?.at) || !t.text) err(wp, '图上的字 texts 每条要写成 { at: [x, z], text }');
+    if (pl.innerAt && !pl.innerAt.every(pt)) err(wp, '内柱 innerAt 要写成 [x, z]');
+    if (pl.boxes && !pl.boxes.every((q) => Array.isArray(q) && q.length === 4 && q.every((v) => typeof v === 'number'))) err(wp, '佛坛等 boxes 要写成 [x0, z0, x1, z1]');
     for (const k of pl.front ?? []) if (!['门', '窗', '墙'].includes(k)) err(wp, `前檐 front 每间只能写 门 / 窗 / 墙，现在有 ${k}`);
   }
   if (k.grade) {

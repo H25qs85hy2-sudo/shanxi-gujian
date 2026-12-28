@@ -81,7 +81,7 @@
 
 分册里保留原来的节号（data.md 是 5.x 和 12.x，models.md 是 6.x，status.md 是 10.x、11），代码注释里写“见 AGENTS.md 5.7”的，在 data.md 里找。
 
-**页面一览**（详细说明和网址参数在 site.md）：地图首页 `index.html`（`src/map/`，先是封面，`./?map` 直接进地图）、模型总页 `models.html`、屋顶变形器 `roof.html`、同比例对比 `compare.html`、专题“从唐到清” `topic.html`、建筑总目录 `buildings.html`、古建入门 `intro.html`、建筑页 `building.html?id=<id>`（对外地址是 `building-<id>.html`；S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao`）、九个模型页 `nanchan.html`、`foguang.html`、`shengmudian.html`、`muta.html`、`bojia.html`、`huayandian.html`、`shanhuadian.html`、`sanqing.html`、`jiwang.html`。线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
+**页面一览**（详细说明和网址参数在 site.md）：地图首页 `index.html`（`src/map/`，先是封面，`./?map` 直接进地图）、模型总页 `models.html`、屋顶变形器 `roof.html`、同比例对比 `compare.html`、专题“从唐到清” `topic.html`、建筑总目录 `buildings.html`、古建入门 `intro.html`、建筑页 `building.html?id=<id>`（对外地址是 `building-<id>.html`；S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao`、`erxian`）、九个模型页 `nanchan.html`、`foguang.html`、`shengmudian.html`、`muta.html`、`bojia.html`、`huayandian.html`、`shanhuadian.html`、`sanqing.html`、`jiwang.html`。线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
 
 ---
 
@@ -170,7 +170,7 @@ npm run ao          # 烘焙模型的环境光遮蔽到 public/ao/（要装 Blen
 ### 待决定（需要作者拍板，AI 不要自己定）
 
 - S 级还可以再加。晋东南目前没有 S 级。天台庵和南禅寺相似（都是三开间小歇山殿），晋东南可考虑看点不同的开化寺
-- A 级候选要从 15 座补到 30–50 座，优先补缺的类型：戏台、楼阁、悬山顶实例、民居，以及晋东南的宋金木构
+- A 级目标 30–50 座：原有 15 座，2026-12-28 作者又定了 10 座（名单和其余候选见 `docs/candidates.md`）；还差的继续从候选里挑，悬山顶实例仍缺
 - 以后再做别的专题时，`src/topic/` 是否改成按数据文件生成（现在写在 `main.ts` 里）
 - 视觉风格的其余细节（已定的：标志用白文方印、出处用上标数字角标、节标题朱砂小印编号）
 

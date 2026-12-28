@@ -3308,6 +3308,142 @@
         "source": "https://commons.wikimedia.org/wiki/File:Pingyao_2009_567.jpg",
         "date": "2009"
       }
+    ],
+    "4-0097-3-019": [
+      {
+        "file": "erxian/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "正殿里的天宫楼阁和虹桥，桥下是二仙像",
+        "kind": "细部",
+        "cover": true,
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_14.jpg"
+      },
+      {
+        "file": "erxian/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "正殿西南角的斗拱：右边是正面，左边是侧面",
+        "kind": "斗拱",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_12.jpg"
+      },
+      {
+        "file": "erxian/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "神台上的二仙像和侍女",
+        "kind": "彩塑",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_13.jpg"
+      },
+      {
+        "file": "erxian/04.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "帐龛全貌和梁上的“酬恩泽”匾",
+        "kind": "细部",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_15.jpg"
+      },
+      {
+        "file": "erxian/05.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "帐龛小门里捧笏的女官像",
+        "kind": "彩塑",
+        "focus": {
+          "gallery": [
+            0.5,
+            0.3
+          ]
+        },
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_16.jpg"
+      },
+      {
+        "file": "erxian/06.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "戴冠的女官像",
+        "kind": "彩塑",
+        "focus": {
+          "gallery": [
+            0.45,
+            0.3
+          ]
+        },
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_18.jpg"
+      },
+      {
+        "file": "erxian/07.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "靠窗的三位侍女像",
+        "kind": "彩塑",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_19.jpg"
+      },
+      {
+        "file": "erxian/08.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "正殿前的香亭和两株古柏",
+        "kind": "环境",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_08.jpg"
+      },
+      {
+        "file": "erxian/09.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "庙里的戏台",
+        "kind": "环境",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_04.jpg"
+      },
+      {
+        "file": "erxian/10.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "正殿西侧的石碑和檐角",
+        "kind": "环境",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_11.jpg"
+      },
+      {
+        "file": "erxian/11.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "庙门外",
+        "kind": "环境",
+        "date": "2025",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_01.jpg"
+      }
     ]
   }
 }
