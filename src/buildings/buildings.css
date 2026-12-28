@@ -290,15 +290,20 @@ main.bl {
   border-radius: 0 var(--r-xs) var(--r-xs) 0;
 }
 
+/* 左边地点、年代、有没有模型依次排，级别印章在右边和头两行对着 */
 .bl-text {
-  display: flex;
+  display: grid;
   flex: 1;
-  flex-direction: column;
-  gap: 2px;
-  min-height: 110px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 8px;
+  align-content: start;
   padding: 12px 14px;
   line-height: 1.4;
   border-top: 1px solid var(--line-soft);
+}
+
+.bl-text > * {
+  grid-column: 1;
 }
 
 .bl-place {
@@ -312,22 +317,14 @@ main.bl {
   overflow-wrap: anywhere;
 }
 
-.bl-card-foot {
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 4px;
-  margin-top: auto;
-  padding-top: 4px;
-}
-
 .bl-tier {
   display: grid;
+  grid-area: 1 / 2 / span 2;
   place-items: center;
-  flex: none;
+  align-self: start;
   inline-size: 2.5em;
   aspect-ratio: 1;
-  margin-inline-start: auto;
+  margin-block-start: 3px;
   font-size: var(--fs-2xs);
   font-weight: 700;
   line-height: 1;
@@ -337,6 +334,7 @@ main.bl {
 }
 
 .bl-tag {
+  margin-block-start: 4px;
   font-size: var(--fs-2xs);
   color: var(--qing);
 }
@@ -414,7 +412,6 @@ main.bl {
   }
 
   .bl-text {
-    min-height: 126px;
     padding: 10px;
   }
 }

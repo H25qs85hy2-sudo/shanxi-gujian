@@ -100,7 +100,7 @@ export function timelineBlock(items: TimelineItem[], esc: (s: string) => string,
     <div class="bp-tl-ribbon">${ribbon}</div>
     <div class="bp-tl-ticks"></div>
   </div>
-  <p class="bp-tl-caption">色带按朝代起始年分段${plotted.some(({ uncertain }) => uncertain) ? ' · <span class="bp-nw">空心点表示年代未定</span>' : ''}<span class="bp-tl-merged" hidden> · <span class="bp-nw">带数字的点是几条挨在一起</span></span></p>
+  <p class="bp-tl-caption dots"><span>色带按朝代起始年分段</span>${plotted.some(({ uncertain }) => uncertain) ? ' <span>空心点表示年代未定</span>' : ''} <span class="bp-tl-merged" hidden>带数字的点是几条挨在一起</span></p>
   <div class="bp-tl-body">
     <div class="bp-tl-reading" aria-hidden="true"><div class="bp-tl-reading-text"><span class="bp-tl-reading-date"></span><span class="bp-tl-reading-era"></span></div></div>
     ${list}

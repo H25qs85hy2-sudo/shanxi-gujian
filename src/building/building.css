@@ -475,11 +475,6 @@ body.bp-page {
   }
 }
 
-/* 地点一行按段折行，“第一批国保”不拆开（2026-12-18 体检：手机上“保”字单独掉到下一行；批次写法和地图名片一致） */
-.bp-nw {
-  white-space: nowrap;
-}
-
 .bp-kicker {
   margin: 0;
   font-size: var(--fs-ui);
@@ -599,12 +594,6 @@ body.bp-page {
   font-size: var(--fs-xs);
   line-height: 1.6;
   color: var(--muted);
-}
-
-/* 小字按“ · ”分段，每段尽量不折开；一段就比这格还宽的（故事题目长），在格子里折行，不压到旁边一格 */
-.bp-path small span {
-  display: inline-block;
-  max-width: 100%;
 }
 
 .bp-review {

@@ -115,10 +115,14 @@ export function createStage(canvas: HTMLCanvasElement) {
 
   // ---------- 陈列模式的底（2026-12-13 样片）----------
   // 博物馆展台的样子：宣纸暖灰渐变的底、哑光的地、只留接触阴影，不要天、山、树、院子。默认藏着，切到“陈列”才换上
-  const museumFloor = new THREE.Mesh(
-    new THREE.CircleGeometry(160, 96),
-    new THREE.MeshStandardMaterial({ color: 0xe9e0d1, roughness: 1, metalness: 0 }),
-  );
+  const floorMat = new THREE.MeshStandardMaterial({ color: 0xe9e0d1, roughness: 1, metalness: 0 });
+  // 这么亮的面经色调映射会褪成偏蓝的灰白，改材质颜色收效很小，所以在映射之后、上雾之前校一道，画出来和宣纸页面的底色一样（238,231,221）。
+  // 改了灯光、曝光要重新量；models.css、style.css 里等模型时的底也是这个颜色
+  floorMat.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <fog_fragment>', 'gl_FragColor.rgb *= vec3(1.004, 0.983, 0.961);\n#include <fog_fragment>');
+  };
+  floorMat.customProgramCacheKey = () => 'museum-floor';
+  const museumFloor = new THREE.Mesh(new THREE.CircleGeometry(160, 96), floorMat);
   museumFloor.rotation.x = -Math.PI / 2;
   museumFloor.position.y = -0.02;
   museumFloor.receiveShadow = true;

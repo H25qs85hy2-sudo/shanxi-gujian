@@ -737,13 +737,43 @@ main {
 
 /* 完整模型页用陈列光时（从模型总页点进来，或在“光线”里切到陈列）：页头和展台连成一片，
    等模型时的底和总页、和模型露出来后的底同一套颜色，不闪、不跳色 */
+/* 一串用“·”隔开的短语（src/dots.ts）：点画在每段左边的空里，一段到了行首，点就落在框外、被裁掉 */
+.dots {
+  display: block;
+  overflow-x: clip;
+}
+
+.dots > span {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  margin-inline-end: 0.55em;
+}
+
+.dots > span[hidden] {
+  display: none;
+}
+
+.dots > span:last-child {
+  margin-inline-end: 0;
+}
+
+.dots > span::before {
+  content: '·';
+  position: absolute;
+  inset-inline-start: -0.8em;
+  inline-size: 0.8em;
+  text-align: center;
+  letter-spacing: 0;
+}
+
 .on-stand body:not(.embed) > .site-header {
   background: #f3ede3;
   border-bottom-color: transparent;
 }
 
 .on-stand body:not(.embed) .stage-wrap {
-  background: linear-gradient(#f3ede3, #ebe3d6 51%, #eeebe6 64%);
+  background: linear-gradient(#f3ede3, #ebe3d6 51%, #eee7dd 64%);
   animation: none;
 }
 

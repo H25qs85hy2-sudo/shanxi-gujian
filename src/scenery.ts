@@ -85,7 +85,7 @@ export function skyTexture(tone: keyof typeof SKIES = 'morning'): THREE.Texture 
 
 /** 一团树冠：细分的二十面体按位置起伏，法线平滑；顶点色下暗上亮（树冠里面和底下见不到天） */
 function lump(r: number, rand: () => number, color: THREE.Color): THREE.BufferGeometry {
-  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(r, 2);
+  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(r, 3);
   g.deleteAttribute('normal');
   g.deleteAttribute('uv');
   g = mergeVertices(g);
@@ -109,10 +109,41 @@ function lump(r: number, rand: () => number, color: THREE.Color): THREE.BufferGe
   return g;
 }
 
+/**
+ * 细高的树冠（杨树、柏树；高 2、最粗处半径约 1，原点在中间）：下圆上收、顶上是圆的，表面鼓出一簇簇枝叶，rough 是鼓得多厉害。
+ * 细分的球按高度定粗细，不能拿 lump 拉长来用：拉长的多面体上下是尖的，边上看得出折角。
+ */
+function spire(rand: () => number, color: THREE.Color, rough = 1): THREE.BufferGeometry {
+  let g: THREE.BufferGeometry = new THREE.IcosahedronGeometry(1, 5);
+  g.deleteAttribute('normal');
+  g.deleteAttribute('uv');
+  g = mergeVertices(g);
+  const pos = g.getAttribute('position') as THREE.BufferAttribute;
+  const ph = [rand() * 9, rand() * 9, rand() * 9];
+  const cols: number[] = [];
+  const c = new THREE.Color();
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const a = Math.atan2(z, x);
+    // 下三分之一最粗，往上慢慢收；两头仍是圆的（球面本身在两头收到零）
+    const taper = 1.02 - 0.3 * THREE.MathUtils.smoothstep(y, -0.4, 1);
+    const tuft = rough * (0.13 * Math.sin(a * 3 + y * 5 + ph[0]) * Math.sin(y * 7 + ph[1]) + 0.07 * Math.sin(a * 5 - y * 11 + ph[2]));
+    const k = taper * (1 + tuft);
+    pos.setXYZ(i, x * k, y * (1 + tuft * 0.25), z * k);
+    c.copy(color).multiplyScalar(0.62 + 0.42 * THREE.MathUtils.smoothstep(y, -0.9, 0.9) + (tuft / rough) * 1.1);
+    cols.push(c.r, c.g, c.b);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+  g.computeVertexNormals();
+  return g;
+}
+
 const crownMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
 const barkMat = new THREE.MeshStandardMaterial({ color: 0x4a3a2e, roughness: 1 });
 
-/** 柏树：细高，树冠由许多小团叠成，下宽上窄 */
+/** 柏树：细高，主冠一整股，旁边再出两股矮的，轮廓不对称 */
 function cypress(rand: () => number): THREE.Group {
   const tree = new THREE.Group();
   const height = 9 + rand() * 6;
@@ -123,19 +154,22 @@ function cypress(rand: () => number): THREE.Group {
   trunk.castShadow = true;
   tree.add(trunk);
   const parts: THREE.BufferGeometry[] = [];
-  const clumps = 14;
   const m = new THREE.Matrix4();
-  for (let i = 0; i < clumps; i++) {
-    const k = i / (clumps - 1);
-    const spread = (1 - k) * 1.3 + 0.2;
-    const r = (1.3 - k * 0.65) * (0.8 + rand() * 0.4);
-    const green = new THREE.Color(0x40563a).offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.06);
-    const g = lump(r, rand, green);
-    const a = rand() * Math.PI * 2;
+  const low = trunkH * 0.6;
+  const turn = rand() * Math.PI * 2;
+  for (let i = 0; i < 3; i++) {
+    const green = new THREE.Color(0x40563a).offsetHSL((rand() - 0.5) * 0.02, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.04);
+    const g = spire(rand, green, 1.5);
+    // 第一股是主冠，到顶；另两股到六七成高，往两边偏
+    const top = i ? low + (height - low) * (0.52 + rand() * 0.2) : height;
+    const r = i ? 0.8 + rand() * 0.3 : 1.15 + rand() * 0.35;
+    const a = turn + i * 2.4;
+    const out = i ? 0.75 : 0;
+    const lean = i ? 0.1 : 0;
     m.compose(
-      new THREE.Vector3(Math.cos(a) * spread * rand(), trunkH * 0.75 + k * (height - trunkH * 0.75), Math.sin(a) * spread * rand()),
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(rand() * 0.4, rand() * Math.PI, rand() * 0.4)),
-      new THREE.Vector3(1, 0.75 + rand() * 0.35, 1),
+      new THREE.Vector3(Math.cos(a) * out, (low + top) / 2, Math.sin(a) * out),
+      new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.sin(a) * lean, rand() * Math.PI, -Math.cos(a) * lean)),
+      new THREE.Vector3(r, (top - low) / 2, r),
     );
     g.applyMatrix4(m);
     parts.push(g);
@@ -189,7 +223,7 @@ function scholarTree(rand: () => number): THREE.Group {
 
 /** 远处一圈树带（村边、田埂上成排的杨树），一百多米外，一次画完、不投影；雾会把它们推远 */
 function treeBelt(rand: () => number): THREE.InstancedMesh {
-  const geo = lump(1, rand, new THREE.Color(0x3c4a33));
+  const geo = spire(rand, new THREE.Color(0x3c4a33));
   const spots: { x: number; z: number; s: number; c: THREE.Color }[] = [];
   for (let cl = 0; cl < 34; cl++) {
     const a = rand() * Math.PI * 2;
@@ -222,9 +256,9 @@ function treeBelt(rand: () => number): THREE.InstancedMesh {
   const mesh = new THREE.InstancedMesh(geo, mat, spots.length);
   const m = new THREE.Matrix4();
   spots.forEach((p, i) => {
-    // 杨树：树冠细高，离地一截（树干远了看不见）
+    // 杨树：树冠细高，直接落到地上（一百多米外看不见树干，离开地面就像飘着）
     const tall = 2.6 + rand() * 1.4;
-    m.compose(new THREE.Vector3(p.x, p.s * (tall + 0.6), p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6), new THREE.Vector3(p.s * 0.7, p.s * tall, p.s * 0.7));
+    m.compose(new THREE.Vector3(p.x, p.s * tall * 0.98, p.z), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rand() * 6), new THREE.Vector3(p.s * 0.7, p.s * tall, p.s * 0.7));
     mesh.setMatrixAt(i, m);
     mesh.setColorAt(i, p.c);
   });
@@ -381,7 +415,8 @@ function* scenerySteps(): Generator<void, Scenery, void> {
     trees.push(tree);
     yield;
   }
-  group.add(treeBelt(rand));
+  // 单独的种子：改了院里的树，远处的树带不跟着换地方
+  group.add(treeBelt(seeded(9)));
 
   // 四层远山，最远的最淡；山脚的雾色和天空近地平线的颜色接上
   const far: THREE.Mesh[] = [];

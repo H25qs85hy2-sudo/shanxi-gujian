@@ -48,7 +48,7 @@
   min-height: 0;
   overflow: hidden;
   /* 和陈列模式的底接近，模型淡入时不跳色 */
-  background: linear-gradient(#f3ede3, #ede4d7 62%, #edebe6 86%);
+  background: linear-gradient(#f3ede3, #ede4d7 62%, #eee7dd 86%);
 }
 
 .md-stage,
@@ -75,7 +75,7 @@
   position: absolute;
   inset: auto 0 0;
   height: calc(var(--m) * 66 + 71px);
-  background: linear-gradient(transparent, #edebe6 44px);
+  background: linear-gradient(transparent, #eee7dd 44px);
   pointer-events: none;
 }
 

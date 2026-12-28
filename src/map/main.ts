@@ -21,6 +21,7 @@ import { EXAGGERATION, createTerrainView } from './terrain3d';
 import { morphHref, thumbFor } from './thumbs';
 import { SPIN_VIEWS, mountTurntable, unmountTurntable } from './turntable';
 import { REGION_COLOR, rankLabel, rankOf, shortName, type MapView, type PointState } from './view';
+import { dots } from '../dots';
 import {
   BATCH_DATES,
   FORMS,
@@ -1032,9 +1033,9 @@ function select(id: string | null) {
   card.innerHTML = `${GRIP_HTML}
     <button type="button" class="close" aria-label="关闭">×</button>
     <button type="button" class="widen" aria-pressed="${splitter.isWide()}" title="把详情栏放大到约半屏，再点一次还原">${splitter.isWide() ? '还原' : '放大'}</button>
-    <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` · <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
+    <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
     <h2>${esc(u.name)}</h2>
-    ${c?.card ? `<p class="card-sub">${hallName ? `${esc(hallName)} · ${esc(hall?.year?.label ?? eraText(u))}` : esc(eraText(u))} · ${esc(r.prefecture)}${esc(r.county)}</p>` : ''}
+    ${c?.card ? `<p class="card-sub dots">${dots([hallName && esc(hallName), esc((hallName && hall?.year?.label) || eraText(u)), esc(r.prefecture + r.county)])}</p>` : ''}
     ${routeStepper(u.id)}
     ${media}
     ${lead}

@@ -25,6 +25,7 @@ import { COMPARE_MODEL_IDS } from '../compare/ids';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 import { timelineBlock, wireTimeline } from './timeline';
 import { icon } from '../icons';
+import { dots } from '../dots';
 import { keepWords } from '../phrase';
 import { fieldProgress, openField, type FieldItem } from './field';
 import { mountOffline } from './offline';
@@ -229,12 +230,12 @@ function render(p: Page) {
       <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
       <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>
       <div class="bp-banner-meta">
-      <p class="bp-kicker"><span>${esc(p.place)}</span><span class="bp-kicker-details"> · <span${[...unit.name].length > 12 ? '' : ' class="bp-nw"'}>${esc(unit.name)}</span> · <span class="bp-nw">第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保</span> ${tier}</span></p>
+      <p class="bp-kicker dots"><span>${esc(p.place)}</span> <span class="bp-kicker-details">${esc(unit.name)}</span> <span class="bp-kicker-details">第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保 ${tier}</span></p>
       ${(halls.length
         ? halls.map((h) => [h.name, h.year?.label.split('（')[0], h.form?.value.join('、')])
         : [[era, building.form?.value.join('、')]]
       )
-        .map((parts) => `<p class="bp-sub${halls.length ? ' is-hall' : ''}">${parts.filter(Boolean).map((x) => esc(x!)).join(' · ')}</p>`)
+        .map((parts) => `<p class="bp-sub dots${halls.length ? ' is-hall' : ''}">${dots(parts.map((x) => x && esc(x)))}</p>`)
         .join('')}
       <div class="bp-banner-actions">
         ${bannerModel ? `<a class="bp-banner-model" href="./${esc(bannerModel)}.html">${icon('explode')}拆开看模型</a>` : ''}
@@ -467,9 +468,7 @@ function render(p: Page) {
               : '';
             // 照片版权不在本项目、不能放进来的，只链到原网页去看
             const links = o.links?.length
-              ? `<p class="bp-spot-links">照片在外站：${o.links
-                  .map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`)
-                  .join('<span aria-hidden="true"> · </span>')}</p>`
+              ? `<p class="bp-spot-links dots">${dots(o.links.map((l, i) => `${i ? '' : '照片在外站：'}<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`))}</p>`
               : '';
             return `<li data-n="${o.n}" id="spot-${o.n}"><b class="n">${o.n}</b>${thumb}<div><h3>${esc(o.title)}</h3><p>${cite.text(o)}</p>${printCitation(o)}${links}${credit}</div></li>`;
           })
@@ -540,7 +539,7 @@ function render(p: Page) {
     },
   ].filter((x): x is { href: string; ic: 'book' | 'layers' | 'pin'; title: string; sub: string } => !!x);
   const pathNav = `<nav class="bp-path" aria-label="接着读"><p class="bp-path-h">接着读</p><div class="bp-path-list">${paths
-    .map((x) => `<a href="${x.href}"><b>${icon(x.ic)}${esc(x.title)}</b><small>${x.sub.split(' · ').map((t) => `<span>${esc(t)}</span>`).join(' · ')}</small></a>`)
+    .map((x) => `<a href="${x.href}"><b>${icon(x.ic)}${esc(x.title)}</b><small class="dots">${dots(x.sub.split(' · ').map(esc))}</small></a>`)
     .join('')}</div></nav>`;
   const rest = `${hero.replace('<!--path-->', pathNav)}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>${printFooter}`;
   // building.html 末尾的小脚本可能已经先摆好了头图（scripts/catalog.mjs 的 earlyBannerScript，2026-12-14 按外部评估 7.3）。

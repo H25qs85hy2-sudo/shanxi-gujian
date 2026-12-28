@@ -49,10 +49,8 @@ const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="
     <span class="bl-text">
       <span class="bl-place">${esc(b.place)}</span>
       <span class="bl-era">${esc(b.era)}</span>
-      <span class="bl-card-foot">
-        ${b.model ? '<span class="bl-tag">可拆 3D 模型</span>' : ''}
-        <span class="bl-tier">${esc(tierNames[b.tier] ?? `${b.tier} 级`)}</span>
-      </span>
+      ${b.model ? '<span class="bl-tag">可拆 3D 模型</span>' : ''}
+      <span class="bl-tier">${esc(tierNames[b.tier] ?? `${b.tier} 级`)}</span>
     </span>
   </a></li>`;
 
