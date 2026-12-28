@@ -1767,6 +1767,235 @@
      }
     }
    ]
+  },
+  "5-0268-3-074": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "高平城东南山谷里的一座寺院，中佛殿是北宋开宝四年（971）建的，离宋朝开国只有十来年。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-chongmingsi",
+      "gaoping-2026-chongming"
+     ]
+    },
+    "feature": {
+     "text": "殿里最长的那道梁是两截短木对接的，接缝就在正当中，人称“断梁”。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-chongmingsi",
+      "gaoping-2026-chongming"
+     ]
+    },
+    "value": {
+     "text": "用短料撑起大殿，靠的是四面又大又深的斗拱分担重量；比《营造法式》早一百多年。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-chongmingsi",
+      "gaoping-2026-chongming"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-chongmingsi",
+     "gaoping-2026-chongming"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "zhongfodian",
+     "name": "中佛殿",
+     "year": {
+      "value": 971,
+      "label": "北宋开宝四年",
+      "src": [
+       "sxwwj-chongmingsi",
+       "gaoping-2026-chongming"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-chongmingsi",
+       "gaoping-2026-chongming"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-chongmingsi",
+       "gaoping-2026-chongming"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "3-0110-3-058": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "硖石山腰上的一座寺，分古寺、新寺两处，隔着五百多米山路。始建于北齐，塑像从唐代到宋代都有。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qinglian",
+      "shanxiwanbao-2026-qinglian"
+     ]
+    },
+    "feature": {
+     "text": "古寺正殿坐着一尊双腿垂下的唐代大佛；新寺的释迦殿是北宋元祐四年（1089）的原构，石柱上留着题记。",
+     "kind": "史料记载",
+     "src": [
+      "shanxiwanbao-2026-qinglian",
+      "sxwwj-qinglian"
+     ]
+    },
+    "value": {
+     "text": "唐塑、宋殿、宋塑在一座寺里看全；古寺的唐碑上还线刻着一座佛殿，是研究唐代建筑的图样。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qinglian",
+      "shanxiwanbao-2026-qinglian"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "彩塑",
+     "琉璃"
+    ],
+    "src": [
+     "sxwwj-qinglian",
+     "shanxiwanbao-2026-qinglian"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "shijiadian",
+     "name": "释迦殿",
+     "year": {
+      "value": 1089,
+      "label": "北宋元祐四年（石柱题记）",
+      "src": [
+       "shanxiwanbao-2026-qinglian",
+       "archsinica-qinglian"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-qinglian",
+       "shanxiwanbao-2026-qinglian"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "彩塑"
+      ],
+      "src": [
+       "sxwwj-qinglian",
+       "shanxiwanbao-2026-qinglian"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "5-0267-3-073": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "陵川县城外山谷里的祠庙，又叫真泽宫，供奉乐氏二仙。金皇统二年（1142）扩建成今天的规模。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-xixi",
+      "sxgov-2025-xixi"
+     ]
+    },
+    "feature": {
+     "text": "后殿前左右各立一座梳妆楼，两层三檐，上下都有回廊，是难得一见的金代木楼。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-xixi",
+      "sxgov-2025-xixi"
+     ]
+    },
+    "value": {
+     "text": "金代的殿好找，金代的楼阁少见；要看宋金时期的木楼怎么一层层往上叠，这里有实物。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-xixi",
+      "sxgov-2025-xixi"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-xixi",
+     "sxgov-2025-xixi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "houdian",
+     "name": "后殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-xixi",
+       "sxgov-2025-xixi"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "shuzhuanglou",
+     "name": "东梳妆楼",
+     "form": {
+      "value": [
+       "重檐",
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-xixi",
+       "sxgov-2025-xixi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-xixi",
+       "sxgov-2025-xixi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
   }
  }
 }

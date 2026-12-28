@@ -3444,6 +3444,364 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20250906_Erxian_Temple,_Xiaonancun_01.jpg"
       }
+    ],
+    "5-0268-3-074": [
+      {
+        "file": "chongming/01.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "中佛殿正面",
+        "kind": "立面",
+        "cover": true,
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_01.jpg"
+      },
+      {
+        "file": "chongming/02.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "中佛殿梁架，中间那道长梁正中就是断梁的接缝",
+        "kind": "梁架",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_03.jpg"
+      },
+      {
+        "file": "chongming/03.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "殿角斗拱的里面",
+        "kind": "斗拱",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_04.jpg"
+      },
+      {
+        "file": "chongming/04.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "中佛殿背面",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_05.jpg"
+      },
+      {
+        "file": "chongming/05.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "后佛殿，两侧是高起的小楼",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_02.jpg"
+      },
+      {
+        "file": "chongming/06.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "后佛殿里的大额和佛像",
+        "kind": "梁架",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_06.jpg"
+      },
+      {
+        "file": "chongming/07.jpg",
+        "w": 1400,
+        "h": 933,
+        "caption": "从南面俯看全寺",
+        "kind": "全景",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_09.jpg"
+      },
+      {
+        "file": "chongming/08.jpg",
+        "w": 1400,
+        "h": 934,
+        "caption": "从东南俯看全寺",
+        "kind": "全景",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260828_Chongming_Temple_10.jpg"
+      }
+    ],
+    "3-0110-3-058": [
+      {
+        "file": "qinglian/01.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "上寺释迦殿里的释迦、文殊、普贤",
+        "kind": "彩塑",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_05.jpg"
+      },
+      {
+        "file": "qinglian/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "下寺正殿的唐代彩塑，主佛双腿垂下",
+        "kind": "彩塑",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Lower_Qinglian_Temple_02.jpg"
+      },
+      {
+        "file": "qinglian/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "上寺藏经阁",
+        "kind": "立面",
+        "cover": true,
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_04.jpg"
+      },
+      {
+        "file": "qinglian/04.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "藏经阁檐角的力士",
+        "kind": "细部",
+        "focus": {
+          "gallery": [
+            0.5,
+            0.35
+          ]
+        },
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_03.jpg"
+      },
+      {
+        "file": "qinglian/05.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "上寺的观音像，两旁是善财、龙女",
+        "kind": "彩塑",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_06.jpg"
+      },
+      {
+        "file": "qinglian/06.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "上寺的一尊僧人坐像",
+        "kind": "彩塑",
+        "focus": {
+          "gallery": [
+            0.5,
+            0.25
+          ]
+        },
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_07.jpg"
+      },
+      {
+        "file": "qinglian/07.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "下寺盘腿而坐的佛像",
+        "kind": "彩塑",
+        "focus": {
+          "gallery": [
+            0.5,
+            0.2
+          ]
+        },
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Lower_Qinglian_Temple_03.jpg"
+      },
+      {
+        "file": "qinglian/08.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "上寺带走廊的两层楼",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_08.jpg"
+      },
+      {
+        "file": "qinglian/09.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "上寺院墙边的楼阁",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_02.jpg"
+      },
+      {
+        "file": "qinglian/10.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "山腰上的上寺",
+        "kind": "全景",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Upper_Qinglian_Temple_01.jpg"
+      },
+      {
+        "file": "qinglian/11.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "下寺山门和舍利塔",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Lower_Qinglian_Temple_01.jpg"
+      },
+      {
+        "file": "qinglian/12.jpg",
+        "w": 932,
+        "h": 1400,
+        "caption": "下寺的明代舍利塔",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260628_Lower_Qinglian_Temple_04.jpg"
+      }
+    ],
+    "5-0267-3-073": [
+      {
+        "file": "xixi/01.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "梳妆楼：两层、三檐",
+        "kind": "立面",
+        "cover": true,
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_05.jpg"
+      },
+      {
+        "file": "xixi/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "后殿正面",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_06.jpg"
+      },
+      {
+        "file": "xixi/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "梳妆楼正面",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_03.jpg"
+      },
+      {
+        "file": "xixi/04.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "梳妆楼侧面",
+        "kind": "立面",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_04.jpg"
+      },
+      {
+        "file": "xixi/05.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "殿里的木神龛和二仙像",
+        "kind": "细部",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_07.jpg"
+      },
+      {
+        "file": "xixi/06.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "神龛里的侍女像",
+        "kind": "彩塑",
+        "focus": {
+          "gallery": [
+            0.5,
+            0.45
+          ]
+        },
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_08.jpg"
+      },
+      {
+        "file": "xixi/07.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "神龛里的另一尊侍女像",
+        "kind": "彩塑",
+        "focus": {
+          "gallery": [
+            0.5,
+            0.45
+          ]
+        },
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_09.jpg"
+      },
+      {
+        "file": "xixi/08.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "献亭和两侧的古柏",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_02.jpg"
+      },
+      {
+        "file": "xixi/09.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "山门上的戏楼",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_01.jpg"
+      }
     ]
   }
 }

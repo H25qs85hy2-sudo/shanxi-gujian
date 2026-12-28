@@ -1,0 +1,409 @@
+{
+  "id": "chongming",
+  "unitId": "5-0268-3-074",
+  "galleryStart": "chongming/01.jpg",
+  "buildingId": "zhongfodian",
+  "name": "崇明寺中佛殿",
+  "place": "晋城市高平市",
+  "review": "这一页还没有请古建研究者审核。",
+  "timeline": [
+    {
+      "date": "971 年",
+      "text": "北宋开宝四年，中佛殿动工。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-chongmingsi",
+        "gaoping-2026-chongming"
+      ],
+      "where": "介绍正文；第 5 段",
+      "event": "建造"
+    },
+    {
+      "date": "991 年",
+      "text": "淳化二年立碑，碑上记着寺院创于开宝年间，是这座殿年代的依据。",
+      "kind": "史料记载",
+      "src": [
+        "gaoping-2026-chongming"
+      ],
+      "where": "第 5 段",
+      "check": "碑文是报道转述的，没读到录文"
+    },
+    {
+      "date": "元代",
+      "text": "寺院扩建，后佛殿和东西配殿都是这时候建的，后佛殿明代又修过。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-chongmingsi"
+      ],
+      "where": "介绍正文"
+    },
+    {
+      "date": "1591 年",
+      "text": "明万历十九年修葺。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-chongmingsi"
+      ],
+      "where": "介绍正文"
+    },
+    {
+      "date": "1826 年",
+      "text": "清道光六年修葺。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-chongmingsi"
+      ],
+      "where": "介绍正文"
+    },
+    {
+      "date": "2001 年",
+      "text": "国务院公布为第五批全国重点文物保护单位。",
+      "kind": "史料记载",
+      "src": [
+        "gaoping-2026-chongming",
+        "sxwwj-2017"
+      ],
+      "where": "第 3 段；名录第五批"
+    }
+  ],
+  "stories": [
+    {
+      "title": "把两截木头变成一根梁",
+      "photo": "chongming/02.jpg",
+      "paras": [
+        {
+          "text": "相传建寺时砖瓦都备齐了，独缺一根够长的大梁。来了一位木匠，上梁那天用草席裹住两段木料，浇上山泉，两截竟连成了一根。大梁刚装好，人却不见了，大家说他是鲁班变的。",
+          "kind": "民间传说",
+          "src": [
+            "gaoping-2026-chongming"
+          ],
+          "where": "第 7 段"
+        },
+        {
+          "text": "真正撑住屋顶的是斗拱。檐下的斗拱像杠杆，深远地挑出去，靠下昂把屋顶的大部分重量转到檐柱上；叉手、托脚再分走一些，梁的担子就轻了。",
+          "kind": "史料记载",
+          "src": [
+            "gaoping-2026-chongming"
+          ],
+          "where": "第 8 段"
+        }
+      ]
+    },
+    {
+      "title": "狼谷寺",
+      "paras": [
+        {
+          "text": "寺原来叫狼谷寺。相传宋辽交战时一员辽将战死，葬在这片山谷，后人建寺祭他；宋太祖路过，嫌寺名不好听，改成了“崇明”。报道说，据专家考证，这个说法和史实对不上。",
+          "kind": "民间传说",
+          "src": [
+            "gaoping-2026-chongming"
+          ],
+          "where": "第 4 段"
+        }
+      ]
+    },
+    {
+      "title": "没人认得的四位武将",
+      "paras": [
+        {
+          "text": "后殿檐下的四个柱础上，刻着四个骑马的武将，有的舞大刀，有的使双鞭，两人的头盔上还插着戏台上才有的雉鸡翎。他们是谁、为什么刻在这里，至今没人说得清。",
+          "kind": "史料记载",
+          "src": [
+            "gaoping-2026-chongming"
+          ],
+          "where": "第 10 段"
+        }
+      ]
+    }
+  ],
+  "keys": {
+    "form": {
+      "text": "单檐歇山顶，三开间。殿身不高，屋檐却压得又低又远，檐下密密一层斗拱。",
+      "photo": {
+        "file": "chongming/01.jpg",
+        "marks": [
+          {
+            "x": 0.2,
+            "y": 0.4,
+            "label": "出檐"
+          },
+          {
+            "x": 0.59,
+            "y": 0.45,
+            "label": "斗拱"
+          },
+          {
+            "x": 0.17,
+            "y": 0.55,
+            "label": "后加的擎檐柱"
+          }
+        ]
+      },
+      "facts": [
+        {
+          "text": "中佛殿面宽三间，进深六椽，单檐歇山顶，铺筒板布瓦。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-chongmingsi"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "屋顶坡度平缓，出檐深远，形制还沿袭着唐、五代的样子。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-chongmingsi"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "台基用砂岩砌，高 40 厘米。",
+          "kind": "史料记载",
+          "src": [
+            "gaoping-2026-chongming"
+          ],
+          "where": "第 6 段"
+        }
+      ]
+    },
+    "grade": {
+      "text": "崇明寺中佛殿和平遥镇国寺万佛殿前后只差八年，一座在宋，一座在北汉。两座小殿都只有三开间，柱头斗拱却都做到七铺作，和七开间的佛光寺东大殿一个等级。",
+      "rule": {
+        "text": "斗拱从柱头大斗往外，每伸出一层栱或昂叫一跳。出一跳是四铺作，出两跳是五铺作，最多出五跳，是八铺作。",
+        "kind": "史料记载",
+        "src": [
+          "yzfs"
+        ],
+        "where": "卷四 大木作制度一 · 总铺作次序"
+      },
+      "with": "镇国寺万佛殿",
+      "rows": [
+        {
+          "label": "年代",
+          "a": "971 年建",
+          "b": "963 年建",
+          "src": [
+            "sxwwj-chongmingsi",
+            "shanxiwanbao-2026-zhenguo"
+          ],
+          "kind": "史料记载",
+          "where": "崇明寺见介绍正文；万佛殿见“国宝探访”第 4、5 段"
+        },
+        {
+          "label": "面阔",
+          "a": "三间",
+          "b": "三间",
+          "src": [
+            "sxwwj-chongmingsi",
+            "archsinica-zhenguo"
+          ],
+          "kind": "史料记载",
+          "where": "崇明寺见介绍正文；万佛殿见 Site Information 第 1 段"
+        },
+        {
+          "label": "柱头斗拱",
+          "a": "七铺作，出两跳华栱、两跳下昂，偷心",
+          "b": "七铺作，出两跳华栱、两跳下昂",
+          "src": [
+            "sxwwj-chongmingsi",
+            "archsinica-zhenguo"
+          ],
+          "kind": "史料记载",
+          "where": "崇明寺见介绍正文；万佛殿见 Site Information 第 3 段"
+        },
+        {
+          "label": "柱间斗拱（补间）",
+          "a": "一朵，比柱头少一跳；不用栌斗",
+          "b": "五铺作，出两跳华栱，偷心",
+          "src": [
+            "sxwwj-chongmingsi",
+            "gaoping-2026-chongming",
+            "archsinica-zhenguo"
+          ],
+          "kind": "史料记载",
+          "where": "崇明寺见介绍正文、第 9 段；万佛殿见 Site Information 第 3 段"
+        },
+        {
+          "label": "殿内柱子",
+          "a": "没有",
+          "b": "没有",
+          "src": [
+            "sxwwj-chongmingsi",
+            "archsinica-zhenguo"
+          ],
+          "kind": "史料记载",
+          "where": "崇明寺见介绍正文；万佛殿见 Site Information 第 1 段"
+        },
+        {
+          "label": "六椽栿",
+          "a": "两截对接，接缝在正中",
+          "b": "一根到底",
+          "src": [
+            "sxwwj-chongmingsi",
+            "archsinica-zhenguo"
+          ],
+          "kind": "史料记载",
+          "where": "崇明寺见介绍正文；万佛殿见 Site Information 第 5 段"
+        }
+      ]
+    },
+    "structure": {
+      "text": "殿里没有柱子，也没有一根够长的梁。两截短梁在当中相接，下面垫一根顺串，两头搭在斗拱的后尾上。",
+      "photos": [
+        "chongming/02.jpg",
+        "chongming/03.jpg"
+      ],
+      "facts": [
+        {
+          "text": "梁架用两段六椽栿对接，外端伸出檐外。檐口挑出的重量很大，正好把殿里这两截半梁压住、挑平，这种做法叫“断梁构造”。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-chongmingsi"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "断梁正中的接缝下用一根顺串托着，顺串两端架在前后檐柱斗拱的后尾上。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-chongmingsi"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "转角斗拱在 45 度斜线上出角华栱、角昂各两层，上面再放一层由昂。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-chongmingsi"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "檐柱都砌在墙里，柱头上没有普拍枋。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-chongmingsi"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "柱间的补间斗拱不放栌斗，用长枋直接托住檐下的檩条；报道说国内几乎找不到同样的例子。",
+          "kind": "史料记载",
+          "src": [
+            "gaoping-2026-chongming"
+          ],
+          "where": "第 9 段"
+        }
+      ],
+      "pending": "中佛殿还没有做成可拆解的模型：没有找到公开的实测平面和斗拱尺寸，所以也没有画方位图。“认形制”里的 3D 是屋顶变形器按歇山顶、北宋年份摆出来的通用殿堂，只是示意。"
+    }
+  },
+  "onsite": {
+    "note": "没有找到实测平面，不画方位图。",
+    "items": [
+      {
+        "n": 1,
+        "title": "远远看一眼屋檐",
+        "text": "进院先别上台阶：低矮的殿身顶着一副大屋檐，斗拱一朵挨一朵往外挑。这是唐、五代留下来的派头。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-chongmingsi",
+          "gaoping-2026-chongming"
+        ],
+        "where": "介绍正文；第 6 段",
+        "photo": "chongming/01.jpg"
+      },
+      {
+        "n": 2,
+        "title": "数柱头的跳数",
+        "text": "站到檐下抬头：柱头斗拱往外出了四跳，下面两跳是栱，上面两跳是昂。跳头上不加横栱，看着格外利落。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-chongmingsi"
+        ],
+        "where": "介绍正文",
+        "photo": "chongming/04.jpg"
+      },
+      {
+        "n": 3,
+        "title": "找断梁的接缝",
+        "text": "进殿抬头，找最长的那道梁：正当中有一条竖缝，缝下垫着一根顺串。左右两榀都是这样。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-chongmingsi",
+          "gaoping-2026-chongming"
+        ],
+        "where": "介绍正文；第 2、6 段",
+        "photo": "chongming/02.jpg"
+      },
+      {
+        "n": 4,
+        "title": "殿里没有柱子",
+        "text": "低头看地面，一根柱子也没有，柱子都藏在墙里。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-chongmingsi"
+        ],
+        "where": "介绍正文",
+        "photo": "chongming/02.jpg"
+      },
+      {
+        "n": 5,
+        "title": "看墙角的斗拱后尾",
+        "text": "走到殿角回头往上看：几层华栱从墙角斜着伸进来，一层托一层。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-chongmingsi"
+        ],
+        "where": "介绍正文",
+        "photo": "chongming/03.jpg"
+      },
+      {
+        "n": 6,
+        "title": "后殿的两根柱子",
+        "text": "后佛殿五开间，殿里只立两根柱子，横着的大额把上面的梁都接住了。",
+        "kind": "史料记载",
+        "src": [
+          "gaoping-2026-chongming",
+          "sxwwj-chongmingsi"
+        ],
+        "where": "第 10 段；介绍正文",
+        "photo": "chongming/06.jpg"
+      },
+      {
+        "n": 7,
+        "title": "柱础上的骑马武将",
+        "text": "后殿檐下的柱础上找四个骑马的武将，看谁头上插着雉鸡翎。",
+        "kind": "史料记载",
+        "src": [
+          "gaoping-2026-chongming"
+        ],
+        "where": "第 10 段",
+        "photo": "chongming/05.jpg"
+      },
+      {
+        "n": 8,
+        "title": "两座像碉楼的小楼",
+        "text": "后殿两侧各有一座小楼，墙厚门小，几乎没有窗。老人说是方丈闭关的地方，也有说是存放财物的。",
+        "kind": "民间传说",
+        "src": [
+          "gaoping-2026-chongming"
+        ],
+        "where": "第 11 段",
+        "photo": "chongming/07.jpg",
+        "check": "报道只说“一座奇特的小楼”，照片上后殿两侧各有一座，指的是哪一座没有核实"
+      }
+    ]
+  },
+  "practical": {
+    "address": {
+      "text": "晋城市高平市河西镇郭家庄村，在市区东南约 15 公里。",
+      "kind": "史料记载",
+      "src": [
+        "gaoping-2026-chongming"
+      ],
+      "where": "第 1、3 段"
+    },
+    "pending": "开放时间、门票、交通还没有查到可靠的出处，暂不写。出发前请向当地文物部门确认。"
+  }
+}

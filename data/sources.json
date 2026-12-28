@@ -1573,5 +1573,97 @@
     "url": "https://www.sohu.com/a/326832420_340293",
     "accessed": "2026-12-28",
     "note": "汇编各处国保的介绍，没写作者和原始出处。只取二仙的传说（文中说据二仙诸庙的碑志材料）。"
+  },
+  "sxwwj-chongmingsi": {
+    "title": "崇明寺（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1980635.shtml",
+    "date": "2008-06-16",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取中佛殿的构架、铺作和寺的沿革。"
+  },
+  "gaoping-2026-chongming": {
+    "title": "一根“断梁”撑千年",
+    "author": "赵明德",
+    "publisher": "太行日报（高平市人民政府网转载）",
+    "date": "2026-10-20",
+    "url": "http://www.sxgp.gov.cn/zjgp/fjms_425/202610/t20261020_2403619.shtml",
+    "accessed": "2026-12-28",
+    "note": "段数从“高平有座千年古寺”算第 1 段。取：断梁、淳化二年碑、狼谷和鲁班的传说、后殿柱础、寺角小楼。文中说出檐“足足五米”，和常理不合，没有用。"
+  },
+  "sxwwj-qinglian": {
+    "title": "青莲寺（第三批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb/202109/t20210908_1984837.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍。取古寺、新寺的沿革，各殿构架、塑像和碑刻。文中“太平兴国三年（987 年）”年号和公元年对不上，太平兴国三年是 978 年。"
+  },
+  "shanxiwanbao-2026-qinglian": {
+    "title": "山西处处是国宝㉕｜青莲寺：佛国彩塑 唐宋乐章",
+    "author": "李吉毅、武佳",
+    "publisher": "山西晚报",
+    "date": "2026-01-10",
+    "url": "https://news.qq.com/rain/a/20260110A03JH000",
+    "accessed": "2026-12-28",
+    "note": "段数从“以金色银杏为幕”算第 1 段，不算图注。取：弥勒殿、南殿、藏经阁、罗汉楼、琉璃脊，以及开放信息。"
+  },
+  "thepaper-2018-qinglian": {
+    "title": "后续｜青莲寺塑像修复暂停施工，山西省文物专家仍在评估",
+    "publisher": "澎湃新闻",
+    "date": "2018-09-17",
+    "url": "https://www.thepaper.cn/newsDetail_forward_2448463",
+    "accessed": "2026-12-28",
+    "note": "段数从““澎湃新闻”此前报道了”算第 1 段。取：2018 年彩塑修复引起争议、暂停施工。评估结果没有查到。"
+  },
+  "archsinica-qinglian": {
+    "title": "Qinglian Monastery, main hall 青蓮寺正殿",
+    "publisher": "Architectura Sinica（中国建筑史学术数据库）",
+    "url": "https://architecturasinica.org/place/000223",
+    "accessed": "2026-12-28",
+    "note": "取：年代 1089、普拍枋、计心、侧脚、下昂一跳、昂形耍头。词条没有注这些特征的出处。"
+  },
+  "sxwwj-xixi": {
+    "title": "西溪二仙庙（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1984890.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取沿革、布局、后殿和梳妆楼的构架。"
+  },
+  "sxgov-2025-xixi": {
+    "title": "走近西溪二仙庙，探秘晋东南金代遗珠",
+    "author": "孙宇佳",
+    "publisher": "黄河新闻网",
+    "date": "2025-05-21",
+    "url": "https://www.sxgov.cn/content/2025-05/21/content_13441437.htm",
+    "accessed": "2026-12-28",
+    "note": "段数从“黄河新闻网讯”算第 1 段，不算图注。取：选址、后殿柱网、献亭木雕、中殿神龛、碑刻。"
+  },
+  "jcgov-2024-xixi": {
+    "title": "文化中国行·晋城｜《黑神话：悟空》里，晋东南特有的“二仙信仰”流传",
+    "author": "侯琎",
+    "publisher": "晋城新闻客户端（晋城市人民政府网转载）",
+    "date": "2024-08-27",
+    "url": "https://www.jcgov.gov.cn/dtxx/jcdt/202408/t20240827_2026033.shtml",
+    "accessed": "2026-12-28",
+    "note": "段数从“双手合十，一念成仙”算第 1 段。取：元好问的诗、二仙信仰、戴锁的风俗、庙会。"
+  },
+  "lingchuan-gov-gujian": {
+    "title": "陵川古建",
+    "publisher": "陵川县人民政府网",
+    "date": "2016-11-14",
+    "url": "https://www.lczf.gov.cn/txlc_5/lcyx_680/lsyg_681/201611/t20161114_1149112.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取：院落尺寸，“创建年代不详”的说法，金大定五年等几次修葺。"
+  },
+  "archsinica-xixi": {
+    "title": "Erxian Temple in Xixi, back hall 西溪二仙廟後殿",
+    "publisher": "Architectura Sinica（中国建筑史学术数据库）",
+    "url": "https://architecturasinica.org/place/000259",
+    "accessed": "2026-12-28",
+    "note": "取：年代 1125–1234、补间和柱头同铺作、明间补间两朵、琴面下昂两跳、计心、普拍枋、侧脚。词条没有注这些特征的出处。"
   }
 }
