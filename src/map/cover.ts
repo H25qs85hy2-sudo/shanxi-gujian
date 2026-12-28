@@ -383,7 +383,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     if (final) return;
     final = true;
     layout = null;
-    for (const id of featured ?? []) addPin(id, true);
+    // 只摆有抠图的：没抠的会露出方块照片，还把北边挤得互压
+    for (const id of featured ?? []) if (CUTOUTS[id]) addPin(id, true);
     for (const p of pins) p.rest = true;
     // 正常播放沿用到站顺序，跳过用 featured；排布自己的排序只用于避让。
     const byId = new Map(featured?.map((id, i) => [id, i]));
