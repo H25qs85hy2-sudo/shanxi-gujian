@@ -737,7 +737,7 @@ main {
 
 /* 完整模型页用陈列光时（从模型总页点进来，或在“光线”里切到陈列）：页头和展台连成一片，
    等模型时的底和总页、和模型露出来后的底同一套颜色，不闪、不跳色 */
-/* 一串用“·”隔开的短语（src/dots.ts）：点画在每段左边的空里，一段到了行首，点就落在框外、被裁掉 */
+/* 一串用“·”隔开的短语（src/dots.ts）。带字距的块要把字距写进 --dots-ls：点画在每段左边的空里，一段到了行首，点就落在框外、被裁掉 */
 .dots {
   display: block;
   overflow-x: clip;
@@ -754,6 +754,10 @@ main {
   display: none;
 }
 
+.dots > span.half {
+  margin-inline-end: 0.05em;
+}
+
 .dots > span:last-child {
   margin-inline-end: 0;
 }
@@ -761,8 +765,8 @@ main {
 .dots > span::before {
   content: '·';
   position: absolute;
-  inset-inline-start: -0.8em;
-  inline-size: 0.8em;
+  inset-inline-end: 100%;
+  inline-size: calc(0.8em + 2 * var(--dots-ls, 0em)); /* 两段之间看得见的空：外边距、一个空格，加上前一个字和空格各带的一份字距 */
   text-align: center;
   letter-spacing: 0;
 }

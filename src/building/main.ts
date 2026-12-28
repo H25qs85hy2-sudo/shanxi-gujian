@@ -230,7 +230,7 @@ function render(p: Page) {
       <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
       <p class="bp-era-seal" aria-hidden="true">${esc(eraSeal)}</p>
       <div class="bp-banner-meta">
-      <p class="bp-kicker dots"><span>${esc(p.place)}</span> <span class="bp-kicker-details">${esc(unit.name)}</span> <span class="bp-kicker-details">第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保 ${tier}</span></p>
+      <p class="bp-kicker dots">${dots([esc(p.place), esc(unit.name), `第${'一二三四五六七八'[unit.record.batch - 1] ?? unit.record.batch}批国保 ${tier}`])}</p>
       ${(halls.length
         ? halls.map((h) => [h.name, h.year?.label.split('（')[0], h.form?.value.join('、')])
         : [[era, building.form?.value.join('、')]]

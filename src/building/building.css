@@ -295,20 +295,23 @@ body.bp-page {
 .bp-banner .bp-kicker {
   margin: 0 0 4px;
   color: var(--on-dark);
-  letter-spacing: 0.06em;
+  --dots-ls: 0.06em;
+  letter-spacing: var(--dots-ls);
 }
 
 .bp-banner .bp-sub {
   margin: 0;
   font-size: var(--fs-md);
   color: var(--on-dark);
-  letter-spacing: 0.08em;
+  --dots-ls: 0.08em;
+  letter-spacing: var(--dots-ls);
 }
 
 /* 一页讲几座殿：每座一行，手机上小一号，一行写得下 */
 @media (max-width: 760px) {
   .bp-banner .bp-sub.is-hall {
     font-size: var(--fs-sm);
+    --dots-ls: 0em;
     letter-spacing: 0;
   }
 }
@@ -3602,7 +3605,7 @@ html.bp-modal-on {
   .bp .bp-banner::after,
   .bp .bp-banner-meta::before,
   .bp .bp-banner-actions,
-  .bp .bp-kicker-details,
+  .bp .bp-kicker > span + span,
   .bp .bp-toc,
   .bp-main > :not(#onsite, #practical),
   .bp-onsite-tools,
