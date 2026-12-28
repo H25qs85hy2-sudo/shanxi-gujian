@@ -18,7 +18,7 @@
 - `where`：出处里的位置（页码、卷次、表号、章节）。建筑页和古建入门必填
 - `check`：还没核对的地方，照实写
 
-### 5.2 `data/sources.json`：出处登记（现有 190 条）
+### 5.2 `data/sources.json`：出处登记（现有 269 条）
 
 键是出处 id，值的字段有 `title`（必填）、`author`、`publisher`、`date`、`url`、`accessed`（访问日期）、`license`、`note`（读的是哪个版本、取了什么、有什么问题）。**读的是网上转载而不是原刊的，要在 note 里写明。**
 
@@ -44,7 +44,8 @@
     { "id": "dongdadian", "name": "东大殿",
       "year": { "value": 857, "label": "唐大中十一年", "src": [...], "kind": "..." },   // value 是公元年份整数
       "form": { "value": ["庑殿"], ... },        // 只能是 庑殿、歇山、悬山、硬山、攒尖、重檐、塔
-      "highlights": { ... } }
+      "highlights": { ... },
+      "noSketch": true }      // 可选：名片不给它摆示意殿堂。楼阁、十字歇山这类屋顶变形器做不出来的要写；形制有“塔”的自动不摆
   ]
 }
 ```

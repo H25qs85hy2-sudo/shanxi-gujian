@@ -19,6 +19,8 @@ export interface Building {
   year?: Fact & { value: number; label: string };
   form?: Fact & { value: string[] };
   highlights?: Fact & { value: string[] };
+  /** 不摆示意殿堂：楼阁、十字顶这类屋顶变形器做不出来的，摆了反而让人认错 */
+  noSketch?: boolean;
 }
 export interface Curated {
   /** 候选清单里定下的最终层级 */

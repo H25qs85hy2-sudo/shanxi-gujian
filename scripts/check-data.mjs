@@ -69,6 +69,7 @@ for (const [id, c] of Object.entries(curated)) {
   for (const b of c.buildings ?? []) {
     const wb = `${w} 单体 ${b.name}`;
     if (!b.id || !b.name) err(wb, '缺 id 或名称');
+    if (b.noSketch !== undefined && b.noSketch !== true) err(wb, 'noSketch 只能写 true，不需要就删掉');
     if (b.year) {
       fact(`${wb} 年代`, b.year);
       if (!Number.isInteger(b.year.value)) err(wb, '年代 value 要写公元年份');

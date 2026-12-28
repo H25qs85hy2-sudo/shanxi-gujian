@@ -1900,5 +1900,267 @@
     "url": "https://www.sohu.com/a/718681625_121188364",
     "accessed": "2026-12-28",
     "note": "读的是搜狐号的转载，没有核对原刊页码。取：东、西壁的宫城城楼和宋汴梁、金中都宫阙的关系，城楼和酒楼的尺寸。"
+  },
+  "sxwwj-jingtusi": {
+    "title": "净土寺（第六批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dlpgb/202109/t20210908_1980832.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、大殿形制、藻井和天宫楼阁的做法。"
+  },
+  "sohu-2020-zaojing": {
+    "title": "什么是藻井，什么是露明，看这一篇文章就够了",
+    "publisher": "搜狐号文章",
+    "url": "https://www.sohu.com/a/391951753_469537",
+    "date": "2020-04-29",
+    "accessed": "2026-12-28",
+    "note": "自媒体科普文章，没有注出处。只取净土寺大殿“9 个藻井、9 种式样”。"
+  },
+  "sxwwj-yuanjuesita": {
+    "title": "浑源圆觉寺塔（第七批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dqpgb/202109/t20210908_1986458.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取建塔和维修年份、塔的层数高度、塔内彩画壁画。"
+  },
+  "sxwwj-yanqingsi": {
+    "title": "延庆寺（第六批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dlpgb/202109/t20210908_1981394.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取大佛殿形制、梁架特点和经幢年款。网页上“景二年岁次乙亥”缺一个字。"
+  },
+  "sxwwj-gongzhusi": {
+    "title": "公主寺（第六批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dlpgb/202109/t20210908_1981468.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取寺名来历、大雄宝殿和过殿的年代形制、壁画面积。文中把弘治十六年写作 1505 年，应是 1503 年。"
+  },
+  "sxwwj-bianjinglou": {
+    "title": "边靖楼（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1981420.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取始建、重建年份、台基尺寸、楼身构造和匾额。"
+  },
+  "people-2024-bianjinglou": {
+    "title": "代县古建介绍（边靖楼、阿育王塔、代州文庙）",
+    "publisher": "《人民日报海外版》",
+    "url": "https://paper.people.com.cn/rmrbhwb/html/2024-08/05/content_26072909.htm",
+    "date": "2024-08-05",
+    "accessed": "2026-12-28",
+    "note": "取：在代县古城十字街心、“万里长城第一楼”的称呼。标题为本项目概括。"
+  },
+  "sxwwj-jiexiuhoutu": {
+    "title": "介休后土庙（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1984692.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、献楼戏楼三清楼的组合、明代彩塑和琉璃。"
+  },
+  "thepaper-2025-jiexiuhoutu": {
+    "title": "“琉璃要看后土庙”，山西介休打造“独一无二”文旅体验",
+    "publisher": "澎湃新闻",
+    "url": "https://www.thepaper.cn/newsDetail_forward_31982763",
+    "author": "孙骏、陈鑫露",
+    "accessed": "2026-12-28",
+    "note": "取：“三晋琉璃艺术博物馆”的称呼、琉璃的颜色、后土大殿全用黄琉璃。多为讲解员的介绍。"
+  },
+  "sxwwj-taifuguan": {
+    "title": "太符观（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1981597.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、玉皇殿和两座配殿的形制、塑像壁画。"
+  },
+  "sxwwj-pingyaowenmiao": {
+    "title": "平遥文庙（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1984644.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取大成殿题记、斗拱梁架、院落布局。文中把大定三年写作 1103 年，应是 1163 年。"
+  },
+  "chinadaily-2013-pingyaowenmiao": {
+    "title": "Confucian Temple",
+    "publisher": "China Daily 山西频道（平遥）",
+    "url": "https://shanxi.chinadaily.com.cn/pingyao/2013-05/15/content_16500050.htm",
+    "date": "2013-05-15",
+    "accessed": "2026-12-28",
+    "note": "英文介绍，取大成殿建于 1163 年。"
+  },
+  "sxwwj-anchansi": {
+    "title": "安禅寺（第六批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dlpgb/202109/t20210908_1984720.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、藏经殿形制和脊下题记。"
+  },
+  "sxwwj-wangjiadayuan": {
+    "title": "王家大院（第六批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dlpgb/202109/t20210908_1984772.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取三组建筑群的年代、院数间数和布局。"
+  },
+  "thepaper-2021-wangjiadayuan": {
+    "title": "游山西·读历史｜王家大院 写满故事的晋商大宅",
+    "publisher": "澎湃新闻·政务号",
+    "url": "https://www.thepaper.cn/newsDetail_forward_13970801",
+    "accessed": "2026-12-28",
+    "note": "取：静升王氏、“王”字布局、三雕。面积写 25 万平方米，和省文物局不同。"
+  },
+  "sxwwj-zezhoudaimiao": {
+    "title": "泽州岱庙（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1984851.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取创建年份、天齐殿和舞楼的形制、石门题记。"
+  },
+  "sxwwj-faxingsi": {
+    "title": "法兴寺（第三批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb/202109/t20210908_1981047.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、舍利塔、燃灯塔、圆觉殿和彩塑。文中写圆觉殿“单檐悬山顶”，照片上是歇山顶。"
+  },
+  "thepaper-2025-faxing": {
+    "title": "长子法兴寺、崇庆寺游记",
+    "publisher": "澎湃新闻",
+    "url": "https://m.thepaper.cn/newsDetail_forward_31990810",
+    "accessed": "2026-12-28",
+    "note": "取：法兴三绝和舍利塔、燃灯塔的年号，崇庆寺罗汉的神态。标题为本项目概括。"
+  },
+  "kyoto-40454-faxing": {
+    "title": "法興寺大殿照片档案（编号 1277）",
+    "publisher": "京都大学数字档案",
+    "url": "https://da.rra.museum.kyoto-u.ac.jp/en/metadata/repositories/2/archival_objects/40454",
+    "accessed": "2026-12-28",
+    "note": "只读到条目：注明原在长子县慈林山，大殿元丰四年（1081），塑像政和元年（1111）。"
+  },
+  "maigoo-faxingsi": {
+    "title": "长治法兴寺介绍",
+    "publisher": "买购网",
+    "url": "https://m.maigoo.com/citiao/138850.html",
+    "accessed": "2026-12-28",
+    "note": "商业网站的词条，没有注出处。只取 1984 年搬迁一事。"
+  },
+  "commons-faxing-yuanjue": {
+    "title": "Faxing Temple Zhangzi.jpg（圆觉殿照片）",
+    "publisher": "维基共享资源",
+    "url": "https://commons.wikimedia.org/wiki/File:Faxing_Temple_Zhangzi.jpg",
+    "author": "Xin",
+    "date": "2016",
+    "license": "CC BY-SA 4.0",
+    "accessed": "2026-12-28",
+    "note": "2016 年照片，用来核对圆觉殿的屋顶。"
+  },
+  "sxwwj-chongqingsi": {
+    "title": "崇庆寺（第四批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb_31163/202109/t20210908_1981056.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取始建和塑像年份、各殿位置、千佛殿形制。"
+  },
+  "bjd-2024-chongqingsi": {
+    "title": "长治传真 | 崇庆寺：品“宋塑之冠” 探古建之美",
+    "publisher": "京报网",
+    "url": "https://news.bjd.com.cn/2024/11/05/10959220.shtml",
+    "date": "2024-11-05",
+    "accessed": "2026-12-28",
+    "note": "取：十八罗汉“宋塑之冠”的评价、在紫云山半山腰。"
+  },
+  "sina-2014-chongqingsi": {
+    "title": "崇庆寺147尊千年宋塑成功修复",
+    "publisher": "新浪新闻（转载，记者孟苗）",
+    "url": "https://news.sina.cn/2014-11-03/detail-icczmvum9542828.d.html",
+    "date": "2014-11-03",
+    "accessed": "2026-12-28",
+    "note": "取：147 尊宋代彩塑和壁画历时四年修复。"
+  },
+  "sxwwj-yuanqisi": {
+    "title": "原起寺（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1981030.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取始建、建塔年份、大殿和塔的形制尺寸。"
+  },
+  "sxwwj-jishiminju": {
+    "title": "姬氏民居（第四批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb_31163/202109/t20210908_1980626.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取门砧石题刻、形制和构造。"
+  },
+  "sxwwj-wanronghoutu": {
+    "title": "万荣后土庙（第四批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb_31163/202109/t20210908_1984486.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、品字戏台、秋风楼。文中把同治九年写作 1874 年，应是 1870 年。"
+  },
+  "sxwwj-dongyanghoutu": {
+    "title": "东羊后土庙（第六批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dlpgb/202109/t20210908_1981739.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、戏台尺寸和藻井。文中把至元二十年写作 1282 年，应是 1283 年。"
+  },
+  "sxwwj-dingcun": {
+    "title": "丁村民宅（第三批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb/202109/t20210908_1981798.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取三片院落的年代和布局。"
+  },
+  "sxwwj-jiyimiao": {
+    "title": "稷益庙（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1984354.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、正殿形制、壁画面积和题记年份。"
+  },
+  "news-2026-jiyimiao": {
+    "title": "山西古建里 藏着古人最朴素的丰收心愿",
+    "publisher": "新华网",
+    "url": "https://www.news.cn/20260923/c43ae0facbf648c491d9228e321f6cd0/c.html",
+    "date": "2026-09-23",
+    "accessed": "2026-12-28",
+    "note": "图片报道，取壁画《耕获图》《烧荒图》等的内容。"
+  },
+  "sxwwj-qinglongsi": {
+    "title": "青龙寺（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1984514.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、各殿年代、壁画面积和题记。文中把龙朔二年写作 626 年，应是 662 年。"
+  },
+  "sxwwj-jiangzhoudatang": {
+    "title": "绛州大堂（第四批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb_31163/202109/t20210908_1984329.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取沿革、大堂形制、减柱做法和石碑。"
   }
 }

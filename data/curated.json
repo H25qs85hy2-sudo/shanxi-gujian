@@ -2381,6 +2381,1291 @@
      }
     }
    ]
+  },
+  "6-0398-3-101": {
+   "card": {
+    "what": {
+     "text": "应县的一座金代寺院，金天会二年（1124）奉旨创建。现在只剩大雄宝殿，三开间见方，单檐歇山顶。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jingtusi"
+     ]
+    },
+    "feature": {
+     "text": "进殿抬头看：天花分成九个藻井，式样各不相同；大藻井里还架着一层小木楼阁，叫天宫楼阁。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jingtusi",
+      "sohu-2020-zaojing"
+     ],
+     "check": "九个藻井只见于一篇自媒体文章，没有找到测绘资料；官方写的是“混金作法”"
+    },
+    "value": {
+     "text": "省文物局称这种混金的天花、藻井和天宫楼阁是金代少见的珍品。小楼阁照着真房子的样子缩小，像一座金代建筑的模型。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jingtusi"
+     ]
+    }
+   },
+   "buildings": [
+    {
+     "id": "daxiongbaodian",
+     "name": "大雄宝殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-jingtusi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "7-0788-3-086": {
+   "card": {
+    "what": {
+     "text": "浑源县城石桥北巷的一座砖塔，八角九级，高约 30 米。据清代《浑源州志》，塔建于金正隆三年（1158）。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yuanjuesita"
+     ]
+    },
+    "feature": {
+     "text": "塔用砖砌，却处处学木头房子：斗拱、门、窗棂都用砖做出来。塔顶立着一只铁翔凤，风一吹就转，能看风向。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yuanjuesita",
+      "qq-2023-yongansi"
+     ]
+    },
+    "value": {
+     "text": "寺里只留下这座塔。塔身砖雕细致，塔里还存着佛教人物壁画和斗拱上的彩画。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yuanjuesita"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "壁画"
+    ],
+    "src": [
+     "sxwwj-yuanjuesita"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "ta",
+     "name": "释迦舍利塔",
+     "year": {
+      "value": 1158,
+      "label": "金正隆三年",
+      "src": [
+       "sxwwj-yuanjuesita"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "塔"
+      ],
+      "src": [
+       "sxwwj-yuanjuesita"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "壁画"
+      ],
+      "src": [
+       "sxwwj-yuanjuesita"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "6-0381-3-084": {
+   "card": {
+    "what": {
+     "text": "五台县的一座小寺，始建年代不详。主角是金代的大佛殿：三开间，平面接近方形，单檐歇山顶。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yanqingsi"
+     ]
+    },
+    "feature": {
+     "text": "梁架很省料：柱头斗拱的后尾一层层伸进殿里，托住大梁，巧妙地省下一条四椽长的梁。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yanqingsi"
+     ]
+    },
+    "value": {
+     "text": "大佛殿从形制到手法都是典型的金代风格。寺前还有一座 7 米高的四层经幢，刻着北宋景祐二年（1035）的年款。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yanqingsi"
+     ],
+     "check": "经幢年款在网页上缺一字，按干支乙亥推为景祐二年"
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-yanqingsi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "dafodian",
+     "name": "大佛殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-yanqingsi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-yanqingsi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "6-0458-3-161": {
+   "card": {
+    "what": {
+     "text": "繁峙县的一座寺院。据记载是北魏文成帝的女儿诚信公主所建，所以叫公主寺；今天的大雄宝殿重建于明弘治十六年（1503）。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-gongzhusi"
+     ],
+     "check": "官方介绍把弘治十六年写作 1505 年，应是 1503 年"
+    },
+    "feature": {
+     "text": "大雄宝殿四面墙画满壁画，有 230 多平方米，佛坛上坐着明代塑的三世佛；过殿两边山墙上是一墙悬塑。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-gongzhusi"
+     ]
+    },
+    "value": {
+     "text": "殿、壁画、彩塑都是明代的，脊檩下还写着弘治十六年重建的题记，年代清楚。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-gongzhusi"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "壁画",
+     "彩塑"
+    ],
+    "src": [
+     "sxwwj-gongzhusi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "daxiongbaodian",
+     "name": "大雄宝殿",
+     "year": {
+      "value": 1503,
+      "label": "明弘治十六年重建",
+      "src": [
+       "sxwwj-gongzhusi"
+      ],
+      "kind": "史料记载",
+      "check": "官方介绍写作 1505 年"
+     },
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "sxwwj-gongzhusi"
+      ],
+      "kind": "史料记载",
+      "check": "没有找到照片核对"
+     },
+     "highlights": {
+      "value": [
+       "壁画",
+       "彩塑"
+      ],
+      "src": [
+       "sxwwj-gongzhusi"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "guodian",
+     "name": "过殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-gongzhusi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "彩塑"
+      ],
+      "src": [
+       "sxwwj-gongzhusi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "5-0235-3-041": {
+   "card": {
+    "what": {
+     "text": "代县古城十字街心的鼓楼，也用来守望敌情。明洪武七年（1374）始建，烧毁后在成化十二年（1476）重建。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-bianjinglou",
+      "people-2024-bianjinglou"
+     ]
+    },
+    "feature": {
+     "text": "下面是 13.3 米高的砖台，门洞南北穿通；上面是三层木楼、四重屋檐，四周带回廊。檐下挂着“声闻四达”“威镇三关”的大匾。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-bianjinglou"
+     ]
+    },
+    "value": {
+     "text": "现存结构仍是明代的。登楼北望雁门关，南看滹沱河，被称作“万里长城第一楼”。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-bianjinglou",
+      "people-2024-bianjinglou"
+     ],
+     "check": "“通高 26.7 米”含不含砖台没有核清，没有写"
+    }
+   },
+   "buildings": [
+    {
+     "id": "lou",
+     "name": "边靖楼",
+     "noSketch": true,
+     "year": {
+      "value": 1476,
+      "label": "明成化十二年重建",
+      "src": [
+       "sxwwj-bianjinglou"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山",
+       "重檐"
+      ],
+      "src": [
+       "sxwwj-bianjinglou"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "5-0227-3-033": {
+   "card": {
+    "what": {
+     "text": "介休的道教庙宇，供大地之神后土。始建年代已不可考，今天的规模是明正德年间扩建的。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jiexiuhoutu"
+     ]
+    },
+    "feature": {
+     "text": "献楼、戏楼和三清楼连成一座楼，屋顶满是琉璃。后土大殿全用黄琉璃，别处还能找到少见的白、紫、青色。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jiexiuhoutu",
+      "thepaper-2025-jiexiuhoutu"
+     ]
+    },
+    "value": {
+     "text": "琉璃又多又精，被称作“三晋琉璃艺术博物馆”；三清观里还有上千尊明代彩塑，塑的是众神朝拜的《万圣朝元》。",
+     "kind": "史料记载",
+     "src": [
+      "thepaper-2025-jiexiuhoutu",
+      "sxwwj-jiexiuhoutu"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "琉璃",
+     "彩塑"
+    ],
+    "src": [
+     "sxwwj-jiexiuhoutu"
+    ],
+    "kind": "史料记载"
+   }
+  },
+  "5-0243-3-049": {
+   "card": {
+    "what": {
+     "text": "汾阳市的一座道观。正殿昊天玉皇上帝殿是金代原构，三开间，平面接近方形，单檐歇山顶；其余房子是明代建的。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-taifuguan"
+     ],
+     "check": "金承安五年（1200）是观里建醮坛的年份，不当作建殿年份"
+    },
+    "feature": {
+     "text": "看两座配殿的山墙，满是悬塑：东配殿塑后土圣母出行、回宫，西配殿塑五岳、四渎的神仙出巡。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-taifuguan"
+     ]
+    },
+    "value": {
+     "text": "一座院子里能看到金代木构、明清的悬塑和壁画，还留着一通金碑。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-taifuguan"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "彩塑",
+     "壁画"
+    ],
+    "src": [
+     "sxwwj-taifuguan"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "yuhuangdian",
+     "name": "昊天玉皇上帝殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-taifuguan"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "彩塑",
+       "壁画"
+      ],
+      "src": [
+       "sxwwj-taifuguan"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "shengmudian",
+     "name": "后土圣母殿",
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "sxwwj-taifuguan"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "彩塑",
+       "壁画"
+      ],
+      "src": [
+       "sxwwj-taifuguan"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "wuyuedian",
+     "name": "五岳殿",
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "sxwwj-taifuguan"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "彩塑"
+      ],
+      "src": [
+       "sxwwj-taifuguan"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "5-0240-3-046": {
+   "card": {
+    "what": {
+     "text": "平遥城内东南角的孔庙。主殿大成殿的梁架上有题记，重建于金大定三年（1163）。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-pingyaowenmiao",
+      "chinadaily-2013-pingyaowenmiao"
+     ],
+     "check": "官方介绍把大定三年写作 1103 年，应是 1163 年"
+    },
+    "feature": {
+     "text": "大成殿五开间，单檐歇山顶。檐下斗拱七铺作，出双杪双下昂，出檐很深；殿中央的藻井用小斗拱一层层叠起来。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-pingyaowenmiao"
+     ]
+    },
+    "value": {
+     "text": "大成殿是金代的，梁架基本沿用北宋的做法。前后四进院子，棂星门、大成门、明伦堂、藏经阁排在一条线上，能看清一座文庙怎么布局。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-pingyaowenmiao"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-pingyaowenmiao"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "dachengdian",
+     "name": "大成殿",
+     "year": {
+      "value": 1163,
+      "label": "金大定三年重建（梁架题记）",
+      "src": [
+       "sxwwj-pingyaowenmiao"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-pingyaowenmiao"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-pingyaowenmiao"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "6-0360-3-063": {
+   "card": {
+    "what": {
+     "text": "太谷老城西南角的小寺，现在只剩藏经殿和清代的后殿。藏经殿重建于北宋咸平四年（1001）。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-anchansi"
+     ],
+     "check": "官方介绍说寺在太师附小院内，能不能进去看没有核实"
+    },
+    "feature": {
+     "text": "藏经殿三开间，平面接近方形，殿里一根柱子也没有，大梁从前檐直通后檐。屋顶坡度平缓，屋檐伸得远。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-anchansi"
+     ]
+    },
+    "value": {
+     "text": "脊下写着“大宋咸平四”年的题记，是一座年代明确的北宋早期木构。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-anchansi"
+     ]
+    }
+   },
+   "buildings": [
+    {
+     "id": "cangjingdian",
+     "name": "藏经殿",
+     "year": {
+      "value": 1001,
+      "label": "北宋咸平四年（脊下题记）",
+      "src": [
+       "sxwwj-anchansi"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-anchansi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "6-0459-3-162": {
+   "card": {
+    "what": {
+     "text": "灵石县静升镇王氏家族的宅院，有高家崖、红门堡、孝义祠堂三组，清康熙到嘉庆年间先后建成。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wangjiadayuan",
+      "thepaper-2021-wangjiadayuan"
+     ]
+    },
+    "feature": {
+     "text": "院子依着山坡一层层往上盖，院里有院，门里套门；红门堡里的主街和横巷连起来，正好是一个“王”字。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wangjiadayuan",
+      "thepaper-2021-wangjiadayuan"
+     ]
+    },
+    "value": {
+     "text": "现有大小院落 123 座、房屋 1118 间，窑洞和瓦房连在一起，木雕、砖雕、石雕随处可见，能看出一个大家族怎样聚居。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wangjiadayuan",
+      "thepaper-2021-wangjiadayuan"
+     ],
+     "check": "院数、间数按省文物局；澎湃写“不下千座”。总面积有 15 万、25 万平方米两说，没有写"
+    }
+   }
+  },
+  "5-0263-3-069": {
+   "card": {
+    "what": {
+     "text": "泽州县冶底村的东岳庙，据碑文创建于北宋元丰三年（1080）。正殿天齐殿是宋代原构，三开间见方，单檐歇山顶。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-zezhoudaimiao"
+     ]
+    },
+    "feature": {
+     "text": "天齐殿的门框、门槛都是青石雕的，刻满牡丹、荷花和童子。前院有一方水池，池北立着十字歇山顶的舞楼。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-zezhoudaimiao"
+     ]
+    },
+    "value": {
+     "text": "宋代的殿、金大定二十七年（1187）的石门题记、沿用金元格局的舞楼，几个朝代的东西在一座庙里都看得到。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-zezhoudaimiao"
+     ],
+     "check": "舞楼经明代重修，年代有金、元、明几种说法，没有核清"
+    }
+   },
+   "buildings": [
+    {
+     "id": "tianqidian",
+     "name": "天齐殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-zezhoudaimiao"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "wulou",
+     "name": "舞楼",
+     "noSketch": true,
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-zezhoudaimiao"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "3-0106-3-054": {
+   "card": {
+    "what": {
+     "text": "长子县的一座古寺，初名慈林寺，北宋治平年间改叫法兴寺。寺原在慈林山，1984 年搬到现在的地方。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-faxingsi",
+      "kyoto-40454-faxing",
+      "maigoo-faxingsi"
+     ],
+     "check": "1984 年搬迁只见于一个商业网站的词条，京都大学档案注明原址在慈林山"
+    },
+    "feature": {
+     "text": "寺里有三绝：像塔又像殿的唐代石舍利塔，唐大历八年（773）的石灯塔，圆觉殿里的宋塑十二圆觉菩萨。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-faxingsi",
+      "thepaper-2025-faxing"
+     ]
+    },
+    "value": {
+     "text": "省文物局称石舍利塔这种样子在现存唐塔里只有这一座；十二圆觉造型俊美，是宋代彩塑里的佳品。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-faxingsi"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "彩塑"
+    ],
+    "src": [
+     "sxwwj-faxingsi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "shelita",
+     "name": "舍利塔",
+     "year": {
+      "value": 673,
+      "label": "唐咸亨四年",
+      "check": "年号只见于澎湃一篇游记，省文物局只说是唐代",
+      "src": [
+       "thepaper-2025-faxing"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "塔",
+       "攒尖"
+      ],
+      "src": [
+       "sxwwj-faxingsi"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "randengta",
+     "name": "燃灯塔",
+     "year": {
+      "value": 773,
+      "label": "唐大历八年（塔上刻字）",
+      "src": [
+       "sxwwj-faxingsi"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "yuanjuedian",
+     "name": "圆觉殿",
+     "year": {
+      "value": 1080,
+      "label": "北宋元丰三年重建",
+      "src": [
+       "sxwwj-faxingsi"
+      ],
+      "kind": "史料记载",
+      "check": "京都大学照片档案记作元丰四年（1081）"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "commons-faxing-yuanjue"
+      ],
+      "kind": "史料记载",
+      "check": "省文物局写单檐悬山顶，照片上是歇山顶，按照片写"
+     },
+     "highlights": {
+      "value": [
+       "彩塑"
+      ],
+      "src": [
+       "sxwwj-faxingsi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "4-0098-3-020": {
+   "card": {
+    "what": {
+     "text": "长子县紫云山半山腰的一座寺院，北宋大中祥符九年（1016）始建，元丰二年（1079）塑齐佛像。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-chongqingsi",
+      "bjd-2024-chongqingsi"
+     ]
+    },
+    "feature": {
+     "text": "到三大士殿看十八罗汉：有的凝神注视，有的低头俯看，有的像在冥想，一人一副神气。",
+     "kind": "史料记载",
+     "src": [
+      "bjd-2024-chongqingsi",
+      "thepaper-2025-faxing"
+     ]
+    },
+    "value": {
+     "text": "这组罗汉被称作“宋塑之冠”。2014 年，全寺 147 尊宋代彩塑和壁画修复完工。",
+     "kind": "史料记载",
+     "src": [
+      "bjd-2024-chongqingsi",
+      "sina-2014-chongqingsi"
+     ],
+     "check": "元丰二年的题记，省文物局说在地藏殿佛坛上，澎湃说在十八罗汉处，两说没有核清"
+    }
+   },
+   "highlights": {
+    "value": [
+     "彩塑"
+    ],
+    "src": [
+     "sxwwj-chongqingsi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "qianfodian",
+     "name": "千佛殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-chongqingsi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "彩塑"
+      ],
+      "src": [
+       "sxwwj-chongqingsi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "5-0276-3-082": {
+   "card": {
+    "what": {
+     "text": "潞城区辛安村的一座小寺，始建于唐天宝六年（747）。今天的大雄宝殿和青龙宝塔都是宋代的。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yuanqisi"
+     ]
+    },
+    "feature": {
+     "text": "一座三开间的方形小殿，旁边立着一座七层八角砖塔。塔高 17 米，越往上越细，轮廓挺拔。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yuanqisi"
+     ]
+    },
+    "value": {
+     "text": "整座寺只占 700 多平方米，却同时留下宋代的一座木殿和一座砖塔，塔建于元祐二年（1087）。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yuanqisi"
+     ]
+    }
+   },
+   "buildings": [
+    {
+     "id": "daxiongbaodian",
+     "name": "大雄宝殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-yuanqisi"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "qinglongta",
+     "name": "青龙宝塔",
+     "year": {
+      "value": 1087,
+      "label": "北宋元祐二年",
+      "src": [
+       "sxwwj-yuanqisi"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "塔"
+      ],
+      "src": [
+       "sxwwj-yuanqisi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "4-0115-3-037": {
+   "card": {
+    "what": {
+     "text": "高平市东北的一座元代民宅，三开间，悬山顶。左边门砧石上刻着元至元三十一年（1294）和“姬宅”，房主姓姬。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jishiminju"
+     ]
+    },
+    "feature": {
+     "text": "大门不在檐下，往里退了半架，前檐四根抹角石柱露在外面。屋里的梁用天然弯木做成，加工粗糙，是典型的元代手法。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jishiminju"
+     ]
+    },
+    "value": {
+     "text": "省文物局称它是全国已发现年代最早的民居。七百多年前的普通住宅长什么样，可以来这里看。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jishiminju"
+     ]
+    }
+   },
+   "buildings": [
+    {
+     "id": "zhengfang",
+     "name": "姬氏民居",
+     "year": {
+      "value": 1294,
+      "label": "元至元三十一年（门砧石题刻）",
+      "src": [
+       "sxwwj-jishiminju"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "sxwwj-jishiminju"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "4-0167-3-089": {
+   "card": {
+    "what": {
+     "text": "万荣县庙前村的后土祠，西汉以来帝王祭大地之神的地方。老庙被黄河淹没，清同治九年（1870）迁到今址重建。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wanronghoutu"
+     ],
+     "check": "官方介绍把同治九年写作 1874 年，应是 1870 年"
+    },
+    "feature": {
+     "text": "山门背后的戏台和院里并排的两座戏台，摆成一个“品”字。最后面是三层秋风楼，高 33 米多，十字歇山顶。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wanronghoutu"
+     ]
+    },
+    "value": {
+     "text": "汉、唐、宋几代都在这里修庙祭地。秋风楼上存着元代刻的汉武帝《秋风辞》碑。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wanronghoutu"
+     ],
+     "check": "省文物局说秋风楼是明代遗构、山门是元代所建，和同治年间迁建怎么对得上，没有核清"
+    }
+   },
+   "buildings": [
+    {
+     "id": "qiufenglou",
+     "name": "秋风楼",
+     "noSketch": true,
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-wanronghoutu"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "shanmen",
+     "name": "山门",
+     "noSketch": true,
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-wanronghoutu"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "6-0403-3-106": {
+   "card": {
+    "what": {
+     "text": "临汾尧都区的后土庙，元至元二十年（1283）始建，大德七年（1303）毁于地震，至正五年（1345）重修。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-dongyanghoutu"
+     ],
+     "check": "官方介绍把至元二十年写作 1282 年，应是 1283 年"
+    },
+    "feature": {
+     "text": "戏台七米半见方，正面敞开，十字歇山顶。抬头是斗拱叠成的八卦形藻井，台前石柱上雕着莲花、牡丹和童子。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-dongyanghoutu"
+     ]
+    },
+    "value": {
+     "text": "戏台仍是元代风格，省文物局称它是现存早期戏台里最精巧的一座，能看出元杂剧当年在什么样的台上演。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-dongyanghoutu"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-dongyanghoutu"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "xitai",
+     "name": "戏台",
+     "noSketch": true,
+     "year": {
+      "value": 1345,
+      "label": "元至正五年重修",
+      "src": [
+       "sxwwj-dongyanghoutu"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-dongyanghoutu"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-dongyanghoutu"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "3-0087-3-035": {
+   "card": {
+    "what": {
+     "text": "襄汾县丁村的明清民居群，分北、中、南三片。最早的院子建于明万历二十一年（1593）。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-dingcun"
+     ]
+    },
+    "feature": {
+     "text": "北片是明代的单座四合院，天井宽、台阶矮。中、南两片是清代的，多为两进院，影壁、大门、中厅、后楼排在一条线上。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-dingcun"
+     ]
+    },
+    "value": {
+     "text": "明代和清代的院子在一个村里就能对着看。木雕和瓦作很讲究，是明清民居雕刻里的佳作。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-dingcun"
+     ]
+    }
+   }
+  },
+  "5-0273-3-079": {
+   "card": {
+    "what": {
+     "text": "新绛县阳王镇的庙，供教人种地的后稷和帮大禹治水的伯益，又叫阳王庙。现存的正殿和舞台都是明代的。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jiyimiao"
+     ]
+    },
+    "feature": {
+     "text": "正殿东、南、西三面墙画满壁画，有 130 多平方米，讲后稷教人种地、伯益帮大禹治水。画工题记写明，完成于明正德二年（1507）。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jiyimiao"
+     ]
+    },
+    "value": {
+     "text": "壁画的主角有农夫、猎户、渔夫：烧荒、耕地、碾麦、除虫，几百年前怎么种地过日子，都画在墙上。",
+     "kind": "史料记载",
+     "src": [
+      "news-2026-jiyimiao",
+      "sxwwj-jiyimiao"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "壁画"
+    ],
+    "src": [
+     "sxwwj-jiyimiao"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "zhengdian",
+     "name": "正殿",
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "sxwwj-jiyimiao"
+      ],
+      "kind": "史料记载",
+      "check": "没有找到照片核对"
+     },
+     "highlights": {
+      "value": [
+       "壁画"
+      ],
+      "src": [
+       "sxwwj-jiyimiao"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "5-0275-3-081": {
+   "card": {
+    "what": {
+     "text": "稷山县马村的寺院，始建于唐龙朔二年（662）。腰殿和大雄宝殿都是元代原构。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qinglongsi"
+     ],
+     "check": "官方介绍把龙朔二年写作 626 年，应是 662 年"
+    },
+    "feature": {
+     "text": "腰殿四面墙画满水陆画，约 125 平方米，佛、道、儒三家的神仙鬼怪聚在一堂。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qinglongsi"
+     ]
+    },
+    "value": {
+     "text": "两座殿共存壁画 185 平方米。省文物局说腰殿的多是元代所画，大雄宝殿的有明洪武年间题记，两代的画可以对着看。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qinglongsi"
+     ],
+     "check": "壁画哪些是元、哪些是明，说法有分歧，这里按省文物局"
+    }
+   },
+   "highlights": {
+    "value": [
+     "壁画"
+    ],
+    "src": [
+     "sxwwj-qinglongsi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "yaodian",
+     "name": "腰殿",
+     "year": {
+      "value": 1289,
+      "label": "元至元二十六年重建",
+      "src": [
+       "sxwwj-qinglongsi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "壁画"
+      ],
+      "src": [
+       "sxwwj-qinglongsi"
+      ],
+      "kind": "史料记载"
+     }
+    },
+    {
+     "id": "daxiongbaodian",
+     "name": "大雄宝殿",
+     "year": {
+      "value": 1351,
+      "label": "元至正十一年重修",
+      "src": [
+       "sxwwj-qinglongsi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "壁画"
+      ],
+      "src": [
+       "sxwwj-qinglongsi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "4-0117-3-039": {
+   "card": {
+    "what": {
+     "text": "新绛县城西北高坡上的州衙大堂，元代遗构，七开间，单檐悬山顶。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jiangzhoudatang"
+     ],
+     "check": "官方介绍说大堂在新绛中学校内，现在能不能进没有核实"
+    },
+    "feature": {
+     "text": "堂里减掉了许多柱子：前排只立两根金柱，上面架一根粗大的横木，把梁架托住，堂前就空了出来。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jiangzhoudatang"
+     ]
+    },
+    "value": {
+     "text": "据史载，唐太宗时张士贵在此募兵，所以又叫“帅正堂”，后来历代都作州衙；北墙还嵌着 1101 年刻的官员训诫碑。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-jiangzhoudatang"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-jiangzhoudatang"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "datang",
+     "name": "大堂",
+     "form": {
+      "value": [
+       "悬山"
+      ],
+      "src": [
+       "sxwwj-jiangzhoudatang"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-jiangzhoudatang"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
   }
  }
 }

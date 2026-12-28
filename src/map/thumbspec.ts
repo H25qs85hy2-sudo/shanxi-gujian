@@ -3,7 +3,7 @@
 import type { MorphState } from '../roof/params';
 import type { Building, Unit } from './data';
 
-/** 有对应示意的形制；塔、楼阁之类屋顶变形器做不出来 */
+/** 有对应示意的形制；塔、楼阁之类屋顶变形器做不出来（塔按形制跳过，楼阁、十字顶在 curated.json 里写 noSketch） */
 const BASE_FORMS: Record<string, Partial<MorphState>> = {
   庑殿: { t: 0, g: 0 },
   歇山: { t: 0.45, g: 0 },
@@ -39,6 +39,7 @@ export function morphHref(s: MorphState, embed = false) {
 export function thumbFor(u: Unit): Thumb | null {
   for (const b of u.curated?.buildings ?? []) {
     const forms = b.form?.value ?? [];
+    if (b.noSketch || forms.includes('塔')) continue;
     const baseName = forms.find((f) => f in BASE_FORMS);
     if (!baseName) continue;
     const year = b.year?.value ?? u.era.year;
