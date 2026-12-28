@@ -2241,6 +2241,146 @@
      }
     }
    ]
+  },
+  "5-0259-3-065": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "浑源老城里的一座寺院，当地人叫它“大寺”。主殿传法正宗殿建于元延祐二年（1315），五开间，庑殿顶。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yongansi"
+     ]
+    },
+    "feature": {
+     "text": "外墙上写着近 4 米高的“庄严”两个大字；殿里四壁画满水陆画，八百多个神佛鬼怪和凡人排队前行。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yongansi",
+      "dtwb-2024-yongansi"
+     ]
+    },
+    "value": {
+     "text": "元代大殿、藻井和满堂水陆画凑在一座殿里。壁画画在元、明还是清，学者说法不一。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yongansi",
+      "meishubao-2007-yongansi",
+      "qq-2023-yongansi"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "壁画",
+     "琉璃",
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-yongansi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "chuanfa",
+     "name": "传法正宗殿",
+     "form": {
+      "value": [
+       "庑殿"
+      ],
+      "src": [
+       "sxwwj-yongansi"
+      ],
+      "kind": "史料记载"
+     },
+     "year": {
+      "value": 1315,
+      "label": "元延祐二年",
+      "src": [
+       "sxwwj-yongansi",
+       "dtwb-2024-yongansi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "壁画",
+       "琉璃",
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-yongansi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "2-0023-3-008": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "五台山北麓天岩村的一座小寺，原名灵岩院。1158 年创建，主角是金代的文殊殿，五开间，单檐歇山顶。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yanshansi"
+     ]
+    },
+    "feature": {
+     "text": "四面墙上是金代宫廷画匠王逵带人画的壁画，1167 年完工：画的是佛传故事，满墙却是宫殿、酒楼和街市。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-yanshansi",
+      "thepaper-2023-yanshansi"
+     ]
+    },
+    "value": {
+     "text": "金代壁画留下来的很少，这里既有年款又有画师姓名，还能从画里看见宋金时期宫殿和街市的样子。",
+     "kind": "史料记载",
+     "src": [
+      "thepaper-2023-yanshansi",
+      "xu-gao-2008-yanshansi"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "壁画",
+     "彩塑"
+    ],
+    "src": [
+     "sxwwj-yanshansi",
+     "thepaper-2023-yanshansi"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "wenshudian",
+     "name": "文殊殿",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-yanshansi"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "壁画",
+       "彩塑"
+      ],
+      "src": [
+       "sxwwj-yanshansi",
+       "thepaper-2023-yanshansi"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
   }
  }
 }

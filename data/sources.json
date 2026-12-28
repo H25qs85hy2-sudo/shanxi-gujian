@@ -1826,5 +1826,79 @@
     "url": "https://m.voc.com.cn/xhn/news/202409/20694432.html",
     "accessed": "2026-12-28",
     "note": "随笔，取各院先后怎么盖起来、土地祠砖雕的寓意；没有注明依据。"
+  },
+  "sxwwj-yongansi": {
+    "title": "永安寺（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1981259.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取沿革、构架、壁画面积和人数（170 平方米、882 人，称明代作品）。"
+  },
+  "meishubao-2007-yongansi": {
+    "title": "永安寺壁画绘制年代考",
+    "author": "赵明荣",
+    "publisher": "《美术报》第 38 版",
+    "date": "2007-01-13",
+    "url": "https://msb.zjol.com.cn/html/2007-01/13/content_43718.htm",
+    "accessed": "2026-12-28",
+    "note": "取：宿白、俞剑华、柴泽俊三家说法的转述，两组画工对画的证据，断为清乾隆的理由。"
+  },
+  "dtwb-2024-yongansi": {
+    "title": "大气雄浑永安寺 元构壮阔壁画奇",
+    "author": "史涌涛",
+    "publisher": "《大同晚报》",
+    "date": "2024-09-20",
+    "url": "http://epaper.dtnews.cn/dtwb/html/2024-09/20/content_52_240221.htm",
+    "accessed": "2026-12-28",
+    "note": "取：“庄严”“虎啸龙吟”两处大字、壁画长高和人数（275 平方米、895 人，称元代作品）、《黑神话：悟空》取景。"
+  },
+  "qq-2023-yongansi": {
+    "title": "浑源永安寺：神佛八百，世间大全",
+    "publisher": "腾讯新闻",
+    "date": "2023-06-30",
+    "url": "https://news.qq.com/rain/a/20230630A00MCR00",
+    "accessed": "2026-12-28",
+    "note": "取：雪庵写匾、当过粮仓、壁画各层画了什么；转述《大永安禅寺铭》《浑源州志》，原文没有读到。"
+  },
+  "sxwwj-yanshansi": {
+    "title": "岩山寺（第二批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/depgb/202109/t20210908_1981450.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取沿革、斗拱、梁架、塑像和壁画面积（97.71 平方米）。"
+  },
+  "thepaper-2023-yanshansi": {
+    "title": "穿越时空走！跟着壁画游山西 | 繁峙岩山寺金代壁画 花甲宫廷画师妙笔再现世俗生活",
+    "publisher": "澎湃新闻（转载）",
+    "date": "2023-03-22",
+    "url": "https://m.thepaper.cn/newsDetail_forward_22417106",
+    "accessed": "2026-12-28",
+    "note": "取：四壁各画什么、王逵的身份和年纪、“南有永乐宫，北有岩山寺”。"
+  },
+  "sanlian-2025-yanshansi": {
+    "title": "初春，让我们一起实地探访壁画上的《清明上河图》！",
+    "publisher": "三联（新浪财经转载）",
+    "date": "2025-03-11",
+    "url": "https://finance.sina.cn/2025-03-11/detail-inephsqm2566868.d.html",
+    "accessed": "2026-12-28",
+    "note": "研学活动的推广文章，取：1950 年代误定元构、降为县保、1973 年柴泽俊复查、王逵生年、要找文保员开门。"
+  },
+  "wumuseum-2022-yanshansi": {
+    "title": "“世间神祇”特展介绍（开化寺、岩山寺壁画临摹本）",
+    "publisher": "吴文化博物馆，澎湃新闻登载",
+    "url": "https://www.thepaper.cn/newsDetail_forward_17611558",
+    "accessed": "2026-12-28",
+    "note": "取：《酒楼市井图》《太子射鼓图》在哪面墙、酒帘上的字。面积写 134.42 平方米，和省文物局不同。标题为本项目概括。"
+  },
+  "xu-gao-2008-yanshansi": {
+    "title": "繁峙岩山寺壁画艺术中的建筑及其特征",
+    "author": "徐岩红、高策",
+    "publisher": "《文艺研究》",
+    "date": "2008",
+    "url": "https://www.sohu.com/a/718681625_121188364",
+    "accessed": "2026-12-28",
+    "note": "读的是搜狐号的转载，没有核对原刊页码。取：东、西壁的宫城城楼和宋汴梁、金中都宫阙的关系，城楼和酒楼的尺寸。"
   }
 }

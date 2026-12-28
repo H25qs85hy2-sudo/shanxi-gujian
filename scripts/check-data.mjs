@@ -72,6 +72,7 @@ for (const [id, c] of Object.entries(curated)) {
     if (b.year) {
       fact(`${wb} 年代`, b.year);
       if (!Number.isInteger(b.year.value)) err(wb, '年代 value 要写公元年份');
+      if (!b.year.label) err(wb, '年代缺 label（年号写法，建筑页的年代签要用）');
     }
     if (b.form) {
       fact(`${wb} 形制`, b.form);

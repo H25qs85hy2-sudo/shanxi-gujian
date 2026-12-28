@@ -81,7 +81,7 @@
 
 分册里保留原来的节号（data.md 是 5.x 和 12.x，models.md 是 6.x，status.md 是 10.x、11），代码注释里写“见 AGENTS.md 5.7”的，在 data.md 里找。
 
-**页面一览**（详细说明和网址参数在 site.md）：地图首页 `index.html`（`src/map/`，先是封面，`./?map` 直接进地图）、模型总页 `models.html`、屋顶变形器 `roof.html`、同比例对比 `compare.html`、专题“从唐到清” `topic.html`、建筑总目录 `buildings.html`、古建入门 `intro.html`、建筑页 `building.html?id=<id>`（对外地址是 `building-<id>.html`；S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao`、`erxian`、`chongming`、`qinglian`、`xixi`、`niuwangmiao`、`feiyunlou`、`xianshenlou`、`qiaojia`）、九个模型页 `nanchan.html`、`foguang.html`、`shengmudian.html`、`muta.html`、`bojia.html`、`huayandian.html`、`shanhuadian.html`、`sanqing.html`、`jiwang.html`。线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
+**页面一览**（详细说明和网址参数在 site.md）：地图首页 `index.html`（`src/map/`，先是封面，`./?map` 直接进地图）、模型总页 `models.html`、屋顶变形器 `roof.html`、同比例对比 `compare.html`、专题“从唐到清” `topic.html`、建筑总目录 `buildings.html`、古建入门 `intro.html`、建筑页 `building.html?id=<id>`（对外地址是 `building-<id>.html`；S 级：`nanchan`、`foguang`、`shengmudian`、`muta`、`huayansi`、`shanhuasi`、`yonglegong`、`jiwangmiao`；A 级：`tiantai`（样板）、`zhenguo`、`dayun`、`guangren`、`kaihua`、`longmen`、`chongfu`、`guangsheng`、`shuanglin`、`xuankong`、`yuhuang`、`qianfoan`、`wutaishan`、`guandimiao`、`pingyao`、`erxian`、`chongming`、`qinglian`、`xixi`、`niuwangmiao`、`feiyunlou`、`xianshenlou`、`qiaojia`、`yongansi`、`yanshansi`）、九个模型页 `nanchan.html`、`foguang.html`、`shengmudian.html`、`muta.html`、`bojia.html`、`huayandian.html`、`shanhuadian.html`、`sanqing.html`、`jiwang.html`。线上地址：**https://h25qs85hy2-sudo.github.io/shanxi-gujian/**
 
 ---
 
