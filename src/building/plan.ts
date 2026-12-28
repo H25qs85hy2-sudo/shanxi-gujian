@@ -53,8 +53,10 @@ export interface GridSpec {
   boxes?: [number, number, number, number][];
   /** 图上的字：殿身坐标 */
   texts?: { at: [number, number]; text: string }[];
-  /** 前檐每间是门、窗（槛墙加窗）还是实墙 */
-  front: ('门' | '窗' | '墙')[];
+  /** 前檐每间是门、窗（槛墙加窗）、实墙，还是敞开（戏台的台口） */
+  front: ('门' | '窗' | '墙' | '空')[];
+  /** 两山的墙从后檐往前砌到进深的几分之几，不写就是砌满（元代戏台只砌后面三分之一） */
+  sideWall?: number;
   /** 佛坛：占内槽第几到第几根柱之间（从 0 数），从后内柱往前几间深 */
   altar?: { from: number; to: number; depth: number };
   /** 后内柱一列砌扇面墙 */
@@ -123,10 +125,11 @@ function grid(g: GridSpec): PlanData {
     const [x, z] = to(a, b);
     columns.push({ x, z, w: g.colDia[1], d: g.colDia[1], square: false });
   }
+  const zw = -D / 2 + D * (g.sideWall ?? 1);
   const walls = [
     box(-W / 2 - h, -D / 2 - h, W / 2 + h, -D / 2 + h), // 后檐墙
-    box(-W / 2 - h, -D / 2, -W / 2 + h, D / 2), // 两山墙
-    box(W / 2 - h, -D / 2, W / 2 + h, D / 2),
+    box(-W / 2 - h, -D / 2, -W / 2 + h, zw), // 两山墙
+    box(W / 2 - h, -D / 2, W / 2 + h, zw),
   ];
   // 前檐：窗间画槛墙加窗那一道，实墙间画整道墙（华严寺大雄宝殿四面没有窗），门间留空
   const front = g.front.flatMap((k, i) => (k === '窗' ? [box(xs[i], D / 2 - h * 0.6, xs[i + 1], D / 2 + h * 0.6)] : []));

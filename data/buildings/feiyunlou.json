@@ -1,0 +1,455 @@
+{
+  "id": "feiyunlou",
+  "unitId": "3-0129-3-077",
+  "galleryStart": "feiyunlou/01.jpg",
+  "buildingId": "feiyunlou",
+  "name": "万荣飞云楼",
+  "place": "运城市万荣县",
+  "review": "这一页还没有请古建研究者审核。",
+  "timeline": [
+    {
+      "date": "627–649 年",
+      "text": "唐贞观年间这里设汾阴郡时，已经有这座庙；哪年始建不清楚。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-wanrongdongyue",
+        "yuncheng-dongyuemiao"
+      ],
+      "where": "介绍正文；引乾隆《重修飞云楼碑记》一段"
+    },
+    {
+      "date": "1291–1297 年",
+      "text": "元至元二十八年到大德元年重建东岳庙。今天的午门、献殿、正殿还是元代的构架。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-wanrongdongyue"
+      ],
+      "where": "介绍正文",
+      "event": "建造"
+    },
+    {
+      "date": "明代",
+      "text": "景泰、天顺、万历年间几次扩建修葺，省文物局把飞云楼定为明建清修。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-wanrongdongyue"
+      ],
+      "where": "介绍正文",
+      "event": "建造"
+    },
+    {
+      "date": "1746 年",
+      "text": "清乾隆十一年重修飞云楼。有报道把今天的楼整个算作这次重修后的遗物。",
+      "kind": "史料记载",
+      "src": [
+        "peopleapp-2024-feiyunlou"
+      ],
+      "where": "“今天所看到的飞云楼”一段",
+      "event": "修缮"
+    },
+    {
+      "date": "1988 年",
+      "text": "国务院公布为第三批全国重点文物保护单位。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-2017"
+      ],
+      "where": "名录第三批"
+    },
+    {
+      "date": "2012 年起",
+      "text": "大修飞云楼，前后用了三年。",
+      "kind": "史料记载",
+      "src": [
+        "yicai-2021-feiyunlou"
+      ],
+      "where": "“董养明的童年记忆”“修缮飞云楼耗时3年”两段",
+      "event": "修缮"
+    }
+  ],
+  "stories": [
+    {
+      "title": "谁睡热炕头",
+      "photo": "feiyunlou/02.jpg",
+      "paras": [
+        {
+          "text": "冬天，三个客商争旅店的热炕头，掌柜让他们夸家乡的名胜。应县人说：应县有个释迦塔，离天还有丈七八。固城人说：固城有个尖山寺，天爷磨得咯吱吱。万荣人说：万荣有个飞云楼，半截藏在天里头。热炕头归了万荣人。",
+          "kind": "民间传说",
+          "src": [
+            "yicai-2021-feiyunlou"
+          ],
+          "where": "“民间故事记录下”一段"
+        }
+      ]
+    },
+    {
+      "title": "秦王留下的三座庙",
+      "paras": [
+        {
+          "text": "相传李世民带兵路过解店、张瓮、古城，三处都扎过营。打完仗，他在三处各建一座东岳庙，又在解店、张瓮各建一座乐楼。别处的都毁了，只剩解店这一座，就是飞云楼。",
+          "kind": "民间传说",
+          "src": [
+            "peopleapp-2024-feiyunlou"
+          ],
+          "where": "“相传隋朝末年”一段"
+        }
+      ]
+    },
+    {
+      "title": "不是给人登高的楼",
+      "photo": "feiyunlou/01.jpg",
+      "paras": [
+        {
+          "text": "主持大修的董养明发现，楼里早先没有楼梯，四根大柱上还钉着防人攀爬的铁钉。他觉得这座楼就是给人从远处、从楼下仰着头看的，所以工匠格外在意外形。",
+          "kind": "学界推断",
+          "src": [
+            "yicai-2021-feiyunlou"
+          ],
+          "where": "“董养明研究发现”一段"
+        },
+        {
+          "text": "四根大柱的根部都凿了一个横穿的洞。有人猜是为了散潮气，他照 1:5 做了模型才想明白：柱子太粗，装上梁就转不动，往洞里插根杠子才能调正。",
+          "kind": "学界推断",
+          "src": [
+            "yicai-2021-feiyunlou"
+          ],
+          "where": "“万唐龙工厂里的飞云楼模型”一段"
+        }
+      ]
+    },
+    {
+      "title": "输给徒弟的石柱",
+      "photo": "feiyunlou/08.jpg",
+      "paras": [
+        {
+          "text": "香亭的四根石柱是师徒四人各雕一根，约好互不许看。完工一比，三个徒弟雕的都是云里翻腾的龙，师傅自己那根却只有一条独龙。他又高兴又惭愧，悄悄走了。独龙柱在西北角。",
+          "kind": "民间传说",
+          "src": [
+            "yuncheng-dongyuemiao"
+          ],
+          "where": "The Incense Pavilion 一段"
+        }
+      ]
+    }
+  ],
+  "keys": {
+    "form": {
+      "text": "楼顶是十字歇山：两个歇山顶十字相交，四面都看得到山花。楼身每一面又凸出一间抱厦，抱厦有自己的屋檐，所以檐角一下子多了好几倍。",
+      "photo": {
+        "file": "feiyunlou/03.jpg",
+        "marks": [
+          {
+            "x": 0.47,
+            "y": 0.12,
+            "label": "楼顶的檐"
+          },
+          {
+            "x": 0.48,
+            "y": 0.31,
+            "label": "抱厦的檐"
+          },
+          {
+            "x": 0.83,
+            "y": 0.35,
+            "label": "楼身的檐"
+          },
+          {
+            "x": 0.49,
+            "y": 0.52,
+            "label": "勾栏"
+          },
+          {
+            "x": 0.5,
+            "y": 0.7,
+            "label": "底层檐"
+          }
+        ]
+      },
+      "facts": [
+        {
+          "text": "飞云楼高 23.19 米，平面方形，三层四滴水，十字歇山顶。也有报道写 23.15 米。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-wanrongdongyue",
+            "peopleapp-2024-feiyunlou"
+          ],
+          "where": "介绍正文；“飞云楼的建筑绝妙之处”一段"
+        },
+        {
+          "text": "外面看是三层，里面还藏着两个暗层，实际是五层。",
+          "kind": "史料记载",
+          "src": [
+            "peopleapp-2024-feiyunlou",
+            "yuncheng-dongyuemiao"
+          ],
+          "where": "“飞云楼的建筑绝妙之处”一段；Feiyun Tower 一段"
+        },
+        {
+          "text": "二、三层都有勾栏，每面出一间抱厦，平面就成了十字形。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-wanrongdongyue"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "全楼 32 个翼角。",
+          "kind": "史料记载",
+          "src": [
+            "peopleapp-2024-feiyunlou",
+            "yuncheng-dongyuemiao"
+          ],
+          "where": "“飞云楼的建筑绝妙之处”一段；Feiyun Tower 一段"
+        }
+      ]
+    },
+    "grade": {
+      "text": "“南楼北塔”放在一起看：木塔靠一层层叠上去，内外两圈柱子加暗层；飞云楼靠四根通天的柱子，像一个直立的木框，屋檐和抱厦都挂在外面。",
+      "rule": {
+        "text": "斗拱从柱头大斗往外，每伸出一层栱或昂叫一跳。出一跳是四铺作，出两跳是五铺作，最多出五跳，是八铺作。",
+        "kind": "史料记载",
+        "src": [
+          "yzfs"
+        ],
+        "where": "卷四 大木作制度一 · 总铺作次序"
+      },
+      "with": "应县木塔",
+      "rows": [
+        {
+          "label": "年代",
+          "a": "明建清修；构件多是清乾隆时期的",
+          "b": "辽，通行说 1056 年，有疑问",
+          "src": [
+            "sxwwj-wanrongdongyue",
+            "yicai-2021-feiyunlou",
+            "qi-li-zhang-1979"
+          ],
+          "kind": "史料记载",
+          "where": "飞云楼见介绍正文、“那一次修缮”一段"
+        },
+        {
+          "label": "平面",
+          "a": "方形，二、三层是十字形",
+          "b": "八角形",
+          "src": [
+            "sxwwj-wanrongdongyue",
+            "sxwwj-muta"
+          ],
+          "kind": "史料记载",
+          "where": "都见介绍正文"
+        },
+        {
+          "label": "明层和暗层",
+          "a": "三明两暗",
+          "b": "五明四暗",
+          "src": [
+            "peopleapp-2024-feiyunlou",
+            "sxwwj-muta"
+          ],
+          "kind": "史料记载",
+          "where": "飞云楼见“飞云楼的建筑绝妙之处”一段；木塔见介绍正文"
+        },
+        {
+          "label": "怎么立起来",
+          "a": "四根通柱，从底到顶",
+          "b": "一层一层叠上去，两层之间夹暗层",
+          "src": [
+            "sxwwj-wanrongdongyue",
+            "sxwwj-muta"
+          ],
+          "kind": "史料记载",
+          "where": "都见介绍正文"
+        },
+        {
+          "label": "斗拱",
+          "a": "五踩、六踩、七踩，近三百攒",
+          "b": "一、二层檐下七铺作",
+          "src": [
+            "sxwwj-wanrongdongyue",
+            "tydao-muta-2015"
+          ],
+          "kind": "史料记载",
+          "where": "飞云楼见介绍正文"
+        }
+      ]
+    },
+    "structure": {
+      "text": "四根大柱从地面直通楼顶，用一层层横木连成一个方筒，这就是全楼的骨头。外圈的柱子、屋檐和抱厦都靠在它身上。",
+      "photos": [
+        "feiyunlou/01.jpg",
+        "feiyunlou/02.jpg"
+      ],
+      "facts": [
+        {
+          "text": "内圈四角立四根通天金柱，柱间分层用额枋、间枋、地板枋、穿插枋连起来，成了一个方筒形的框架。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-wanrongdongyue"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "这四根柱子高 15.45 米；底层四周另有 32 根木柱，面宽、进深都是五间。",
+          "kind": "史料记载",
+          "src": [
+            "yicai-2021-feiyunlou"
+          ],
+          "where": "“飞云楼是中国传统榫铆结构木建筑”一段"
+        },
+        {
+          "text": "斗拱随位置变样子，有五踩、六踩、七踩；耍头有蚂蚱头、麻叶形、龙头，昂有象鼻昂、琴面昂。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-wanrongdongyue"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "斗拱的数目，省文物局写近三百攒，运城市政府网站写 345 组。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-wanrongdongyue",
+            "yuncheng-dongyuemiao"
+          ],
+          "where": "介绍正文；Feiyun Tower 一段"
+        },
+        {
+          "text": "斗拱大多不承重，主要是好看。大修时还发现，古人边搭边添了一些柱子，把楼撑稳。",
+          "kind": "学界推断",
+          "src": [
+            "yicai-2021-feiyunlou"
+          ],
+          "where": "“飞云楼是中国传统榫铆结构木建筑”“董养明研究发现”两段"
+        },
+        {
+          "text": "大修时确认，留下来的构件基本都是清乾隆时期的，但做法和清代官式的规矩不完全一样。",
+          "kind": "史料记载",
+          "src": [
+            "yicai-2021-feiyunlou"
+          ],
+          "where": "“那一次修缮”一段"
+        }
+      ],
+      "pending": "飞云楼还没有做成可拆解的模型：没有找到公开的测绘图，所以也没有画方位图。“认形制”里的 3D 是屋顶变形器摆出来的通用歇山殿堂，只是示意，和十字歇山的楼阁差得很远。"
+    }
+  },
+  "onsite": {
+    "note": "没有找到实测平面，不画方位图。从南往北走，顺序是飞云楼、午门、献殿、香亭、正殿。",
+    "items": [
+      {
+        "n": 1,
+        "title": "数一数屋檐",
+        "text": "退远一点看：楼有三层，屋檐有四重。第二、三层中间凸出的抱厦还有自己的檐，檐角就叠成一片。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-wanrongdongyue"
+        ],
+        "where": "介绍正文",
+        "photo": "feiyunlou/03.jpg"
+      },
+      {
+        "n": 2,
+        "title": "檐角上的小武士",
+        "text": "抬头看每个翘角的尖上，都站着一个披甲的武士。",
+        "kind": "史料记载",
+        "src": [
+          "peopleapp-2024-feiyunlou"
+        ],
+        "where": "“飞云楼的建筑绝妙之处”一段",
+        "photo": "feiyunlou/04.jpg"
+      },
+      {
+        "n": 3,
+        "title": "像云一样的斗拱",
+        "text": "一层檐下、平台底下到处是斗拱。留心看伸出来的木头：有的像蚂蚱头，有的卷成象鼻，有的雕成龙头。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-wanrongdongyue"
+        ],
+        "where": "介绍正文",
+        "photo": "feiyunlou/03.jpg"
+      },
+      {
+        "n": 4,
+        "title": "四根通天柱",
+        "text": "走进底层，找当中四根最粗的柱子，抬头顺着看上去，它们一直通到楼顶。柱脚上有横穿的洞，柱身上有防攀爬的铁钉。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-wanrongdongyue",
+          "yicai-2021-feiyunlou"
+        ],
+        "where": "介绍正文；“董养明研究发现”“万唐龙工厂里的飞云楼模型”两段"
+      },
+      {
+        "n": 5,
+        "title": "越到檐角越细的椽子",
+        "text": "看一片屋檐下的椽子：粗细不匀，靠近檐角的更细，还一点点往外伸，排成一道弧线，檐角就更翘。",
+        "kind": "史料记载",
+        "src": [
+          "yicai-2021-feiyunlou"
+        ],
+        "where": "“他举了檐下椽子的例子”一段",
+        "photo": "feiyunlou/01.jpg"
+      },
+      {
+        "n": 6,
+        "title": "不当门用的午门",
+        "text": "飞云楼后面是午门，七开间，单檐歇山顶，元代的构架，两边立着一排排石碑。它不当门用，是为了显出东岳大帝的地位。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-wanrongdongyue",
+          "yuncheng-dongyuemiao"
+        ],
+        "where": "介绍正文；The Meridian Gate 一段",
+        "photo": "feiyunlou/05.jpg"
+      },
+      {
+        "n": 7,
+        "title": "献殿的大额枋",
+        "text": "献殿也是七开间，前后檐都用一根大额枋横过去，是元代的做法。农历三月二十八东岳大帝生日，供品摆在这里。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-wanrongdongyue",
+          "yuncheng-dongyuemiao"
+        ],
+        "where": "介绍正文；Xiandian Hall 一段",
+        "photo": "feiyunlou/06.jpg"
+      },
+      {
+        "n": 8,
+        "title": "香亭的四根龙柱",
+        "text": "正殿前的方亭也是十字歇山顶，铺着琉璃脊。绕一圈看四根石柱，找出只有一条龙的那根。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-wanrongdongyue",
+          "yuncheng-dongyuemiao"
+        ],
+        "where": "介绍正文；The Incense Pavilion 一段",
+        "photo": "feiyunlou/08.jpg"
+      },
+      {
+        "n": 9,
+        "title": "正殿里没刨光的大梁",
+        "text": "正殿五开间、重檐歇山顶，也是元代的。殿里的梁多是圆木略微砍一砍就用上了，前檐的石柱上细下粗。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-wanrongdongyue"
+        ],
+        "where": "介绍正文",
+        "photo": "feiyunlou/09.jpg"
+      }
+    ]
+  },
+  "practical": {
+    "address": {
+      "text": "运城市万荣县城，老地名叫解店镇。",
+      "kind": "史料记载",
+      "src": [
+        "yicai-2021-feiyunlou",
+        "yuncheng-dongyuemiao"
+      ],
+      "where": "“飞云楼位于解店镇”一段；引乾隆《重修飞云楼碑记》一段"
+    },
+    "pending": "开放时间、门票、交通还没有查到可靠的出处，暂不写。出发前请向当地文物部门确认。"
+  }
+}

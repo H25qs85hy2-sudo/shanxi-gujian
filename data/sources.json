@@ -1665,5 +1665,86 @@
     "url": "https://architecturasinica.org/place/000259",
     "accessed": "2026-12-28",
     "note": "取：年代 1125–1234、补间和柱头同铺作、明间补间两朵、琴面下昂两跳、计心、普拍枋、侧脚。词条没有注这些特征的出处。"
+  },
+  "sxwwj-niuwangmiao": {
+    "title": "牛王庙戏台（第四批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb_31163/202109/t20210908_1981729.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取戏台的年代、尺寸、斗拱和梁架。"
+  },
+  "tydao-2011-niuwangmiao": {
+    "title": "山西古代建筑精华系列之五十三：绕梁牛王——临汾牛王庙戏台",
+    "author": "段树聪",
+    "publisher": "山西晚报（太原道网站转载）",
+    "date": "2011-09-21",
+    "url": "http://www.tydao.com/2012/gujian/120921gujian53.htm",
+    "accessed": "2026-12-28",
+    "note": "段数从“每年的农历四月初十”算第 1 段，小标题不算。取：三王的传说、八村轮流办会、石柱题刻、地震、庙会。文中说这是现存最古老的戏台，和 2026 年报道的“第二古老”不合，没有用。"
+  },
+  "chinanews-2026-pingyang": {
+    "title": "【何以中国·屋檐上的文脉】行走平阳 探寻临汾古戏台历史遗存",
+    "publisher": "中国新闻网",
+    "date": "2026-04-23",
+    "url": "https://www.chinanews.com.cn/cul/2026/04-23/10609089.shtml",
+    "accessed": "2026-12-28",
+    "note": "取：全国现存元代戏台的数目、牛王庙戏台的朝向和台高、演员的话。"
+  },
+  "jiemian-2026-xitai": {
+    "title": "从电影《戏台》观山西古戏台——“何以中国・屋檐上的文脉”行走手记",
+    "publisher": "界面新闻",
+    "url": "https://m.jiemian.com/article/14286791.html",
+    "accessed": "2026-12-28",
+    "note": "取牛王庙戏台“小三面观”、前后台和后墙传声的说法。"
+  },
+  "chinanews-2026-zhujue": {
+    "title": "中国热播剧带火古戏台 戏曲大省山西戏韵悠长",
+    "publisher": "中国新闻社（凤凰网转载）",
+    "date": "2026-05-16",
+    "url": "https://news.ifeng.com/c/8tCHiKh583N",
+    "accessed": "2026-12-28",
+    "note": "取：2026 年 4 月在牛王庙戏台演蒲剧；王报村二郎庙金代戏台；古戏台从四面观到小三面观的变化。"
+  },
+  "sina-2018-niuwangmiao": {
+    "title": "三晋大地戏曲文物遗存之牛王庙戏台",
+    "author": "刘晓华",
+    "publisher": "新浪博客",
+    "date": "2018-11-09",
+    "url": "https://blog.sina.com.cn/s/blog_48b3c5c70102xldl.html",
+    "accessed": "2026-12-28",
+    "note": "个人实地记录，抄录了石柱题记和清代碑文的内容。题记和维基共享资源上的石柱照片对过，碑文没有核对。"
+  },
+  "sxwwj-wanrongdongyue": {
+    "title": "万荣东岳庙（第三批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb/202109/t20210908_1987476.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取庙的沿革、飞云楼的构架和各殿形制。"
+  },
+  "yuncheng-dongyuemiao": {
+    "title": "Dongyue Temple (National A-level Scenic Spot)",
+    "publisher": "运城市人民政府网站（英文版）",
+    "date": "2021-09-13",
+    "url": "https://www.yuncheng.gov.cn/home/doc/2021/09/13/140214.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "取：底层柱数、斗拱和翼角的数目、楼名来历、乾隆碑引文、李世民传说、午门的碑、香亭石柱的故事。"
+  },
+  "peopleapp-2024-feiyunlou": {
+    "title": "运城飞云楼为什么被称为“中华第一木楼”？",
+    "publisher": "人民日报客户端",
+    "date": "2024-12-03",
+    "url": "https://www.peopleapp.com/column/30047572682-500005969104",
+    "accessed": "2026-12-28",
+    "note": "取：俗语、李世民传说、暗层、翼角武士、通高 23.15 米、1746 年重修。"
+  },
+  "yicai-2021-feiyunlou": {
+    "title": "“半截藏在天里头”的飞云楼，让他读懂古代能工巧匠的魂",
+    "publisher": "第一财经",
+    "url": "https://www.yicai.com/news/101123064.html",
+    "accessed": "2026-12-28",
+    "note": "采访主持飞云楼修缮的董养明。取：通柱高度、构件多为乾隆时期、没有楼梯、柱上铁钉、柱脚的洞、赌热炕头的笑话、修缮经过。"
   }
 }

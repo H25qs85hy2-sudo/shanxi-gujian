@@ -1996,6 +1996,143 @@
      }
     }
    ]
+  },
+  "4-0116-3-038": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "临汾魏村牛王庙里的一座元代戏台，至元二十年（1283）建，坐南朝北，正对着供牛王、马王、药王的正殿。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-niuwangmiao",
+      "chinanews-2026-pingyang",
+      "tydao-2011-niuwangmiao"
+     ]
+    },
+    "feature": {
+     "text": "四根角柱托着四根粗大的圆木，撑起整个屋顶；台口没有别的柱子，正面和两侧前半都敞开，抬头是一层套一层的八角木架。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-niuwangmiao",
+      "sina-2018-niuwangmiao"
+     ]
+    },
+    "value": {
+     "text": "全国只剩八座元代戏台，它的石柱上还刻着建造的年份，看得出元杂剧当年在什么样的台上演。",
+     "kind": "史料记载",
+     "src": [
+      "chinanews-2026-pingyang",
+      "tydao-2011-niuwangmiao",
+      "sina-2018-niuwangmiao"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-niuwangmiao"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "xitai",
+     "name": "牛王庙戏台",
+     "year": {
+      "value": 1283,
+      "label": "元至元二十年（石柱题记）",
+      "src": [
+       "sxwwj-niuwangmiao",
+       "tydao-2011-niuwangmiao",
+       "sina-2018-niuwangmiao"
+      ],
+      "kind": "史料记载"
+     },
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-niuwangmiao",
+       "chinanews-2026-pingyang"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-niuwangmiao"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "3-0129-3-077": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "万荣县城里东岳庙的门楼，一座 23 米高的木楼，外面看三层，屋檐有四重。庙在唐代贞观年间已经有了，楼是明代建、清代修的。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wanrongdongyue",
+      "peopleapp-2024-feiyunlou"
+     ]
+    },
+    "feature": {
+     "text": "每面都凸出一间抱厦，几十个檐角高高翘起，近三百攒斗拱像云一样堆着；撑住全楼的是四根从地面直通楼顶的柱子。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wanrongdongyue",
+      "yuncheng-dongyuemiao"
+     ]
+    },
+    "value": {
+     "text": "它和应县木塔并称“南楼北塔”，是明清木楼阁里结构和造型都很出众的一座。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-wanrongdongyue",
+      "peopleapp-2024-feiyunlou"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-wanrongdongyue"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "feiyunlou",
+     "name": "飞云楼",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-wanrongdongyue"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-wanrongdongyue"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
   }
  }
 }

@@ -335,7 +335,8 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     for (const t of pl.texts ?? []) if (!pt(t?.at) || !t.text) err(wp, '图上的字 texts 每条要写成 { at: [x, z], text }');
     if (pl.innerAt && !pl.innerAt.every(pt)) err(wp, '内柱 innerAt 要写成 [x, z]');
     if (pl.boxes && !pl.boxes.every((q) => Array.isArray(q) && q.length === 4 && q.every((v) => typeof v === 'number'))) err(wp, '佛坛等 boxes 要写成 [x0, z0, x1, z1]');
-    for (const k of pl.front ?? []) if (!['门', '窗', '墙'].includes(k)) err(wp, `前檐 front 每间只能写 门 / 窗 / 墙，现在有 ${k}`);
+    for (const k of pl.front ?? []) if (!['门', '窗', '墙', '空'].includes(k)) err(wp, `前檐 front 每间只能写 门 / 窗 / 墙 / 空，现在有 ${k}`);
+    if (pl.sideWall !== undefined && !(pl.sideWall > 0 && pl.sideWall <= 1)) err(wp, '山墙 sideWall 要写 0 到 1 之间的比例');
   }
   if (k.grade) {
     item(`${w} 读等级 规则`, k.grade.rule);

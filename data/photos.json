@@ -3802,6 +3802,265 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20260725_Xixi_Erxian_Temple_01.jpg"
       }
+    ],
+    "4-0116-3-038": [
+      {
+        "file": "niuwangmiao/01.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "戏台正面",
+        "kind": "立面",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B04.JPG"
+      },
+      {
+        "file": "niuwangmiao/02.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "从侧前方看戏台，三面敞开",
+        "kind": "立面",
+        "cover": true,
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B02.JPG"
+      },
+      {
+        "file": "niuwangmiao/03.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "台顶的八角木架",
+        "kind": "梁架",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B0%E8%97%BB%E4%BA%953.JPG"
+      },
+      {
+        "file": "niuwangmiao/04.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "转角斗拱，下面是大额枋和角柱",
+        "kind": "斗拱",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B0%E8%BD%AC%E8%A7%92%E9%93%BA%E4%BD%9C.JPG"
+      },
+      {
+        "file": "niuwangmiao/05.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "额枋上的斗拱和抹角梁",
+        "kind": "斗拱",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B0%E8%97%BB%E4%BA%955.JPG"
+      },
+      {
+        "file": "niuwangmiao/06.jpg",
+        "w": 787,
+        "h": 1400,
+        "caption": "刻着“蒙大元国至元二十年”（1283）的石柱",
+        "kind": "题记",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B0%E5%B7%A6%E5%89%8D%E6%96%B9%E7%9F%B3%E6%9F%B1.JPG"
+      },
+      {
+        "file": "niuwangmiao/07.jpg",
+        "w": 787,
+        "h": 1400,
+        "caption": "刻着“维大元国至治元年”（1321）的石柱",
+        "kind": "题记",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B0%E5%8F%B3%E5%89%8D%E6%96%B9%E7%9F%B3%E6%9F%B1.JPG"
+      },
+      {
+        "file": "niuwangmiao/08.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "正殿的“广禅侯殿”匾",
+        "kind": "题记",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%AD%8F%E6%9D%91%E7%89%9B%E7%8E%8B%E5%BA%99%E5%A4%A7%E6%AE%BF%E5%8C%BE%E9%A2%9D.JPG"
+      },
+      {
+        "file": "niuwangmiao/09.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "献亭和后面的正殿",
+        "kind": "全景",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%AD%8F%E6%9D%91%E7%89%9B%E7%8E%8B%E5%BA%99%E5%A4%A7%E6%AE%BF%E7%8C%AE%E6%AE%BF.JPG"
+      },
+      {
+        "file": "niuwangmiao/10.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "献亭的十字歇山顶",
+        "kind": "屋顶",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%AD%8F%E6%9D%91%E7%89%9B%E7%8E%8B%E5%BA%99%E7%8C%AE%E6%AE%BF%E5%8D%81%E5%AD%97%E6%AD%87%E5%B1%B1%E9%A1%B6.JPG"
+      },
+      {
+        "file": "niuwangmiao/11.jpg",
+        "w": 1400,
+        "h": 787,
+        "caption": "台口转角，大额枋搁在角柱上",
+        "kind": "斗拱",
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%89%9B%E7%8E%8B%E5%BA%99%E6%88%8F%E5%8F%B03.JPG"
+      }
+    ],
+    "3-0129-3-077": [
+      {
+        "file": "feiyunlou/01.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "从檐角下仰望飞云楼背面",
+        "kind": "立面",
+        "cover": true,
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%A3%9E%E4%BA%91%E6%A5%BC%E8%83%8C%E9%9D%A2.jpg"
+      },
+      {
+        "file": "feiyunlou/02.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "飞云楼侧面",
+        "kind": "立面",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%A3%9E%E4%BA%91%E6%A5%BC%E5%8F%B3%E4%BE%A7.jpg"
+      },
+      {
+        "file": "feiyunlou/03.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "飞云楼背面的抱厦和斗拱",
+        "kind": "斗拱",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%A3%9E%E4%BA%91%E6%A5%BC%E8%83%8C%E9%9D%A2%E7%89%B9%E5%86%99.jpg"
+      },
+      {
+        "file": "feiyunlou/04.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "隔着庙墙看飞云楼的檐角",
+        "kind": "屋顶",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E9%A3%9E%E4%BA%91%E6%A5%BC%E5%8F%B3%E4%BE%A7%E5%BA%99%E5%A2%99%E5%A4%96.jpg"
+      },
+      {
+        "file": "feiyunlou/05.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "午门背面",
+        "kind": "立面",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%9C%E5%B2%B3%E5%BA%99%E5%8D%88%E9%97%A8%E8%83%8C%E9%9D%A2.jpg"
+      },
+      {
+        "file": "feiyunlou/06.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "献殿",
+        "kind": "立面",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%9C%E5%B2%B3%E5%BA%99%E7%8C%AE%E6%AE%BF.jpg"
+      },
+      {
+        "file": "feiyunlou/07.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "香亭和后面的正殿",
+        "kind": "全景",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%9C%E5%B2%B3%E5%BA%99%E9%A6%99%E4%BA%AD.jpg"
+      },
+      {
+        "file": "feiyunlou/08.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "香亭的龙柱和十字歇山顶",
+        "kind": "立面",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%9C%E5%B2%B3%E5%BA%99%E9%A6%99%E4%BA%AD%E4%BE%A7%E9%9D%A2.jpg"
+      },
+      {
+        "file": "feiyunlou/09.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "正殿背面，重檐歇山顶",
+        "kind": "立面",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%9C%E5%B2%B3%E5%BA%99%E5%A4%A7%E6%AE%BF%E8%83%8C%E9%9D%A2.jpg"
+      },
+      {
+        "file": "feiyunlou/10.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "乾隆十一年（1746）《重修飞云楼碑记》",
+        "kind": "题记",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B9%BE%E9%9A%86%E5%8D%81%E4%B8%80%E5%B9%B4%E9%87%8D%E4%BF%AE%E9%A3%9E%E4%BA%91%E6%A5%BC%E7%A2%91%E8%AE%B0.jpg"
+      },
+      {
+        "file": "feiyunlou/11.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "万历四十五年（1617）重修飞云楼的碑记",
+        "kind": "题记",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%87%E5%8E%86%E5%9B%9B%E5%8D%81%E4%BA%94%E5%B9%B4%E9%87%8D%E4%BF%AE%E9%A3%9E%E4%BA%91%E6%A5%BC%E9%99%84%E4%B8%89%E9%97%A8%E7%89%8C%E6%A5%BC%E4%B8%9C%E7%A2%91%E6%A5%BC%E8%AE%B0.jpg"
+      },
+      {
+        "file": "feiyunlou/12.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "元大德年间《重修东岳庙记》碑",
+        "kind": "题记",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%A4%A7%E5%85%83%E5%9B%BD%E5%A4%A7%E5%BE%B7%E7%99%B8%E5%8D%AF%E9%87%8D%E4%BF%AE%E4%B8%9C%E5%B2%B3%E5%BA%99%E8%AE%B0.jpg"
+      }
     ]
   }
 }
