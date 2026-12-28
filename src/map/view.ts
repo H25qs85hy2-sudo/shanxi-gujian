@@ -40,7 +40,7 @@ export interface MapView {
    */
   setInsets?(top: number, bottom: number, right?: number, animate?: number): void;
   /**
-   * 封面只看重点：on 时收起市界和地图针，off 时恢复。ms 是针的渐变毫秒数；航线由 tour 单独播放。平面图没有
+   * 封面只看重点：on 时收起界线、市名和地图针，off 时恢复。ms 是针的渐变毫秒数；航线由 tour 单独播放。平面图没有
    */
   spotlight?(on: boolean, ms: number): void;
   /** 封面航线：镜头沿航线飞（最后拉高看全省），走到一处 S/A 级调一次 onReach，走完（或被打断）调 onDone。平面图没有 */
@@ -73,6 +73,8 @@ export interface MapView {
   setStanding?(id: string | null): void;
   /** 画面上这一处被立着的建筑图盖住：点它算点选中的那座，不会点到图后面的针；平面图没有 */
   setMask?(hit: (x: number, y: number) => boolean): void;
+  /** 各市名字该摆在屏幕上哪儿：off 是不在选中的片区里，holds 看屏幕上这一点在不在这个市的地界里；平面图没有，它自己写在图上 */
+  cities?(): { name: string; x: number; y: number; off: boolean; holds(x: number, y: number): boolean }[];
   /** 0 = 看全省，1 = 放得很大。用来决定显示多少标签 */
   detail(): number;
   /** 视图变化（拖动、缩放、动画）后加一，标签据此重排 */

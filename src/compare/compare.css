@@ -73,7 +73,16 @@ main.cmp {
   border: 1px solid var(--line);
   border-radius: 999px;
   cursor: pointer;
-  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.cmp .chip:hover:not([aria-pressed='true']) {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.cmp .chip[aria-pressed='true']:hover {
+  background: var(--accent-deep);
 }
 
 .cmp .chip .n {
@@ -109,6 +118,12 @@ main.cmp {
   background: none;
   border: 0;
   cursor: pointer;
+  transition: color var(--dur) var(--ease), background var(--dur) var(--ease);
+}
+
+.cmp .seg button:hover:not(:disabled, [aria-pressed='true']) {
+  color: var(--accent);
+  background: var(--accent-tint);
 }
 
 .cmp .seg button + button {

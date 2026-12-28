@@ -25,6 +25,7 @@ import { COMPARE_MODEL_IDS } from '../compare/ids';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 import { timelineBlock, wireTimeline } from './timeline';
 import { icon } from '../icons';
+import { keepWords } from '../phrase';
 import { fieldProgress, openField, type FieldItem } from './field';
 import { mountOffline } from './offline';
 import { fitEmbedHeights } from '../embed-height';
@@ -557,6 +558,7 @@ function render(p: Page) {
     for (const el of [...root.children]) if (el !== early) el.remove();
     early.insertAdjacentHTML('afterend', rest);
   } else root.innerHTML = banner + rest;
+  keepWords(root);
   void pageEnd(p.id, p.unitId);
 
   cite.wire(root);

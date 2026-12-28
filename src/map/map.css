@@ -445,6 +445,19 @@
     0 0 5px var(--panel);
 }
 
+/* 市名：字距拉开、颜色退一步，和建筑名分得开 */
+.labels .label.city-name {
+  font-size: var(--fs-sm);
+  line-height: 18px;
+  letter-spacing: 0.3em;
+  text-indent: 0.3em;
+  color: #6b5a49;
+}
+
+.labels .label.city-name.off {
+  opacity: 0.45;
+}
+
 .labels .label.strong {
   -webkit-text-stroke: 0;
   font-size: var(--fs-sm);

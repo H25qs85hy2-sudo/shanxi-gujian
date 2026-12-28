@@ -9,9 +9,12 @@ import riversJson from '../../data/rivers.json';
 import routesJson from '../../data/routes.json';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { REGIONS, REGION_CITIES, units, type Region, type Unit } from './data';
 import { boundaries } from './boundaries';
+import { cityLines, provinceLines } from './borderlines';
 import { REGION_COLOR, pointRadius, rankOf, type MapView, type PointState } from './view';
 
 /** 山西境内的高度放大倍数；省外再减半 */
@@ -250,7 +253,13 @@ function softenSites(sites: [number, number][]) {
   return off;
 }
 
-function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>, routes: [number, number][][], wash: HTMLCanvasElement | undefined, cityBorders: boolean) {
+/** 市名摆在哪：市界各点的平均 */
+const CITY_AT = Object.entries(boundaries.cities).map(([name, c]): [string, [number, number]] => {
+  const pts = c.rings[0];
+  return [name, [pts.reduce((s, p) => s + p[0], 0) / pts.length, pts.reduce((s, p) => s + p[1], 0) / pts.length]];
+});
+
+function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<Region>, routes: [number, number][][], wash: HTMLCanvasElement | undefined, cover: boolean) {
   const ctx = canvas.getContext('2d')!;
   const province = ringsPath(boundaries.province.rings);
   const outside = new Path2D();
@@ -326,24 +335,16 @@ function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<R
   }
   ctx.globalAlpha = 1;
 
-  // 市界：白色细虚线；省界：外面一圈白光，里面一道深线
-  if (cityBorders) {
-    ctx.save();
-    ctx.clip(province);
-    ctx.setLineDash([10, 7]);
-    ctx.strokeStyle = 'rgba(255, 252, 245, 0.9)';
-    ctx.lineWidth = 2.2;
-    for (const c of Object.values(boundaries.cities)) ctx.stroke(ringsPath(c.rings));
-    ctx.restore();
+  // 封面上省界画在底图里：外面一圈白光，里面一道深线。地图上能拉近，界线另用真线画（见 createTerrainView 的“界线”），底图里不画
+  if (cover) {
+    ctx.strokeStyle = 'rgba(255, 252, 245, 0.85)';
+    ctx.lineWidth = 11;
+    ctx.stroke(province);
+    ctx.strokeStyle = 'rgba(120, 52, 38, 0.85)';
+    ctx.lineWidth = 3.4;
+    ctx.stroke(province);
   }
-  ctx.strokeStyle = 'rgba(255, 252, 245, 0.85)';
-  ctx.lineWidth = 11;
-  ctx.stroke(province);
-  ctx.strokeStyle = 'rgba(120, 52, 38, 0.85)';
-  ctx.lineWidth = 3.4;
-  ctx.stroke(province);
 
-  // 市名，平铺在地上
   // 建议路线：白边衬底，朱红虚线，画在地面上，随地形起伏
   for (const l of routes) {
     const path = new Path2D();
@@ -361,11 +362,11 @@ function paintBase(canvas: HTMLCanvasElement, relief: ImageBitmap, picked: Set<R
 
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
+  // 市名：封面上平铺在地上；地图上是和建筑名一层的标签（main.ts 的 layoutLabels）
   ctx.font = `600 36px 'Songti SC', 'Noto Serif SC', serif`;
-  for (const [name, c] of Object.entries(boundaries.cities)) {
-    const pts = c.rings[0];
-    const x = px(pts.reduce((s, p) => s + p[0], 0) / pts.length);
-    const y = py(pts.reduce((s, p) => s + p[1], 0) / pts.length);
+  for (const [name, [lng, lat]] of cover ? CITY_AT : []) {
+    const x = px(lng);
+    const y = py(lat);
     const label = name.replace(/市$/, '').split('').join(' ');
     const off = picked.size > 0 && !picked.has(regionOfCity(name));
     ctx.lineWidth = 7;
@@ -483,7 +484,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       .map((id) => units.find((u) => u.id === id)?.location)
       .filter((l): l is NonNullable<typeof l> => !!l)
       .map((l) => [l.lng, l.lat]);
-  paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
+  paintBase(texCanvas, relief, pickedNow, routesNow, wash, sampleCover);
   const tex = new THREE.CanvasTexture(texCanvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
@@ -521,6 +522,61 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   sun.position.set(-1, 1.1, -0.8);
   scene.add(sun);
   scene.add(new THREE.AmbientLight(0xffffff, 0.73 * Math.PI));
+
+  // ---------- 界线 ----------
+  // 贴地的真线，粗细按屏幕像素定，拉近了还是利落的一道；山挡住的地方照样被挡住。封面上不显示（那里画在底图里）
+  const borderMats: LineMaterial[] = [];
+  /** 市界、省界的白边、省界：看全省时、拉到最近时各多粗（屏幕像素） */
+  const BORDER_PX = [[0.9, 1.4], [2.8, 4.4], [1, 1.8]];
+  const borders = new THREE.Group();
+  borders.visible = !sampleCover;
+  scene.add(borders);
+  {
+    /** 每段不超过一个高程格，线才贴着起伏走，不钻进山里 */
+    const drape = (l: [number, number][]) => {
+      const out: number[] = [];
+      const cell = (meta.lng1 - meta.lng0) / (DW - 1);
+      l.forEach(([lng, lat], i) => {
+        const [x0, y0] = l[Math.max(0, i - 1)];
+        const n = i ? Math.max(1, Math.ceil(Math.max(Math.abs(lng - x0), Math.abs(lat - y0)) / cell)) : 1;
+        for (let k = i ? 1 : n; k <= n; k++) {
+          const x = x0 + ((lng - x0) * k) / n;
+          const y = y0 + ((lat - y0) * k) / n;
+          out.push(toX(x), groundY(x, y), toZ(y));
+        }
+      });
+      return out;
+    };
+    // 颜色都不透明：半透明的线每个拐点两段相叠，会露出一串深点
+    const add = (lines: [number, number][][], order: number, opts: { color: string; linewidth: number; dash?: [number, number] }) => {
+      const m = new LineMaterial({ color: opts.color, linewidth: opts.linewidth, dashed: !!opts.dash, dashSize: opts.dash?.[0], gapSize: opts.dash?.[1], depthWrite: false });
+      m.transparent = true; // 地面算半透明的，先画；线跟在它后面画
+      // 往镜头让 1.5 个单位（屏幕上的位置不变），不和自己脚下的山坡抢；再多就压到针头上了
+      m.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('vec4 end = modelViewMatrix * vec4( instanceEnd, 1.0 );', `$&
+          start.xyz *= 1.0 - 1.5 / length( start.xyz );
+          end.xyz *= 1.0 - 1.5 / length( end.xyz );`);
+      };
+      borderMats.push(m);
+      // 所有折线拆成一段段放进一个网格，一次画完；虚线的长度接着往下算，不会每段从头来
+      const geo = new LineSegmentsGeometry();
+      geo.setPositions(lines.flatMap((l) => {
+        const p = drape(l);
+        const seg: number[] = [];
+        for (let i = 3; i < p.length; i += 3) seg.push(p[i - 3], p[i - 2], p[i - 1], p[i], p[i + 1], p[i + 2]);
+        return seg;
+      }));
+      const mesh = new LineSegments2(geo, m);
+      if (opts.dash) mesh.computeLineDistances();
+      mesh.frustumCulled = false;
+      mesh.renderOrder = order;
+      borders.add(mesh);
+    };
+    add(cityLines(), 0.2, { color: '#fffcf5', linewidth: BORDER_PX[0][0], dash: [2.6, 1.9] });
+    const outer = provinceLines();
+    add(outer, 0.3, { color: '#f7f0e4', linewidth: BORDER_PX[1][0] });
+    add(outer, 0.4, { color: '#8a4a3a', linewidth: BORDER_PX[2][0] });
+  }
 
   // ---------- 点位 ----------
   const located = units.filter((u) => u.location);
@@ -910,7 +966,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const h = wrap.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h + bleed, false);
-    for (const m of lineMats) m.resolution.set(w, h + bleed);
+    for (const m of [...lineMats, ...borderMats]) m.resolution.set(w, h + bleed);
     camera.aspect = w / h;
     applyOffset();
     fullDist = fullDistance();
@@ -1122,6 +1178,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     // 名录（B 级）的点看全省时缩小约四成、不立针、褪向浅色，拉近到片区、城市逐步恢复；
     // 选中一座、凑得很近时，别的点再退淡一点（仍能点）。旗舰、标准不变
     const zoomK = Math.min(1, Math.max(0, (fullDist / camera.position.distanceTo(controls.target) - 1) / 2.5));
+    borderMats.forEach((m, i) => (m.linewidth = BORDER_PX[i][0] + (BORDER_PX[i][1] - BORDER_PX[i][0]) * zoomK));
     const bk = smooth(0.3, 1, zoomK);
     const near = selected >= 0 ? smooth(0.5, 0.85, zoomK) : 0;
     for (let i = 0; i < n; i++) {
@@ -1376,7 +1433,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   }
 
   function repaintBase() {
-    paintBase(texCanvas, relief, pickedNow, routesNow, wash, !sampleCover);
+    paintBase(texCanvas, relief, pickedNow, routesNow, wash, sampleCover);
     tex.needsUpdate = true;
     dirty = true;
   }
@@ -1532,8 +1589,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     coverMoving: () => !!(fly || slide || spotAnim || tour),
     spotlight(on, ms) {
       if (on !== sampleCover) {
-        // 市界只随封面开关重画一次，大底图晚到时也沿用这份状态。
+        // 界线、市名封面上画在底图里，地图上另画：随封面开关重画一次，大底图晚到时也沿用这份状态。
         sampleCover = on;
+        borders.visible = !on;
         repaintBase();
         if (!on) loadFull();
       }
@@ -1646,6 +1704,28 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       if (i === undefined || !visible) return null;
       const s = screen[i];
       return s.ok ? { x: s.x, y: s.y, r: s.r, gx: s.gx, gy: s.gy } : null;
+    },
+    cities() {
+      const w = wrap.clientWidth;
+      const h = wrap.clientHeight;
+      const at = (lng: number, lat: number): [number, number] => {
+        v.set(toX(lng), groundY(lng, lat), toZ(lat)).project(camera);
+        return [(v.x * 0.5 + 0.5) * w, (-v.y * 0.5 + 0.5) * h];
+      };
+      return CITY_AT.map(([name, [lng, lat]]) => {
+        const [x, y] = at(lng, lat);
+        let ring: [number, number][] | undefined; // 要挪的时候才算
+        const holds = (px: number, py: number) => {
+          ring ??= boundaries.cities[name].rings[0].filter((_, i) => i % 3 === 0).map((p) => at(...p));
+          let inside = false;
+          ring.forEach(([ax, ay], i) => {
+            const [bx, by] = ring!.at(i - 1)!;
+            if (ay > py !== by > py && px < ((bx - ax) * (py - ay)) / (by - ay) + ax) inside = !inside;
+          });
+          return inside;
+        };
+        return { name, x, y, off: pickedNow.size > 0 && !pickedNow.has(regionOfCity(name)), holds };
+      });
     },
     detail: () => Math.min(1, Math.max(0, (fullDist / camera.position.distanceTo(controls.target) - 1) / 2.5)),
     version: () => ver,

@@ -18,6 +18,7 @@ import { units, type Unit } from '../map/data';
 import { photosOf } from '../map/photos';
 import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
+import { keepWords } from '../phrase';
 import type { MorphState } from '../roof/params';
 import { stillHtml } from '../topic/opening';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
@@ -219,6 +220,7 @@ const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#top">开头
   .map(([sid, t]) => `<a href="#${sid}">${esc(t.split('：')[0])}</a>`)
   .join('')}</nav>`;
 root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${body}${biblio}</div></div>`;
+keepWords(root);
 cite.wire(root, (button) => {
   // 回到折起的构件说明时，先展开这一层，让角标能接到焦点。
   const layer = button.closest('.in-layers li')?.querySelector<HTMLButtonElement>('[data-layer]')?.dataset.layer;

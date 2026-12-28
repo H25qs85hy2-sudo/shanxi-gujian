@@ -131,6 +131,12 @@ h1, h2, h3, h4 {
   white-space: nowrap;
 }
 
+/* 标题、表格格子只在词和词之间断（断点由 src/phrase.ts 插）；一个词比格子还宽的照样折 */
+.keep-words {
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
 /* 字体分工（2026-12-14，外部评估 9.2）：品牌、建筑名、标题、故事和正文用思源宋体；
  * 按钮、筛选、菜单、地图工具、三维控件用系统黑体（--font-ui，苹果设备上是苹方）。
  * 各控件的规则写了 font: inherit 的，要在下面再写一行 font-family: var(--font-ui)；
@@ -1503,6 +1509,25 @@ body.roof-embed .hint {
 
 .share-trigger-map {
   align-self: flex-start;
+}
+
+/* 胶囊（参观标记、地图筛选、对比页选座）悬停：字和边转朱砂，和总目录的一样。只给有鼠标的，手指点完不会留着 */
+@media (hover: hover) {
+  .chip {
+    transition: color var(--dur) var(--ease), background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+
+  .chip:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  .chip:hover:not(:disabled, [aria-pressed='true']) {
+    color: var(--accent);
+  }
+
+  .chip[aria-pressed='true']:hover:not(:disabled) {
+    background: var(--accent-deep);
+  }
 }
 
 .visit-marks:not([hidden]) {

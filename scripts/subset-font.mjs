@@ -4,7 +4,9 @@
 // 页面用到哪片的字就下载哪片。可一页文字一多，几十片都要下，每片平均 32 KB，第一次打开建筑页要下 2 MB 多。
 // 这个脚本把网站用不到的字去掉，再重新切片：data/font-slices.json 里按“总在同样几页出现”并好的字各成一片
 // （scripts/font-slices.mjs 量出来的），取自字体包的整份简体文件；清单里没有的字、整份文件里没有的生僻字
-// （栱、槫这类），照字体包原来的切法放在备用小片里。英文、数字和引号、破折号这类标点一直用 latin 那片。
+// （栱、槫这类），照字体包原来的切法放在备用小片里。英文、数字和破折号一直用 latin 那片。
+// 中文标点（连引号）单独成一片：浏览器只收紧同一个字体文件里挨着的标点，引号在 latin、逗号在中文片时，
+// “重修”，这种地方会空出一个多字。
 //
 // 用到的字从 data/、src/ 和根目录的 .html 里收：网站上显示的文字都从这几处来。
 // 以后加了新内容、有新字，构建时会重新生成（npm run build、npm run dev 都先跑这个脚本）；
@@ -88,13 +90,18 @@ async function covered(buf, text) {
   }
   return got;
 }
+/** 挨在一起时要互相收紧的标点 */
+const PUNCT = [...'，。、；：？！“”‘’（）《》〈〉「」【】'].map((ch) => ch.codePointAt(0));
 const plan = JSON.parse(readFileSync(join(ROOT, 'data/font-slices.json'), 'utf8'));
 for (const w of WEIGHTS) {
   const own = slices.filter((s) => s.w === w);
   const latin = own.filter((s) => !/-sc-\d+-/.test(s.file));
-  const keep = new Set(latin.flatMap((s) => s.chars));
   const from = `noto-serif-sc-chinese-simplified-${w}-normal.woff2`;
   const has = await covered(readFileSync(join(PKG, 'files', from)), String.fromCodePoint(...used));
+  const punct = PUNCT.filter((c) => has.has(c)).sort((x, y) => x - y);
+  for (const s of latin) s.chars = s.chars.filter((c) => !punct.includes(c));
+  const keep = new Set([...latin.flatMap((s) => s.chars), ...punct]);
+  slices.push({ w, file: `serif-${w}-punct.woff2`, from, chars: punct });
   const taken = new Set();
   plan[w].forEach((text, i) => {
     const chars = [...text].map((ch) => ch.codePointAt(0)).filter((c) => used.has(c) && has.has(c) && !keep.has(c)).sort((x, y) => x - y);

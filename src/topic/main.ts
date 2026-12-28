@@ -13,6 +13,7 @@ import { photosOf } from '../map/photos';
 import intro from '../../data/intro.json';
 import foguangPage from '../../data/buildings/foguang.json';
 import { reveal } from '../reveal';
+import { keepWords } from '../phrase';
 import { ERA_REFS, SOURCES, type EraRef, type SourceKey } from '../roof/references';
 import { openingHtml, wireOpening } from './opening';
 import { FOGUANG, NANCHAN, type HallPlan } from './plans';
@@ -145,6 +146,7 @@ const toc = `<nav class="bp-toc" aria-label="本页目录"><a href="#top">开头
   .map(([sid, t], i) => `<a href="#${sid}">${i < 4 ? ['屋顶', '两座唐殿', '斗拱', '空间'][i] : esc(t)}</a>`)
   .join('')}</nav>`;
 root.innerHTML = `${hero}<div class="bp-body">${toc}<div class="bp-main">${q1 + q2 + q3 + q4}${biblio}${next}</div></div>`;
+keepWords(root);
 cite.wire(root);
 reveal(root, '.bp-sec > *');
 

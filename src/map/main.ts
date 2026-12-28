@@ -1568,7 +1568,44 @@ function layoutLabels() {
     el.style.display = '';
   }
   for (const [id, el] of labelEls) if (!used.has(id)) el.style.display = 'none';
+  // 市名：给人认方位的，排在建筑名后面。先放市界正中，压着名字、旗舰和标准的点就往上下左右挪一点，
+  // 但不挪出自己的地界（手机上一个市只有几十像素宽，挪过了界就指错地方）；挪不开就不写
+  const cities = onCover() ? [] : (view.cities?.() ?? []);
+  for (const el of cityEls.values()) el.style.display = 'none';
+  for (const { name, x, y, off, holds } of cities) {
+    let el = cityEls.get(name);
+    if (!el) {
+      el = document.createElement('span');
+      el.className = 'label city-name';
+      el.textContent = name.replace(/市$/, '');
+      cityEls.set(name, el);
+      labelsEl.append(el);
+    }
+    el.style.display = '';
+    const w = el.dataset.w ? Number(el.dataset.w) : measure(el);
+    const box = ([dx, dy]: readonly [number, number]): Box => [x + dx - w / 2 - 3, y + dy - 11, x + dx + w / 2 + 3, y + dy + 11];
+    const prev = citySpot.get(name) ?? 0;
+    const at = [prev, ...CITY_SPOTS.keys()].find((k) => {
+      const b = box(CITY_SPOTS[k]);
+      const [dx, dy] = CITY_SPOTS[k];
+      if (k && ![-0.4, 0, 0.4].every((f) => holds(x + dx + w * f, y + dy))) return false;
+      return b[0] >= 0 && b[2] <= W && b[1] >= 0 && b[3] <= H && ![creditBox, ...blocks, ...placed, ...dots].some((o) => overlaps(b, o));
+    });
+    if (at === undefined) {
+      el.style.display = 'none';
+      continue;
+    }
+    citySpot.set(name, at);
+    const b = box(CITY_SPOTS[at]);
+    placed.push(b);
+    el.classList.toggle('off', off);
+    el.style.transform = `translate(${Math.round(b[0] + 3)}px, ${Math.round(b[1] + 2)}px)`;
+  }
 }
+/** 市名离市界正中挪多远（像素），先近后远 */
+const CITY_SPOTS = [[0, 0], [0, 20], [0, -20], [28, 0], [-28, 0], [0, 40], [0, -40], [56, 0], [-56, 0], [40, 30], [-40, 30], [40, -30], [-40, -30]] as const;
+const cityEls = new Map<string, HTMLElement>();
+const citySpot = new Map<string, number>();
 function measure(el: HTMLElement) {
   el.style.display = '';
   const w = el.offsetWidth;

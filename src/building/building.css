@@ -359,6 +359,13 @@ body.bp-page {
   background: var(--accent);
 }
 
+/* 深底上不转朱砂，看不清：底和边亮一点 */
+.bp-banner-actions .visit-mark:hover:not(:disabled, [aria-pressed='true']) {
+  color: var(--on-dark);
+  background: var(--ink-2);
+  border-color: var(--on-dark);
+}
+
 .bp-banner-credit {
   position: absolute;
   right: 20px;
@@ -1354,7 +1361,7 @@ button.bp-tl-tick {
 
 /* 照片按自己的宽高比整张放，不跟着文字拉高：拉高就要裁掉两边的檐角 */
 .bp-stories article.wide .bp-story-img {
-  align-self: center;
+  align-self: start;
   padding: 20px 0 16px 20px;
 }
 
@@ -1375,15 +1382,13 @@ button.bp-tl-tick {
 }
 
 .bp-stories article.wide .bp-story-text {
-  align-self: center;
-  padding: 24px 28px;
+  align-self: start;
+  padding: 18px 20px 20px 28px;
 }
 
-/* 平板上文字排得长：照片贴着上沿放，不悬在半空 */
-@media (max-width: 1000px) {
-  .bp-stories article.wide .bp-story-img {
-    align-self: start;
-  }
+/* 文字在左的，左边线和没有照片的卡片、半行的卡片对齐 */
+.bp-stories article.wide.flip .bp-story-text {
+  padding: 18px 28px 20px 20px;
 }
 
 /* 竖幅照片：照片一栏窄些，整张不裁成横条 */
@@ -1453,6 +1458,11 @@ button.bp-tl-tick {
   .bp-stories article.wide .bp-story-img,
   .bp-stories article.wide.flip .bp-story-img {
     padding: 0;
+  }
+
+  .bp-stories article.wide .bp-story-text,
+  .bp-stories article.wide.flip .bp-story-text {
+    padding: 18px 20px 20px;
   }
 
   .bp-stories article.wide .bp-story-img button {
@@ -1842,6 +1852,12 @@ button.bp-tl-tick {
   border: 1px solid var(--accent-tint);
   border-radius: var(--r-btn);
   cursor: pointer;
+  transition: background var(--dur) var(--ease), border-color var(--dur) var(--ease);
+}
+
+.bp-marks-toggle:hover {
+  background: var(--accent-tint);
+  border-color: var(--accent);
 }
 
 @media (max-width: 760px) {
@@ -2990,6 +3006,10 @@ button.bp-tl-tick {
   top: 6px;
   right: 0;
   font-size: var(--fs-sm);
+}
+
+.bp-near a:hover {
+  text-decoration: underline;
 }
 
 .bp-near-meta {
