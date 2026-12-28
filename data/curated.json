@@ -2076,7 +2076,7 @@
    "tier": "A",
    "card": {
     "what": {
-     "text": "万荣县城里东岳庙的门楼，一座 23 米高的木楼，外面看三层，屋檐有四重。庙在唐代贞观年间已经有了，楼是明代建、清代修的。",
+     "text": "万荣县城东岳庙里迎面的一座木楼，高 23 米，外面看三层，屋檐有四重。庙在唐代贞观年间已经有了，楼是明代建、清代修的。",
      "kind": "史料记载",
      "src": [
       "sxwwj-wanrongdongyue",
@@ -2128,6 +2128,114 @@
       ],
       "src": [
        "sxwwj-wanrongdongyue"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "4-0168-3-090": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "介休顺城关街东头的一座楼，既是庙门，又是戏台，还横跨在街上让人从楼下穿过。原属祆神庙，明代改成了供刘备、关羽、张飞的三结义庙。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-xianshenlou",
+      "chinanews-2026-xianshenlou"
+     ]
+    },
+    "feature": {
+     "text": "平面像个“凸”字，三种用途接成一座楼，满顶琉璃；檐下的木雕不是常见的龙凤，而是瞪着眼的异兽。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-xianshenlou",
+      "chinanews-2026-xianshenlou"
+     ]
+    },
+    "value": {
+     "text": "报道称它是国内唯一保存至今的祆教建筑遗存；研究者从檐下的木雕里，读出了波斯文化传到山西的痕迹。",
+     "kind": "史料记载",
+     "src": [
+      "chinanews-2026-xianshenlou"
+     ]
+    }
+   },
+   "highlights": {
+    "value": [
+     "琉璃",
+     "斗拱"
+    ],
+    "src": [
+     "sxwwj-xianshenlou",
+     "chinanews-2026-xianshenlou"
+    ],
+    "kind": "史料记载"
+   },
+   "buildings": [
+    {
+     "id": "xianshenlou",
+     "name": "祆神楼",
+     "form": {
+      "value": [
+       "歇山"
+      ],
+      "src": [
+       "sxwwj-xianshenlou"
+      ],
+      "kind": "史料记载"
+     },
+     "highlights": {
+      "value": [
+       "琉璃",
+       "斗拱"
+      ],
+      "src": [
+       "sxwwj-xianshenlou",
+       "chinanews-2026-xianshenlou"
+      ],
+      "kind": "史料记载"
+     }
+    }
+   ]
+  },
+  "5-0262-3-068": {
+   "tier": "A",
+   "card": {
+    "what": {
+     "text": "祁县乔家堡村的一座商人大宅，堂名“在中堂”，主人是清代开票号的乔致庸一家。乾隆年间动工，民国初年才成今天的样子。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qiaojia",
+      "thepaper-2018-qiaojia"
+     ]
+    },
+    "feature": {
+     "text": "外面高墙围得像一座城，里面一条 80 米长的甬道把六个大院分在两边，共 19 个小院、313 间房。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qiaojia"
+     ]
+    },
+    "value": {
+     "text": "布局、砖雕、木雕都保存完整，是看晋中大宅怎么排院子、分主次的一个好例子。",
+     "kind": "史料记载",
+     "src": [
+      "sxwwj-qiaojia"
+     ]
+    }
+   },
+   "buildings": [
+    {
+     "id": "zaizhongtang",
+     "name": "在中堂",
+     "form": {
+      "value": [
+       "硬山"
+      ],
+      "src": [
+       "sxwwj-qiaojia",
+       "voc-2024-qiaojia"
       ],
       "kind": "史料记载"
      }

@@ -1746,5 +1746,85 @@
     "url": "https://www.yicai.com/news/101123064.html",
     "accessed": "2026-12-28",
     "note": "采访主持飞云楼修缮的董养明。取：通柱高度、构件多为乾隆时期、没有楼梯、柱上铁钉、柱脚的洞、赌热炕头的笑话、修缮经过。"
+  },
+  "sxwwj-xianshenlou": {
+    "title": "祆神楼（第四批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dspgb_31163/202109/t20210908_1984687.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取沿革和构架。文中“乾隆五十年（1786 年）”年号和公元年对不上，乾隆五十年是 1785 年。"
+  },
+  "chinanews-2026-xianshenlou": {
+    "title": "东西问丨从祆神到关帝：一座山西古楼藏着怎样的文明互鉴密码？",
+    "author": "刘阳禾（采访山西大学王志俊）",
+    "publisher": "中国新闻网",
+    "date": "2026-06-24",
+    "url": "https://www.chinanews.com.cn/gn/2026/06-24/10646479.shtml",
+    "accessed": "2026-12-28",
+    "note": "取：木雕和祆教的关系（转引姜伯勤）、改祀刘关张、介休与粟特人的关系、三位一体的布局。"
+  },
+  "tydao-2006-xianshenlou": {
+    "title": "乡土山西系列：祆教遗迹祆神楼",
+    "publisher": "太原道网站",
+    "date": "2006",
+    "url": "http://www.tydao.com/2006/0101xiangtu/lou-aoshen.htm",
+    "accessed": "2026-12-28",
+    "note": "没有署名。取康熙碑的转述、文彦博与白猿的传说、顺治年间失火。"
+  },
+  "zhuangshi-xianshenlou": {
+    "title": "介休祆神楼木雕“牛神”形象考辨——兼与姜伯勤先生商榷",
+    "publisher": "《装饰》杂志官方网站",
+    "url": "http://izhsh.com.cn/doc/10/3175.html",
+    "accessed": "2026-12-28",
+    "note": "2026-12-28 原页打不开，只读到检索结果里的摘要：作者认为所谓“牛神”没有牛的特征，应是祆教的犬神。作者和刊期没查到。"
+  },
+  "woodstar-2012-xianshenlou": {
+    "title": "古木建筑介休祆神楼即将修复完工",
+    "publisher": "现代木结构建筑网（转载）",
+    "date": "2012",
+    "url": "https://www.woodstar.cn/2012/06/17/%E5%8F%A4%E6%9C%A8%E5%BB%BA%E7%AD%91%E4%BB%8B%E4%BC%91%E7%A5%86%E7%A5%9E%E6%A5%BC%E5%8D%B3%E5%B0%86%E4%BF%AE%E5%A4%8D%E5%AE%8C%E5%B7%A5/",
+    "accessed": "2026-12-28",
+    "note": "转载的消息，没有原始出处。取：俗称玄神楼、2011 年 9 月动工修复。"
+  },
+  "sohu-2025-xianshenlou": {
+    "title": "山西四大名楼之一，我国唯一的拜火教建筑，却差点以4万元被卖掉",
+    "publisher": "搜狐号文章",
+    "url": "https://www.sohu.com/a/926504878_99917329",
+    "accessed": "2026-12-28",
+    "note": "自媒体文章，没有注出处。取：1976 年前后险些被拆、1984 年大修。"
+  },
+  "sxwwj-qiaojia": {
+    "title": "乔家大院（第五批国保）",
+    "publisher": "山西省文物局网站",
+    "url": "https://wwj.shanxi.gov.cn/wwzy/wwlb/bkydww/qgzdwwbhdw/dwpgb/202109/t20210908_1984777.shtml",
+    "accessed": "2026-12-28",
+    "license": "政府公开信息",
+    "note": "省文物局为每处国保写的介绍，取面积、院数、甬道和南北院的布局。"
+  },
+  "thepaper-2018-qiaojia": {
+    "title": "问政人文丨“乔家大院”隐藏的山西兴衰秘密",
+    "publisher": "澎湃号·安居北京（北京市住建委）",
+    "date": "2018-07-19",
+    "url": "https://m.thepaper.cn/newsDetail_forward_2275190",
+    "accessed": "2026-12-28",
+    "note": "取：乔贵发走西口、票号、祠堂、六不准、墙上挂门帘、大德通和慈禧、后来恢复的三堂一园。"
+  },
+  "jiemian-2019-qiaojia": {
+    "title": "【深度】乔家大院被摘牌背后：网红景点33年的是是非非",
+    "author": "翟星理",
+    "publisher": "界面新闻",
+    "date": "2019-08",
+    "url": "https://www.jiemian.com/article/3413174.html",
+    "accessed": "2026-12-28",
+    "note": "取：1755 年始建、1986 年开馆和三角钱门票、1990 年拍《大红灯笼高高挂》。5A 被取消和后来恢复的情况没有查到官方公告全文，没有写。"
+  },
+  "voc-2024-qiaojia": {
+    "title": "随笔：走笔乔家大院",
+    "publisher": "新湖南客户端（湖南日报）",
+    "date": "2024-09-18",
+    "url": "https://m.voc.com.cn/xhn/news/202409/20694432.html",
+    "accessed": "2026-12-28",
+    "note": "随笔，取各院先后怎么盖起来、土地祠砖雕的寓意；没有注明依据。"
   }
 }

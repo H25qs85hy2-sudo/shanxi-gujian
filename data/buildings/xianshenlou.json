@@ -1,0 +1,439 @@
+{
+  "id": "xianshenlou",
+  "unitId": "4-0168-3-090",
+  "galleryStart": "xianshenlou/01.jpg",
+  "buildingId": "xianshenlou",
+  "name": "祆神楼",
+  "place": "晋中市介休市",
+  "review": "这一页还没有请古建研究者审核。",
+  "timeline": [
+    {
+      "date": "北宋",
+      "text": "据庙里的康熙碑，祆神庙是介休人文彦博建的。",
+      "kind": "史料记载",
+      "src": [
+        "tydao-2006-xianshenlou",
+        "chinanews-2026-xianshenlou"
+      ],
+      "where": "“其中有一块清朝康熙年间所立的”一段；“祆神楼不是‘外来的’”一段",
+      "event": "建造",
+      "check": "是清代碑文追记，没有宋代的直接材料；碑文没读到录文"
+    },
+    {
+      "date": "1532 年",
+      "text": "明嘉靖十一年朝廷禁“淫祠”，祆神庙在列。知县王宗正换上刘关张的像，庙就成了三结义庙。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-xianshenlou",
+        "chinanews-2026-xianshenlou",
+        "tydao-2006-xianshenlou"
+      ],
+      "where": "介绍正文；“嘉靖年间，朝廷颁令”一段；“其中有一块清朝康熙年间所立的”一段",
+      "check": "省文物局写嘉靖十一年庙毁、万历年间才改建三结义庙，另两处写嘉靖年间由王宗正改"
+    },
+    {
+      "date": "1660–1668 年",
+      "text": "清顺治十七年到康熙七年重建三结义庙。相传是因为顺治年间的一场大火。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-xianshenlou",
+        "tydao-2006-xianshenlou"
+      ],
+      "where": "介绍正文；“其中有一块清朝康熙年间所立的”一段",
+      "event": "建造"
+    },
+    {
+      "date": "1785 年",
+      "text": "乾隆五十年建祆神楼，今天的楼以清代构件为主。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-xianshenlou",
+        "chinanews-2026-xianshenlou"
+      ],
+      "where": "介绍正文；“王志俊：三个维度”一段",
+      "event": "建造",
+      "check": "省文物局把乾隆五十年写作 1786 年，应是 1785 年"
+    },
+    {
+      "date": "1984 年",
+      "text": "大修。此前楼体破败，险些被拆。",
+      "kind": "史料记载",
+      "src": [
+        "sohu-2025-xianshenlou"
+      ],
+      "where": "“祆神楼到了现代”一段",
+      "event": "修缮",
+      "check": "只见于自媒体文章；维基百科写 1987 年竣工，没有核对"
+    },
+    {
+      "date": "1996 年",
+      "text": "国务院公布为第四批全国重点文物保护单位。",
+      "kind": "史料记载",
+      "src": [
+        "woodstar-2012-xianshenlou",
+        "sxwwj-2017"
+      ],
+      "where": "“1996年11月”一句；名录第四批"
+    },
+    {
+      "date": "2011 年起",
+      "text": "再次修复，次年报道说接近完工。",
+      "kind": "史料记载",
+      "src": [
+        "woodstar-2012-xianshenlou"
+      ],
+      "where": "“去年9月动工修复”一句",
+      "event": "修缮",
+      "check": "照片显示 2013 年 8 月还搭着脚手架，竣工时间没查到"
+    }
+  ],
+  "stories": [
+    {
+      "title": "祆神换成刘关张",
+      "photo": "xianshenlou/01.jpg",
+      "paras": [
+        {
+          "text": "祆教是从波斯传来的宗教，敬火，也叫拜火教。明嘉靖年间朝廷下令毁“淫祠”，介休知县王宗正想了个折中的办法：正殿改供刘备、关羽、张飞，庙名改成三结义庙，门前的楼就保了下来。",
+          "kind": "史料记载",
+          "src": [
+            "chinanews-2026-xianshenlou"
+          ],
+          "where": "“嘉靖年间，朝廷颁令”一段"
+        },
+        {
+          "text": "后来几次重修，工匠都照旧样子把檐下的异兽又刻了一遍，没有抹掉。",
+          "kind": "学界推断",
+          "src": [
+            "chinanews-2026-xianshenlou"
+          ],
+          "where": "“这说明‘视觉形式’优先级”一段"
+        }
+      ]
+    },
+    {
+      "title": "白猿帮忙打胜仗",
+      "paras": [
+        {
+          "text": "相传北宋文彦博带兵平贝州王则之乱，被团团围住，一只白猿从天而降帮他突围。他得胜回乡，就建了这座庙报答。这个故事后来写进了小说《平妖传》。",
+          "kind": "民间传说",
+          "src": [
+            "tydao-2006-xianshenlou"
+          ],
+          "where": "“其中有一块清朝康熙年间所立的”一段"
+        }
+      ]
+    },
+    {
+      "title": "是牛，还是狗？",
+      "photo": "xianshenlou/07.jpg",
+      "paras": [
+        {
+          "text": "戏台檐下蹲着的兽头是什么？历史学家姜伯勤认为是祆教胜利之神的化身，有牛，有骆驼。",
+          "kind": "学界推断",
+          "src": [
+            "chinanews-2026-xianshenlou"
+          ],
+          "where": "“这些母题源自古波斯”一段"
+        },
+        {
+          "text": "《装饰》杂志上有人不同意：它一点也不像牛，倒像狗，应是祆教里看重的犬神。",
+          "kind": "学界推断",
+          "src": [
+            "zhuangshi-xianshenlou"
+          ],
+          "where": "摘要",
+          "check": "只读到摘要"
+        }
+      ]
+    },
+    {
+      "title": "险些变成地皮",
+      "photo": "xianshenlou/12.jpg",
+      "paras": [
+        {
+          "text": "1976 年楼归了新华书店，又转卖给拔丝厂，只等它塌了好用地皮。据说省里管文物的负责人正好来介休，赶紧叫停，用四万元把楼赎了回来。",
+          "kind": "民间传说",
+          "src": [
+            "sohu-2025-xianshenlou"
+          ],
+          "where": "“祆神楼到了现代”一段",
+          "check": "只见于自媒体文章，没有注出处，按传闻处理"
+        }
+      ]
+    }
+  ],
+  "keys": {
+    "form": {
+      "text": "楼顶是十字歇山，三面都露着山花，满铺琉璃。每面中间又凸出一间小抱厦，顶上再起一个小山花，檐角一层压着一层。",
+      "photo": {
+        "file": "xianshenlou/01.jpg",
+        "marks": [
+          {
+            "x": 0.475,
+            "y": 0.17,
+            "label": "山花"
+          },
+          {
+            "x": 0.475,
+            "y": 0.32,
+            "label": "抱厦的山花"
+          },
+          {
+            "x": 0.47,
+            "y": 0.58,
+            "label": "平座勾栏"
+          },
+          {
+            "x": 0.2,
+            "y": 0.71,
+            "label": "底层檐"
+          },
+          {
+            "x": 0.47,
+            "y": 0.93,
+            "label": "过街的门洞"
+          }
+        ]
+      },
+      "facts": [
+        {
+          "text": "平面呈“凸”字形：凸出来的是过街楼，面宽、进深各三间，东、西、南三面通行；宽的一头是山门，面宽五间，进深四间。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-xianshenlou"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "过街楼上下两层，中间有平座，上面是重檐；乐楼加上腰间的平座勾栏，实际是四层。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-xianshenlou"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "楼顶十字歇山式，全部用琉璃脊饰和瓦件覆盖。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-xianshenlou"
+          ],
+          "where": "介绍正文"
+        }
+      ]
+    },
+    "grade": {
+      "text": "介休祆神楼和万荣飞云楼常被并称名楼，都是清代的面貌、十字歇山顶、四根通柱。差别在用处：一座只供人仰望，一座有人在楼下走、有人在楼上唱戏。",
+      "rule": {
+        "text": "斗拱从柱头大斗往外，每伸出一层栱或昂叫一跳。出一跳是四铺作，出两跳是五铺作，最多出五跳，是八铺作。",
+        "kind": "史料记载",
+        "src": [
+          "yzfs"
+        ],
+        "where": "卷四 大木作制度一 · 总铺作次序"
+      },
+      "with": "万荣飞云楼",
+      "rows": [
+        {
+          "label": "年代",
+          "a": "1785 年建，在 1668 年重建的庙前",
+          "b": "明建清修；构件多是清乾隆时期的",
+          "src": [
+            "sxwwj-xianshenlou",
+            "sxwwj-wanrongdongyue",
+            "yicai-2021-feiyunlou"
+          ],
+          "kind": "史料记载",
+          "where": "都见介绍正文；飞云楼另见“那一次修缮”一段"
+        },
+        {
+          "label": "平面",
+          "a": "“凸”字形",
+          "b": "方形，二、三层是十字形",
+          "src": [
+            "sxwwj-xianshenlou",
+            "sxwwj-wanrongdongyue"
+          ],
+          "kind": "史料记载",
+          "where": "都见介绍正文"
+        },
+        {
+          "label": "屋顶",
+          "a": "十字歇山，满铺琉璃",
+          "b": "十字歇山，灰瓦",
+          "src": [
+            "sxwwj-xianshenlou",
+            "sxwwj-wanrongdongyue"
+          ],
+          "kind": "史料记载",
+          "where": "都见介绍正文；飞云楼瓦色见照片"
+        },
+        {
+          "label": "承重",
+          "a": "四根通柱直承上层梁架",
+          "b": "四根通天金柱，从底到顶",
+          "src": [
+            "sxwwj-xianshenlou",
+            "sxwwj-wanrongdongyue"
+          ],
+          "kind": "史料记载",
+          "where": "都见介绍正文"
+        },
+        {
+          "label": "用处",
+          "a": "庙门、戏台、过街楼",
+          "b": "立在庙的中轴线最前面",
+          "src": [
+            "sxwwj-xianshenlou",
+            "chinanews-2026-xianshenlou",
+            "sxwwj-wanrongdongyue"
+          ],
+          "kind": "史料记载",
+          "where": "祆神楼见介绍正文、“再看祆神楼的空间布局”一段；飞云楼见介绍正文"
+        }
+      ]
+    },
+    "structure": {
+      "text": "一座楼里套着两座：前面是跨街的方楼，后面是庙门，庙门腰间铺上楼板就成了戏台。两边的平座在半空接到一起。",
+      "photos": [
+        "xianshenlou/02.jpg",
+        "xianshenlou/04.jpg"
+      ],
+      "facts": [
+        {
+          "text": "楼里四根通柱，一直顶到上层的梁架。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-xianshenlou"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "山门腰间的平座和过街楼的平座连通，上面铺楼板，就是朝庙里唱戏的乐楼；乐楼两侧是八字影壁。",
+          "kind": "史料记载",
+          "src": [
+            "sxwwj-xianshenlou"
+          ],
+          "where": "介绍正文"
+        },
+        {
+          "text": "下层走车马行人，上层戏台朝着庙里的正殿，不同来路的人都在这里碰面。",
+          "kind": "史料记载",
+          "src": [
+            "chinanews-2026-xianshenlou"
+          ],
+          "where": "“再看祆神楼的空间布局”一段"
+        }
+      ],
+      "pending": "祆神楼还没有做成可拆解的模型：没有找到公开的测绘图，所以也没有画方位图。“认形制”里的 3D 是屋顶变形器摆出来的通用歇山殿堂，只是示意，和十字歇山的楼阁差得很远。"
+    }
+  },
+  "onsite": {
+    "note": "没有找到实测平面，不画方位图。1–4 在街上看，5–8 进庙回头看。",
+    "items": [
+      {
+        "n": 1,
+        "title": "从街上穿过去",
+        "text": "先站在南面的街上看正面，再从楼底下走过去。从前这里三面通街，车马都从楼下过。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-xianshenlou"
+        ],
+        "where": "介绍正文",
+        "photo": "xianshenlou/10.jpg"
+      },
+      {
+        "n": 2,
+        "title": "绕到侧面看“凸”字",
+        "text": "从侧面看，明明是两座楼挨在一起：前面的方楼跨街，后面的宽楼是庙门。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-xianshenlou"
+        ],
+        "where": "介绍正文",
+        "photo": "xianshenlou/02.jpg"
+      },
+      {
+        "n": 3,
+        "title": "满顶的琉璃",
+        "text": "抬头看屋脊和檐口：绿的、黄的、蓝的琉璃。介休是琉璃之乡，这些瓦件用的是本地手艺。",
+        "kind": "史料记载",
+        "src": [
+          "chinanews-2026-xianshenlou"
+        ],
+        "where": "“这种‘图像层累’的关键”一段",
+        "photo": "xianshenlou/03.jpg"
+      },
+      {
+        "n": 4,
+        "title": "檐角的斗拱",
+        "text": "走到转角底下仰头看：一层层昂嘴往外卷，最上面还趴着小兽。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-xianshenlou"
+        ],
+        "where": "介绍正文",
+        "photo": "xianshenlou/06.jpg",
+        "check": "出处只写了楼的构架，斗拱和小兽的样子是照片上看到的"
+      },
+      {
+        "n": 5,
+        "title": "戏台上方的兽头",
+        "text": "进庙回头看戏台：檐下隔几朵斗拱就蹲着一个瞪眼的兽头。你觉得像牛，还是像狗？",
+        "kind": "学界推断",
+        "src": [
+          "chinanews-2026-xianshenlou",
+          "zhuangshi-xianshenlou"
+        ],
+        "where": "“这些母题源自古波斯”一段；摘要",
+        "photo": "xianshenlou/07.jpg"
+      },
+      {
+        "n": 6,
+        "title": "想一想戏给谁看",
+        "text": "戏台不朝大街，朝着庙里的正殿：戏是先唱给神看的，百姓在院子里跟着看。",
+        "kind": "史料记载",
+        "src": [
+          "sxwwj-xianshenlou"
+        ],
+        "where": "介绍正文",
+        "photo": "xianshenlou/07.jpg"
+      },
+      {
+        "n": 7,
+        "title": "献殿柱头的怪兽",
+        "text": "戏台对面的献殿，柱头上也探出兽头，左右伸着龙形的雀替。",
+        "kind": "史料记载",
+        "src": [
+          "chinanews-2026-xianshenlou"
+        ],
+        "where": "“这些母题源自古波斯”一段",
+        "photo": "xianshenlou/09.jpg",
+        "check": "出处讲的是全楼的木雕母题，献殿这一处是按照片写的"
+      },
+      {
+        "n": 8,
+        "title": "和老照片比一比",
+        "text": "手机里存好民国和 1970 年代的老照片，站在差不多的位置对一对，看看哪些地方修过。",
+        "kind": "史料记载",
+        "src": [
+          "sohu-2025-xianshenlou"
+        ],
+        "where": "“祆神楼到了现代”一段",
+        "photo": "xianshenlou/11.jpg",
+        "check": "老照片来自维基共享资源"
+      }
+    ]
+  },
+  "practical": {
+    "address": {
+      "text": "晋中市介休市顺城关正街东头。",
+      "kind": "史料记载",
+      "src": [
+        "sxwwj-xianshenlou"
+      ],
+      "where": "地址一行"
+    },
+    "pending": "开放时间、门票、交通还没有查到可靠的出处，暂不写。出发前请向当地文物部门确认。"
+  }
+}
