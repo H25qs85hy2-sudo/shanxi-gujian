@@ -78,11 +78,15 @@ try {
           const current = page.locator('.bp-step.on');
           await current.locator('[aria-pressed="true"]').filter({ hasText: '数四跳' }).waitFor();
           await page.locator('.bp-stage-frame.open:not(.loading)').waitFor({ timeout: 60000 });
+          const model = page.frameLocator('.bp-stage-frame.open iframe');
+          await model.locator('.nc-jump-note').filter({ hasText: '华栱' }).waitFor();
+          await model.locator('.nc-jump-line path[d]').first().waitFor();
           await current.locator('[data-open-photo]').click();
           await page.locator('.lightbox').filter({ hasText: '东大殿柱头铺作' }).waitFor();
           await page.keyboard.press('Escape');
           await current.getByRole('button', { name: '梁架', exact: true }).click();
           await current.locator('[aria-pressed="true"]').filter({ hasText: '梁架' }).waitFor();
+          await model.locator('.nc-jump-line').waitFor({ state: 'hidden' });
         } catch (e) {
           fail(where, `释义与模型导读：${String(e).slice(0, 400)}`);
         }

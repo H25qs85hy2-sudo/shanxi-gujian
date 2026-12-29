@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
 import { meters, rect as rectAt } from '../model/guides';
-import { buildFoguangAsync } from './model';
+import { buildFoguangAsync, frontJumps } from './model';
 import { COLUMNS, Db, FEN, MODEL, SIZES, Wb, XS } from './params';
 
 const ROW: Record<string, string> = { B: '前檐', C: '前内柱缝', D: '中缝', E: '后内柱缝', F: '后檐' };
@@ -48,9 +48,14 @@ startViewer({
   name: 'foguang',
   tourParts: { 铺作: 'ang', 梁架: 'pingan' },
   // 外檐柱头铺作：两跳华栱、两跳下昂（参数表 huagong、ang 的说明；建筑页拆结构“斗拱”那条逐跳点亮）
-  jumps: ['华栱', '华栱', '下昂', '下昂'],
+  jumps: frontJumps(),
   // 从南边（+x）正对前檐明间南侧那根檐柱的柱头铺作看侧面；建筑页配横剖，剖切面在这朵斗拱南边一点，整朵留在剖面前
-  jumpsPose: () => ({ p: new THREE.Vector3(XS[4] + 13, H + 5.4, Db + 0.9), t: new THREE.Vector3(XS[4], H + 5.9, Db + 0.9) }),
+  jumpsPose: () => {
+    // 小屏把柱头挪向右侧，给左下方的说明让出空间。
+    const z = Db + (innerWidth < 520 ? 1.55 : 0.9);
+    const distance = innerWidth >= 520 && innerWidth < 850 ? 10 : 13;
+    return { p: new THREE.Vector3(XS[4] + distance, H + 5.4, z), t: new THREE.Vector3(XS[4], H + 5.9, z) };
+  },
   build: buildFoguangAsync,
   table: MODEL,
   fen: FEN,

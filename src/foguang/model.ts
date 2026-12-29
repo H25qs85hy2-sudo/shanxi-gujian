@@ -188,6 +188,26 @@ function ludou(c: C, f: Frame) {
 /** 两层下昂底皮的斜线：外端在第四跳（out[2]）处，下层底皮 T(1)，上层 T(2) */
 const angBottom = (layer: 0 | 1, k = 1) => (n: number) => T(1 + layer) + (F.angRise * (F.out[2] * k - n)) / (F.angRun * k);
 
+/** 明间南侧柱头，箭头指向朝镜头的侧面。取构件上的落点，避开栱头卷杀和昂尖的斜切。 */
+export function frontJumps() {
+  const c = col('B4');
+  const f = Frame.at(c, c.out, DROOP);
+  const [o1, o2, o4] = F.out;
+  const n = o4 + F.angTip * 0.56;
+  const point = (y: number, out: number) => {
+    const p = f.world(F.caiT / 2, y, out);
+    p.y += SIZES.platformH;
+    return p;
+  };
+  // 说明沿用建筑页“数四跳”的史料和模型做法。
+  return [
+    { name: '华栱', hint: '从栌斗上向外平伸', at: point(T(0) + F.zu * 0.54, o1) },
+    { name: '华栱', hint: '比第一跳伸得更远', at: point(T(1) + F.zu * 0.54, o2) },
+    { name: '下昂', hint: '下昂斜着向外伸出', at: point(angBottom(0)(n) + F.cai * 0.33, n) },
+    { name: '下昂', hint: '上面还有一根下昂', at: point(angBottom(1)(n) + F.cai * 0.33, n) },
+  ];
+}
+
 /**
  * 外檐柱头铺作：七铺作双杪双下昂，第一跳偷心，第二跳上重栱（瓜子栱、慢栱），上层昂头上令栱、替木托橑檐槫。
  * 里转出两跳华栱，第二跳上承明乳栿。

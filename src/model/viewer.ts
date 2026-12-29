@@ -10,6 +10,7 @@ import { icon, type IconName } from '../icons';
 import { openPhoto, photosOf, sourceLink } from '../map/photos';
 import { choose, chosen, autoTier, TIER_NAMES, TIERS, type Tier } from '../quality';
 import { createStage, pinchZoom, scrollThrough, ZOOM_KEY } from '../stage';
+import { createJumpLabel, type Jump } from './jump-label';
 import { createCut, type CutAxis } from './cut';
 import { createCutBar } from './cutbar';
 import { plantScenery } from '../scenery';
@@ -76,7 +77,7 @@ export interface ViewerConfig {
    * 逐跳点亮（2026-12-15，外部评估 6.6）：柱头铺作从里往外每一跳是什么，按跳的顺序写（佛光寺：华栱、华栱、下昂、下昂）。
    * 模型里要给这些构件标跳号（Collector.add 的 jump）。外面的页面发 { cmd: 'jumps', on: true } 开始轮播
    */
-  jumps?: string[];
+  jumps?: Jump[];
   /** 逐跳点亮时镜头摆到哪（一朵柱头铺作的侧面；配横剖过这根柱子的中线看轮廓） */
   jumpsPose?: () => Pose;
 }
@@ -1672,12 +1673,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   type Drawn = { item: GuideItem; path?: SVGPathElement; tick?: SVGPathElement; text?: HTMLElement };
   let drawn: Drawn[] = [];
   const NS = 'http://www.w3.org/2000/svg';
-  // ---------- 逐跳点亮：一跳一跳亮起来，底下写“出几跳、几铺作”（2026-12-15，外部评估 6.6） ----------
-  const jumpNote = document.createElement('p');
-  jumpNote.className = 'nc-guide-note nc-jump-note';
-  jumpNote.hidden = true;
-  wrapEl.append(jumpNote);
-  const CN = ['一', '两', '三', '四', '五', '六', '七', '八'];
+  // ---------- 逐跳点亮，说明与构件同步 ----------
+  const jumpLabel = cfg.jumps?.length ? createJumpLabel(wrapEl, stage, () => !!photoOn) : null;
   let jumpTimer = 0;
   /** 亮到第 k 跳：第 k 跳全亮，前面几跳褪一半；0 是关掉 */
   const lightJumps = (k: number) => {
@@ -1692,9 +1689,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   function setJumps(on: boolean, near = 1) {
     clearTimeout(jumpTimer);
     const seq = cfg.jumps ?? [];
+    if (!jumpLabel) return;
     if (!on || !seq.length) {
-      if (jumpNote.hidden) return;
-      jumpNote.hidden = true;
+      if (!jumpLabel.active()) return;
+      jumpLabel.hide();
       lightJumps(0);
       // 逐跳的镜头凑在一朵斗拱跟前；关掉时还剖着（佛光寺讲解下一条接着横剖看梁架），剖切方向没变不会自己挪镜头，
       // 这里飞回正对剖面的位置（2026-12-16 整条路径对比时看出来的：读到梁架那条，画面还停在斗拱特写）
@@ -1706,29 +1704,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     lightLayer(null);
     showPart(null, null);
-    if (jumpNote.hidden && cfg.jumpsPose) {
+    if (!jumpLabel.active() && cfg.jumpsPose) {
       const ps = cfg.jumpsPose();
       flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? camera.fov, true);
     }
-    jumpNote.hidden = false;
-    // 第 1 到 n 跳各亮 1.6 秒，出全以后停 3 秒，再从头来；减少动效时直接全亮
+    // 留出读说明的时间，最后一跳多停一秒。减少动效时直接显示全部。
     let k = STILL ? seq.length : 1;
     const step = () => {
       lightJumps(k);
-      // 按顺序数成几段：两跳华栱、两跳下昂；铺作数 = 跳数 + 3（《营造法式》总铺作次序，古建入门“读等级”讲过）
-      const runs: [string, number][] = [];
-      for (const s of seq.slice(0, k)) {
-        const last = runs.at(-1);
-        if (last && last[0] === s) last[1]++;
-        else runs.push([s, 1]);
-      }
-      const told = runs.map(([s, n]) => `${CN[n - 1]}跳${s}`).join('、');
-      const nth = k === 2 ? '二' : CN[k - 1];
-      jumpNote.innerHTML = `第${nth}跳：<b>${esc(seq[k - 1])}</b> · 出${CN[k - 1]}跳${runs.length > 1 ? `（${told}）` : k > 1 ? seq[0] : ''} = ${CN[k + 2]}铺作`;
+      jumpLabel.show(seq[k - 1], k);
       if (STILL) return;
       const full = k === seq.length;
       k = full ? 1 : k + 1;
-      jumpTimer = window.setTimeout(step, full ? 3000 : 1600);
+      jumpTimer = window.setTimeout(step, full ? 4200 : 3200);
     };
     step();
   }

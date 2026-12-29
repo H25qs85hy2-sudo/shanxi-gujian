@@ -1847,36 +1847,100 @@ body:not(.bare) .nc-split-tag {
   font-weight: 700;
 }
 
-/* 斗拱逐跳点亮的说明（2026-12-15）：压在木构上也要读得清，衬一块纸色底 */
+/* 数四跳：文字与同一条朱砂引线随高亮更新。纸色描边让箭头落在深色木构上也看得清。 */
+.nc-jump-note,
+.nc-jump-line {
+  position: absolute;
+  z-index: 6;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+}
+
+.nc-jump-note[hidden],
+.nc-jump-note[hidden] + .nc-jump-line {
+  display: none;
+}
+
 .nc-jump-note {
-  left: calc(50% + var(--in-left, 0px) / 2);
-  right: auto;
-  translate: -50% 0;
-  width: max-content;
-  max-width: calc(100% - 24px);
-  padding: 4px 12px;
-  border-radius: var(--r-pill);
-  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  box-sizing: content-box;
+  width: 8.1em;
+  margin: 0;
+  padding: 13px 17px;
+  background: rgb(255 252 246 / 96%);
+  border: 1px solid #bba38870;
+  border-radius: 9px;
+  box-shadow: 0 4px 16px #4d382118;
   color: var(--ink);
-  text-shadow: none;
-  box-shadow: var(--shadow-1);
+  font-size: 16px;
+  line-height: 1.55;
+  white-space: nowrap;
+}
+
+.nc-jump-note b,
+.nc-jump-note strong {
+  font-size: 1.25em;
+  letter-spacing: 0.05em;
 }
 
 .nc-jump-note b {
   color: var(--accent);
+  font-weight: 600;
 }
 
-.nc-jump-note[hidden] {
-  display: none;
+.nc-jump-note strong {
+  margin-left: 0.6em;
+  padding-left: 0.6em;
+  border-left: 1px solid #c6ab94;
 }
 
-/* 窄框里讲解说明不放（见上），逐跳的这一行要留：它就是这一条在讲的东西 */
-@media (max-width: 520px) {
-  .nc-jump-note:not([hidden]) {
-    display: block;
-    bottom: max(46px, var(--in-bottom, 0px) + 4px); /* 让开建筑页压在框底的“打开模型页” */
-    font-size: var(--fs-2xs);
-  }
+.nc-jump-note span {
+  display: block;
+  margin: 4px 0 1px;
+}
+
+.nc-jump-note small {
+  display: block;
+  font-size: 15px;
+  color: #84432d;
+}
+
+.nc-jump-line {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.nc-jump-line path:first-child {
+  stroke: #fffaf1;
+  stroke-width: 4.2;
+}
+
+.nc-jump-line path:last-child {
+  fill: var(--accent);
+}
+
+.nc-jump-compact:not(.nc-jump-smallmap) .nc-draw-inset {
+  visibility: hidden;
+}
+
+.nc-jump-smallmap .nc-draw-inset {
+  transform-origin: top left;
+  transform: scale(0.63);
+  left: calc(12px + var(--in-left, 0px));
+}
+
+.nc-jump-compact .nc-jump-note {
+  padding: 7px 9px;
+  font-size: 14px;
+}
+
+.nc-jump-compact .nc-jump-note small {
+  font-size: inherit;
 }
 
 /* ---------- 拆开：控制条在画面底下，层名标在模型旁边（src/model/apart.ts） ---------- */
