@@ -23,6 +23,8 @@ export interface Building {
   noSketch?: boolean;
 }
 export interface Curated {
+  /** 已知点位和简化边界不符时的核查记录，不改导入坐标和名录归属。 */
+  locationNote?: TextFact;
   /** 候选清单里定下的最终层级 */
   tier?: 'S' | 'A' | 'B';
   /** 最终层级未定时，候选清单按加权总分算出的建议层级 */

@@ -2,14 +2,18 @@
 // 目录由 scripts/catalog.mjs 从 data/buildings/*.json 收出来（虚拟模块 virtual:catalog），加了建筑页这里自动多一张卡片。
 import '../style.css';
 import './buildings.css';
-import { wordsOf } from '../map/search';
+import models from 'virtual:models';
+import { FORMS, HIGHLIGHTS, REGIONS, units } from '../map/data';
+import { ERA_GROUPS } from '../map/era';
+import { CATEGORIES, commonQueries, crossLink, hitsFor, matchingHalls, RANK_GROUPS, readFilters, recentQueries, rememberQuery, shareMarks, writeFilters, type Filters } from '../map/discovery';
 import { matchedItem, page, type Item } from './group';
 import list from 'virtual:catalog';
 import routesJson from '../../data/routes.json';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, type Mark } from '../marks';
 import { reveal } from '../reveal';
 
-const REGIONS = ['晋北', '晋中', '晋东南', '晋南'];
+const filters = readFilters(new URLSearchParams(location.search));
+const precision = new Map(models.map((m) => [m.id, m.precision]));
 const SECTION_NUMBERS = ['壹', '贰', '叁', '肆'];
 const STOP_NUMBERS = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
 const tierNames: Record<string, string> = { S: '旗舰', A: '标准' };
@@ -28,7 +32,7 @@ const VIEWS: [View, string, string][] = [
 
 const count = (t: string) => list.filter((b) => b.tier === t).length;
 const markOptions = ['want', 'been'] as const;
-const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="${esc(b.unitId)}"><a class="bl-card" href="${page(b)}">
+const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="${esc(b.unitId)}"><a class="bl-card" ${b.focusId ? 'data-discovery' : ''} href="${esc(page(b))}">
     <span class="bl-img${b.cover ? '' : b.sketch ? ' bl-img--sketch' : ' bl-img--plain'}">
       ${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover)}" alt="${esc(b.coverAlt)}"${b.coverPos ? ` style="object-position:${esc(b.coverPos)}"` : ''} />` : ''}
       ${b.sketch ? `<img loading="lazy" src="${import.meta.env.BASE_URL + esc(b.sketch)}" alt="示意线稿，不是照片" /><span class="bl-sketch-tag">示意线稿</span>` : ''}
@@ -39,7 +43,8 @@ const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="
     <span class="bl-text">
       <span class="bl-place">${esc(b.place)}</span>
       <span class="bl-era">${esc(b.era)}</span>
-      ${b.model ? '<span class="bl-tag">可拆 3D 模型</span>' : ''}
+      ${b.matching && b.matching.length > 1 ? `<span class="bl-more">${b.matching.length} 座符合 · 切换单体 →</span>` : ''}
+      ${b.model ? `<span class="bl-tag">可拆 3D · ${esc([...new Set(b.models.map((id) => precision.get(id)))].join('、'))}</span>` : ''}
       <span class="bl-tier">${esc(tierNames[b.tier] ?? `${b.tier} 级`)}</span>
     </span>
   </a></li>`;
@@ -47,13 +52,17 @@ const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="
 root.innerHTML = `
   <header class="bl-head">
     <h1>建筑</h1>
-    <p class="bl-lead">已整理 ${list.length} 处建筑页，含旗舰 ${count('S')} 处和标准 ${count('A')} 处。按四个片区分组，有站号的卡片按本项目建议的路线顺序排。到<a href="./">地图</a>看各站之间的直线距离和其余国保单位。</p>
+    <p class="bl-lead">已整理 ${list.length} 处建筑页，含旗舰 ${count('S')} 处和标准 ${count('A')} 处。按四个片区分组，有站号的卡片按本项目建议的路线顺序排。到<a href="./?map" data-discovery>地图</a>看各站之间的直线距离和其余国保单位。</p>
     <div class="bl-tools">
-      <input class="bl-q" id="bl-q" type="search" placeholder="名称、县市、朝代、看点，如 壁画" autocomplete="off" enterkeyhint="search" aria-label="筛选建筑" />
+      <input list="bl-options" class="bl-q" id="bl-q" type="search" placeholder="名称、县市、朝代、看点，如 壁画" autocomplete="off" enterkeyhint="search" aria-label="筛选建筑" />
+      <datalist id="bl-options"></datalist>
+      <button type="button" id="bl-clear-recent" hidden>清空最近搜索</button>
       <p class="bl-found" id="bl-found" role="status" hidden></p>
       <nav class="bl-jump" aria-label="片区">${REGIONS.map((r) => `<a href="#${r}">${r}<span>${list.filter((b) => b.region === r).length}</span></a>`).join('')}</nav>
       <div class="bl-marks" role="group" aria-label="按参观标记筛选" hidden>${markOptions.map((m) => `<button type="button" data-mark="${m}" aria-pressed="false">${MARK_LABELS[m]} 0</button>`).join('')}</div>
     </div>
+    <div class="bl-active" hidden></div>
+    <details class="bl-filters"><summary>更多筛选</summary></details>
     <div class="bl-views" role="group" aria-label="怎么看这一组">${VIEWS.map(([v, label, sub]) => `<button type="button" data-view="${v}" aria-pressed="false"><b>${label}</b><small>${sub}</small></button>`).join('')}</div>
   </header>
   <div class="bl-photo" id="bl-photo">${REGIONS.map((r, i) => {
@@ -79,8 +88,43 @@ reveal(root, '.bl-grid > li');
 const q = document.getElementById('bl-q') as HTMLInputElement;
 const markGroup = root.querySelector<HTMLElement>('.bl-marks')!;
 const markButtons = markGroup.querySelectorAll<HTMLButtonElement>('[data-mark]');
-const unitIds = new Set(list.map((b) => b.unitId));
-const pickedMarks = new Set<Mark>();
+const pickedMarks = filters.mark;
+shareMarks(pickedMarks);
+const options = root.querySelector<HTMLDataListElement>('#bl-options')!;
+const clearRecent = root.querySelector<HTMLButtonElement>('#bl-clear-recent')!;
+function suggestions() {
+  const recent = recentQueries();
+  clearRecent.hidden = !recent.length;
+  options.replaceChildren(...[...new Set([...recent, ...commonQueries])].map((term) =>
+    new Option(recent.includes(term) ? '最近搜索' : '常用搜索', term)));
+}
+suggestions();
+clearRecent.onclick = () => { rememberQuery(''); suggestions(); q.focus(); };
+const active = root.querySelector<HTMLElement>('.bl-active')!;
+const facets = root.querySelector<HTMLDetailsElement>('.bl-filters')!;
+const sections: [keyof Omit<Filters, 'mark'>, string, readonly string[]][] = [
+  ['region', '片区', REGIONS], ['rank', '层级', RANK_GROUPS], ['era', '年代', ERA_GROUPS],
+  ['cat', '类别', CATEGORIES], ['form', '形制', FORMS], ['hl', '看点', HIGHLIGHTS],
+];
+const buttons = sections.flatMap(([key, label, values]) => {
+  const row = document.createElement('div');
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', label);
+  row.innerHTML = `<b>${label}</b>`;
+  facets.append(row);
+  const set = filters[key] as Set<string>;
+  return values.map((value) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    row.append(button);
+    button.onclick = () => {
+      if (set.has(value)) set.delete(value);
+      else set.add(value);
+      filterCards();
+    };
+    return { set, value, button, single: { ...filters, [key]: new Set([value]) } };
+  });
+});
 let marked: ReturnType<typeof allMarks> = {};
 
 let view: View = 'photo';
@@ -99,12 +143,26 @@ function renderView() {
   const url = new URL(location.href);
   if (view === 'photo') url.searchParams.delete('view');
   else url.searchParams.set('view', view);
-  if (q.value.trim()) url.searchParams.set('q', q.value.trim());
-  else url.searchParams.delete('q');
+  writeFilters(url.searchParams, filters, q.value.trim());
+  const href = crossLink(true, url.searchParams);
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('.site-nav a[href^="./?map"], .bl-lead a, #bl-found a')) {
+    a.dataset.discovery = '';
+    a.setAttribute('href', href);
+  }
+  for (const a of document.querySelectorAll<HTMLAnchorElement>('.bl-region-head > a')) {
+    const params = new URLSearchParams(url.search);
+    params.set('region', a.closest('.bl-region')!.id);
+    a.dataset.discovery = '';
+    a.setAttribute('href', crossLink(true, params));
+  }
   if (url.href !== location.href) history.replaceState(history.state, '', url);
+  // 更新网址后再生成单体链接，避免带上上一次输入的关键词。
+  for (const b of group.values()) {
+    if (b.focusId) root.querySelector(`.bl-grid li[data-id="${b.id}"] a`)?.setAttribute('href', page(b));
+  }
   if (view === 'photo') return;
   const items = [...group.values()];
-  const key = view + '|' + items.map((b) => b.id + '/' + b.buildingId).join(',');
+  const key = view + '|' + url.search + '|' + items.map((b) => b.id + '/' + b.buildingId).join(',');
   if (key === atlasKey) return;
   atlasKey = key;
   if (!items.length) {
@@ -144,19 +202,43 @@ window.addEventListener('scroll', () => {
   }, 200);
 }, { passive: true });
 
+const byUnit = new Map(list.map((b) => [b.unitId, b]));
+const pages = units.filter((u) => byUnit.has(u.id));
 const byId = new Map(list.map((b) => [b.id, b]));
 const found = document.getElementById('bl-found')!;
 function filterCards() {
-  const words = wordsOf(q.value);
+  const hits = hitsFor(q.value);
   group.clear();
   const counts = { want: 0, been: 0 };
-  for (const b of list) {
-    const item = matchedItem(b, words);
-    if (!item) continue;
-    const m = marked[b.unitId];
-    if (m) counts[m]++;
-    if (!pickedMarks.size || (m && pickedMarks.has(m))) group.set(b.id, item);
+  const noMarks = { ...filters, mark: new Set<Mark>() };
+  let all = 0;
+  for (const u of units) {
+    const halls = matchingHalls(u, noMarks, undefined, hits);
+    if (!halls) continue;
+    const b = byUnit.get(u.id);
+    const m = marked[u.id];
+    if (m && b) counts[m]++;
+    if (pickedMarks.size && (!m || !pickedMarks.has(m))) continue;
+    all++;
+    if (b) group.set(b.id, matchedItem(b, halls));
   }
+  const chips: HTMLButtonElement[] = [];
+  for (const { set, value, button, single } of buttons) {
+    const n = pages.filter((u) => matchingHalls(u, single, marked[u.id], hits)).length;
+    button.textContent = `${value} ${n}`;
+    button.disabled = !n && !set.has(value);
+    button.setAttribute('aria-pressed', String(set.has(value)));
+    if (set.has(value)) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.textContent = value + ' ×';
+      chip.setAttribute('aria-label', '取消筛选 ' + value);
+      chip.onclick = () => { button.click(); (active.querySelector('button') ?? q).focus({ preventScroll: true }); };
+      chips.push(chip);
+    }
+  }
+  active.hidden = !chips.length;
+  active.replaceChildren(...chips);
   for (const button of markButtons) {
     const m = button.dataset.mark as Mark;
     button.textContent = `${MARK_LABELS[m]} ${counts[m]}`;
@@ -175,7 +257,7 @@ function filterCards() {
       li.hidden = !item;
       if (!item) continue;
       n++;
-      const focus = item === byId.get(item.id) ? '' : item.buildingId;
+      const focus = item === byId.get(item.id) ? '' : item.matching?.map((h) => h.id).join(',') ?? '';
       if ((li.dataset.focus ?? '') !== focus) {
         const template = document.createElement('template');
         template.innerHTML = card(item, stops.get(item.unitId));
@@ -198,22 +280,42 @@ function filterCards() {
     jump.hidden = !n;
     jump.querySelector('span')!.textContent = String(n);
   }
-  found.hidden = !q.value.trim() && !pickedMarks.size;
-  found.innerHTML = found.hidden ? '' : total ? `找到 ${total} 处` : '没有对上的建筑页。其余国保在<a href="./?map">地图</a>上能搜到。';
+  found.hidden = !q.value.trim() && !pickedMarks.size && !chips.length;
+  found.innerHTML = found.hidden ? '' : `${total ? `找到 ${total} 处建筑页` : '没有符合的建筑页'} · ${all ? `<a href="./?map">地图名录 ${all} 条 →</a>` : '名录也无匹配'} <button type="button">清除全部条件</button>`;
+  const clear = found.querySelector('button');
+  if (clear) clear.onclick = () => {
+    for (const set of Object.values(filters)) set.clear();
+    q.value = '';
+    refreshMarks();
+    q.focus();
+  };
   renderView();
 }
 
 function refreshMarks() {
   marked = marksAvailable() ? allMarks() : {};
-  markGroup.hidden = !marksAvailable() || ![...unitIds].some((id) => marked[id]);
+  markGroup.hidden = !marksAvailable() || !(pickedMarks.size ? units : pages).some((u) => marked[u.id]);
   if (markGroup.hidden) pickedMarks.clear();
   for (const button of markButtons) button.setAttribute('aria-pressed', String(pickedMarks.has(button.dataset.mark as Mark)));
   filterCards();
 }
 
 q.addEventListener('input', filterCards);
+function rememberResult() {
+  if (q.value.trim() && group.size) { rememberQuery(q.value.trim()); suggestions(); }
+}
+root.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('.bl-card, #bl-found a, #bl-atlas a')) rememberResult();
+});
+window.addEventListener('keydown', (e) => {
+  if (e.key !== '/' || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('input,textarea,select,[contenteditable]')) return;
+  e.preventDefault();
+  q.focus();
+  q.select();
+});
 // 手机键盘上点“搜索”：收起键盘，露出下面的结果
 q.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.isComposing) rememberResult();
   if (e.key === 'Enter' && !e.isComposing && matchMedia('(pointer: coarse)').matches) q.blur();
 });
 for (const b of root.querySelectorAll<HTMLButtonElement>('.bl-views [data-view]')) {

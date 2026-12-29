@@ -59,6 +59,38 @@ main.bl {
   border-color: var(--accent);
 }
 
+.bl-filters, .bl-active, #bl-clear-recent, .bl-more {
+  font: var(--fs-sm)/1.6 var(--font-ui);
+  color: var(--ink-2);
+}
+.bl-filters { margin-top: 12px; }
+.bl-filters summary, .bl-more { cursor: pointer; color: var(--accent); }
+.bl-filters div, .bl-active:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+.bl-filters b { margin-right: 6px; }
+.bl-filters button, .bl-active button, #bl-clear-recent, .bl-found button {
+  border: 0;
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  padding: 3px 6px;
+  cursor: pointer;
+}
+.bl-filters button {
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: 4px 10px;
+  color: var(--ink);
+}
+.bl-filters button[aria-pressed=true] { color: var(--surface); background: var(--accent); }
+.bl-filters button:disabled { opacity: .42; cursor: default; }
+.bl-active button { background: var(--accent-tint); border-radius: var(--r-btn); }
+#bl-clear-recent { font-size: var(--fs-xs); }
 .bl-found {
   margin: 0;
   font-family: var(--font-ui);

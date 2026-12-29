@@ -138,10 +138,14 @@ export const backdrop = (p: Photo) => `background-image:url(&quot;${esc(BASE + s
 
 /** 名片里的轮播：一张大图、左右箭头、一排小图 */
 /** start：先显示第几张（建筑页头图已经用了封面，轮播从下一张开始） */
-export function galleryBlock(unitId: string, start = 0) {
+export function galleryPhotos(unitId: string, hall = '') {
   const list = photosOf(unitId);
+  return hall ? list.filter((p) => p.caption.startsWith(hall.split('（')[0])) : list;
+}
+export function galleryBlock(unitId: string, start = 0, hall = '') {
+  const list = galleryPhotos(unitId, hall);
   if (!list.length) return '';
-  return `<figure class="gallery" data-gallery="${esc(unitId)}" data-start="${start % list.length}">
+  return `<figure class="gallery" data-gallery="${esc(unitId)}" data-photo-hall="${esc(hall)}" data-start="${start % list.length}">
     <div class="g-main">
       <button type="button" class="g-open" title="全屏看图"><span class="photo-back" hidden></span><img alt="" /></button>
       <button type="button" class="g-prev" aria-label="上一张">‹</button>
@@ -160,7 +164,8 @@ export function wireGallery(root: HTMLElement) {
   const found = root.querySelector<HTMLElement>('[data-gallery]');
   if (!found) return;
   const fig = found;
-  const list = photosOf(fig.dataset.gallery!);
+  const list = galleryPhotos(fig.dataset.gallery!, fig.dataset.photoHall);
+  if (list.length === 1) for (const c of fig.querySelectorAll<HTMLElement>('.g-prev,.g-next,.g-strip,.g-count')) c.hidden = true;
   const img = fig.querySelector<HTMLImageElement>('.g-open img')!;
   const strip = [...fig.querySelectorAll<HTMLButtonElement>('.g-strip button')];
   const back = fig.querySelector<HTMLElement>('.photo-back')!;
@@ -282,6 +287,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
   }
   window.addEventListener('keydown', key, true);
   const leave = backCloses(hide);
+  if (list.length === 1) for (const c of el.querySelectorAll<HTMLElement>('.lb-prev,.lb-next')) c.hidden = true;
   el.querySelector('.lb-prev')!.addEventListener('click', () => show(i - 1));
   el.querySelector('.lb-next')!.addEventListener('click', () => show(i + 1));
   el.querySelector('.lb-close')!.addEventListener('click', close);

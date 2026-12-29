@@ -3,12 +3,13 @@ import '../style.css';
 import './map.css';
 import { LYING, SMALL_COVER, STACK } from '../mq';
 import { ERA_GROUPS, parseEra } from './era';
-import { coverOf, focusPos, galleryBlock, photosOf, wireGallery } from './photos';
-import { dynastyOf, hallGroup, hallsOf, makeIndex, normalizeSearch, type Hit, type Hall } from './search';
+import { coverOf, focusPos, galleryBlock, galleryPhotos, wireGallery } from './photos';
+import { dynastyOf, hallGroup, normalizeSearch, type Hit, type Hall } from './search';
+import { allHalls, CATEGORIES, commonQueries, crossLink, hitsFor, matchingHalls, RANK_GROUPS, rankGroup, readFilters, recentQueries, rememberQuery, shareMarks, writeFilters, type Filters } from './discovery';
 import { kmBetween, nearby } from './geo';
 import routesJson from '../../data/routes.json';
 import { wireShare } from '../share/ui';
-import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks, type Mark } from '../marks';
+import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, marksBlock, wireMarks } from '../marks';
 import { icon, type IconName } from '../icons';
 import { createCover, wantCover } from './cover';
 import { prefetchModel, stopPrefetch } from './prefetch';
@@ -211,34 +212,11 @@ const MERGED = units.filter((u) => /合并/.test(u.record.note ?? '')).length;
 const COUNT_NOTE = `名录共 ${units.length} 条：${units.length - MERGED} 处国保，另有 ${MERGED} 项后来并入别的单位、照名录单列；${
   units.filter((u) => !u.location).length
 } 条没有坐标，不在图上`;
-const RANK_GROUPS = ['旗舰', '标准', '名录'] as const;
-type RankGroup = (typeof RANK_GROUPS)[number];
-const rankGroup = (u: Unit): RankGroup => {
-  const r = rankOf(u);
-  return r === 'S' || r === 'S?' ? '旗舰' : r === 'A' ? '标准' : '名录';
-};
-const CATEGORIES = [...new Set(units.map((u) => u.record.category))];
-// 筛选写在网址里（2026-12-14 按外部评估 7.4）：复制链接、刷新、浏览器丢了缓存后再“后退”，都回到同样的筛选。
-// 参数名避开 form、era：首页把带这两个参数的旧屋顶变形器链接转到 roof.html（index.html 开头）。
-// 个人标记（想去、去过）不写进网址。
-const URL_KEYS = { region: 'region', rank: 'tier', era: 'period', cat: 'cat', form: 'shape', hl: 'see' } as const;
 const query0 = new URLSearchParams(location.search);
-const fromUrl = <T extends string>(key: string, options: readonly T[]) => {
-  const want = query0.get(key)?.split(',').map((x) => x.trim()) ?? [];
-  return new Set(options.filter((o) => want.includes(o)));
-};
-const state = {
-  year: 1912,
-  region: fromUrl(URL_KEYS.region, REGIONS),
-  rank: fromUrl(URL_KEYS.rank, RANK_GROUPS),
-  mark: new Set<Mark>(),
-  era: fromUrl(URL_KEYS.era, ERA_GROUPS),
-  cat: fromUrl(URL_KEYS.cat, CATEGORIES),
-  form: fromUrl(URL_KEYS.form, FORMS),
-  hl: fromUrl(URL_KEYS.hl, HIGHLIGHTS),
-};
-
-type Filters = Omit<typeof state, 'year'>;
+const state = { year: 1912, ...readFilters(query0) };
+shareMarks(state.mark);
+let activeQuery = query0.get('q')?.trim() ?? '';
+let activeHits = hitsFor(activeQuery);
 const facets: { button: HTMLButtonElement; label: string; toggle(): void; refresh(): void }[] = [];
 function chips<T extends string>(container: string, key: keyof Filters, options: readonly T[], label: (v: T) => string = (v) => v) {
   const el = $<HTMLElement>(container);
@@ -362,27 +340,11 @@ function refreshMarkFilter() {
   for (const { button } of markChips) button.hidden = empty;
 }
 
-const allHalls = new Map(units.map((u) => [u.id, hallsOf(u)]));
 const results = new Map<string, Unit>();
 const focused = new Map<string, Hall>();
-function matchHall(u: Unit, f: Filters) {
-  return allHalls.get(u.id)!.find((h) => {
-    if (f.form.size && !h.forms.some((v) => f.form.has(v))) return false;
-    if (f.hl.size && !h.highlights.some((v) => f.hl.has(v))) return false;
-    if (!f.era.size) return true;
-    const group = hallGroup(h, u.record.era);
-    return group && f.era.has(group);
-  });
-}
+const matched = new Map<string, Hall[]>();
 function matches(u: Unit, f: Filters) {
-  if (f.region.size && !f.region.has(u.region)) return false;
-  if (f.rank.size && !f.rank.has(rankGroup(u))) return false;
-  const mark = marked[u.id];
-  if (f.mark.size && (!mark || !f.mark.has(mark))) return false;
-  if (f.cat.size && !f.cat.has(u.record.category)) return false;
-  if (!f.form.size && !f.hl.size) return !f.era.size || f.era.has(u.era.group);
-  if (!f.form.size && !f.era.size && u.curated?.highlights?.value.some((v) => f.hl.has(v))) return true;
-  return !!matchHall(u, f);
+  return matchingHalls(u, f, marked[u.id], activeHits);
 }
 /** 拖到最右端（1912）才算进民国以后的 */
 function isLit(u: Unit) {
@@ -669,11 +631,14 @@ function updateYear() {
 function update() {
   revision++;
   focused.clear();
+  matched.clear();
   results.clear();
-  filtered = Object.values(state).some((v) => v instanceof Set && v.size);
+  filtered = !!activeQuery || Object.values(state).some((v) => v instanceof Set && v.size);
   for (const u of units) {
-    if (!matches(u, state)) continue;
-    const h = state.form.size || state.hl.size ? matchHall(u, state) : undefined;
+    const halls = matches(u, state);
+    if (!halls) continue;
+    if (halls.length) matched.set(u.id, halls);
+    const h = halls[0];
     if (h) focused.set(u.id, h);
     results.set(u.id, h ? {
       ...u, litYear: h.year ?? u.era.year, era: { ...u.era, group: hallGroup(h, u.record.era) ?? u.era.group },
@@ -682,10 +647,18 @@ function update() {
   for (const facet of facets) facet.refresh();
   renderRoutes();
   updateYear();
-  const list = filtered ? [...results.values()].sort((a, b) => a.litYear - b.litYear) : [];
-  // 有筛选时列出结果，按亮起的先后排
+  const list = activeHits
+    ? [...activeHits.keys()].filter((id) => results.has(id)).map((id) => results.get(id)!)
+    : filtered ? [...results.values()].sort((a, b) => a.litYear - b.litYear) : [];
+  const directory = $<HTMLAnchorElement>('#directory-link');
+  const pages = catalog.filter((b) => results.has(b.unitId)).length;
+  directory.hidden = !filtered || !pages;
+  directory.textContent = `看 ${pages} 处建筑页 →`;
+  // 搜索时在探索页先列结果。切到筛选或年代页时，仍然先露出当前控件。
+  positionResults();
   listSection.hidden = !list.length;
-  $<HTMLElement>('#list-title').textContent = `筛出的单位（按年代先后，${list.length} 处）`;
+  $<HTMLElement>('#list-title').textContent = activeQuery ? `搜索结果 · ${list.length} 处，按相关度排列` : `筛出的单位（按年代先后，${list.length} 处）`;
+  listEl.scrollTop = 0;
   listEl.replaceChildren(
     ...list.map((u) => {
       const li = document.createElement('li');
@@ -693,7 +666,9 @@ function update() {
       b.type = 'button';
       const hall = focused.get(u.id);
       const name = hall && !u.name.includes(hall.name) ? shortName(u.name) + '·' + hall.name : u.name;
-      b.innerHTML = `<span class="nm">${esc(name)}</span><span class="meta">${esc(hall ? hall.era || '名录作“' + u.record.era + '”' : eraText(u))} · ${esc(u.record.county)}</span>`;
+      const desc = hall ? hall.era || '名录作“' + u.record.era + '”' : eraText(u);
+      const evidence = matchText(u, matched.get(u.id), activeQuery);
+      b.innerHTML = `<span class="nm">${mark(name, activeQuery)}${evidence ? `<small>${mark(evidence, activeQuery)}</small>` : ''}</span><span class="meta">${mark(desc, activeQuery)} · ${mark(activeQuery.includes(u.record.prefecture.slice(0, 2)) ? u.record.prefecture + u.record.county : u.record.county, activeQuery)}${u.curated?.locationNote ? ' · 点位待核' : u.location ? '' : ' · 暂无坐标'}</span>`;
       if (!u.location) b.title = '暂无坐标，图上没有这一处';
       b.addEventListener('click', () => select(u.id));
       li.append(b);
@@ -701,12 +676,26 @@ function update() {
     }),
   );
   refreshTabs?.();
+  writeUrl();
+}
+function positionResults() {
+  const explore = $<HTMLElement>('#pane-explore');
+  const first = !!activeQuery && !explore.hidden;
+  if (first) explore.before(listSection);
+  else $<HTMLElement>('#filters .sources').before(listSection);
+  for (const el of explore.querySelectorAll<HTMLElement>('#side-featured, #side-clues')) el.hidden = !!activeQuery;
 }
 let refreshTabs: (() => void) | null = null;
 
 // ---------- 名片 ----------
 const card = $<HTMLElement>('#card');
 card.addEventListener('click', (event) => {
+  const choice = (event.target as Element).closest<HTMLButtonElement>('[data-hall]');
+  if (choice && selected) {
+    if (choice.getAttribute('aria-pressed') !== 'true') select(selected, choice.dataset.hall);
+    card.querySelector<HTMLElement>('[data-hall][aria-pressed="true"]')?.focus({ preventScroll: true });
+    return;
+  }
   const b = (event.target as Element).closest<HTMLButtonElement>('[data-step-to]');
   if (!b) return;
   const same = b.className;
@@ -805,7 +794,7 @@ const BUILDING_PAGES: Record<string, string> = Object.fromEntries(catalog.map((b
 const MODEL_PAGES: Record<string, string> = { '1-0079-3-032': 'nanchan', '1-0080-3-033': 'foguang', '1-0085-3-038': 'shengmudian', '1-0071-3-024': 'muta', '1-0091-3-044': 'bojia', '1-0088-3-041': 'shanhuadian', '1-0093-3-046': 'sanqing', '5-0224-3-030': 'jiwang' };
 /** 名片里 3D 的说明：精度不是“依据图纸复原”的，或者模型只是单位里的一座殿，在这里写 */
 const MODEL_CAPTION: Record<string, [string, string]> = {
-  huayandian: ['示意', '上寺大雄宝殿，尺寸依据和推测部分见完整模型。'],
+  huayandian: ['示意', '上寺大雄宝殿。正脊高度按照片推测，与周乾记载有出入，待测绘剖面核对。'],
   bojia: ['示意', '下寺薄伽教藏殿：柱网、柱高、斗拱、屋面坡度按实测数字，平棋以上梁架、出檐、壁藏是推测，塑像没有做（上寺大雄宝殿的模型在建筑页）'],
   shanhuadian: ['示意', '大雄宝殿：没找到测绘数字，只按材广、椽架和《营造法式》推测，只能看个大概；另外三座殿没有做'],
   sanqing: ['示意', '三清殿：总尺寸、柱高、斗拱、举折按 1963 年的数字，各间开间、出檐、翼角是和正面照片叠合后估的，内柱位置是推测；其他殿没有做'],
@@ -869,13 +858,10 @@ function syncUrl() {
 function writeUrl() {
   if (cover?.shown) return;
   const q = new URLSearchParams(location.search);
-  for (const [k, key] of Object.entries(URL_KEYS)) {
-    const set = state[k as keyof typeof URL_KEYS] as Set<string>;
-    if (set.size) q.set(key, [...set].join(','));
-    else q.delete(key);
-  }
+  writeFilters(q, state, activeQuery);
   if (state.year < MAX) q.set('year', String(state.year));
   else q.delete('year');
+  linkDirectory(q);
   if (![...q.keys()].some((k) => k !== 'cover' && k !== 'idle' && k !== 'pace' && k !== 'detail')) q.set('map', ''); // pace：开场节奏样片的旧地址；detail：封面细节样片
   // 不带值的参数（map）照原样写成 ?map，中文照原样（浏览器地址栏里也读得懂），逗号不转义
   const search = [...q].map(([k, v]) => (v ? `${k}=${encodeURIComponent(v).replace(/%2C/g, ',')}` : k)).join('&');
@@ -884,17 +870,28 @@ function writeUrl() {
   if (url.href !== location.href) history.replaceState(history.state, '', url);
 }
 
+function linkDirectory(q: URLSearchParams) {
+  const href = crossLink(false, q);
+  for (const link of document.querySelectorAll<HTMLAnchorElement>('#directory-link, a[href^="./buildings.html"]')) {
+    link.setAttribute('href', href);
+    link.dataset.discovery = '';
+    if (link.classList.contains('nav-all')) link.textContent = filtered ? '在建筑目录查看当前条件 →' : `全部 ${catalog.length} 座建筑页，按片区看 →`;
+  }
+}
+
 /** 镜头和右栏滚到哪儿存进这条浏览记录（history.state，不进网址）：浏览器没留住整页（往返缓存）时，
  *  从建筑页后退回来照样摆回原处。离开页面、点链接前存一次 */
 interface SavedMap {
   mode: '3d' | '2d';
   cam?: number[];
   scroll: number;
+  listScroll?: number;
 }
 const savedMap = (history.state as { map?: SavedMap } | null)?.map;
 function saveMap() {
   if (cover?.shown) return;
-  const map: SavedMap = { mode: view === svgView ? '2d' : '3d', cam: view.camState?.(), scroll: panelEl.scrollTop };
+  writeUrl();
+  const map: SavedMap = { mode: view === svgView ? '2d' : '3d', cam: view.camState?.(), scroll: panelEl.scrollTop, listScroll: listEl.scrollTop };
   history.replaceState({ ...(history.state ?? {}), map }, '');
 }
 addEventListener('pagehide', saveMap);
@@ -968,7 +965,7 @@ function select(id: string | null, requestedHall?: string) {
       cam: view.camState?.(),
     };
   if (id) {
-    camTouched = false;
+    if (last !== id) camTouched = false;
     // 点开一座就先停下，关掉名片再接着播
     stopPlay();
     finale = false;
@@ -978,12 +975,15 @@ function select(id: string | null, requestedHall?: string) {
   if (back instanceof HTMLElement) queueMicrotask(() => back.isConnected && back.focus({ preventScroll: true }));
   selected = id;
   const pageEntry = id ? catalog.find((b) => b.unitId === id) : undefined;
-  const target = id ? allHalls.get(id)?.find((h) => h.id === requestedHall) ?? focused.get(id) : undefined;
-  const secondary = target && target.id !== pageEntry?.buildingId;
-  syncHash(id, secondary ? target.id : undefined);
+  const halls = id ? allHalls.get(id) ?? [] : [];
+  const target = id && requestedHall !== 'unit' ? halls.find((h) => h.id === requestedHall) ?? focused.get(id) : undefined;
+  const secondary = !!target && target.id !== pageEntry?.buildingId;
+  const specific = !!target && (halls.length > 1 || secondary);
+  const overview = id && requestedHall === 'unit' && halls.length > 1 && focused.has(id);
+  syncHash(id, overview ? 'unit' : specific ? target.id : undefined);
   stand.pick(secondary ? null : id);
   stopPrefetch();
-  view.setSelected(id);
+  if (last !== id) view.setSelected(id);
   hover(null, 0, 0);
   labelsVersion = -1;
   if (!id) {
@@ -1005,10 +1005,16 @@ function select(id: string | null, requestedHall?: string) {
   const hall = c?.buildings?.find((b) => b.id === hallId) ?? (c?.buildings?.length === 1 ? c.buildings[0] : undefined);
   const hallName = hall && !u.name.includes(hall.name) ? hall.name : '';
   const t3 = thumbFor(u, hallId);
-  const photos = photosOf(u.id);
-  const specific = secondary || (target && pageEntry && pageEntry.halls.length > 1);
-  const photoStart = specific ? photos.findIndex((p) => p.file === detail?.photo?.file) : 0;
-  const hasPhotos = photos.length > 0 && photoStart >= 0;
+  const photoHall = specific && halls.length > 1 ? target.name : '';
+  const hasPhotos = galleryPhotos(u.id, photoHall).length > 0;
+  const hits = matched.get(id) ?? [];
+  const hallTabs = halls.length > 1 ? `<div class="hall-switch" role="group" aria-label="切换单体">
+    <div class="chips">${[{ id: 'unit', name: '概览' }, ...halls].map((h) => {
+      const match = hits.some((m) => m.id === h.id);
+      return `<button type="button" class="chip" data-hall="${esc(h.id)}" aria-pressed="${(target?.id ?? 'unit') === h.id}">${match ? '<i aria-label="符合条件">●</i>' : ''}${esc(h.name)}</button>`;
+    }).join('')}</div>
+    ${hits.length ? `<small>● 符合条件的单体 ${hits.length} / ${halls.length}${target && !hits.some((h) => h.id === target.id) ? ' · 当前单体不在结果中' : ''}</small>` : ''}
+  </div>` : '';
   // 有复原模型的嵌模型页的精简模式（同一套光照、阴影、地面）；其余用示意殿堂的转台
   const spin = !!model || !!t3;
   // 有复原模型的（S 级）名片顶上先放可以转的模型，照片在旁边的签里（2026-12-09“飞到这座”）
@@ -1030,7 +1036,7 @@ function select(id: string | null, requestedHall?: string) {
         <figcaption>${
           model
             ? MODEL_CAPTION[model]
-              ? `<span class="tag">${MODEL_CAPTION[model][0]}</span>${esc(MODEL_CAPTION[model][1])}`
+              ? `<span class="tag">${MODEL_CAPTION[model][0]}</span>${esc(MODEL_CAPTION[model][1])}${model === 'huayandian' ? cite.ref({ src: ['zhou-qian-2023'], kind: '史料记载' }, '正脊高度') : ''}`
               : '<span class="tag tag-model">依据图纸复原</span>按已发表的尺寸生成的模型，彩塑、残损没有做'
             : `<span class="tag">示意</span>${esc(t3!.caption)}。屋顶变形器按形制和年代摆的通用殿堂，不是这座建筑的模型`
         }</figcaption></figure>`
@@ -1041,15 +1047,16 @@ function select(id: string | null, requestedHall?: string) {
           hasPhotos && spin
             ? `<div class="media-tabs" role="tablist" aria-label="看照片还是 3D"><button type="button" role="tab" data-tab="photo" aria-selected="${!first3d}">实拍照片</button><button type="button" role="tab" data-tab="3d" aria-selected="${first3d}">${model && !MODEL_CAPTION[model] ? '3D 复原' : '3D 示意'}</button></div>`
             : ''
-        }${hasPhotos ? `<div class="media-photo"${first3d ? ' hidden' : ''}>${galleryBlock(u.id, photoStart)}</div>` : ''}${spinBlock}</div>`
+        }${hasPhotos ? `<div class="media-photo"${first3d ? ' hidden' : ''}>${galleryBlock(u.id, 0, photoHall)}</div>` : ''}${spinBlock}</div>`
       : '';
 
   // 第一屏（2026-12-13 按外部评估 4.4）：名字、代表单体、年代、地点 → 照片或 3D → 一句特点 → 深入了解 → 想去、去过、分享，
   // 三句话里另两句、出处、名录放在下面。“特点”只在上面出现一次，下面不重复
-  const lead = secondary && hall
+  const lead = specific && hall
     ? `<p class="card-lead"><span class="q">单体</span>${esc([hall.name, ...target.forms.map((f) => ['重檐', '塔'].includes(f) ? f : f + '顶'), ...target.highlights].join(' · '))}${cite.ref(merge([hall.year, hall.form, hall.highlights]), hall.name)}</p>`
     : c?.card ? `<p class="card-lead"><span class="q">特点</span>${esc(c.card.feature.text)}${cite.ref(c.card.feature, '特点')}</p>` : '';
-  const three = secondary ? '' : c?.card
+  const qualification = hall?.year?.check ? `<p class="hall-note">年代待核 · ${esc(hall.year.check)}${specific ? '' : cite.ref(hall.year, '年代')}</p>` : '';
+  const three = specific ? '' : c?.card
     ? `<ol class="three">
         <li><span class="q">是什么</span>${esc(c.card.what.text)}${cite.ref(c.card.what, '是什么')}</li>
         <li><span class="q">价值</span>${esc(c.card.value.text)}${cite.ref(c.card.value, '价值')}</li>
@@ -1063,12 +1070,12 @@ function select(id: string | null, requestedHall?: string) {
       ? `<a class="btn primary" href="${page}">${secondary ? '查看' + esc(pageEntry!.name) + '建筑页' : '深入了解这座建筑'}&nbsp;→<small>${secondary ? '同一处国保的相关介绍' : '时间轴、故事、三把钥匙、到现场必看'}</small></a>`
       : morph}
       <div class="card-minor">${marksBlock(u.id)}
-      <button type="button" class="share-trigger share-trigger-map" aria-haspopup="dialog">${secondary ? '分享整处国保' : '生成分享图'}</button></div>
+      <button type="button" class="share-trigger share-trigger-map" aria-haspopup="dialog">${specific ? '分享整处国保' : '生成分享图'}</button></div>
     </div>`;
 
   // 有建筑页的，单体、看点交给建筑页
   const buildings =
-    !page && c?.buildings?.length
+    !specific && !page && c?.buildings?.length
       ? `<h4>单体</h4><ul class="buildings">${c.buildings
           .map(
             (b) =>
@@ -1078,7 +1085,7 @@ function select(id: string | null, requestedHall?: string) {
           )
           .join('')}</ul>`
       : '';
-  const unitHighlights = !page && c?.highlights ? `<p class="unit-hl">看点：${esc(c.highlights.value.join('、'))}${cite.ref(c.highlights, '看点')}</p>` : '';
+  const unitHighlights = !specific && !page && c?.highlights ? `<p class="unit-hl">看点：${esc(c.highlights.value.join('、'))}${cite.ref(c.highlights, '看点')}</p>` : '';
   const loc = u.location
     ? `${u.location.lat.toFixed(4)}, ${u.location.lng.toFixed(4)}（<a href="https://www.wikidata.org/wiki/${esc(u.location.wikidata)}" target="_blank" rel="noopener">Wikidata ${esc(
         u.location.wikidata,
@@ -1088,13 +1095,17 @@ function select(id: string | null, requestedHall?: string) {
     <button type="button" class="close" aria-label="关闭">×</button>
     <button type="button" class="widen" aria-pressed="${splitter.isWide()}" title="把详情栏放大到约半屏，再点一次还原">${splitter.isWide() ? '还原' : '放大'}</button>
     <p class="card-kicker">${esc(u.region)}${c?.card ? ` · ${esc(r.category)}` : ''}${rankOf(u) !== 'B' ? ` <span class="badge${c?.tier ? '' : ' soft'}">${esc(rankLabel(u))}</span>` : ''}</p>
-    <h2>${esc(secondary ? target.name : u.name)}</h2>
-    ${secondary ? `<p class="card-sub dots">${dots([esc(u.name), esc(target.era || '名录作“' + r.era + '”'), esc(r.prefecture + r.county)])}</p>`
+    <h2>${esc(specific ? target.name : u.name)}</h2>
+    ${specific ? `<p class="card-sub dots">${dots([esc(u.name), esc(target.era || '名录作“' + r.era + '”'), esc(r.prefecture + r.county)])}</p>`
       : c?.card ? `<p class="card-sub dots">${dots([hallName && esc(hallName), esc(hall?.year?.label || eraText(u)), esc(r.prefecture + r.county)])}</p>` : ''}
+    ${c?.locationNote ? `<p class="hall-note"><span class="tag">点位待核</span>${esc(c.locationNote.text)}${cite.ref(c.locationNote, '点位')} 图上仅示意，请勿据此导航。</p>` : ''}
+    ${hallTabs}
     ${routeStepper(u.id)}
-    ${media}
+    ${media || (specific ? '<p class="hall-note">这座单体暂无可用的实拍照片或模型。</p>' : '')}
+    ${qualification}
     ${lead}
     ${actions}
+    ${pageEntry?.review.includes('还没有请古建研究者审核') ? '<p class="hall-note">建筑页待古建研究者审核</p>' : ''}
     ${three}
     ${buildings}
     ${unitHighlights}
@@ -1146,9 +1157,9 @@ function select(id: string | null, requestedHall?: string) {
   unmountTurntable();
   // 模型页读入会有几下停顿：等镜头停下、建筑立稳了再读，不然飞到半路画面就断了
   if (spinFig && !spinFig.hidden) {
-    if (model && !secondary && view === terrainView && !STILL_MOTION) {
+    if (model && !secondary && last !== id && view === terrainView && !STILL_MOTION) {
       void prefetchModel(model);
-      stand.after(() => selected === u.id && show3d(), 3600);
+      stand.after(() => selected === u.id && spinFig.isConnected && show3d(), 3600);
     } else show3d();
   }
   for (const tab of card.querySelectorAll<HTMLButtonElement>('.media-tabs [data-tab]')) {
@@ -1177,6 +1188,7 @@ function select(id: string | null, requestedHall?: string) {
     splitter.toggleWide();
   });
   card.scrollTop = 0;
+  if (last === id) return;
   // 名片顶（单位名）要露出来，别被贴顶的搜索框盖住。
   // 手机上名片贴在屏幕底部（半开）；地图露出来的那段太矮（比如是从下面的列表点进来的），把页面滚到地图顶
   if (SHEET_MQ.matches) {
@@ -1209,7 +1221,12 @@ window.addEventListener('message', (e) => {
 });
 
 // ---------- 搜索 ----------
-const search = makeIndex(units, new Map(catalog.map((b) => [b.unitId, b])));
+function matchText(u: Unit, halls: Hall[] | undefined, q: string) {
+  const names = halls && halls.length > 1 ? `${halls.length} 座 · ${halls.map((h) => h.name).join('、')}` : '';
+  const tags = halls?.length ? halls.flatMap((h) => [...h.forms, ...h.highlights]) : u.curated?.highlights?.value ?? [];
+  const traits = [...new Set(tags)].filter((v) => q.includes(v) || state.form.has(v) || state.hl.has(v));
+  return [names, ...traits].filter(Boolean).join(' · ');
+}
 const filterSuggestions = [
   { group: '片区', chips: regionChips },
   { group: '形制', chips: formChips },
@@ -1228,7 +1245,9 @@ const qPop = $<HTMLElement>('#q-pop');
 const qList = $<HTMLOListElement>('#q-list');
 const qMore = $<HTMLElement>('#q-more');
 const Q_MAX = 8;
-let qItems: (Hit | (typeof filterSuggestions)[number])[] = [];
+qInput.value = activeQuery;
+type SearchAction = { action: 'all' | 'recent' | 'common' | 'clear' | 'reset'; text: string };
+let qItems: (Hit | (typeof filterSuggestions)[number] | SearchAction)[] = [];
 let qActive = -1;
 /** 把命中的那几个字标出来 */
 const mark = (text: string, q: string) => {
@@ -1239,7 +1258,22 @@ const mark = (text: string, q: string) => {
   }
   return esc(text);
 };
+// 输入时只预览点位，不改变已确认的条件、路线与网址。取消或失焦恢复。
+let previewing = false;
+function previewHits(hits?: Hit[]) {
+  if (!hits && !previewing) return;
+  previewing = !!hits;
+  const states = pointStates();
+  if (hits) {
+    const ids = new Set(hits.map((hit) => hit.u.id));
+    for (const [id, st] of states) st.shown = ids.has(id);
+  }
+  view.setPoints(states);
+  lastStates = states;
+  labelsVersion = -1;
+}
 function qOpen(on: boolean) {
+  if (!on) previewHits();
   qPop.hidden = !on;
   qInput.setAttribute('aria-expanded', String(on));
   if (!on) qInput.removeAttribute('aria-activedescendant');
@@ -1257,50 +1291,93 @@ function qRender() {
   const q = qInput.value.trim();
   const key = normalizeSearch(q);
   qItems = [];
-  if (!q) return qOpen(false);
-  // 只给一条建议，完整匹配优先，其余按筛选按钮的顺序找。只打一个字（如“晋”“山”）时不猜，免得打扰正常搜名字。
-  const suggestion = key && (filterSuggestions.find((s) => s.key === key) ?? eraSuggestion(key) ?? (key.length >= 2 ? filterSuggestions.find((s) => s.key.includes(key)) : undefined));
-  const hits = search(q);
-  if (suggestion && !suggestion.button.disabled && suggestion.button.getAttribute('aria-pressed') !== 'true') qItems.push(suggestion);
-  qItems.push(...hits.slice(0, Q_MAX));
+  const hits: Hit[] = [];
+  if (!q) {
+    const recent = recentQueries();
+    for (const text of recent) qItems.push({ action: 'recent', text });
+    if (recent.length) qItems.push({ action: 'clear', text: '清空最近搜索' });
+    for (const text of commonQueries) if (!recent.includes(text)) qItems.push({ action: 'common', text });
+  } else {
+    const raw = hitsFor(q);
+    for (const hit of raw?.values() ?? []) {
+      const halls = matchingHalls(hit.u, state, marked[hit.u.id], raw);
+      if (halls) hits.push({ ...hit, halls, hall: halls[0] });
+    }
+    const suggestion = key && (filterSuggestions.find((s) => s.key === key) ?? eraSuggestion(key) ?? (key.length >= 2 ? filterSuggestions.find((s) => s.key.includes(key)) : undefined));
+    if (suggestion && !activeQuery && !suggestion.button.disabled && suggestion.button.getAttribute('aria-pressed') !== 'true') qItems.push(suggestion);
+    qItems.push(...hits.slice(0, Q_MAX));
+    if (hits.length) qItems.push({ action: 'all', text: `查看全部 ${hits.length} 处结果 →` });
+    else if (raw?.size) qItems.push({ action: 'reset', text: `当前条件下没有结果，清除筛选看全部 ${raw.size} 处 →` });
+  }
+  previewHits(q && q !== activeQuery ? hits : undefined);
   qList.innerHTML = qItems
     .map((item, i) => {
+      if ('action' in item) {
+        const label = item.action === 'recent' ? '最近搜索' : item.action === 'common' ? '常用搜索' : '';
+        return `<li id="q-${i}" class="q-action q-${item.action}" role="option" aria-selected="false" data-i="${i}">${label ? `<small>${label}</small>` : ''}${esc(item.text)}</li>`;
+      }
       if ('button' in item) {
         return `<li class="q-suggestion" id="q-${i}" role="option" aria-selected="false" data-i="${i}">
           <span class="q-name">按${item.group}筛选：${esc(item.value)}（${item.button.querySelector('.n')!.textContent} 处）</span>
         </li>`;
       }
-      const { u, via } = item;
+      const { u } = item;
+      const via = [item.halls?.length === 1 ? item.hall?.name : !item.halls?.length ? item.via : '', matchText(u, item.halls, q)].filter(Boolean).join(' · ');
       const tier = rankOf(u) === 'B' ? '' : `<span class="q-tier t-${rankOf(u) === 'A' ? 'A' : 'S'}">${esc(rankLabel(u))}</span>`;
       return `<li id="q-${i}" role="option" aria-selected="false" data-i="${i}">
         <span class="q-name">${mark(u.name, q)}${tier}</span>
-        <span class="q-meta">${via ? `${mark(via, q)} · ` : ''}${mark(item.hall?.era || u.record.era, q)} · ${mark(u.record.prefecture + u.record.county, q)}${u.location ? '' : ' · 图上没有'}</span>
+        <span class="q-meta">${via ? `${mark(via, q)} · ` : ''}${mark(item.hall?.era || u.record.era, q)} · ${mark(u.record.prefecture + u.record.county, q)}${u.curated?.locationNote ? ' · 点位待核' : u.location ? '' : ' · 图上没有'}</span>
       </li>`;
     })
     .join('');
-  qMore.textContent = !qItems.length
-    ? '没找到。换个字试试，或按县名、朝代搜，如“平顺”“唐代”。'
-    : hits.length > Q_MAX
-      ? `共 ${hits.length} 处，这里列前 ${Q_MAX} 处，多打几个字缩小范围`
-      : '';
+  qMore.textContent = !qItems.length ? '没找到。换个字试试，或按县名、朝代搜，如“平顺”“唐代”。' : '';
   qMore.hidden = !qMore.textContent;
-  qSetActive(qItems.length ? 0 : -1);
+  qSetActive(-1);
   qOpen(true);
   qPop.scrollTop = 0;
+}
+function fitResults() {
+  const points = [...results.values()].filter((u) => u.location);
+  if (points.length) view.fitTo(points);
+}
+function setSearch(q: string) {
+  activeQuery = qInput.value = q;
+  activeHits = hitsFor(q);
 }
 function qPick(i: number) {
   const item = qItems[i];
   if (!item) return;
-  const suggest = 'button' in item;
-  qInput.value = suggest ? '' : item.u.name;
+  if ('action' in item && item.action === 'clear') {
+    rememberQuery('');
+    qRender();
+    return;
+  }
+  const q = 'action' in item && ['recent', 'common'].includes(item.action) ? item.text : qInput.value.trim();
   qOpen(false);
   qFrom = null;
   qInput.blur();
-  if (suggest) {
+  if (selected) select(null);
+  dropPlay();
+  if ('button' in item) {
+    qInput.value = activeQuery;
     if (item.button.getAttribute('aria-pressed') !== 'true') item.button.click();
     // 手机上右栏在地图下面：留在地图上看结果。电脑上滚到路线
     if (SHEET_MQ.matches) window.scrollTo({ top: 0, behavior: STILL_MOTION ? 'auto' : 'smooth' });
     else if (item.group === '片区') toRoutes();
+    return;
+  }
+  if ('action' in item && item.action === 'reset') {
+    for (const set of Object.values(state)) if (set instanceof Set) set.clear();
+    syncRegions(true);
+  }
+  setSearch(q);
+  rememberQuery(q);
+  update();
+  if ('action' in item) {
+    $<HTMLButtonElement>('#tab-explore').click();
+    if (SHEET_MQ.matches) $<HTMLElement>('.map-search').scrollIntoView({ block: 'start' });
+    else panelEl.scrollTop = 0;
+    fitResults();
     return;
   }
   select(item.u.id, item.hall?.id);
@@ -1311,7 +1388,11 @@ function qPick(i: number) {
     keepPickClear();
   }
 }
-qInput.addEventListener('input', qRender);
+qInput.addEventListener('input', (e) => {
+  if ((e as InputEvent).isComposing) return;
+  if (!qInput.value && activeQuery) { setSearch(''); update(); }
+  qRender();
+});
 // 手机上搜索框在屏幕下半，键盘一弹出来就挡住结果：点进去时把它移到屏幕顶上，什么都没选就退回原处
 let qFrom: number | null = null;
 function qLift() {
@@ -1328,7 +1409,7 @@ qInput.addEventListener('focus', () => {
     qFrom = window.scrollY;
     qLift();
   }
-  if (qInput.value.trim()) qRender();
+  qRender();
 });
 qInput.addEventListener('keydown', (e) => {
   if (e.isComposing) return;
@@ -1340,14 +1421,16 @@ qInput.addEventListener('keydown', (e) => {
   } else if (e.key === 'ArrowUp' && n) {
     e.preventDefault();
     if (qPop.hidden) qRender();
-    qSetActive((qActive - 1 + n) % n);
+    qSetActive(qActive < 0 ? n - 1 : (qActive - 1 + n) % n);
   } else if (e.key === 'Enter' && !qPop.hidden) {
     e.preventDefault();
-    qPick(Math.max(0, qActive));
+    if (qActive >= 0) qPick(qActive);
+    else if (qInput.value.trim()) qPick(qItems.findIndex((it) => 'action' in it && it.action === 'all'));
   } else if (e.key === 'Escape') {
-    if (!qPop.hidden) qOpen(false);
+    e.preventDefault();
+    if (!qPop.hidden) { qOpen(false); qInput.value = activeQuery; }
     else {
-      qInput.value = '';
+      qInput.value = activeQuery;
       qInput.blur();
     }
   }
@@ -1361,17 +1444,20 @@ qList.addEventListener('click', (e) => {
   if (li) qPick(Number(li.dataset.i));
 });
 qInput.addEventListener('blur', () => {
-  setTimeout(() => qOpen(false), 120);
+  setTimeout(() => {
+    if (document.activeElement !== qInput) { qOpen(false); qInput.value = activeQuery; }
+  }, 120);
   if (qFrom !== null) window.scrollTo(0, qFrom);
   qFrom = null;
   qPop.style.maxHeight = '';
 });
 // 按 / 键到搜索框（正在别的输入框里打字时不抢）
 window.addEventListener('keydown', (e) => {
-  if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key !== '/' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey) return;
   const t = e.target as HTMLElement;
   if (t.closest('input, textarea, select, [contenteditable]')) return;
   e.preventDefault();
+  if (cover?.shown) { location.href = './?map&search'; return; }
   qInput.focus();
   qInput.select();
 });
@@ -1408,6 +1494,7 @@ createTerrainView(wrap)
     cover?.ready(v);
     if (savedMap?.mode === '2d') restoreCam('2d');
     else restoreCam('3d');
+    if (activeQuery && !selected && !savedMap?.cam) fitResults();
   })
   .catch((e) => {
     console.warn('立体地形没有加载成功，用平面示意图', e);
@@ -1419,6 +1506,7 @@ createTerrainView(wrap)
     helpBtn.dataset.tip = '地形加载提示';
     cover?.ready(svgView);
     restoreCam('2d');
+    if (activeQuery && !selected && !savedMap?.cam) fitResults();
   });
 
 // ---------- 悬浮卡的封面照片 ----------
@@ -1839,12 +1927,13 @@ function setupTabs() {
       tabs.get(m)!.tabIndex = on ? 0 : -1;
       panes.get(m)!.hidden = !on;
     }
+    positionResults();
     if (remember) sessionStorage.setItem('guanjin-side-tab', mode);
   }
   // 进来时：网址里带了哪一类条件就开哪一页；没有就回到这次会话上回看的那页，再没有是“探索”
   const saved = sessionStorage.getItem('guanjin-side-tab') as Mode | null;
   show(
-    state.rank.size || state.cat.size || state.form.size || state.hl.size
+    activeQuery ? 'explore' : state.rank.size || state.cat.size || state.form.size || state.hl.size
       ? 'filter'
       : state.era.size || state.year < MAX
         ? 'time'
@@ -1870,6 +1959,8 @@ function setupTabs() {
   status.querySelector('.side-clear')!.addEventListener('click', () => {
     dropPlay();
     for (const set of [state.region, state.rank, state.mark, state.era, state.cat, state.form, state.hl] as Set<string>[]) set.clear();
+    if (selected) select(null);
+    setSearch('');
     state.year = MAX;
     yearSlider.value = String(MAX);
     syncRegions(true);
@@ -1880,7 +1971,7 @@ function setupTabs() {
   // 标签上标出这一页有几项条件，下面逐项列出，能逐个取消或全部清除
   refreshTabs = () => {
     const per: Record<Mode, number> = {
-      explore: state.region.size + state.mark.size,
+      explore: state.region.size + state.mark.size + Number(!!activeQuery),
       time: state.era.size,
       filter: state.rank.size + state.cat.size + state.form.size + state.hl.size,
     };
@@ -1893,7 +1984,9 @@ function setupTabs() {
       i.textContent = String(n);
     }
     status.hidden = !total;
-    status.querySelector('span')!.replaceChildren(...facets.filter(({ button }) => button.getAttribute('aria-pressed') === 'true').map(({ toggle, label }) => {
+    const conditions = facets.filter(({ button }) => button.getAttribute('aria-pressed') === 'true').map(({ toggle, label }) => ({ toggle, label }));
+    if (activeQuery) conditions.unshift({ label: '搜索 ' + activeQuery, toggle() { setSearch(''); update(); } });
+    status.querySelector('span')!.replaceChildren(...conditions.map(({ toggle, label }) => {
       const remove = document.createElement('button');
       remove.type = 'button';
       remove.textContent = label + ' ×';
@@ -1917,9 +2010,17 @@ function toRoutes(smooth = true) {
   (phone ? window : panelEl).scrollBy({ top: top - stuck, behavior: smooth && !STILL_MOTION ? 'smooth' : 'auto' });
 }
 // 网址里带了片区（别人发来的）：右栏直接露出路线
-if (state.region.size && !$<HTMLElement>('#pane-explore').hidden && !savedMap?.scroll && !cover?.shown && !location.hash && !SHEET_MQ.matches) requestAnimationFrame(() => toRoutes(false));
+if (!activeQuery && state.region.size && !$<HTMLElement>('#pane-explore').hidden && !savedMap?.scroll && !cover?.shown && !location.hash && !SHEET_MQ.matches) requestAnimationFrame(() => toRoutes(false));
 
 openFromHash();
+if (query0.has('search')) {
+  const url = new URL(location.href);
+  url.searchParams.delete('search');
+  url.searchParams.set('map', '');
+  history.replaceState(history.state, '', url);
+  qInput.focus();
+}
 window.addEventListener('hashchange', openFromHash);
 // 右栏滚到哪儿：名片画好后摆回去（见 saveMap）
+if (savedMap?.listScroll && !cover?.shown) listEl.scrollTop = savedMap.listScroll;
 if (savedMap?.scroll && !cover?.shown) requestAnimationFrame(() => (panelEl.scrollTop = savedMap.scroll));

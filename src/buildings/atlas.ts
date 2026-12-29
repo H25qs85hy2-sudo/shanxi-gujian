@@ -4,6 +4,7 @@
 // 没有模型的建筑照实写“还没有模型”，不拿通用的示意殿堂顶替。点了才读入这个文件和 three.js。
 import { failText } from '../no3d';
 import * as THREE from 'three';
+import { crossLink } from '../map/discovery';
 import { page, type Item } from './group';
 import { ENTRIES, type ModelId } from '../compare/entries';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
@@ -68,7 +69,7 @@ function split(items: Item[]) {
 const noneNote = (none: Item[], what: string) =>
   none.length
     ? `<p class="ba-none">这 ${none.length} 处还没有模型，不画${what}（不拿通用的示意殿堂顶替）：${none
-        .map((b) => `<a href="${page(b)}">${esc(b.name)}</a>`)
+        .map((b) => `<a href="${esc(page(b))}">${esc(b.name)}</a>`)
         .join('、')}。</p>`
     : '';
 const tag = (precision: string) => `<span class="ba-tag${precision === '示意' ? '' : ' ba-tag-model'}">${esc(precision)}</span>`;
@@ -105,7 +106,7 @@ function lineView(root: HTMLElement, items: Item[], alive: () => boolean) {
   root.innerHTML = `<p class="ba-lead">每座按复原模型从左前上方照一张轴测线稿，描的就是模型本身。各图按自己的大小缩放；比大小请看“剪影”。</p>
     <ul class="ba-lines">${halls
       .map(
-        ({ b, id, main }) => `<li data-model="${id}"><a href="${page(b)}">
+        ({ b, id, main }) => `<li data-model="${id}"><a href="${esc(page(b))}">
           <span class="ba-art skeleton"></span>
           <span class="ba-cap"><b>${esc(b.name)}</b><span class="ba-hall" data-name></span>
           <span class="ba-meta">${main ? `<span>${esc(b.hallEra || b.era)}</span>` : ''}<span data-tag></span></span></span>
@@ -201,7 +202,7 @@ function shapeView(root: HTMLElement, items: Item[], alive: () => boolean) {
               let lane = ends.findIndex((e) => mid - half > e);
               if (lane < 0) lane = ends.length;
               ends[lane] = mid + half;
-              const html = `<a class="ba-shape" href="${page(h.b)}" style="left:${px(left)};width:${px(s.w)};height:${px(s.h)};opacity:${opacityFor(false, m.precision)};mask-image:url(${s.url});-webkit-mask-image:url(${s.url})" aria-label="${esc(m.name)}正面剪影，模型最宽 ${formatMeters(s.w)} 米、高 ${formatMeters(s.h)} 米（${esc(m.precision)}）"></a>
+              const html = `<a class="ba-shape" href="${esc(page(h.b))}" style="left:${px(left)};width:${px(s.w)};height:${px(s.h)};opacity:${opacityFor(false, m.precision)};mask-image:url(${s.url});-webkit-mask-image:url(${s.url})" aria-label="${esc(m.name)}正面剪影，模型最宽 ${formatMeters(s.w)} 米、高 ${formatMeters(s.h)} 米（${esc(m.precision)}）"></a>
                 <span class="ba-shape-tag" style="left:${px(left + s.w / 2)};--lane:${lane}"><b>${esc(m.name)}</b><small>高 ${formatMeters(s.h)} 米${m.precision === '示意' ? ' · 示意' : ''}</small></span>`;
               left += s.w + gap;
               return html;
@@ -224,7 +225,7 @@ const project = (lng: number, lat: number): [number, number] => [lng * K * 100, 
 let outline: Promise<string> | null = null;
 
 function mapView(root: HTMLElement, items: Item[], all: Item[], alive: () => boolean) {
-  root.innerHTML = `<p class="ba-lead">按坐标摆在山西省界里，朱砂方块是旗舰、赭石圆点是标准；灰点是没在这一组里的建筑页。坐标来自 Wikidata，未逐一核实；省界是 OpenStreetMap 简化的示意，非标准地图。要看全部国保和路线，到<a href="./?map">地图</a>。</p><div class="ba-map skeleton"></div>`;
+  root.innerHTML = `<p class="ba-lead">按坐标摆在山西省界里，朱砂方块是旗舰、赭石圆点是标准；灰点是没在这一组里的建筑页。坐标来自 Wikidata，未逐一核实；省界是 OpenStreetMap 简化的示意，非标准地图。要看全部国保和路线，到<a data-discovery href="${esc(crossLink(true, new URLSearchParams(location.search)))}">地图</a>。</p><div class="ba-map skeleton"></div>`;
   const box = root.querySelector<HTMLElement>('.ba-map')!;
   outline ??= import('../map/boundaries').then(({ boundaries }) =>
     boundaries.province.rings.map((r) => 'M' + r.map(([x, y]) => project(x, y).map((v) => v.toFixed(1)).join(',')).join('L') + 'Z').join(''),
@@ -282,7 +283,7 @@ function mapView(root: HTMLElement, items: Item[], all: Item[], alive: () => boo
           const t = tries.reduce((best, t) => (overlap(rect(t)) < overlap(rect(best)) ? t : best));
           placed.push(rect(t));
           // 名字也能点；读屏和键盘走点上的那个链接
-          return `<a href="${page(b)}" tabindex="-1" aria-hidden="true"><text x="${t[0].toFixed(1)}" y="${t[1].toFixed(1)}" text-anchor="${t[2]}">${esc(b.name.replace(/（.*）/, ''))}</text></a>`;
+          return `<a href="${esc(page(b))}" tabindex="-1" aria-hidden="true"><text x="${t[0].toFixed(1)}" y="${t[1].toFixed(1)}" text-anchor="${t[2]}">${esc(b.name.replace(/（.*）/, ''))}</text></a>`;
         })
         .join('');
       const dot = (b: Item, on: boolean) => {
@@ -292,7 +293,7 @@ function mapView(root: HTMLElement, items: Item[], all: Item[], alive: () => boo
         const near = Math.min(...mine.filter((o) => o !== b).map((o) => Math.hypot(P(o)[0] - x, P(o)[1] - y)));
         const hit = Math.max(R, Math.min(12 * u, near / 2));
         return on
-          ? `<a href="${page(b)}" aria-label="${esc(b.name)}，${esc(b.place)}"><title>${esc(b.name)} · ${esc(b.era)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${hit.toFixed(1)}" class="hit"/>${shape}</a>`
+          ? `<a href="${esc(page(b))}" aria-label="${esc(b.name)}，${esc(b.place)}"><title>${esc(b.name)} · ${esc(b.era)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${hit.toFixed(1)}" class="hit"/>${shape}</a>`
           : `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="5" class="off"><title>${esc(b.name)}（不在这一组里）</title></circle>`;
       };
       const tx = (v: number, i: number) => (v - (i ? y0 : x0) + pad) * s;
@@ -334,7 +335,7 @@ function eraView(root: HTMLElement, items: Item[], alive: () => boolean) {
         const free = lanes.findIndex((last) => x - last >= gap);
         const lane = free < 0 ? lanes.length : free;
         lanes[lane] = x;
-        return `<a class="ba-tick${b.year === null ? ' unsure' : ''}${b.tier === 'S' ? ' s' : ''}" href="${page(b)}" data-id="${esc(b.id)}" style="left:${x}%;--lane:${lane}" aria-label="${esc(b.name)}，${esc(b.era)}"></a>`;
+        return `<a class="ba-tick${b.year === null ? ' unsure' : ''}${b.tier === 'S' ? ' s' : ''}" href="${esc(page(b))}" data-id="${esc(b.id)}" style="left:${x}%;--lane:${lane}" aria-label="${esc(b.name)}，${esc(b.era)}"></a>`;
       })
       .join('');
     return { html, lanes: lanes.length || 1 };
@@ -358,7 +359,7 @@ function eraView(root: HTMLElement, items: Item[], alive: () => boolean) {
       .map(
         ([g, list]) => `<section class="ba-era"><h3>${esc(g)}<span>${list.length} 处</span></h3><ol>${list
           .map(
-            (b) => `<li><a href="${page(b)}">
+            (b) => `<li><a href="${esc(page(b))}">
             <span class="ba-thumb${b.sketch ? ' sketch' : ''}">${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover.replace(/-m\.jpg$/, '-s.jpg'))}" alt=""${b.coverPos ? ` style="object-position:${esc(b.coverPos)}"` : ''} />` : ''}${b.sketch ? `<img loading="lazy" src="${import.meta.env.BASE_URL + esc(b.sketch)}" alt="示意线稿，不是照片" /><i>示意</i>` : ''}</span>
             <span><b>${esc(b.name)}</b><small>${esc(b.era)}</small><small>${esc(b.place)}</small></span></a></li>`,
           )
@@ -375,7 +376,7 @@ function eraView(root: HTMLElement, items: Item[], alive: () => boolean) {
     box.querySelector('.on')?.classList.remove('on');
     const b = tick && items.find((x) => x.id === tick.dataset.id);
     tick?.classList.add('on');
-    pick.innerHTML = b ? `<a href="${page(b)}"><b>${esc(b.name)}</b> ${esc(b.era)}&nbsp;→</a>` : hint;
+    pick.innerHTML = b ? `<a href="${esc(page(b))}"><b>${esc(b.name)}</b> ${esc(b.era)}&nbsp;→</a>` : hint;
   };
   const tickOf = (e: Event) => (e.target as Element).closest<HTMLElement>('.ba-tick');
   box.addEventListener('pointerover', (e) => !TOUCH && tickOf(e) && show(tickOf(e)));

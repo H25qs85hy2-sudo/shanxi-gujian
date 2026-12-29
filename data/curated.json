@@ -1,6 +1,22 @@
 {
  "_说明": "人工整理的内容，按 data/units.json 里的单位 id 挂上去。每条事实都要有 src（data/sources.json 里的条目）和 kind（史料记载 / 民间传说）。check 写还没核对的地方。tier 只写候选清单里已经定下的最终层级。 suggested 是候选清单里按加权总分算出的建议层级（≥24 为 S，18–23 为 A），最终层级未定时地图按它分大小。",
  "units": {
+  "4-0002-1-002": {
+   "locationNote": {
+    "text": "遗址在山西、河北交界处。",
+    "src": ["ivpp-2022-xujiayao"],
+    "kind": "史料记载",
+    "check": "点位落在本站简化省界外，具体位置待核。"
+   }
+  },
+  "1-0025-5-025": {
+   "locationNote": {
+    "text": "灵丘县政府介绍的遗址涉及白崖台村、小寨村、蔡家峪村一带。",
+    "src": ["lingqiu-2023-pingxingguan"],
+    "kind": "史料记载",
+    "check": "点位在本站简化市界上落入忻州，与名录所列大同市灵丘县不符，具体位置待核。"
+   }
+  },
   "1-0080-3-033": {
    "tier": "S",
    "card": {
@@ -72,10 +88,10 @@
      "name": "文殊殿",
      "year": {
       "value": 1137,
-      "label": "金天会十五年",
+      "label": "金天会十五年（1137）",
       "src": [
-       "liang-1944",
-       "sxwwj-foguangsi"
+       "liu-chang-2025-wenshu",
+       "xafa-2024-wenshu"
       ],
       "kind": "史料记载"
      },
@@ -84,8 +100,7 @@
        "悬山"
       ],
       "src": [
-       "liang-1944",
-       "sxwwj-foguangsi"
+       "xafa-2024-wenshu"
       ],
       "kind": "史料记载"
      }

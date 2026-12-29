@@ -1506,6 +1506,40 @@ html:not(.cover-boot) .map-main:not(.cover-wait) .map-wrap:not(.mode-3d) .credit
   color: var(--muted);
 }
 
+.q-list .q-action {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  font-size: var(--fs-ui);
+  overflow-wrap: anywhere;
+}
+.q-action small, .unit-list .nm small, .hall-switch small, .hall-note {
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  font-family: var(--font-ui);
+}
+.q-list li:hover { background: var(--accent-tint); }
+.q-list .q-all, .q-reset, .q-clear, #directory-link { color: var(--accent); }
+.q-list .q-all {
+  position: sticky;
+  bottom: 0;
+  padding-block: 10px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.q-list li { scroll-margin-bottom: 48px; }
+#directory-link { white-space: nowrap; }
+.side-status > span { min-width: 0; }
+.side-status > span button { overflow-wrap: anywhere; }
+.unit-list .nm small { display: block; margin-top: 2px; }
+.unit-list .meta { max-width: 54%; text-align: right; }
+.hall-switch { margin: 10px 0 14px; }
+.hall-switch .chip { padding: 5px 9px; font-size: var(--fs-sm); }
+.hall-switch i { font-style: normal; margin-right: 4px; font-size: .68em; vertical-align: .15em; }
+.hall-switch small { display: block; margin-top: 5px; }
+.hall-note { margin: 6px 0; line-height: 1.65; }
+.unit-list mark,
 .q-list mark {
   color: var(--accent-deep);
   background: none;

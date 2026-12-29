@@ -102,6 +102,7 @@
         <div class="map-search" role="search">
           <input
             id="q"
+            enterkeyhint="search"
             type="search"
             placeholder="搜名称、县市、朝代、看点，如 大同 壁画"
             autocomplete="off"
@@ -122,7 +123,7 @@
 
         <div id="filters">
           <h2>山西国保地图</h2>
-          <p class="lead"><span id="count"></span></p>
+          <p class="lead"><span id="count"></span> <a id="directory-link" data-discovery href="./buildings.html" hidden></a></p>
 
           <!-- 右栏分三页（2026-12-14 按外部评估 4.3）：探索、年代、筛选。切换、计数、“从这里开始”和精选建筑由 main.ts 的 setupTabs 接上 -->
           <div class="side-tabs" role="tablist" aria-label="右栏模式">

@@ -573,6 +573,13 @@ main:focus {
   background: var(--accent-tint);
 }
 
+.site-nav .nav-search {
+  grid-column: 1 / -1;
+  color: var(--accent);
+  font-size: var(--fs-sm);
+  padding: 0 8px 8px;
+  border-bottom: 1px solid var(--line-soft);
+}
 .site-nav .nav-all {
   grid-column: 1 / -1;
   font-size: var(--fs-sm);

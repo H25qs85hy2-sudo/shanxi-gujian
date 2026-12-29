@@ -56,6 +56,10 @@ for (const [id, c] of Object.entries(curated)) {
   if (c.tier && !TIERS.includes(c.tier)) err(w, `层级 ${c.tier} 不对`);
   if (c.suggested && !TIERS.includes(c.suggested)) err(w, `建议层级 ${c.suggested} 不对`);
   if (c.tier && c.suggested) err(w, '最终层级定了就不要再写建议层级');
+  if (c.locationNote) {
+    fact(`${w} 点位说明`, c.locationNote);
+    if (!c.locationNote.text?.trim() || !c.locationNote.check?.trim()) err(w, '点位说明须写已核实的地点和待核事项');
+  }
   if (c.card) {
     for (const k of ['what', 'feature', 'value']) {
       fact(`${w} 名片.${k}`, c.card[k]);
@@ -66,7 +70,10 @@ for (const [id, c] of Object.entries(curated)) {
     fact(`${w} 看点`, c.highlights);
     for (const v of c.highlights.value ?? []) if (!HIGHLIGHTS.includes(v)) err(w, `看点 ${v} 不在 ${HIGHLIGHTS.join('、')} 里`);
   }
+  const hallIds = new Set();
   for (const b of c.buildings ?? []) {
+    if (hallIds.has(b.id)) err(w, `单体 id 重复：${b.id}`);
+    hallIds.add(b.id);
     const wb = `${w} 单体 ${b.name}`;
     if (!b.id || !b.name) err(wb, '缺 id 或名称');
     if (b.noSketch !== undefined && b.noSketch !== true) err(wb, 'noSketch 只能写 true，不需要就删掉');
@@ -206,6 +213,7 @@ const photoFiles = new Set(Object.values(photos).flat().map((p) => p.file));
 for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) => n.endsWith('.json')) : []) {
   const b = read(`buildings/${f}`);
   const w = `buildings/${f}`;
+  if (!b.review?.trim()) err(w, '缺少研究者审核说明');
   if (`${b.id}.json` !== f) err(w, `id ${b.id} 要和文件名一致`);
   if (!ids.has(b.unitId)) err(w, `unitId ${b.unitId} 在 units.json 里找不到`);
   else if (!curated[b.unitId]?.buildings?.some((x) => x.id === b.buildingId)) err(w, `单体 ${b.buildingId} 在 curated.json 的这个单位下找不到`);

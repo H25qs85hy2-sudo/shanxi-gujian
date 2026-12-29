@@ -16,6 +16,8 @@ export interface Hit {
   score: number;
   via?: string;
   hall?: Hall;
+  halls?: Hall[];
+  unitHighlight?: boolean;
 }
 
 export const normalizeSearch = (s: string) => s.toLowerCase().replace(/[\s·・,，、。（）()“”"]/g, '');
@@ -75,15 +77,15 @@ export function matchEntry(e: Entry, words: string[]): Omit<Hit, 'u'> | undefine
     } else rest.push(w);
   }
   if (!rest.length) return { score, via };
-  // 只查单位级看点，或只查没有明确单体纪年的名录资料。
-  if (rest.every((w) => e.highlights.includes(w))) return { score: score + 4, via };
-  const hall = e.halls.find((h) => rest.every((w) => {
+  const halls = e.halls.filter((h) => rest.every((w) => {
     const d = dynastyOf(w);
     if (d) return sameDynasty(d, hallDynasty(h, e.recordEra) ?? '');
     return normalizeSearch(name + h.name).includes(w) || (e.buildingId === h.id && page.includes(w))
       || h.era.includes(w) || [...h.forms, ...h.highlights].some((t) => t.includes(w) || t + '顶' === w);
   }));
-  if (hall) return { score: score + 3, via: hall.name, hall };
+  if (halls.length) return { score: score + 3, via: halls[0].name, hall: halls[0], halls };
+  // 整处的看点不能和任一单体的形制拼接。
+  if (rest.every((w) => e.highlights.includes(w))) return { score: score + 4, via, unitHighlight: true };
   if (rest.every((w) => {
     const d = dynastyOf(w);
     return d ? !e.halls.some((h) => h.era) && recordNames(e.recordEra).some((x) => sameDynasty(d, x)) : e.recordEra.includes(w);
@@ -91,10 +93,11 @@ export function matchEntry(e: Entry, words: string[]): Omit<Hit, 'u'> | undefine
   return undefined;
 }
 
-export function makeIndex(units: Unit[], pages: Map<string, { name: string; buildingId: string }>) {
+export function makeIndex(units: Unit[], pages: Map<string, { name: string; buildingId: string; place: string; tier: string }>) {
   const entries = units.map((u) => ({
     u, unitName: u.name, name: pages.get(u.id)?.name ?? '', buildingId: pages.get(u.id)?.buildingId,
-    region: u.region, place: u.record.prefecture + u.record.county, recordEra: u.record.era,
+    region: u.region, place: [u.record.prefecture + u.record.county, pages.get(u.id)?.place,
+      pages.get(u.id)?.tier === 'S' ? '旗舰|S级' : pages.has(u.id) ? '标准|A级' : '名录|B级'].join('|'), recordEra: u.record.era,
     highlights: u.curated?.highlights?.value ?? [], halls: hallsOf(u),
   }));
   return function search(q: string): Hit[] {

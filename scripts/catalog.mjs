@@ -165,6 +165,13 @@ const NAV_TOUCH = `(() => {
   const header = document.currentScript.closest('.site-header');
   const main = document.querySelector.bind(document, 'main');
   document.querySelector('.skip-link').addEventListener('click', (e) => { e.preventDefault(); main().tabIndex = -1; main().focus(); main().scrollIntoView(); });
+  const search = header.querySelector('.nav-search');
+  if (search && window.self === window.top) document.addEventListener('keydown', (e) => {
+    if (e.key !== '/' || e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+    if (e.target.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open], .lightbox')) return;
+    e.preventDefault();
+    location.href = search.href;
+  });
   for (const menu of header.querySelectorAll('.nav-menu')) {
     const top = menu.querySelector(':scope > a');
     const set = (on) => { menu.classList.toggle('open', on); top.setAttribute('aria-expanded', String(on)); };
@@ -212,6 +219,7 @@ export function siteHeader(page, list = catalog()) {
         <div class="nav-menu">
           <a href="./buildings.html"${cur(isBuilding)} aria-haspopup="true" aria-expanded="false">建筑<span class="nav-caret" aria-hidden="true"></span></a>
           <div class="nav-drop">
+            ${page === 'index' || page === 'buildings' ? '' : '<a class="nav-search" href="./?map&search" aria-keyshortcuts="/">搜索国保与单体 →</a>'}
             ${col('S', '旗舰')}
             ${col('A', '标准')}
             <a class="nav-all" href="./buildings.html">全部 ${list.length} 座建筑页，按片区看 →</a>
