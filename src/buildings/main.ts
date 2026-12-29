@@ -2,6 +2,8 @@
 // 目录由 scripts/catalog.mjs 从 data/buildings/*.json 收出来（虚拟模块 virtual:catalog），加了建筑页这里自动多一张卡片。
 import '../style.css';
 import './buildings.css';
+import { wordsOf } from '../map/search';
+import { matchedItem, page, type Item } from './group';
 import list from 'virtual:catalog';
 import routesJson from '../../data/routes.json';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, type Mark } from '../marks';
@@ -26,19 +28,7 @@ const VIEWS: [View, string, string][] = [
 
 const count = (t: string) => list.filter((b) => b.tier === t).length;
 const markOptions = ['want', 'been'] as const;
-type Item = (typeof list)[number];
-/** 筛选用的字：名称、所在地、年代、片区、层级、看点、屋顶形制 */
-const norm = (t: string) => t.toLowerCase().replace(/[·・。（）()“”"]/g, '');
-const keyOf = (b: Item) => [b.name, b.place, b.era, b.hallEra, b.region, b.tier + '级', tierNames[b.tier] ?? '', ...b.tags].map(norm).join('|');
-const keys = new Map(list.map((b) => [b.id, keyOf(b)]));
-/** 搜索词按空格、顿号拆开，每个都要对上。写的是朝代（唐、唐代、北宋、明朝）就按朝代找，免得“清”撞上“清宁二年”、“元”撞上“天圣元年” */
-const DYNASTY = /^[北南]?(隋|唐|五代|宋|辽|金|元|明|清)(代|朝|时期|十国)?$/;
-const matches = (b: Item, query: string) =>
-  query.split(/[\s,，、]+/).filter(Boolean).every((word) => {
-    const d = DYNASTY.exec(word)?.[1];
-    return d ? b.dynasties.includes(d) : keys.get(b.id)!.includes(norm(word));
-  });
-const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="${esc(b.unitId)}"><a class="bl-card" href="./building.html?id=${esc(b.id)}">
+const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="${esc(b.unitId)}"><a class="bl-card" href="${page(b)}">
     <span class="bl-img${b.cover ? '' : b.sketch ? ' bl-img--sketch' : ' bl-img--plain'}">
       ${b.cover ? `<img loading="lazy" src="${BASE + esc(b.cover)}" alt="${esc(b.coverAlt)}"${b.coverPos ? ` style="object-position:${esc(b.coverPos)}"` : ''} />` : ''}
       ${b.sketch ? `<img loading="lazy" src="${import.meta.env.BASE_URL + esc(b.sketch)}" alt="示意线稿，不是照片" /><span class="bl-sketch-tag">示意线稿</span>` : ''}
@@ -98,10 +88,7 @@ const atlasBox = document.getElementById('bl-atlas')!;
 const photoBox = document.getElementById('bl-photo')!;
 const jumpNav = root.querySelector<HTMLElement>('.bl-jump')!;
 /** 筛出来的这一组（搜索词、想去 / 去过），几种看法共用 */
-const inGroup = (b: Item) => {
-  const m = marked[b.unitId];
-  return matches(b, q.value) && (!pickedMarks.size || (!!m && pickedMarks.has(m)));
-};
+const group = new Map<string, Item>();
 let atlasKey = '';
 function renderView() {
   for (const b of root.querySelectorAll<HTMLButtonElement>('.bl-views [data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
@@ -116,8 +103,8 @@ function renderView() {
   else url.searchParams.delete('q');
   if (url.href !== location.href) history.replaceState(history.state, '', url);
   if (view === 'photo') return;
-  const items = list.filter(inGroup);
-  const key = view + '|' + items.map((b) => b.id).join(',');
+  const items = [...group.values()];
+  const key = view + '|' + items.map((b) => b.id + '/' + b.buildingId).join(',');
   if (key === atlasKey) return;
   atlasKey = key;
   if (!items.length) {
@@ -125,6 +112,7 @@ function renderView() {
     return;
   }
   void import('./atlas').then(async ({ renderAtlas }) => {
+    if (key !== atlasKey || view === 'photo') return;
     const done = renderAtlas(atlasBox, view as Exclude<View, 'photo'>, items, list);
     goBackTo();
     await done;
@@ -159,16 +147,52 @@ window.addEventListener('scroll', () => {
 const byId = new Map(list.map((b) => [b.id, b]));
 const found = document.getElementById('bl-found')!;
 function filterCards() {
-  let total = 0;
+  const words = wordsOf(q.value);
+  group.clear();
+  const counts = { want: 0, been: 0 };
+  for (const b of list) {
+    const item = matchedItem(b, words);
+    if (!item) continue;
+    const m = marked[b.unitId];
+    if (m) counts[m]++;
+    if (!pickedMarks.size || (m && pickedMarks.has(m))) group.set(b.id, item);
+  }
+  for (const button of markButtons) {
+    const m = button.dataset.mark as Mark;
+    button.textContent = `${MARK_LABELS[m]} ${counts[m]}`;
+    button.disabled = !counts[m] && !pickedMarks.has(m);
+  }
+  const total = group.size;
+  const visibleUnits = new Set([...group.values()].map((b) => b.unitId));
   for (const sec of root.querySelectorAll<HTMLElement>('.bl-region')) {
     let n = 0;
-    for (const li of sec.querySelectorAll<HTMLElement>('.bl-grid > li')) {
-      const on = inGroup(byId.get(li.dataset.id!)!);
-      li.hidden = !on;
-      if (on) n++;
+    const route = routesJson.routes.find((r) => r.region === sec.id);
+    const stops = new Map(route?.stops.map((id, i) => [id, i + 1]));
+    const rows = sec.querySelectorAll<HTMLElement>('.bl-grid > li');
+    const complete = !!route && route.stops.every((id) => visibleUnits.has(id));
+    for (const li of rows) {
+      const item = group.get(li.dataset.id!);
+      li.hidden = !item;
+      if (!item) continue;
+      n++;
+      const focus = item === byId.get(item.id) ? '' : item.buildingId;
+      if ((li.dataset.focus ?? '') !== focus) {
+        const template = document.createElement('template');
+        template.innerHTML = card(item, stops.get(item.unitId));
+        li.replaceChildren(...template.content.firstElementChild!.children);
+        li.dataset.focus = focus;
+      }
+      const stop = li.querySelector<HTMLElement>('.bl-stop');
+      if (stop) stop.hidden = !complete;
+      const badge = li.querySelector<HTMLElement>('.bl-mark')!;
+      const m = marked[item.unitId];
+      badge.hidden = !m;
+      badge.textContent = m ? MARK_LABELS[m] : '';
     }
     sec.hidden = !n;
-    total += n;
+    sec.querySelector('.bl-region-head > span')!.textContent = n === rows.length ? `${n} 处` : `${n} / ${rows.length} 处`;
+    const link = sec.querySelector<HTMLElement>('.bl-region-head > a');
+    if (link) link.hidden = !complete;
     // 片区按钮上的数跟着筛选走；一座都没有的收起来，不然点了没反应
     const jump = jumpNav.querySelector<HTMLElement>(`[href="#${sec.id}"]`)!;
     jump.hidden = !n;
@@ -181,24 +205,9 @@ function filterCards() {
 
 function refreshMarks() {
   marked = marksAvailable() ? allMarks() : {};
-  const counts = { want: 0, been: 0 };
-  for (const id of unitIds) {
-    const m = marked[id];
-    if (m) counts[m]++;
-  }
-  markGroup.hidden = !marksAvailable() || !(counts.want || counts.been);
+  markGroup.hidden = !marksAvailable() || ![...unitIds].some((id) => marked[id]);
   if (markGroup.hidden) pickedMarks.clear();
-  for (const button of markButtons) {
-    const m = button.dataset.mark as Mark;
-    button.textContent = `${MARK_LABELS[m]} ${counts[m]}`;
-    button.setAttribute('aria-pressed', String(pickedMarks.has(m)));
-  }
-  for (const li of root.querySelectorAll<HTMLElement>('.bl-grid > li')) {
-    const m = marked[li.dataset.unit!];
-    const badge = li.querySelector<HTMLElement>('.bl-mark')!;
-    badge.hidden = !m;
-    badge.textContent = m ? MARK_LABELS[m] : '';
-  }
+  for (const button of markButtons) button.setAttribute('aria-pressed', String(pickedMarks.has(button.dataset.mark as Mark)));
   filterCards();
 }
 

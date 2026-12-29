@@ -56,30 +56,11 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const SWEEP = 4800;
   const LEAVE = 900; // 进地图的过渡
 
-  const seal = document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
-  const el = document.createElement('section');
-  el.className = 'cover look-route';
-  el.setAttribute('aria-label', '封面');
-  el.innerHTML = `
-    <div class="cover-title">
-      <h2 aria-label="观晋"><span>观</span><span>晋</span><span class="cover-seal" aria-hidden="true"></span></h2>
-      <p class="cover-sub">看懂山西古建筑</p>
-    </div>
-    <div class="cover-foot">
-      <p class="cover-lead">到山西看古建筑之前，先在这里看懂它们：<br />是什么，特点在哪，价值在哪。</p>
-      <p class="cover-pick-hint">点建筑，看它在哪、讲什么</p>
-      <div class="cover-actions">
-        <button type="button" class="cover-enter">进入地图<span aria-hidden="true">→</span></button>
-        <a href="./models.html">看模型</a>
-        <a href="./intro.html">古建入门</a>
-        <a href="./buildings.html">全部建筑</a>
-      </div>
-    </div>
-    <details class="cover-credits"><summary>建筑照片署名</summary><ol></ol></details>
-    <div class="cover-year" aria-hidden="true"><b></b><span></span></div>
-    <p class="cover-loading" role="status">正在读取地形……</p>
-    <button type="button" class="cover-skip" hidden>跳过动画</button>`;
-  if (seal) el.querySelector('.cover-seal')!.append(seal);
+  const seal = wrap.querySelector<SVGElement>('.cover-seal svg')
+    ?? document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
+  // 首屏已在 HTML 中，沿用节点，避免字体和按钮二次入场。
+  const el = wrap.querySelector<HTMLElement>('.cover')!;
+  if (seal && !seal.isConnected) el.querySelector('.cover-seal')!.append(seal);
   // 抠图的署名（CC BY / BY-SA 的授权条件）：点开才看得到
   const credits = el.querySelector<HTMLElement>('.cover-credits ol');
   if (credits) {
@@ -103,7 +84,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   const yearS = el.querySelector<HTMLElement>('.cover-year span')!;
   const skipBtn = el.querySelector<HTMLButtonElement>('.cover-skip')!;
   const enterBtn = el.querySelector<HTMLButtonElement>('.cover-enter')!;
-  wrap.append(el);
+  enterBtn.onclick = null;
   // 手机上封面占满页头以下的一屏：页头折几行由屏幕宽度定，量出来交给 CSS
   const header = document.querySelector<HTMLElement>('.site-header');
   const fitHeader = () => main.style.setProperty('--header-h', `${header?.offsetHeight ?? 0}px`);
@@ -127,10 +108,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     fitHeader();
     if (shown) bleed(true);
   });
-  // 地形读好之前只有纸色底和标题：别让先画出来的平面图、亮满的点闪一下
+  // 地形读好前用静态省界和地形小图：别让先画出来的平面图、亮满的点闪一下
   main.classList.add('cover-on', 'cover-wait');
   document.documentElement.classList.add('cover-mode');
-  requestAnimationFrame(() => el.classList.add('in'));
+  el.classList.add('in');
 
   // ---------- 样片：航线走到哪，那里冒出这座建筑 ----------
   // 每处 S、A 级到站时：脚下一枚贴地小印（S 级朱砂方印，A 级赭石圆点），建筑抠图（白描边画在图里，见
@@ -1140,6 +1121,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     view = v;
     if (shown) bleed(true);
     el.querySelector('.cover-loading')?.remove();
+    el.querySelector('.cover-preview')?.remove();
     main.classList.remove('cover-wait');
     if (!shown) return;
     v.spotlight?.(true, 0);
@@ -1243,7 +1225,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     view?.drift?.(false);
     view?.spotlight?.(false, STILL ? 0 : LEAVE * 1.4);
     el.classList.add('out');
-    main.classList.remove('cover-on');
+    main.classList.remove('cover-on', 'cover-wait');
     document.documentElement.classList.remove('cover-mode');
     main.classList.add('cover-leaving');
     onLayout(STILL ? 0 : LEAVE);
@@ -1277,6 +1259,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     }
     el.classList.remove('out');
     main.classList.add('cover-on');
+    if (!view) main.classList.add('cover-wait');
     view?.spotlight?.(true, STILL ? 0 : LEAVE);
     onLayout(STILL ? 0 : LEAVE);
     if (view) settle(false);

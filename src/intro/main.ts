@@ -67,9 +67,9 @@ function examples(form: string) {
       const b = u.curated!.buildings!.find((x) => x.form?.value.includes(form))!;
       const unitName = u.name.replace(/（.*）/, '');
       const bName = b.name.replace(/（.*）/, '');
-      // 正好是这座殿的建筑页（一页讲两座殿的华严寺，两座都算）就直接打开；没有的到地图上看名片
-      const page = catalog.find((c) => c.unitId === u.id && (c.buildingId === b.id || c.models.length > 1));
-      return { href: page ? `./building.html?id=${page.id}` : `./#${u.id}`, label: unitName.endsWith(bName) ? unitName : `${unitName}${bName}` };
+      // 只有主讲单体直接打开建筑页，其余把具体殿名带到地图。
+      const page = catalog.find((c) => c.unitId === u.id && c.buildingId === b.id);
+      return { href: page ? `./building.html?id=${page.id}` : `./?hall=${encodeURIComponent(b.id)}#${u.id}`, label: unitName.endsWith(bName) ? unitName : `${unitName}${bName}` };
     });
 }
 const SHAPE_STATE: Record<string, Partial<MorphState>> = {

@@ -4,10 +4,10 @@
 // 没有模型的建筑照实写“还没有模型”，不拿通用的示意殿堂顶替。点了才读入这个文件和 three.js。
 import { failText } from '../no3d';
 import * as THREE from 'three';
-import type list from 'virtual:catalog';
+import { page, type Item } from './group';
 import { ENTRIES, type ModelId } from '../compare/entries';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
-import { formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, type Shape } from '../compare/layout';
+import { SIZE_NOTE, TOWER_NOTE, formatMeters, opacityFor, PERSON, PERSON_BODY, PERSON_WIDTH, type Shape } from '../compare/layout';
 import { renderSilhouette } from '../compare/silhouette';
 import { parseEra } from '../map/era';
 import { bands } from '../building/timeline';
@@ -15,11 +15,9 @@ import type { ModelTable } from '../model/kit';
 import { inkDrawing } from '../model/linework';
 import { holdPhotos } from '../roof/textures';
 
-type Item = (typeof list)[number];
 export type AtlasView = 'line' | 'shape' | 'map' | 'era';
 
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
-const page = (b: Item) => `./building.html?id=${esc(b.id)}`;
 const isModel = (id: string): id is ModelId => (COMPARE_MODEL_IDS as readonly string[]).includes(id);
 /** 排先后用的年份：单体有确切年份用它，没有按名录年代取最早的朝代起始年（画成空心，注明“名录年代”） */
 const yearOf = (b: Item) => b.year ?? parseEra(b.recordEra).year;
@@ -150,7 +148,7 @@ function lineView(root: HTMLElement, items: Item[], alive: () => boolean) {
 // ---------- 同比例剪影 ----------
 function shapeView(root: HTMLElement, items: Item[], alive: () => boolean) {
   const { halls, none } = split(items);
-  root.innerHTML = `<p class="ba-lead">正面剪影，全部按同一比例画，每行左边是一个 ${PERSON} 米高的人。剪影由各模型的生成程序照出来，和<a href="./compare.html">同比例对比</a>一样；“示意”的画得淡一些。</p>
+  root.innerHTML = `<p class="ba-lead">正面剪影，全部按同一比例画，每行左边是一个 ${PERSON} 米高的人。剪影由各模型的生成程序照出来，和<a href="./compare.html">同比例对比</a>一样。“示意”的画得淡一些。${SIZE_NOTE}${halls.some((h) => h.id === 'muta') ? TOWER_NOTE : ''}</p>
     <div class="ba-shapes"><p class="ba-wait">正在照剪影…（0 / ${halls.length}）</p></div>${noneNote(none, '剪影')}`;
   const box = root.querySelector<HTMLElement>('.ba-shapes')!;
   return (async () => {
@@ -203,7 +201,7 @@ function shapeView(root: HTMLElement, items: Item[], alive: () => boolean) {
               let lane = ends.findIndex((e) => mid - half > e);
               if (lane < 0) lane = ends.length;
               ends[lane] = mid + half;
-              const html = `<a class="ba-shape" href="${page(h.b)}" style="left:${px(left)};width:${px(s.w)};height:${px(s.h)};opacity:${opacityFor(false, m.precision)};mask-image:url(${s.url});-webkit-mask-image:url(${s.url})" aria-label="${esc(m.name)}正面剪影，宽 ${formatMeters(s.w)} 米、高 ${formatMeters(s.h)} 米（${esc(m.precision)}）"></a>
+              const html = `<a class="ba-shape" href="${page(h.b)}" style="left:${px(left)};width:${px(s.w)};height:${px(s.h)};opacity:${opacityFor(false, m.precision)};mask-image:url(${s.url});-webkit-mask-image:url(${s.url})" aria-label="${esc(m.name)}正面剪影，模型最宽 ${formatMeters(s.w)} 米、高 ${formatMeters(s.h)} 米（${esc(m.precision)}）"></a>
                 <span class="ba-shape-tag" style="left:${px(left + s.w / 2)};--lane:${lane}"><b>${esc(m.name)}</b><small>高 ${formatMeters(s.h)} 米${m.precision === '示意' ? ' · 示意' : ''}</small></span>`;
               left += s.w + gap;
               return html;

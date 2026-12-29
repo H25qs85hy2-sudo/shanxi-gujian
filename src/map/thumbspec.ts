@@ -36,8 +36,9 @@ export function morphHref(s: MorphState, embed = false) {
 }
 
 /** 单位里第一座能画示意的单体 */
-export function thumbFor(u: Unit): Thumb | null {
+export function thumbFor(u: Unit, hallId?: string): Thumb | null {
   for (const b of u.curated?.buildings ?? []) {
+    if (hallId && b.id !== hallId) continue;
     const forms = b.form?.value ?? [];
     if (b.noSketch || forms.includes('塔')) continue;
     const baseName = forms.find((f) => f in BASE_FORMS);
@@ -45,7 +46,7 @@ export function thumbFor(u: Unit): Thumb | null {
     const year = b.year?.value ?? u.era.year;
     const dbl = forms.includes('重檐') ? 1 : 0;
     const state: MorphState = { t: 0, g: 0, era: eraOfYear(year), dbl, jp: 0, zj: 0, ...BASE_FORMS[baseName] };
-    const yearText = b.year ? b.year.label : u.record.era;
+    const yearText = b.year ? b.year.label : `名录作“${u.record.era}”`;
     return { building: b, state, caption: `${b.name}：${dbl ? '重檐' : ''}${baseName}顶，${yearText}` };
   }
   return null;

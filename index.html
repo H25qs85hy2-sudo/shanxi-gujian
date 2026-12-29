@@ -11,11 +11,41 @@
       // 直接打开首页要先上封面（src/map/cover.ts）：脚本跑起来之前就先把右栏收起，免得它闪一下
       else if (!location.hash && /^(\?cover=a)?$/.test(location.search)) document.documentElement.classList.add('cover-boot');
     </script>
+    <link rel="preload" href="./terrain/height.png" as="fetch" crossorigin />
   </head>
   <body>
     <header class="site-header"><!-- 页头和导航由 scripts/catalog.mjs 生成，构建时填进来 --></header>
     <main class="map-main" id="map-main">
       <div class="map-wrap" id="map-wrap">
+        <section class="cover look-route in" aria-label="封面">
+          <div class="cover-preview" aria-hidden="true"><div style="--outline:polygon(__PROVINCE__)"><img alt="" /></div></div>
+          <div class="cover-title">
+            <h2 aria-label="观晋"><span>观</span><span>晋</span><span class="cover-seal" aria-hidden="true"></span></h2>
+            <p class="cover-sub">看懂山西古建筑</p>
+          </div>
+          <div class="cover-foot">
+            <p class="cover-lead">到山西看古建筑之前，先在这里看懂它们：<br />是什么，特点在哪，价值在哪。</p>
+            <p class="cover-pick-hint">点建筑，看它在哪、讲什么</p>
+            <div class="cover-actions">
+              <button type="button" class="cover-enter">进入地图<span aria-hidden="true">→</span></button>
+              <a href="./models.html">看模型</a>
+              <a href="./intro.html">古建入门</a>
+              <a href="./buildings.html">全部建筑</a>
+            </div>
+          </div>
+          <details class="cover-credits"><summary>建筑照片署名</summary><ol></ol></details>
+          <div class="cover-year" aria-hidden="true"><b></b><span></span></div>
+          <p class="cover-loading" role="status">正在展开山西地形图…</p>
+          <button type="button" class="cover-skip" hidden>跳过动画</button>
+        </section>
+        <script>
+          if (document.documentElement.classList.contains('cover-boot')) {
+            document.querySelector('.cover-seal').append(document.querySelector('.site-header .seal').cloneNode(true));
+            document.querySelector('.cover-preview img').src = './terrain/relief-s.jpg';
+            document.querySelector('.cover-enter').onclick = () => location.assign('./?map');
+            document.querySelector('#map-main').style.setProperty('--header-h', document.querySelector('.site-header').offsetHeight + 'px');
+          }
+        </script>
         <svg id="map" role="img" aria-label="山西全国重点文物保护单位分布示意图"></svg>
         <div class="labels" id="labels" aria-hidden="true"></div>
         <div class="hover-card" id="hover" hidden></div>
@@ -42,8 +72,8 @@
           <ul class="lg-regions" id="lg-regions"></ul>
           <p class="lg-title">大小：本项目的内容分级</p>
           <ul class="lg-sizes">
-            <li><i class="pt big"></i>旗舰 8 座（朱红金边）</li>
-            <li><i class="pt mid"></i>标准 15 处（片区色白边）</li>
+            <li><i class="pt big"></i>旗舰 <span id="lg-s"></span> 座（朱红金边）</li>
+            <li><i class="pt mid"></i>标准 <span id="lg-a"></span> 处（片区色白边）</li>
             <li><i class="pt small"></i>名录里的其余国保</li>
             <li><i class="pt unlit"></i>时间轴上还没到它的年代</li>
           </ul>
@@ -51,7 +81,7 @@
         </details>
         <div class="map-credit" id="map-credit">
           <button type="button" class="credit-more" id="credit-more" aria-expanded="false" aria-controls="credit-full">© OpenStreetMap · 地图说明</button>
-          <p id="credit-full">示意图，非标准地图。边界、河流据 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a>（ODbL）简化；<span class="credit-3d">地形据 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>（SRTM 等，<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">署名</a>），高度放大 <span id="exag"></span> 倍；</span>点位坐标来自 Wikidata（CC0），未逐一核实。</p>
+          <p id="credit-full">示意图，非标准地图。边界、河流据 <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap 贡献者</a>（ODbL）简化；<span class="credit-3d">地形据 <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Mapzen Terrain Tiles</a>（SRTM 等，<a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md" target="_blank" rel="noopener">署名</a>）<span class="credit-height">，高度放大 <span id="exag"></span> 倍</span>；</span>点位坐标来自 Wikidata（CC0），未逐一核实。</p>
         </div>
         <!-- 拖时间轴、播放时写在地图上的年代（main.ts 的 updateTime）：电脑上浮在地图右上，手机上是贴底的控制条 -->
         <section class="time-hud" id="time-hud" aria-label="地图上的年代" hidden>
@@ -73,7 +103,7 @@
           <input
             id="q"
             type="search"
-            placeholder="搜名称、县市、年代：小西天、平顺、唐……"
+            placeholder="搜名称、县市、朝代、看点，如 大同 壁画"
             autocomplete="off"
             spellcheck="false"
             role="combobox"
@@ -101,6 +131,7 @@
             <button type="button" class="side-tab" id="tab-filter" role="tab" aria-controls="pane-filter" aria-selected="false" tabindex="-1"><b>筛选<i class="side-n" hidden></i></b><small>找某一类</small></button>
           </div>
           <div class="side-status" hidden><span></span><button type="button" class="side-clear">清除全部条件</button></div>
+          <p class="how" id="routes-note" hidden>部分站点不符合筛选条件，已收起对应路线。清除片区以外的条件可恢复。</p>
 
           <div class="side-pane" id="pane-explore" role="tabpanel" aria-labelledby="tab-explore">
             <section class="side-clues" id="side-clues">
@@ -146,7 +177,7 @@
             </section>
 
             <section>
-              <h3>朝代 <span class="sub">按最早的遗存</span></h3>
+              <h3>朝代 <span class="sub">单独筛选按名录最早遗存</span></h3>
               <div class="chips" id="f-era"></div>
             </section>
           </div>
@@ -166,6 +197,7 @@
               <h3>形制和看点 <span class="sub">只有已整理的单位有</span></h3>
               <div class="chips" id="f-form"></div>
               <div class="chips" id="f-hl"></div>
+              <p class="how">同组可多选，组间须同时满足。形制、看点与朝代组合时须对应同一座单体。数字按保留其他组条件、单选该项计算。</p>
             </section>
           </div>
 

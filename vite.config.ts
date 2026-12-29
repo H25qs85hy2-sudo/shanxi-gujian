@@ -7,6 +7,16 @@ import { catalog, earlyBannerScript, shapeWait, siteHeader, modelList } from './
 import { MEDIA } from './src/mq.ts';
 import { buildingPages, sitemap, withShareMeta } from './scripts/share-meta.mjs';
 
+// 封面首屏沿用地图的省界和地形范围。只把简化轮廓写入首页，不把地图数据整包内联。
+function provinceOutline() {
+  const data = (name: string) => JSON.parse(readFileSync(new URL(`./data/${name}.json`, import.meta.url), 'utf8'));
+  const { lng0, lng1, lat0, lat1 } = data('terrain');
+  const ring: [number, number][] = data('boundaries').province.rings[0];
+  return ring.filter((_, i) => i % 5 === 0).map(([x, y]) =>
+    `${((x - lng0) * 100 / (lng1 - lng0)).toFixed(2)}% ${((lat1 - y) * 100 / (lat1 - lat0)).toFixed(2)}%`
+  ).join(',');
+}
+
 const REGISTER_SW = `
 window.addEventListener('load', () => {
   if ('serviceWorker' in navigator) {
@@ -56,7 +66,7 @@ function site(): Plugin {
     },
     transformIndexHtml(html, ctx) {
       const page = ctx.filename.split(/[\\/]/).pop()!.replace(/\.html$/, '');
-      const withHeader = html
+      const withHeader = (page === 'index' ? html.replace('__PROVINCE__', provinceOutline()) : html)
         .replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page))
         // 模型页：脚本还在路上时先立这座的剪影
         .replace(/(<canvas id="stage"[^>]*><\/canvas>)/, (canvas) => (modelList().some((m: { id: string }) => m.id === page) ? canvas + shapeWait(page) : canvas));

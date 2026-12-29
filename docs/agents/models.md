@@ -3,6 +3,8 @@
 > 观晋项目说明的分册，改 `src/model/`、各模型目录、`src/roof/`、`src/stage.ts`、`src/scenery.ts`、参数表前读。参数表格式见 data.md 的 5.6。
 > 总则、铁律和索引在根目录 `AGENTS.md`。这里只写现在是什么样、为什么、别做什么；哪天改了什么写进提交信息。
 
+**尺寸与等级说明**。总页取模型正面，剪影取当前视角的投影包围盒。宽是整个模型的最宽处，高从地面量到最高处，均含台基。木塔含月台，伸出量属推测，详见 `docs/sources.md`。共用说明在 `src/compare/layout.ts`。屋顶变形器的 `formDesc` 只说可见的形制特征，等级判断引到古建入门的“读等级”。
+
 **模型页的 `postMessage` 指令**（同源才接收，在 `src/model/viewer.ts`）：
 
 ```js

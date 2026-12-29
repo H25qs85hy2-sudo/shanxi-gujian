@@ -177,6 +177,14 @@
   color: var(--muted);
 }
 
+.md-width-note {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+}
+
 .md-facts b {
   margin: 0 0.25em;
   font-weight: 700;
@@ -366,6 +374,10 @@
     font-size: var(--fs-sm);
   }
 
+  .md-facts:has(.md-width-note) + .md-links {
+    top: calc(var(--hd, 58px) + 96px);
+  }
+
   .md-links {
     top: calc(var(--hd, 58px) + 85px);
     right: auto;
@@ -390,6 +402,7 @@
     display: none;
   }
 
+  .md-facts:has(.md-width-note) + .md-links,
   .md-links {
     top: calc(var(--hd, 58px) + 48px);
   }

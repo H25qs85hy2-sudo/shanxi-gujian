@@ -1,6 +1,10 @@
 export type Side = 'front' | 'side';
 export type Mode = 'row' | 'overlay';
 
+/** 剪影取整个模型的投影包围盒，含台基和月台。 */
+export const SIZE_NOTE = '宽取当前视角下模型最宽处，高从地面量到模型最高处，均含台基。';
+export const TOWER_NOTE = '应县木塔的宽度含月台，月台伸出量为推测。';
+
 export interface Dimensions {
   w: number;
   h: number;

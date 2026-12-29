@@ -103,7 +103,7 @@ export function createScene(host: HTMLElement) {
         fresh.push(it.shape, it.tag);
       }
       it.tag.innerHTML = `<i class="sw"></i><b>${esc(p.name)}</b><small>高 ${formatMeters(p.s.h)} 米${p.precision === '示意' ? ' · 示意' : ''}</small>`;
-      it.shape.setAttribute('aria-label', `${p.name}${side}剪影，宽 ${formatMeters(p.s.w)} 米、高 ${formatMeters(p.s.h)} 米`);
+      it.shape.setAttribute('aria-label', `${p.name}${side}剪影，模型最宽 ${formatMeters(p.s.w)} 米、高 ${formatMeters(p.s.h)} 米`);
       const url = `url(${p.s.url})`;
       if (it.shape.dataset.url !== p.s.url) {
         it.shape.dataset.url = p.s.url;

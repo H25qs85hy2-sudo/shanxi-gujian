@@ -7,7 +7,7 @@ import models from 'virtual:models';
 import sizes from '../../data/model-shapes.json';
 import { prefetchModel } from '../map/prefetch';
 import { touches } from '../model/hull';
-import { formatMeters, PERSON, PERSON_BODY, PERSON_WIDTH } from '../compare/layout';
+import { SIZE_NOTE, TOWER_NOTE, formatMeters, PERSON, PERSON_BODY, PERSON_WIDTH } from '../compare/layout';
 
 type Id = keyof typeof sizes;
 type Item = (typeof models)[number] & { id: Id };
@@ -137,7 +137,7 @@ function show(id: Id) {
   $('name').textContent = m.name;
   $('name').style.setProperty('--len', String([...m.name].length));
   $('era').textContent = m.era;
-  $('facts').innerHTML = `连台基高 <b>${formatMeters(h)}</b> 米<i></i>宽 <b>${formatMeters(w)}</b> 米<i></i><span class="md-badge" title="宽、高按模型量，含台基">${esc(m.precision)}</span>`;
+  $('facts').innerHTML = `连台基高 <b>${formatMeters(h)}</b> 米<i></i>最宽 <b>${formatMeters(w)}</b> 米<i></i><span class="md-badge" title="${SIZE_NOTE}${id === 'muta' ? TOWER_NOTE : ''}">${esc(m.precision)}</span>${id === 'muta' ? '<small class="md-width-note">含月台，伸出量为推测</small>' : ''}`;
   const full = $<HTMLAnchorElement>('to-model');
   full.href = `./${id}.html?look=museum`; // 接着在纸色展台上看，不一下换成蓝天院子
   full.innerHTML = '看构件和尺寸&nbsp;→';

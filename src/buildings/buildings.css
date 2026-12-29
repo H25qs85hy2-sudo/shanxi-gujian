@@ -70,6 +70,8 @@ main.bl {
   color: var(--accent);
 }
 
+.bl-region-head a[hidden],
+.bl-stop[hidden],
 .bl-region[hidden],
 .bl-grid > li[hidden],
 .bl-jump a[hidden],

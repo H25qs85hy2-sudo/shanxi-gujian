@@ -22,7 +22,7 @@ const MAX_ROW = 760;
 /** 并排超过这么多座就分两排，名字写在剪影下面 */
 const ONE_ROW = 4;
 const TITLE = '同比例对比';
-const CREDIT = '剪影由本站模型照出，每个尺寸的依据见各模型页';
+const CREDIT = '模型最宽处 × 总高，含台基。尺寸依据见各模型页';
 const ROUGH = '标“示意”的模型不少尺寸是推测，只看大概';
 const SCAN = '扫码打开这一组，还能换着比';
 const PERSON_LABEL = `${PERSON} 米`;
@@ -38,6 +38,7 @@ function split(shapes: Shape[]) {
 export async function drawComparison(items: ComparisonItem[], side: Side, mode: Mode, url: string): Promise<Blob> {
   const overlay = mode === 'overlay';
   const subtitle = `${side === 'front' ? '正面' : '侧面'} · ${overlay ? '叠在一起' : '并排'}`;
+  const credit = items.some((item) => item.name.includes('木塔')) ? '模型最宽处 × 总高，含台基。木塔含月台，伸出量为推测' : CREDIT;
   const note = items.some((item) => item.precision === '示意') ? ROUGH : '';
   const rows = items.map(({ name, era, precision, shape }) => ({
     name, era, details: `${formatMeters(shape.w)} × ${formatMeters(shape.h)} 米 · ${precision}`,
@@ -50,7 +51,7 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
   const muted = variable('--muted');
   const font = variable('--font-serif');
   const fontFace = (token: string, weight: number) => `${weight} ${2 * Number.parseFloat(variable(token))}px ${font}`;
-  const text = [TITLE, subtitle, SITE, CREDIT, SCAN, note, PERSON_LABEL, '红色小人高；', ...rows.flatMap(Object.values)].join('');
+  const text = [TITLE, subtitle, SITE, credit, SCAN, note, PERSON_LABEL, '红色小人高；', ...rows.flatMap(Object.values)].join('');
   const [images, seal] = await Promise.all([
     Promise.all(items.map(({ shape }) => loadImage(shape.url))),
     loadSeal(),
@@ -167,7 +168,7 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
   if (seal) ctx.drawImage(seal, INSET, qrY + 28, SEAL_SIZE, SEAL_SIZE);
   print(SITE, siteX, qrY + 50, '--fs-lg', ink, qrX - siteX - 24, 700);
   print(SCAN, siteX, qrY + 94, '--fs-ui', muted, qrX - siteX - 24);
-  print(CREDIT, INSET, qrY + 186, '--fs-sm', muted, qrX - INSET - 24);
+  print(credit, INSET, qrY + 186, '--fs-sm', muted, qrX - INSET - 24);
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => blob ? resolve(blob) : reject(new Error('无法导出对比图')), 'image/png');

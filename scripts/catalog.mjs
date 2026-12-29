@@ -15,13 +15,6 @@ const cutoutOf = (cutouts, id) => (cutouts.units ?? cutouts)[id];
 
 export const REGIONS = ['晋北', '晋中', '晋东南', '晋南'];
 
-/** 年代那句话开头写的是哪一朝（“唐建中三年”“名录作“辽、金””）。只认开头：“辽清宁二年”“天圣元年”里的“清”“元”不是朝代 */
-const DYNASTY = /^(北汉|后[梁唐晋汉周]|五代|[北南]?宋|[隋唐辽金元明清])/;
-function dynasties(label, record) {
-  const parts = label ? [label] : record.split(/[、至]/).flatMap((t) => (/^[唐宋辽金元明清]+$/.test(t) ? [...t] : [t]));
-  return parts.flatMap((t) => DYNASTY.exec(t)?.[1] ?? []).map((d) => (/^(北汉|后.)$/.test(d) ? '五代' : d.replace(/^[北南]/, '')));
-}
-
 /** 一页讲几座殿的（数据里写了 halls）：各座的朝代按先后连起来，“辽金”。只写一座的年代会安到头图拍的另一座头上 */
 function hallsEra(b, buildings = []) {
   const halls = (b.halls ?? []).map((h) => buildings.find((x) => x.id === h)).sort((x, y) => (x.year?.value ?? 0) - (y.year?.value ?? 0));
@@ -43,6 +36,11 @@ export function catalog() {
     const ph = photos[b.unitId] ?? [];
     // 封面的取法和 src/map/photos.ts 的 coverOf 一样
     const cover = ph.find((q) => q.cover) ?? ph.find((q) => q.w >= q.h) ?? ph[0];
+    // 单体图只取说明以该殿名开头的实拍，保持清单中的顺序和署名。
+    const hallPhoto = (h) => {
+      const p = ph.find((x) => x.caption.startsWith(h.name.split('（')[0]));
+      return p && { file: p.file, caption: p.caption, pos: p.focus?.card ? pos(p.focus.card) : '' };
+    };
     list.push({
       id: b.id,
       unitId: b.unitId,
@@ -67,9 +65,16 @@ export function catalog() {
       coverAlt: cover?.caption ?? '',
       // 没有合用照片的（稷王庙、开化寺）用封面那张示意线稿
       sketch: !cover && cutoutOf(cutouts, b.unitId)?.render ? cutoutOf(cutouts, b.unitId).file : null,
-      // 筛选用：这一处各座单体是哪几朝的（没有确切年份就按名录），看点和屋顶形制
-      dynasties: [...new Set([...dynasties(bd?.year?.label, u?.record.era ?? ''), ...(c.buildings ?? []).flatMap((x) => (x.year?.label ? dynasties(x.year.label) : []))])],
-      tags: [...new Set([c.highlights, ...(c.buildings ?? []).flatMap((x) => [x.highlights, x.form])].flatMap((f) => f?.value ?? []))],
+      // 按单体保留年代、形制和看点，不能把同一处两座殿的资料拼在一起。
+      unitName: u.name,
+      highlights: c.highlights?.value ?? [],
+      halls: (c.buildings ?? []).map((h) => ({
+        id: h.id, name: h.name, era: h.year?.label ?? '', year: h.year?.value ?? null,
+        forms: h.form?.value ?? [], highlights: h.highlights?.value ?? [],
+        photo: c.buildings.length > 1 ? hallPhoto(h) : undefined,
+        model: b.model ? (h.id === b.buildingId ? b.model : undefined)
+          : b.models?.find((m) => read(`data/models/${m.id}.json`).building.endsWith(h.name))?.id,
+      })),
       review: b.review ?? '',
     });
   }

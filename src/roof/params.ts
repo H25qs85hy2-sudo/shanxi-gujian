@@ -307,12 +307,12 @@ export function formDesc(state: MorphState): string {
   const { t, g, jp, dbl, zj } = effective(state);
   let text: string;
   if (zj > 0.5) text = '屋面从四边向中心收成一个尖，顶上是宝顶，没有正脊。多用于亭、阁、塔。';
-  else if (t < 0.12) text = '四面都是坡，共五条脊。明清官式建筑中等级最高。';
-  else if (t < 0.9) text = '山面上半截是三角形，下半截接一段坡，共九条脊。等级仅次于庑殿。';
+  else if (t < 0.12) text = '四面都是坡，共五条脊。';
+  else if (t < 0.9) text = '山面上半截是三角形，下半截接一段坡，共九条脊。';
   else if (g < 0.5) text = '只有前后两坡。屋顶两端挑出山墙之外。';
-  else text = '只有前后两坡。屋顶两端与山墙齐平，不挑出。明清民居最常见。';
+  else text = '只有前后两坡。屋顶两端与山墙齐平，不挑出。';
   if (jp > 0.5) text += '卷棚：前后两坡在顶部圆滑相接，没有正脊。';
-  if (dbl > 0.5) text += '重檐：殿身外加一圈廊，多出一层屋檐，等级比单檐高。';
+  if (dbl > 0.5) text += '重檐有上下两层屋檐。';
   return text;
 }
 

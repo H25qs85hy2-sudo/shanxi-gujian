@@ -3,6 +3,7 @@
 // 普通滚轮不接，名片照常上下滚；每个角度都按包围盒自动取景，台基、月台整个框进画面。
 // 内容是示意：屋顶变形器的素色通用殿堂，按形制和年代摆。有复原模型的单位（南禅寺）不走这里，名片里直接嵌模型页的精简模式。
 import * as THREE from 'three';
+import { failText } from '../no3d';
 import { Hall } from '../roof/hall';
 import type { MorphState } from '../roof/params';
 import { useSmallPhotos } from '../roof/textures';
@@ -212,9 +213,12 @@ export function mountTurntable(host: HTMLElement, src: SpinSource) {
   };
   current = handle;
   prepare().catch((e) => {
+    if (!alive) return;
+    handle.dispose(); // 失败后不再让 ResizeObserver 触发相同的绘制错误
     console.warn('转台没有画出来', e);
     host.classList.remove('loading');
     host.classList.add('failed');
+    host.textContent = failText('三维示意暂时无法显示，请稍后重试。');
   });
   return handle;
 }

@@ -300,7 +300,7 @@ function render(p: Page) {
   // ---------- 三把钥匙 ----------
   const k = p.keys;
   // 讲几座殿的页，示意摆头图照片拍的那座，和右边的实拍是同一座
-  const thumb = thumbFor(halls.length ? { ...unit, curated: { ...unit.curated!, buildings: halls } } : unit);
+  const thumb = thumbFor(unit, halls[0]?.id ?? p.buildingId);
   const models = pageModels;
   // 没有按测绘尺寸的模型（A 级）：示意小图上直接点开屋顶变形器，按这座殿的形制和年代摆好，标“示意”
   const sketch3d = !!thumb && !models.length;
@@ -586,7 +586,7 @@ function render(p: Page) {
     const model = p.model ?? p.models?.[0].id;
     const matchIds = new Set(os.match?.photos ?? []);
     // 离线资料包（2026-12-16，offline.ts）：这一页、模型或示意 3D、这个单位的全部照片
-    const threeD = model ? '模型' : thumbFor(unit) ? '示意 3D' : '';
+    const threeD = model ? '模型' : thumb ? '示意 3D' : '';
     mountOffline(root.querySelector<HTMLElement>('.bp-offline')!, p.id, { name: p.name, threeD });
     const fieldBtn = root.querySelector<HTMLButtonElement>('.bp-field-trigger')!;
     const label = () => {

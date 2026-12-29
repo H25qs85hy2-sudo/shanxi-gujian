@@ -62,6 +62,12 @@ const WASH_KM: [number, number] = [0, 45];
 const WOBBLE_KM = 16;
 
 async function loadImage(file: string, raw: boolean) {
+  // 首页首屏和立体地形用同一张小图，复用解码结果，避免再发一次请求。
+  const preview = file === meta.reliefSmall && document.querySelector<HTMLImageElement>('.cover-preview img[src]');
+  if (preview) {
+    await preview.decode();
+    return createImageBitmap(preview);
+  }
   const res = await fetch(`${import.meta.env.BASE_URL}${file}`);
   if (!res.ok) throw new Error(`${file} 读取失败：${res.status}`);
   // 高程写在颜色里，不能让浏览器做色彩空间转换
@@ -1483,6 +1489,11 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
         if (primed && st.lit && riseTo[i] === 0 && st.shown && visible) ripples.push({ i, t0: now });
         visTo[i] = st.shown ? 1 : 0;
         riseTo[i] = st.lit ? 1 : 0;
+        // 网址自带筛选或年份时，第一帧直接用目标状态，避免先闪出全省点位。
+        if (!primed) {
+          vis[i] = visTo[i];
+          rise[i] = riseTo[i];
+        }
       }
       primed = true;
       // 一下子亮起太多（直接把滑块拖到头）只留最后的，免得满屏都是圈

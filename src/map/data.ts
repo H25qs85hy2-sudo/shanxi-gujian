@@ -68,8 +68,6 @@ export interface Unit {
   era: EraInfo;
   /** 时间轴上亮起来的年份：有单体的确切年代就用它，否则用最早时代的起始年 */
   litYear: number;
-  forms: Set<string>;
-  highlights: Set<string>;
 }
 
 export const REGIONS = ['晋北', '晋中', '晋东南', '晋南'] as const;
@@ -97,7 +95,7 @@ export const BATCH_DATES: Record<number, string> = {
 
 const curated = (curatedJson as unknown as { units: Record<string, Curated> }).units;
 
-export const units: Unit[] = (unitsJson as unknown as Omit<Unit, 'era' | 'litYear' | 'forms' | 'highlights'>[]).map((u) => {
+export const units: Unit[] = (unitsJson as unknown as Omit<Unit, 'era' | 'litYear'>[]).map((u) => {
   const c = curated[u.id];
   const era = parseEra(u.record.era);
   const years = (c?.buildings ?? []).map((b) => b.year?.value).filter((y): y is number => y !== undefined);
@@ -106,7 +104,5 @@ export const units: Unit[] = (unitsJson as unknown as Omit<Unit, 'era' | 'litYea
     curated: c,
     era,
     litYear: years.length ? Math.min(...years) : era.year,
-    forms: new Set((c?.buildings ?? []).flatMap((b) => b.form?.value ?? [])),
-    highlights: new Set([...(c?.highlights?.value ?? []), ...(c?.buildings ?? []).flatMap((b) => b.highlights?.value ?? [])]),
   };
 });

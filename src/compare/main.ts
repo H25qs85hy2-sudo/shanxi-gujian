@@ -15,7 +15,7 @@ import { ENTRIES, type Entry, type ModelId } from './entries';
 import { failText } from '../no3d';
 import { reportEmbedHeight } from '../embed-height';
 import { dimensionsOf, renderSilhouette } from './silhouette';
-import { arrange, formatMeters, PERSON, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
+import { arrange, SIZE_NOTE, TOWER_NOTE, formatMeters, PERSON, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
 import { createScene, type Piece } from './scene';
 
 const DEFAULT: ModelId[] = ['nanchan', 'foguang', 'shengmudian', 'muta'];
@@ -167,7 +167,7 @@ root.innerHTML = `
   <div class="cmp-picks" id="picks" role="group" aria-label="选哪几座"><span class="cmp-picks-label">换几座来比</span></div>
   <ol class="cmp-legend" id="legend"></ol>
   <p class="cmp-note">剪影是直接拿模型照出来的，所以只和模型一样准：“依据图纸复原”的按已发表的测绘尺寸做，“示意”的有不少是推测，看个大概。</p>
-  <p class="cmp-note">宽、高按模型量：宽是正面（或侧面）屋檐最外两端的距离，高从地面量到屋脊（塔量到塔刹）顶，都含台基。应县木塔按现状画了倾斜（示意）；常见的高 67.31 米和近年的测绘对不上，这里按测绘，说明见<a href="./building.html?id=muta">木塔建筑页</a>。模型的每个尺寸、依据和出处，在各模型页点构件看。</p>
+  <p class="cmp-note">${SIZE_NOTE}${TOWER_NOTE}木塔按现状画了倾斜（示意）。常见的高 67.31 米和近年的测绘对不上，这里按测绘，说明见<a href="./building.html?id=muta">木塔建筑页</a>。模型的每个尺寸、依据和出处，在各模型页点构件看。</p>
 `;
 
 const picksEl = document.getElementById('picks')!;
@@ -368,7 +368,7 @@ function fillLegend(got: { i: Info; s: Dimensions }[], hasTints: boolean) {
         ${hasTints ? `<i class="sw" style="background:var(${tintOf(i.e.id)})"></i>` : ''}
         <b>${esc(i.name)}</b><span class="era">${esc(i.era)}</span>
         <span class="tag${i.precision === '示意' ? '' : ' tag-model'}">${esc(i.precision)}</span>
-        <span class="dim">宽 ${formatMeters(s.w)} 米 · 高 ${formatMeters(s.h)} 米</span>
+        <span class="dim">最宽 ${formatMeters(s.w)} 米 · 高 ${formatMeters(s.h)} 米</span>
         <span class="go"><a href="./${i.e.id}.html">拆开看模型</a>${i.page ? ` · <a href="./building.html?id=${esc(i.page)}">建筑页</a>` : ''}</span>
       </li>`,
     )

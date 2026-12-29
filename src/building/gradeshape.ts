@@ -64,9 +64,9 @@ export async function drawGradeShapes(fig: HTMLElement, ids: [ModelId, ModelId])
       .map((g, i) => {
         const self = i === 0 ? ' is-self' : '';
         const sketch = g.precision === '示意';
-        return `<div class="bp-scale-shape${self}${sketch ? ' is-sketch' : ''}${i === front ? ' is-front' : ''}" style="mask-image:url(${g.s.url});-webkit-mask-image:url(${g.s.url})" role="img" aria-label="${esc(g.name)}正面剪影，宽 ${formatMeters(g.s.w)} 米、高 ${formatMeters(g.s.h)} 米（${esc(g.precision)}）"></div>
+        return `<div class="bp-scale-shape${self}${sketch ? ' is-sketch' : ''}${i === front ? ' is-front' : ''}" style="mask-image:url(${g.s.url});-webkit-mask-image:url(${g.s.url})" role="img" aria-label="${esc(g.name)}正面剪影，模型最宽 ${formatMeters(g.s.w)} 米、高 ${formatMeters(g.s.h)} 米（${esc(g.precision)}）"></div>
         <span class="bp-scale-tag${self}"><b>${esc(g.name)}</b><small>高 ${formatMeters(g.s.h)} 米${sketch ? ' · 示意' : ''}</small></span>
-        <span class="bp-scale-dim${self}"><i>宽 ${formatMeters(g.s.w)} 米</i></span>`;
+        <span class="bp-scale-dim${self}"><i>最宽 ${formatMeters(g.s.w)} 米</i></span>`;
       })
       .join('') +
     `<i class="bp-scale-lead${front === 0 ? ' is-self' : ''}"></i>`;
