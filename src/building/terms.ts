@@ -1,0 +1,168 @@
+// 随文释义只读“古建入门”的词条及出处。只在读者展开时取图，不在正文插入第二份讲解。
+import intro from '../../data/intro.json';
+import { citationDetails, type Citation } from '../cite';
+import { photosOf, openPhoto } from '../map/photos';
+import { backCloses } from '../back';
+
+interface Entry {
+  text: string;
+  source: Citation;
+  shape?: string;
+  link: string;
+}
+
+const terms = new Map<string, Entry>();
+for (const d of intro.form.dimensions) terms.set(d.term, { text: d.text, source: d, link: '#key-form' });
+for (const { form, text } of intro.form.shapes) {
+  const entry = { text, source: intro.form.shapesSrc, shape: form, link: './intro.html#form' };
+  terms.set(form, entry);
+  if (form !== '重檐') terms.set(form + '顶', entry);
+}
+for (const group of intro.structure.terms.groups) {
+  for (const [name, text] of group.items) {
+    for (const term of name.split(/[、（）]/).filter(Boolean)) {
+      terms.set(term, { text: text + '。', source: group, link: './intro.html#terms' });
+    }
+  }
+}
+const rule = intro.grade.puzuo;
+const dougong: Entry = { text: intro.grade.dougong.text, source: intro.grade.dougong, link: './intro.html#grade' };
+terms.set('斗拱', dougong);
+terms.set('斗栱', dougong);
+for (const term of ['铺作', '四铺作', '五铺作', '六铺作', '七铺作', '八铺作']) {
+  terms.set(term, { text: rule.text, source: rule, link: './intro.html#grade' });
+}
+// 长词优先，防止把“补间铺作”拆成两个词。
+const pattern = new RegExp([...terms.keys()].sort((a, b) => b.length - a.length).join('|'), 'g');
+
+export function wireTerms(
+  root: HTMLElement,
+  unitId: string,
+  topics: { topic?: string; terms?: string[] }[],
+  jumpTo?: (index: number, focus: boolean) => void,
+) {
+  const photos = photosOf(unitId);
+  const note = document.createElement('aside');
+  note.className = 'bp-term-note';
+  const dialog = document.createElement('dialog');
+  dialog.className = 'bp-term-dialog';
+  let active: HTMLButtonElement | undefined;
+  let back: (() => void) | undefined;
+
+  const close = () => {
+    active?.setAttribute('aria-expanded', 'false');
+    active = undefined;
+    note.remove();
+    if (dialog.open) {
+      dialog.close();
+      back?.();
+    }
+  };
+  dialog.addEventListener('cancel', (e) => { e.preventDefault(); close(); });
+  dialog.addEventListener('click', (e) => { if (e.target === dialog) close(); });
+  root.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' || !active || dialog.open) return;
+    const button = active;
+    close();
+    button.focus({ preventScroll: true });
+  });
+
+  function show(button: HTMLButtonElement, word: string, entry: Entry) {
+    const same = active === button;
+    close();
+    if (same) return;
+    active = button;
+    button.setAttribute('aria-expanded', 'true');
+    const floating = !!button.closest('table, .bp-step');
+    const topic = floating ? -1 : topics.findIndex(t => t.terms?.includes(word));
+    const href = entry.link;
+    const local = href.startsWith('#');
+    const follow = local && (floating || button.closest(href) || !root.querySelector(href))
+      ? '' : `<a href="${href}">${local ? '去看认形制' : '古建入门'} →</a>`;
+    note.innerHTML = `<div class="bp-term-top"><b></b><button type="button" aria-label="收起释义">×</button></div>
+      <div class="bp-term-body"></div>
+      <div class="bp-term-foot"><details><summary>释义依据</summary>${citationDetails(entry.source, undefined, true)}</details>
+      ${follow}</div>`;
+    if (jumpTo && topic >= 0) {
+      const jump = document.createElement('button');
+      jump.type = 'button';
+      jump.textContent = '看讲解 · ' + topics[topic].topic + ' →';
+      jump.onclick = () => { close(); jumpTo(topic + 1, true); };
+      const foot = note.querySelector('.bp-term-foot')!;
+      foot.querySelector(':scope > a')?.remove();
+      foot.append(jump);
+    }
+    note.querySelector('b')!.textContent = word;
+    note.querySelector('button')!.onclick = () => { close(); button.focus({ preventScroll: true }); };
+    const body = note.querySelector<HTMLElement>('.bp-term-body')!;
+    body.textContent = entry.text;
+    // 斗拱只取本单位明确拍到铺作的实拍，放大沿用有授权和署名的原相册。
+    const shot = !floating && /^斗[拱栱]$/.test(word) && photos.find(p => p.kind === '斗拱' && /柱头铺作|檐下的斗拱|前檐斗拱/.test(p.caption));
+    if (shot) {
+      const zoom = document.createElement('button');
+      zoom.type = 'button';
+      zoom.className = 'bp-term-shot';
+      const img = new Image();
+      img.src = import.meta.env.BASE_URL + 'photos/' + shot.file.replace('.jpg', '-s.jpg');
+      img.width = shot.w;
+      img.height = shot.h;
+      img.alt = shot.caption;
+      zoom.append(img, '实拍 ↗');
+      zoom.onclick = () => openPhoto(unitId, shot.file);
+      body.prepend(zoom);
+    } else if (entry.shape || word === '面阔') {
+      const figure = document.createElement('figure');
+      const img = new Image();
+      img.src = import.meta.env.BASE_URL + 'terms/' + (entry.shape || 'bays') + '.webp';
+      img.style.aspectRatio = entry.shape ? '5/3' : '2.1';
+      img.alt = entry.shape ? word + '示意' : '佛光寺东大殿正立面，八根檐柱之间按顺序标出七间';
+      img.onerror = () => figure.remove();
+      const caption = document.createElement('figcaption');
+      caption.textContent = entry.shape ? '通用殿堂示意' : '佛光寺东大殿 · 依据图纸复原';
+      figure.append(img, caption);
+      body.prepend(figure);
+    }
+    // 表格和滚动讲解有固定列宽或阅读线，弹层避免撑宽表格、挪动模型画面。
+    if (floating) {
+      if (!dialog.isConnected) document.body.append(dialog);
+      dialog.append(note);
+      dialog.showModal();
+      back = backCloses(close);
+    } else {
+      button.closest('p')!.after(note);
+      note.scrollIntoView({ block: 'nearest' });
+    }
+  }
+
+  // 每个小节只标首次出现的词。只处理正文文本节点，保留原有角标、链接和手卡。
+  for (const block of root.querySelectorAll('.bp-three, .bp-key')) {
+    const seen = new Set<string>();
+    for (const p of block.querySelectorAll('p, .bp-grade tbody td')) {
+      if (p.closest('figure, .bp-stage, .bp-step-hint, .bp-step-none, .todo')) continue;
+      for (const node of [...p.childNodes]) {
+        if (!(node instanceof Text)) continue;
+        const parts = document.createDocumentFragment();
+        let start = 0;
+        for (const match of node.data.matchAll(pattern)) {
+          const word = match[0], entry = terms.get(word)!;
+          const name = entry.shape ?? word;
+          if (seen.has(name)) continue;
+          seen.add(name);
+          const btn = document.createElement('button');
+          btn.className = 'bp-term';
+          btn.type = 'button';
+          btn.textContent = word;
+          btn.setAttribute('aria-expanded', 'false');
+          btn.setAttribute('aria-label', word + '，查看释义');
+          btn.onclick = () => show(btn, word, entry);
+          parts.append(node.data.slice(start, match.index), btn);
+          start = match.index + word.length;
+        }
+        if (start) {
+          parts.append(node.data.slice(start));
+          node.replaceWith(parts);
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,111 @@
+/* 随文释义，沿用正文行高，展开图文时不动相邻的相册。 */
+.bp-term,
+.bp-term-note button,
+.bp-guide button,
+.bp-guide-head button {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+}
+.bp-term {
+  display: inline;
+  letter-spacing: inherit;
+  text-decoration: underline dashed;
+  text-decoration-thickness: 1px;
+  text-underline-offset: .26em;
+}
+.bp-term:hover,
+.bp-term[aria-expanded='true'] {
+  color: var(--accent-deep);
+  background: var(--accent-tint);
+}
+.bp-term-note {
+  max-width: 32rem;
+  margin: 14px 0 6px;
+  padding: 14px 18px;
+  font: var(--fs-body)/1.8 var(--font-serif);
+  color: var(--ink);
+  background: var(--panel);
+  border-left: 2px solid var(--accent);
+  border-radius: 0 var(--r) var(--r) 0;
+  scroll-margin-block: 56px 16px;
+}
+.bp-term-dialog {
+  border: 0;
+  background: var(--panel);
+  padding: 0;
+  margin: auto;
+  width: min(92vw, 440px);
+  max-height: 82dvh;
+  border-radius: var(--r);
+  box-shadow: var(--shadow-2);
+}
+.bp-term-dialog .bp-term-note { margin: 0; border: 0; }
+.bp-term-dialog::backdrop { background: rgb(36 28 20 / .4); }
+.bp-term-top,
+.bp-term-foot,
+.bp-guide-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.bp-term-top b { font-size: var(--fs-md); }
+.bp-term-top button { font: 21px/1 var(--font-ui); color: var(--muted); width: 26px; }
+.bp-term-body { display: flow-root; margin: 4px 0 8px; }
+.bp-term-body figure { margin: 6px auto 10px; text-align: center; }
+.bp-term-body figure img { display: block; width: 100%; max-height: 170px; object-fit: contain; }
+.bp-term-body figure figcaption { margin: 3px 0 0; color: var(--muted); font: var(--fs-xs)/1.6 var(--font-ui); }
+.bp-term-body .bp-term-shot {
+  float: right;
+  margin: 4px 0 6px 14px;
+  font: var(--fs-xs)/1.9 var(--font-ui);
+}
+.bp-term-shot img { display: block; width: 90px; height: auto; max-width: 22vw; border-radius: 4px; }
+.bp-term-foot { font: var(--fs-sm)/1.75 var(--font-ui); align-items: start; }
+.bp-term-foot summary { cursor: pointer; color: var(--muted); }
+.bp-term-foot a { color: var(--accent); text-decoration: none; }
+.bp-term-foot > a, .bp-term-foot > button { white-space: nowrap; }
+.bp-term-foot a:hover { text-decoration: underline; }
+.bp-term-foot details[open] { flex: 1 0 100%; }
+.bp-term-foot { flex-wrap: wrap; }
+.bp-term-foot details { font-size: var(--fs-xs); overflow-wrap: anywhere; }
+.bp-term-foot details[open] .cite-kind { margin-top: 6px; }
+
+/* 卡片自身提供跳读，和原有滚动、点击、键盘阅读共用同一个当前步骤。 */
+.bp-guide-head button { font: var(--fs-sm)/1.5 var(--font-ui); }
+.bp-guide-head button:hover { text-decoration: underline; }
+.bp-guide {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  margin-top: 10px;
+  font: var(--fs-sm)/1.5 var(--font-ui);
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.bp-guide button {
+  flex: 1 0 auto;
+  padding: 6px;
+  border-radius: 4px;
+  color: var(--muted);
+  outline-offset: -2px;
+}
+.bp-guide button[aria-pressed='true'],
+.bp-guide button:hover { background: var(--accent-tint); color: var(--accent); }
+.bp-guide button[aria-pressed='true'] { font-weight: 600; }
+.bp-scrolly.no-model .bp-guide { display: none; }
+@media (max-width: 400px) {
+  .bp-term-note { padding: 10px 12px; }
+  .bp-guide { font-size: var(--fs-xs); }
+  .bp-guide button { padding: 6px 4px; }
+}
+@media print {
+  .bp-term-note, .bp-guide, .bp-guide-head button { display: none; }
+  .bp-term { color: inherit; text-decoration: none; }
+}

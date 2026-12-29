@@ -262,6 +262,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   const ownPhoto = (f) => (photos[b.unitId] ?? []).some((p) => p.file === f);
   for (const f of k.structure?.photos ?? []) if (!ownPhoto(f)) err(`${w} 拆结构 照片`, `${f} 不在 photos.json 这个单位下`);
   for (const [i, x] of (k.structure?.facts ?? []).entries()) {
+    if ((b.model || b.models) && !x.topic?.trim()) err(`${w} 拆结构 ${i + 1}`, '缺导读短标题 topic');
+    if (x.terms && (!x.scene || !Array.isArray(x.terms) || x.terms.some((v) => typeof v !== 'string' || !v.trim()))) err(`${w} 拆结构 ${i + 1}`, 'terms 需要配模型画面和非空术语');
+    if (x.comparePhoto && (!x.scene || !ownPhoto(x.comparePhoto))) err(`${w} 拆结构 ${i + 1}`, 'comparePhoto 需要配模型画面及本单位实拍');
     if (x.photo && !ownPhoto(x.photo)) err(`${w} 拆结构 ${i + 1}`, `照片 ${x.photo} 不在 photos.json 这个单位下`);
     if (x.photo && x.scene) err(`${w} 拆结构 ${i + 1}`, 'photo 和 scene 只写一个：模型里有的摆模型，没有的才放照片');
     const z = x.photoZoom;
@@ -397,10 +400,15 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   };
   if (!it.review) err(w, '缺审核状态 review');
   for (const s of it.form?.shapes ?? []) if (!FORMS.includes(s.form)) err(`${w} 认形制`, `形制 ${s.form} 不在 ${FORMS.join('、')} 里`);
+  for (const image of ['bays', ...it.form.shapes.map((s) => s.form)]) {
+    if (!existsSync(new URL(`../public/terms/${image}.webp`, import.meta.url))) err(w, `缺释义插图 ${image}，运行 node scripts/term-figures.mjs`);
+  }
   item(`${w} 认形制 名称出处`, it.form?.shapesSrc);
+  for (const d of it.form.dimensions) item(`${w} 认形制 ${d.term}`, d);
   (it.form?.era?.facts ?? []).forEach((x, i) => item(`${w} 认形制 时代 ${i + 1}`, x));
   item(`${w} 读等级 材`, it.grade?.rule);
   item(`${w} 读等级 八等材`, it.grade?.tiers);
+  item(`${w} 读等级 斗拱`, it.grade.dougong);
   item(`${w} 读等级 铺作`, it.grade?.puzuo);
   for (const [part] of it.grade?.count?.parts ?? []) if (!foguangParts[part]) err(`${w} 数出跳`, `佛光寺参数表里没有构件 ${part}`);
   for (const [layer, part] of it.structure?.layers ?? []) {

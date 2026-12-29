@@ -19,7 +19,7 @@ import { photosOf } from '../map/photos';
 import { renderThumb } from '../map/thumbs';
 import { reveal } from '../reveal';
 import { keepWords } from '../phrase';
-import type { MorphState } from '../roof/params';
+import { shapeState } from '../map/thumbspec';
 import { stillHtml } from '../topic/opening';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 
@@ -72,14 +72,6 @@ function examples(form: string) {
       return { href: page ? `./building.html?id=${page.id}` : `./?hall=${encodeURIComponent(b.id)}#${u.id}`, label: unitName.endsWith(bName) ? unitName : `${unitName}${bName}` };
     });
 }
-const SHAPE_STATE: Record<string, Partial<MorphState>> = {
-  庑殿: { t: 0, g: 0 },
-  歇山: { t: 0.45, g: 0 },
-  悬山: { t: 1, g: 0 },
-  硬山: { t: 1, g: 1 },
-  攒尖: { t: 0, g: 0, zj: 1 },
-  重檐: { t: 0.45, g: 0, dbl: 1 },
-};
 const shapes = F.shapes
   .map((s) => {
     const ex = examples(s.form);
@@ -237,8 +229,7 @@ wireScaleFigure();
 // 形制的小图：一张张排队画，共用一个离屏画布
 (async () => {
   for (const img of root.querySelectorAll<HTMLImageElement>('img[data-shape]')) {
-    const st: MorphState = { t: 0, g: 0, era: 0.4, dbl: 0, jp: 0, zj: 0, ...SHAPE_STATE[img.dataset.shape!] };
-    img.src = await renderThumb(st);
+    img.src = await renderThumb(shapeState(img.dataset.shape!));
   }
 })().catch((e) => console.warn('示意小图没有画出来', e));
 

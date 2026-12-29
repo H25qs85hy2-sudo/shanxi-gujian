@@ -170,6 +170,7 @@ function offlineManifest(bundle: Out, version: string) {
   // 连同 small/ 里先用的一套
   const textures = (readdirSync(new URL('./public/textures/', import.meta.url), { recursive: true }) as string[]).filter((f) => f.endsWith('.webp')).map((f) => 'textures/' + f.replace(/\\/g, '/'));
   const photos = JSON.parse(readFileSync(new URL('./data/photos.json', import.meta.url), 'utf8')).units as Record<string, { file: string }[]>;
+  const termFigures = (readdirSync(new URL('./public/terms/', import.meta.url)) as string[]).filter((f) => f.endsWith('.webp')).map((f) => 'terms/' + f);
   const buildingCommon = page('building.html', (f) => !!jsonOf(f));
   const bundles: Record<string, { urls: string[]; bytes: number }> = {};
   for (const b of catalog()) {
@@ -180,7 +181,7 @@ function offlineManifest(bundle: Out, version: string) {
     // 模型读好前先立着的剪影
     const shapes = b.models.map((m: string) => `shapes/${m}.webp`);
     const pics = (photos[b.unitId] ?? []).flatMap((p) => [p.file, p.file.replace(/\.jpg$/, '-m.jpg'), p.file.replace(/\.jpg$/, '-s.jpg')].map((f) => 'photos/' + f));
-    const urls = [...new Set([...buildingCommon, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...shapes, ...fonts, ...textures, ...pics, ...(b.sketch ? [b.sketch] : []), 'favicon.svg'])];
+    const urls = [...new Set([...buildingCommon, ...termFigures, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...shapes, ...fonts, ...textures, ...pics, ...(b.sketch ? [b.sketch] : []), 'favicon.svg'])];
     bundles[b.id] = { urls, bytes: urls.reduce((s, f) => s + size(f), 0) };
   }
   return { version, bundles };

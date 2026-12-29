@@ -243,6 +243,8 @@
       "scene": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋"], "guides": ["lang", "depth"]},
       "facts": [
         {
+          "topic": "前廊",
+          "comparePhoto": "jinci/04.jpg",
           "text": "前廊深两间，内槽深三间。做法是在四椽栿上立童柱承上檐。作者说前廊“异常空敞”。",
           "scene": {"cut": {"axis": "x", "k": 0.5}, "hide": ["墙门窗"], "part": "tongzhu", "tags": [{"part": "tongzhu"}, {"part": "langfu"}]},
           "kind": "史料记载",
@@ -252,6 +254,8 @@
           "where": "“太原县 晋祠”"
         },
         {
+          "topic": "下昂",
+          "comparePhoto": "jinci/06.jpg",
           "text": "柱头铺作的下昂平放，不是斜插下来的；补间铺作的昂尾才向上挑起。作者拿正定隆兴寺摩尼殿来比。",
           "scene": {
             "view": "eave",
@@ -264,6 +268,7 @@
           "where": "“太原县 晋祠”"
         },
         {
+          "topic": "减柱",
           "text": "省文物局的介绍说，殿里用减柱法省去了 12 根内柱。",
           "scene": {"view": "top", "hide": ["屋面", "椽", "槫", "梁架", "铺作", "额枋", "墙门窗"], "layer": "柱", "guides": ["lang"]},
           "kind": "史料记载",

@@ -6,6 +6,7 @@ import { holdFocus } from '../modal';
 import '../style.css';
 import '../map/map.css';
 import './building.css';
+import './reading.css';
 import { units, type Unit } from '../map/data';
 import { sources } from '../sources';
 import { backdrop, coverOf, focusPos, galleryBlock, openPhoto, photosOf, wireGallery, type Photo } from '../map/photos';
@@ -28,6 +29,7 @@ import { icon } from '../icons';
 import { dots } from '../dots';
 import { keepWords } from '../phrase';
 import { fieldProgress, openField, type FieldItem } from './field';
+import { wireTerms } from './terms';
 import { mountOffline } from './offline';
 import { fitEmbedHeights } from '../embed-height';
 
@@ -78,7 +80,7 @@ interface Page {
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 docs/agents/data.md 的 5.7） */
     /** photos：没有模型的页，拆结构配的实拍（一到两张，要拍到文字说的那座殿、那种做法） */
     /** facts 的 photo：讲的东西模型里没有做时，画面换成这张实拍；photoZoom 是 [x, y, 倍数]，凑近看照片的这一处 */
-    structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & { scene?: Scene; photo?: string; photoZoom?: [number, number, number] })[]; pending?: string };
+    structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & { topic?: string; terms?: string[]; comparePhoto?: string; scene?: Scene; photo?: string; photoZoom?: [number, number, number] })[]; pending?: string };
   };
   /** match：和模型同一机位的实拍，左右拖着比（2026-12-14，外部评估 11.1）；照片的机位要在模型页 photoPoses 里算好 */
   onsite?: { note: string; match?: { photos: string[] }; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; photoPart?: [number, number]; links?: { label: string; url: string }[] })[] };
@@ -373,13 +375,18 @@ function render(p: Page) {
         .join('')}</div>`
     : '';
   const structFacts = (k.structure?.facts ?? []).map((x) => `<p>${cite.text(x)}</p>`).join('');
+  // 每张卡片都有同一排快捷入口，各条仍由原有滚动阅读线驱动，避免维护两套镜头状态。
+  const topics = k.structure?.facts ?? [];
+  const guide = (at: number) => `<div class="bp-guide" role="group" aria-label="跳到讲解">
+    ${topics.map((x, i) => `<button type="button" data-step="${i + 1}" aria-pressed="${i === at}">${esc(x.topic!)}</button>`).join('')}
+  </div>`;
   const structKey = k.structure && scrolly
     ? `<div class="bp-key" id="key-structure"><h3><span>三</span>拆结构</h3>
       <div class="bp-scrolly">
         <div class="bp-steps">
-          <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p></div>
+          <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p>${guide(-1)}</div>
           ${(k.structure.facts ?? [])
-            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'}${x.photo ? ` data-shot="${esc(x.photo)}"${x.photoZoom ? ` data-zoom="${x.photoZoom.join()}"` : ''}` : ''} tabindex="0"><span class="bp-step-n">${i + 1}</span><p>${cite.text(x)}</p>${x.scene ? '' : `<p class="bp-step-none">${x.photo ? '模型里没有做这座殿，画面是实拍照片' : '这一条模型里看不到'}</p>`}</div>`)
+            .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'}${x.photo ? ` data-shot="${esc(x.photo)}"${x.photoZoom ? ` data-zoom="${x.photoZoom.join()}"` : ''}` : ''} tabindex="0"><div class="bp-guide-head"><span class="bp-step-n">${i + 1}</span>${x.comparePhoto ? `<button type="button" data-open-photo="${esc(x.comparePhoto)}">对照实拍 ↗</button>` : ''}</div><p>${cite.text(x)}</p>${x.scene ? '' : `<p class="bp-step-none">${x.photo ? '模型里没有做这座殿，画面是实拍照片' : '这一条模型里看不到'}</p>`}${guide(i)}</div>`)
             .join('')}
           ${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}
         </div>
@@ -578,6 +585,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
+  wireTerms(root, unit.id, topics, wireScrolly());
   wireGallery(root);
   wire(unit, thumb?.state);
 
@@ -797,7 +805,6 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
         });
     });
 
-  wireScrolly();
   wireScaleFigure();
   wireMatch(unit.id);
   wireTimeline(root);
@@ -1110,6 +1117,12 @@ function wireScrolly() {
     steps.forEach((s, i) => {
       s.classList.toggle('on', i === at);
       s.classList.toggle('past', i < at);
+      const guide = s.querySelector<HTMLElement>('.bp-guide')!;
+      guide.inert = i !== at;
+      if (i === at) {
+        const chosen = guide.querySelector<HTMLElement>('[aria-pressed="true"]');
+        if (chosen) guide.scrollLeft = chosen.offsetLeft + (chosen.offsetWidth - guide.clientWidth) / 2;
+      }
     });
     // 讲的那座殿没有做模型：画面换成实拍照片，模型先隐去
     for (const f of shots) {
@@ -1183,9 +1196,28 @@ function wireScrolly() {
     const r = s.getBoundingClientRect();
     scrollBy({ top: r.top + r.height / 2 - readLine(), behavior: still ? 'auto' : 'smooth' });
   };
+  // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
+  const jumpTo = (index: number, focus = false) => {
+    const dest = steps[index];
+    if (box.classList.contains('no-model')) {
+      dest.scrollIntoView({ block: 'center' });
+    } else {
+      const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
+      const rect = dest.getBoundingClientRect();
+      scrollBy({ top: rect.top + rect.height / 2 - line, behavior: 'instant' });
+      activate(dest);
+    }
+    if (focus) dest.focus({ preventScroll: true });
+  };
   for (const s of steps) {
     s.addEventListener('click', (e) => {
-      if (!(e.target as Element).closest('.cite-ref, .cite-card')) goto(s);
+      const target = e.target as Element;
+      const jump = target.closest<HTMLButtonElement>('[data-step]');
+      if (jump) {
+        const index = Number(jump.dataset.step);
+        jumpTo(index);
+        if (e.detail === 0) steps[index].querySelector<HTMLButtonElement>('.bp-guide [aria-pressed="true"]')?.focus({ preventScroll: true });
+      } else if (!target.closest('button, a, .cite-ref, .cite-card')) goto(s);
     });
     s.addEventListener('focus', () => s.matches(':focus-visible') && goto(s));
   }
@@ -1204,6 +1236,7 @@ function wireScrolly() {
     );
     near.observe(box);
   }
+  return jumpTo;
 }
 
 /**

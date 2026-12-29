@@ -12,6 +12,11 @@ const BASE_FORMS: Record<string, Partial<MorphState>> = {
   攒尖: { t: 0, g: 0, zj: 1 },
 };
 
+/** 古建入门和建筑页的屋顶释义共用同一座示意殿堂。 */
+export function shapeState(form: string): MorphState {
+  return { t: 0, g: 0, era: 0.4, dbl: 0, jp: 0, zj: 0, ...(form === '重檐' ? { ...BASE_FORMS.歇山, dbl: 1 } : BASE_FORMS[form]) };
+}
+
 /**
  * 年份换成屋顶变形器的时代滑块：滑块上唐、宋、清三个参照点分别取佛光寺东大殿（857）、
  * 《营造法式》（1103）、《工程做法》（1734），见 src/roof/references.ts。参照点之间按年份线性插。

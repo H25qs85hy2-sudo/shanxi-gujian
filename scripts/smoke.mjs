@@ -67,6 +67,26 @@ try {
         return { sw: doc.scrollWidth, vw, out };
       });
       if (over) fail(where, `横向溢出 ${over.sw} > ${over.vw}：${over.out.join('、')}`);
+      if (path === 'building-foguang.html' && width === 375) {
+        // 从名片直达第 3 条，验证跨屏跳读、读图、实拍和原有滚动讲解仍指向同一处。
+        try {
+          const term = (word) => page.locator('#card .bp-term').filter({ hasText: word });
+          await term('面阔').click();
+          await page.locator('.bp-term-note img').evaluate((img) => img.decode());
+          await term('斗拱').click();
+          await page.locator('.bp-term-foot button').click();
+          const current = page.locator('.bp-step.on');
+          await current.locator('[aria-pressed="true"]').filter({ hasText: '数四跳' }).waitFor();
+          await page.locator('.bp-stage-frame.open:not(.loading)').waitFor({ timeout: 60000 });
+          await current.locator('[data-open-photo]').click();
+          await page.locator('.lightbox').filter({ hasText: '东大殿柱头铺作' }).waitFor();
+          await page.keyboard.press('Escape');
+          await current.getByRole('button', { name: '梁架', exact: true }).click();
+          await current.locator('[aria-pressed="true"]').filter({ hasText: '梁架' }).waitFor();
+        } catch (e) {
+          fail(where, `释义与模型导读：${String(e).slice(0, 400)}`);
+        }
+      }
       for (const e of errors) fail(where, `控制台报错 ${e.slice(0, 200)}`);
       await ctx.close();
     }

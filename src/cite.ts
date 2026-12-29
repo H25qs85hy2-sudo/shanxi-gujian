@@ -21,7 +21,7 @@ export function citationKind(f: Citation) {
   return '';
 }
 
-function details(f: Citation, origin: string | undefined, full: boolean) {
+export function citationDetails(f: Citation, origin: string | undefined, full: boolean) {
   const kind = f.kind ? kindTag(f.kind) : '';
   const rows = f.src.map((id) => {
     const s = sources[id];
@@ -150,7 +150,7 @@ export function createCitations() {
       const n = Number(button.dataset.cite);
       const { fact, origin } = entries[n - 1];
       card.setAttribute('aria-label', `出处 ${n}`);
-      card.innerHTML = `${details(fact, origin, false)}<a class="cite-all" href="#src-${esc(fact.src[0])}">在页尾出处里看</a>`;
+      card.innerHTML = `${citationDetails(fact, origin, false)}<a class="cite-all" href="#src-${esc(fact.src[0])}">在页尾出处里看</a>`;
       // 放在角标后面，Tab 能进链接。用顶层弹层避开故事卡片和模型说明的裁切。
       (button.closest('.cite-glue') ?? button.parentElement!).after(card);
       active = button;
