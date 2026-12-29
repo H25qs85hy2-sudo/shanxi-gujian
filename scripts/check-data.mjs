@@ -266,7 +266,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if ((b.model || b.models) && !x.topic?.trim()) err(`${w} 拆结构 ${i + 1}`, '缺导读短标题 topic');
     if (x.terms && (!x.scene || !Array.isArray(x.terms) || x.terms.some((v) => typeof v !== 'string' || !v.trim()))) err(`${w} 拆结构 ${i + 1}`, 'terms 需要配模型画面和非空术语');
     if (x.comparePhoto && (!x.scene || !ownPhoto(x.comparePhoto))) err(`${w} 拆结构 ${i + 1}`, 'comparePhoto 需要配模型画面及本单位实拍');
-    if (x.guideId || b.id === 'foguang') {
+    if (x.guideId || b.id === 'foguang' || b.id === 'nanchan') {
       if (!x.guideId || !/^[a-z-]+$/.test(x.guideId) || guideIds.has(x.guideId)) err(w, '导读 guideId 缺失、重复或格式不对');
       guideIds.add(x.guideId);
     }
@@ -278,7 +278,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
         item(label, m);
         if (!m.name || !m.hint || !m.model || !/^[a-z-]+$/.test(m.model) || !existsSync(new URL(`../public/study/${b.id}/${m.model}.jpg`, import.meta.url))) err(label, '缺构件名、提示或模型图');
         for (const a of [m.at, m.side]) if (!Array.isArray(a) || a.length !== 4 || !a.every(v => Number.isFinite(v) && v >= 0 && v <= 100)) err(label, '标注坐标应为四个 0–100 的百分数');
-        if (m.jump != null && (!x.scene?.jumps || ![1,2,3,4].includes(m.jump))) err(label, '逐跳定位只能填 1–4');
+        const count = b.id === 'nanchan' ? 2 : 4;
+        if (m.jump != null && (!x.scene?.jumps || !Number.isInteger(m.jump) || m.jump < 1 || m.jump > count)) err(label, `逐跳定位只能填 1–${count}`);
+        if (m.definition && !x.terms?.includes(m.name)) err(label, '构件释义需要对应的术语');
       }
     }
     if (x.photo && !ownPhoto(x.photo)) err(`${w} 拆结构 ${i + 1}`, `照片 ${x.photo} 不在 photos.json 这个单位下`);
@@ -297,9 +299,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   const VIEWS = ['front', 'corner', 'eave', 'inside', 'top'];
   const SCENE_KEYS = ['model', 'view', 'layer', 'part', 'explode', 'hide', 'tags', 'guides', 'cut', 'jumps'];
   // 故事的“在模型里看”也用 scene，规则一样
-  for (const [ws, sc] of [
+  for (const [ws, sc, comparison] of [
     [`${w} 拆结构导语`, k.structure?.scene],
-    ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}`, x.scene]),
+    ...(k.structure?.facts ?? []).map((x, i) => [`${w} 拆结构 ${i + 1}`, x.scene, x.comparison]),
     ...(b.stories ?? []).map((x, i) => [`${w} 故事 ${i + 1}`, x.scene]),
   ]) {
     if (sc === undefined) continue;
@@ -309,6 +311,9 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (!pageModels.includes(mid)) { err(ws, `scene.model ${mid} 不是这一页的模型`); continue; }
     const model = read(`models/${mid}.json`);
     const parts = model.parts;
+    for (const m of comparison?.items ?? []) {
+      if (m.part && (!Object.hasOwn(parts, m.part) || sc.hide?.includes(parts[m.part].layer))) err(ws, `对照构件 ${m.part} 不在当前模型画面中`);
+    }
     if (sc.view !== undefined && !VIEWS.includes(sc.view)) err(ws, `scene.view 只能是 ${VIEWS.join(' / ')}`);
     if (sc.layer !== undefined && !LAYERS.includes(sc.layer)) err(ws, `scene.layer ${sc.layer} 不在 ${LAYERS.join('、')} 里`);
     if (sc.part !== undefined && !parts[sc.part]) err(ws, `scene.part ${sc.part} 不在 models/${mid}.json 的构件里`);

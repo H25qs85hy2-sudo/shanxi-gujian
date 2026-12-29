@@ -22,6 +22,7 @@ const LAMP = `
 export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part: string) => boolean) {
   // 每个网格的材质是自己的一份（kit.ts），各带一个 0–1 的量：0 原样，1 完全退后
   const lamp = { value: 0 };
+  const step = { value: 0 };
   const off = { value: 0 };
   let lampTo = 0;
   const items = model.meshes.map((mesh) => {
@@ -29,12 +30,20 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
     for (const mat of [mesh.userData.material, mesh.userData.basisMaterial] as (THREE.MeshStandardMaterial | undefined)[]) {
       if (!mat) continue;
       const byBasis = mat === mesh.userData.basisMaterial;
+      const grouped = mesh.geometry.hasAttribute('jumpIndex') && !byBasis;
       const prev = mat.onBeforeCompile;
       const prevKey = mat.customProgramCacheKey.bind(mat);
       mat.onBeforeCompile = (shader, renderer) => {
         prev.call(mat, shader, renderer);
         shader.uniforms.recede = uniform;
         shader.uniforms.lamp = unlit(mesh.userData.part) ? off : lamp;
+        // 南禅寺的华栱合并在一个网格里，按顶点跳号区分当前跳、上一跳和其他构件。
+        if (grouped) {
+          shader.uniforms.selectedJump = step;
+          shader.vertexShader = 'attribute float jumpIndex; varying float vJump;\n' +
+            shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvJump = jumpIndex;');
+          shader.fragmentShader = 'varying float vJump; uniform float selectedJump;\n' + shader.fragmentShader;
+        }
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float recede;\nuniform float lamp;').replace(
           '#include <metalnessmap_fragment>',
           // 按依据上色时颜色就是内容：退后的只变淡，绿的还是绿的。褪成素坯会和“推测”的灰混在一起
@@ -45,10 +54,15 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
           float spotL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           vec3 clay = ${CLAY};
           ${LAMP}
-          diffuseColor.rgb = mix(litC, clay, recede);`,
+          float fade = recede;
+          ${grouped ? `if (selectedJump > 0.5) {
+            fade = vJump > 0.5 && vJump < selectedJump ? 0.5 : 1.0;
+            if (abs(vJump - selectedJump) < 0.25) fade = 0.0;
+          }` : ''}
+          diffuseColor.rgb = mix(litC, clay, fade);`,
         );
       };
-      mat.customProgramCacheKey = () => `${prevKey()}|spot${byBasis ? 'b' : ''}`;
+      mat.customProgramCacheKey = () => `${prevKey()}|spot${grouped ? 'j' : ''}${byBasis ? 'b' : ''}`;
       mat.needsUpdate = true;
     }
     return { mesh, uniform, to: 0 };
@@ -57,7 +71,8 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
   let moving = false;
   return {
     /** 每个网格留几成（1 原样，0 完全退后）；null 全部原样 */
-    set(level: ((mesh: THREE.Object3D) => number) | null) {
+    set(level: ((mesh: THREE.Object3D) => number) | null, k = 0) {
+      step.value = k;
       for (const it of items) it.to = level ? 1 - level(it.mesh) : 0;
       lampTo = level ? 1 : 0;
       last = performance.now();

@@ -587,8 +587,8 @@ function render(p: Page) {
     page: { id: p.id, review: p.review },
   });
   const jump = wireScrolly();
-  if (p.id === 'foguang' && jump) {
-    const reading = wireReading(root, unit.id, photosOf(unit.id), topics, jump);
+  if (topics.some(t => t.guideId) && jump) {
+    const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
     wireTerms(root, unit.id, topics, reading);
   } else wireTerms(root, unit.id, topics, jump);
   wireGallery(root);
@@ -1114,6 +1114,13 @@ function wireScrolly() {
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
     send(id, { cmd: 'jumps', on: !!sc.jumps });
   };
+  // 从实拍返回同一张导读卡，滚动位置没有变化，只更新模型的选中构件。
+  box.addEventListener('guide-part', (e) => {
+    const card = e.target as HTMLElement;
+    if (!card.classList.contains('on') || !card.dataset.scene) return;
+    current = JSON.parse(card.dataset.scene) as Scene;
+    apply(current);
+  });
   let settle = 0;
   const activate = (el: HTMLElement) => {
     if (el.classList.contains('on')) return;
@@ -1204,7 +1211,7 @@ function wireScrolly() {
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
-    if (id === 'foguang') load(shown);
+    if (box.closest('.fg-reading')) load(shown);
     if (box.classList.contains('no-model')) {
       dest.scrollIntoView({ block: 'center' });
     } else {

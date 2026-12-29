@@ -2,6 +2,7 @@
 import intro from '../../data/intro.json';
 import { citationDetails, type Citation } from '../cite';
 import { photosOf, openPhoto } from '../map/photos';
+import type { StudyTopic } from './study';
 import { backCloses } from '../back';
 
 interface Entry {
@@ -38,10 +39,11 @@ const pattern = new RegExp([...terms.keys()].sort((a, b) => b.length - a.length)
 export function wireTerms(
   root: HTMLElement,
   unitId: string,
-  topics: { topic?: string; terms?: string[] }[],
+  topics: (StudyTopic & { terms?: string[] })[],
   jumpTo?: (index: number, focus: boolean, source?: HTMLButtonElement, top?: number) => void,
 ) {
   const photos = photosOf(unitId);
+  const definitions = topics.flatMap(t => t.comparison?.items ?? []).filter(m => m.definition);
   const note = document.createElement('aside');
   note.className = 'bp-term-note';
   const dialog = document.createElement('dialog');
@@ -74,14 +76,18 @@ export function wireTerms(
     active = button;
     button.setAttribute('aria-expanded', 'true');
     const floating = !!button.closest('table, .bp-step');
-    const topic = floating ? -1 : topics.findIndex(t => t.terms?.includes(word));
+    // 读等级表的第一列是本殿，第二列是作对比的另一座建筑。
+    const canFollow = unitId === '1-0079-3-032' && button.closest('#key-grade td:first-of-type');
+    // 例如南禅寺的叉手现状没有侏儒柱，释义和依据取本殿的对应条目。
+    const localTerm = definitions.find(m => m.name === word);
+    const topic = floating && !canFollow ? -1 : topics.findIndex(t => t.terms?.includes(word));
     const href = entry.link;
     const local = href.startsWith('#');
     const follow = local && (floating || button.closest(href) || !root.querySelector(href))
       ? '' : `<a href="${href}">${local ? '去看认形制' : '古建入门'} →</a>`;
     note.innerHTML = `<div class="bp-term-top"><b></b><button type="button" aria-label="收起释义">×</button></div>
       <div class="bp-term-body"></div>
-      <div class="bp-term-foot"><details><summary>释义依据</summary>${citationDetails(entry.source, undefined, true)}</details>
+      <div class="bp-term-foot"><details><summary>释义依据</summary>${citationDetails(localTerm ?? entry.source, undefined, true)}</details>
       ${follow}</div>`;
     if (jumpTo && topic >= 0) {
       const jump = document.createElement('button');
@@ -95,7 +101,7 @@ export function wireTerms(
     note.querySelector('b')!.textContent = word;
     note.querySelector('button')!.onclick = () => { close(); button.focus({ preventScroll: true }); };
     const body = note.querySelector<HTMLElement>('.bp-term-body')!;
-    body.textContent = entry.text;
+    body.textContent = localTerm?.definition ?? entry.text;
     // 斗拱只取本单位明确拍到铺作的实拍，放大沿用有授权和署名的原相册。
     const shot = !floating && /^斗[拱栱]$/.test(word) && photos.find(p => p.kind === '斗拱' && /柱头铺作|檐下的斗拱|前檐斗拱/.test(p.caption));
     if (shot) {

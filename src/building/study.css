@@ -615,6 +615,20 @@ html:has(.fg-modal[open]) {
   }
 }
 
+.nc-pair.fg-wide .fg-print {
+  aspect-ratio: 4/3;
+}
+.nc-pair .fg-shot figcaption {
+  line-height: 1.5;
+}
+@media (max-width: 579px) {
+  .nc-pair.fg-wide .fg-print {
+    width: min(100%, 48dvh);
+  }
+  .nc-pair.fg-wide .fg-diagram {
+    width: min(100%, 40dvh);
+  }
+}
 .fg-src .cite-source {
   display: block;
 }

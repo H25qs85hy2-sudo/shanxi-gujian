@@ -11,7 +11,7 @@ export interface Jump {
 const CN = ['一', '两', '三', '四', '五', '六', '七', '八'];
 
 /** 文字固定在空白处，箭头随镜头投影。只在有逐跳讲解的模型上创建。 */
-export function createJumpLabel(wrap: HTMLElement, stage: ReturnType<typeof createStage>, photoOn: () => boolean) {
+export function createJumpLabel(wrap: HTMLElement, stage: ReturnType<typeof createStage>, photoOn: () => boolean, length: number) {
   const note = document.createElement('p');
   note.className = 'nc-jump-note';
   note.hidden = true;
@@ -24,7 +24,7 @@ export function createJumpLabel(wrap: HTMLElement, stage: ReturnType<typeof crea
   bar.setAttribute('role', 'group');
   bar.setAttribute('aria-label', '逐跳播放');
   const items = Array.from(
-    { length: 4 },
+    { length },
     (_, i) => `<button type="button" data-k="${i + 1}" aria-label="第${'一二三四'[i]}跳"><i>${i + 1}</i></button>`,
   ).join('');
   const left =
@@ -104,7 +104,7 @@ export function createJumpLabel(wrap: HTMLElement, stage: ReturnType<typeof crea
       part.textContent = jump.name;
       hint.textContent = jump.hint;
       // 《营造法式》卷四“总铺作次序”，见古建入门 grade.puzuo。
-      count.textContent = `出${CN[k - 1]}跳 · ${CN[k + 2]}铺作`;
+      count.textContent = length === 2 && k === 1 ? '已数一跳 · 共两跳' : `出${CN[k - 1]}跳 · ${CN[k + 2]}铺作`;
       note.hidden = false;
     },
     hide() {

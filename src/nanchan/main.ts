@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
 import { meters, rect } from '../model/guides';
 import { buildNanchanAsync } from './model';
-import { COLUMNS, Db, FEN, MODEL, SIZES, SQUARE, Wb, col } from './params';
+import { COLUMNS, Db, FEN, F, MODEL, SIZES, SQUARE, Wb, col } from './params';
 import type { ModelTable } from '../model/kit';
 
 // 拍摄位置是按照片里前檐柱子的柱脚、柱头（位置和高度都是实测值）用最小二乘反推出来的：
@@ -48,7 +48,20 @@ const guides = {
   },
 };
 
+// 明间西侧柱头，取华栱靠近外端的侧面，模型翻转和缩放时引线随之移动。
+const head = col('3-B');
+const pivot = new THREE.Vector3(head.x, H + head.top, head.z);
+const lower = F.ludouParts[1] + F.ludouParts[2] + F.cai / 2;
+const point = (rise: number, out: number) => pivot.clone().add(new THREE.Vector3(F.zuT / 2, rise, out).multiplyScalar(FEN));
 startViewer({
+  jumps: [
+    { name: '华栱', hint: '从栌斗口向外平伸', at: point(lower, F.jump1 - 0.4) },
+    { name: '华栱', hint: '上层再向外伸一跳', at: point(lower + F.zu, F.jump1 + F.jump2 - 1) },
+  ],
+  jumpsPose() {
+    const t = pivot.clone().add(new THREE.Vector3(0, 0.53, innerWidth < 520 ? 1.12 : 0.91));
+    return { p: t.clone().add(new THREE.Vector3(15, -2.6, 5)), t, fov: innerWidth < 520 ? 10.8 : 8.4 };
+  },
   name: 'nanchan',
   build: buildNanchanAsync,
   table: MODEL as unknown as ModelTable,

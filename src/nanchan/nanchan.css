@@ -1963,6 +1963,7 @@ body:not(.bare) .nc-split-tag {
 }
 .fg-player button:hover {background:var(--accent-tint);color:var(--accent)}
 .fg-player button[aria-pressed=true] i {background:var(--accent);color:var(--surface)}
+.fg-player:not(:has([data-k="3"])) {justify-content:space-between;}
 .fg-player button[data-k=next] svg {transform:scaleX(-1)}
 .fg-player button[data-k=play] {color:var(--accent);margin-left:4px}
 .fg-player button[data-k=play] svg {width:18px;height:18px;stroke-width:2}

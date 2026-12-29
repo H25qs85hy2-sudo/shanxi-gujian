@@ -67,6 +67,39 @@ try {
         return { sw: doc.scrollWidth, vw, out };
       });
       if (over) fail(where, `横向溢出 ${over.sw} > ${over.vw}：${over.out.join('、')}`);
+      if (path === 'building-nanchan.html' && width === 375) {
+        try {
+          const term = page.locator('#key-grade .bp-term').filter({ hasText: '五铺作' });
+          await term.click();
+          await page.locator('.bp-term-foot button').click();
+          const current = page.locator('.bp-step.on');
+          const model = page.frameLocator('.bp-stage-frame.open iframe');
+          await page.locator('.bp-stage-frame.open:not(.loading)').waitFor({ timeout: 60000 });
+          await model.locator('.fg-player [data-k="2"]').click();
+          await model.locator('.nc-jump-note').filter({ hasText: '第二跳' }).waitFor();
+          if (await model.locator('.fg-player [aria-pressed]').count() !== 2) fail(where, '南禅寺应有两跳');
+          await current.getByRole('button', { name: '对照实拍' }).click();
+          await page.locator('.fg-tabs [aria-pressed="true"]').filter({ hasText: '第二跳' }).waitFor();
+          await page.locator('.fg-print [data-mark="1"]').click();
+          await page.locator('.fg-read').click();
+          await model.locator('.nc-jump-note').filter({ hasText: '第一跳' }).waitFor();
+          await current.getByRole('button', { name: '叉手', exact: true }).click();
+          await model.locator('.nc-jump-line').waitFor({ state: 'hidden' });
+          await current.getByRole('button', { name: '对照实拍' }).click();
+          await page.locator('.fg-tabs').getByText('平梁', { exact: true }).click();
+          await page.locator('.fg-diagram img').evaluate(img => img.decode());
+          await page.locator('.fg-read').click();
+          await model.locator('.nc-tag span').filter({ hasText: '平梁' }).waitFor();
+          await current.locator('.fg-share-btn').click();
+          const link = new URL(await page.locator('.fg-link input').inputValue());
+          if (link.searchParams.get('guide') !== 'braces' || link.searchParams.get('part') !== 'pingliang') fail(where, '分享链接丢失平梁定位');
+          await page.keyboard.press('Escape');
+          await current.locator('.fg-back').click();
+          await page.locator('.bp-term-dialog[open] .bp-term-top b').filter({ hasText: '五铺作' }).waitFor();
+        } catch (e) {
+          fail(where, `南禅寺导读：${String(e).slice(0, 400)}`);
+        }
+      }
       if (path === 'building-foguang.html' && width === 375) {
         // 从名片直达第 3 条，验证跨屏跳读、读图、实拍和原有滚动讲解仍指向同一处。
         try {

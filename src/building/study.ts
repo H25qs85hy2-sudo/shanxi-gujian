@@ -14,17 +14,19 @@ export interface StudyTopic {
 const link =
   '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-3 3M13 18l-2 2a5 5 0 0 1-7-7l3-3"/></svg>';
 
-function shareStudy(topic: StudyTopic, k: number, done: () => void) {
-  const url = new URL(buildingUrl('foguang'));
+type PageInfo = { id: string; name: string };
+function shareStudy(page: PageInfo, topic: StudyTopic, k: number, focused: Mark | undefined, done: () => void) {
+  const url = new URL(buildingUrl(page.id));
   url.searchParams.set('guide', topic.guideId!);
   if (topic.guideId === 'jumps') url.searchParams.set('jump', String(k));
-  const title = topic.topic + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
+  if (focused?.part) url.searchParams.set('part', focused.part);
+  const title = (focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
   const d = popup(
     '分享讲解',
     'fg-share',
     `<section>
     <header><h2>分享讲解</h2><button type="button" class="fg-close" aria-label="关闭">${icon('close')}</button></header>
-    <p>佛光寺东大殿 · <b>${title}</b></p>
+    <p>${page.name} · <b>${title}</b></p>
     <div class="fg-link"><input readonly aria-label="讲解链接"><button>复制链接</button></div>
     <footer><small role="status">打开链接会直接定位到这段讲解</small><a target="_blank" rel="noopener">打开链接 ↗</a></footer>
   </section>`,
@@ -49,6 +51,7 @@ function shareStudy(topic: StudyTopic, k: number, done: () => void) {
 
 export function wireReading(
   root: HTMLElement,
+  page: PageInfo,
   unitId: string,
   photos: Photo[],
   topics: StudyTopic[],
@@ -59,7 +62,9 @@ export function wireReading(
   const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
   const control = (v: number | boolean) =>
     frame()?.postMessage({ cmd: 'jump-control', ...(typeof v === 'number' ? { k: v } : { on: v }) }, location.origin);
-  let k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 4 : 1;
+  const query = new URLSearchParams(location.search);
+  const total = page.id === 'nanchan' ? 2 : 4;
+  let k = matchMedia('(prefers-reduced-motion: reduce)').matches ? total : 1;
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let pending: number | undefined;
   let locked = false;
@@ -83,7 +88,9 @@ export function wireReading(
         ? '认形制'
         : origin?.closest('#key-grade')
           ? '读等级'
-          : '原文';
+          : origin?.closest('#key-structure')
+            ? '拆结构'
+            : '原文';
     for (const back of cards.flatMap((c) => [...c.querySelectorAll<HTMLButtonElement>('.fg-back')])) {
       back.hidden = !origin;
       back.dataset.brief = '← ' + (origin?.textContent || '返回');
@@ -96,12 +103,14 @@ export function wireReading(
     if (!el) return;
     source = undefined;
     for (const b of root.querySelectorAll<HTMLButtonElement>('.fg-back')) b.hidden = true;
-    if (el.getAttribute('aria-expanded') !== 'true') el.click();
+    const floating = el.closest('table');
+    if (!floating && el.getAttribute('aria-expanded') !== 'true') el.click();
     const rect = el.getBoundingClientRect();
     const spot = returnTop ?? Math.min(innerHeight * 0.44, innerHeight - 400);
     scrollBy({ top: rect.top - Math.max(75, Math.min(spot, innerHeight - 95)), behavior: 'instant' });
     returnTop = undefined;
     el.focus({ preventScroll: true });
+    if (floating) el.click();
   }
   cards.forEach((c, i) => {
     const back = document.createElement('button');
@@ -133,7 +142,18 @@ export function wireReading(
         else if (resume) control(true);
       };
     };
-    share.onclick = () => shareStudy(topic, k, pause());
+    let focused: Mark | undefined;
+    const initialScene = JSON.parse(c.dataset.scene!);
+    const focusPart = (part?: string | null) => {
+      if (!part) return;
+      const mark = topic.comparison?.items.find((entry) => entry.part === part);
+      if (!mark) return;
+      focused = mark;
+      const tags = part === initialScene.part ? initialScene.tags : [{ part }];
+      c.dataset.scene = JSON.stringify({ ...initialScene, part, tags });
+    };
+    if (query.get('guide') === topic.guideId) focusPart(query.get('part'));
+    share.onclick = () => shareStudy(page, topic, k, focused, pause());
     const opener = head.querySelector<HTMLButtonElement>('button[data-open-photo]');
     if (!opener) return;
     const ph = photos.find((p) => p.file === opener.dataset.openPhoto);
@@ -144,19 +164,22 @@ export function wireReading(
     opener.setAttribute('aria-haspopup', 'dialog');
     opener.onclick = () => {
       const finish = pause();
-      compareStudy(pair, ph, k, (mark, large) => {
+      compareStudy(page, pair, ph, k, focused, (mark, large) => {
         finish(mark);
+        if (mark?.part) {
+          focusPart(mark.part);
+          c.dispatchEvent(new CustomEvent('guide-part', { bubbles: true }));
+        }
         if (large) openPhoto(unitId, ph.file);
       });
     };
   });
-  const query = new URLSearchParams(location.search);
   const selected = topics.findIndex((t) => t.guideId === query.get('guide'));
   if (selected >= 0)
     void document.fonts.ready.then(() =>
       requestAnimationFrame(() => {
         const n = Number(query.get('jump'));
-        if (topics[selected].guideId === 'jumps' && Number.isInteger(n) && n > 0 && n < 5) pending = n;
+        if (topics[selected].guideId === 'jumps' && Number.isInteger(n) && n > 0 && n <= total) pending = n;
         jump(selected + 1, false);
       }),
     );

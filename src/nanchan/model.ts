@@ -92,6 +92,7 @@ class Collector {
     }
     for (const name of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(name)) g.deleteAttribute(name);
     if (matrix) g = g.applyMatrix4(matrix);
+    if (part === 'huagong') g.userData.jump = geo.userData.jump ?? 0;
     b.geos.push(g);
   }
 }
@@ -257,14 +258,18 @@ function sideSet(c: Collector, col: Column) {
   // 泥道栱和上面的散斗
   c.add('nidaogong', 'bracket', gongGeo(-nidao / 2, nidao / 2, cai, caiT), f.matrix(0, 11, 0, true));
   for (const t of [-(nidao / 2 - half), nidao / 2 - half]) sandou(c, f, t, 26, 0);
+  const marked = (g: THREE.BufferGeometry, jump: number) => {
+    if (col.id === '3-B') g.userData.jump = jump;
+    return g;
+  };
   // 第一跳华栱：前后檐里转一跳承四椽栿；两山里转两跳承丁栿
   const in1 = isFB ? F.innerFB : F.innerG[0];
-  c.add('huagong', 'bracket', gongGeo(-(in1 + half), out1 + half, zu, zuT, { head0: half * 2, head1: half * 2 }), f.matrix(0, 11, 0));
+  c.add('huagong', 'bracket', marked(gongGeo(-(in1 + half), out1 + half, zu, zuT, { head0: half * 2, head1: half * 2 }), 1), f.matrix(0, 11, 0));
   sandou(c, f, 0, 26, out1);
   sandou(c, f, 0, 26, -in1);
   // 第二跳华栱
   if (isFB) {
-    c.add('huagong', 'bracket', gongGeo(0, out2 + half, zu, zuT, { head1: half * 2, cut0: false }), f.matrix(0, 32, 0));
+    c.add('huagong', 'bracket', marked(gongGeo(0, out2 + half, zu, zuT, { head1: half * 2, cut0: false }), 2), f.matrix(0, 32, 0));
   } else {
     const in2 = F.innerG[0] + F.innerG[1];
     c.add('huagong', 'bracket', gongGeo(-(in2 + half), out2 + half, zu, caiT, { head0: half * 2, head1: half * 2 }), f.matrix(0, 32, 0));
@@ -958,6 +963,17 @@ function* nanchanSteps(): Generator<void, NanchanModel, void> {
     if (!geo) continue;
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, mats[b.mat]);
+    // 用顶点属性区分合并后的两跳，保持网格顺序和烘焙遮蔽的顶点索引不变。
+    if (b.part === 'huagong') {
+      const indices = new Float32Array(geo.getAttribute('position').count);
+      let begin = 0;
+      for (const g of b.geos) {
+        const end = begin + g.getAttribute('position').count;
+        indices.fill(g.userData.jump ?? 0, begin, end);
+        begin = end;
+      }
+      geo.setAttribute('jumpIndex', new THREE.BufferAttribute(indices, 1));
+    }
     mesh.userData = { part: b.part, mat: b.mat, out: b.out };
     layers[MODEL.parts[b.part].layer].add(mesh);
     meshes.push(mesh);

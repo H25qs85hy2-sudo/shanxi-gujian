@@ -1516,9 +1516,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
           };
           const all = middle(near);
           local = all.at;
+          // 取前半根叉手的中点，避开两根叉手相交处的脊槫标签。
+          const brace = cfg.name === 'nanchan' && cut.axis === 'x' && part === 'chashou';
+          if (brace) {
+            const slope = near.filter(v => v.z > 0);
+            if (slope.length) local = new THREE.Box3().setFromPoints(slope).getCenter(new THREE.Vector3());
+          }
           // 前后各有一根的（稷王庙的乳栿），重心落在两根中间的空处，最近的点在梁头、压着柱子：只取前面那一根再找
           const across = cut.axis === 'x' ? 'z' : 'x';
-          if (Math.abs(all.at[across] - all.c[across]) > 0.8) {
+          if (!brace && Math.abs(all.at[across] - all.c[across]) > 0.8) {
             const front = near.filter((v) => v[across] > all.c[across]);
             if (front.length) local = middle(front).at;
           }
@@ -1674,7 +1680,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   let drawn: Drawn[] = [];
   const NS = 'http://www.w3.org/2000/svg';
   // ---------- 逐跳点亮，说明与构件同步 ----------
-  const jumpLabel = cfg.jumps?.length ? createJumpLabel(wrapEl, stage, () => !!photoOn) : null;
+  const jumpLabel = cfg.jumps?.length ? createJumpLabel(wrapEl, stage, () => !!photoOn, cfg.jumps.length) : null;
   let jumpTimer = 0, index = 1, playing = !STILL;
   function showJump() {
     clearTimeout(jumpTimer);
@@ -1695,9 +1701,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     else if (key === 'resume') playing = true;
     else {
       playing = false;
-      if (key === 'prev') index = (index + 2) % 4 + 1;
-      else if (key === 'next') index = index % 4 + 1;
-      else if (/^[1-4]$/.test(key)) index = Number(key);
+      const n = cfg.jumps!.length;
+      if (key === 'prev') index = (index + n - 2) % n + 1;
+      else if (key === 'next') index = index % n + 1;
+      else if (Number.isInteger(+key) && +key > 0 && +key <= n) index = Number(key);
     }
     showJump();
   }
@@ -1709,7 +1716,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       spot.set((m) => {
         const j = m.userData.jump as number | undefined;
         return !j || j > k ? 0 : j === k ? 1 : 0.5;
-      });
+      }, k);
   };
   /** near：镜头离这一朵多近，1 是模型登记的距离 */
   function setJumps(on: boolean, near = 1) {

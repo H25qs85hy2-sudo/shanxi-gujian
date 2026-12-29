@@ -12,6 +12,8 @@ export interface Mark extends Citation {
   hint: string;
   text: string;
   jump?: number;
+  part?: string;
+  definition?: string;
 }
 export interface Comparison {
   name: string;
@@ -30,22 +32,29 @@ function pin([x, y, a, b]: Pin, name: string, index: number) {
   </div>`;
 }
 
-export function compareStudy(set: Comparison, photo: Photo, k: number, finish: (m?: Mark, large?: boolean) => void) {
+export function compareStudy(
+  page: { id: string; name: string },
+  set: Comparison,
+  photo: Photo,
+  k: number,
+  focused: Mark | undefined,
+  finish: (m?: Mark, large?: boolean) => void,
+) {
   const { name, view, items, photoView } = set;
-  // 实拍正面看不清每一跳，以华栱、下昂分组。返回模型时保留原先选中的跳数。
+  // 佛光寺按华栱、下昂分组，南禅寺直接对应每一跳。返回模型时保留原先选中的跳数。
   let selected = items.reduce((prev, m, i) => (m.jump && m.jump <= k ? i : prev), -1);
   const initial = selected;
   const jumps = initial >= 0;
-  if (!jumps) selected = 0;
+  if (!jumps) selected = focused ? items.indexOf(focused) : 0;
   const target = (index: number) => (index === initial ? k : items[index].jump);
   let resume: Mark | undefined;
   let large = false;
   const d = popup(
     '实拍对照 · ' + name,
-    'fg-study' + (jumps ? '' : ' fg-wide'),
+    'fg-study' + (page.id === 'nanchan' ? ' fg-wide nc-pair' : jumps ? '' : ' fg-wide'),
     `<section>
     <header>
-      <h2>${name}</h2><small>佛光寺东大殿</small>
+      <h2>${name}</h2><small>${page.name}</small>
       <div class="fg-tool"><button class="fg-toggle" aria-pressed="false">${icon('view')}<span>查看原图</span></button>
       <button type="button" class="fg-close" aria-label="关闭实拍对照">${icon('close')}</button></div>
     </header>
@@ -81,11 +90,11 @@ export function compareStudy(set: Comparison, photo: Photo, k: number, finish: (
     for (const b of d.querySelectorAll<HTMLButtonElement>('[data-mark]')) {
       b.setAttribute('aria-pressed', String(Number(b.dataset.mark) === n));
     }
-    diagram.innerHTML = `<img src="${import.meta.env.BASE_URL}study/foguang/${m.model}.jpg" alt="${name}的模型${view}图"><b class="fg-badge">模型 · ${view}</b>${pin(m.side, m.name, -1)}`;
+    diagram.innerHTML = `<img src="${import.meta.env.BASE_URL}study/${page.id}/${m.model}.jpg" alt="${name}的模型${view}图"><b class="fg-badge">模型 · ${view}</b>${pin(m.side, m.name, -1)}`;
     q('.fg-explain').innerHTML = `<h3>${m.name}<small>${m.hint}</small></h3><p>${m.text}</p>`;
     q('.fg-src').innerHTML = citationDetails(m, undefined, false);
     const jump = target(n);
-    read.textContent = jump ? '回模型看第' + '一二三四'[jump - 1] + '跳 →' : '回到模型 →';
+    read.textContent = jump ? '回模型看第' + '一二三四'[jump - 1] + '跳 →' : m.part ? '回模型看' + m.name + ' →' : '回到模型 →';
   }
   select(selected);
   for (const b of d.querySelectorAll<HTMLButtonElement>('[data-mark]')) b.onclick = () => select(Number(b.dataset.mark));
