@@ -81,12 +81,25 @@ try {
           const model = page.frameLocator('.bp-stage-frame.open iframe');
           await model.locator('.nc-jump-note').filter({ hasText: '华栱' }).waitFor();
           await model.locator('.nc-jump-line path[d]').first().waitFor();
-          await current.locator('[data-open-photo]').click();
-          await page.locator('.lightbox').filter({ hasText: '东大殿柱头铺作' }).waitFor();
+          await model.locator('.fg-player [data-k="3"]').click();
+          await model.locator('.nc-jump-note').filter({ hasText: '第三跳' }).waitFor();
+          await current.getByRole('button', { name: '对照实拍' }).click();
+          await page.locator('.fg-study .fg-diagram img').evaluate(img => img.decode());
+          await page.locator('.fg-tabs [data-mark="2"][aria-pressed="true"]').waitFor();
+          await page.locator('.fg-toggle').click();
+          await page.locator('.fg-study.fg-raw').waitFor();
+          await page.locator('.fg-tabs [data-mark="1"]').click();
+          await page.locator('.fg-read').click();
+          await model.locator('.nc-jump-note').filter({ hasText: '第一跳' }).waitFor();
+          await current.locator('.fg-share-btn').click();
+          const link = new URL(await page.locator('.fg-link input').inputValue());
+          if (link.searchParams.get('guide') !== 'jumps' || link.searchParams.get('jump') !== '1') fail(where, '分享链接没有保留跳数');
           await page.keyboard.press('Escape');
           await current.getByRole('button', { name: '梁架', exact: true }).click();
           await current.locator('[aria-pressed="true"]').filter({ hasText: '梁架' }).waitFor();
           await model.locator('.nc-jump-line').waitFor({ state: 'hidden' });
+          await current.locator('.fg-back').click();
+          await page.locator('#card .bp-term[aria-expanded="true"]').filter({ hasText: '斗拱' }).waitFor();
         } catch (e) {
           fail(where, `释义与模型导读：${String(e).slice(0, 400)}`);
         }

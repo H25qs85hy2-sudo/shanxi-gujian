@@ -39,7 +39,7 @@ export function wireTerms(
   root: HTMLElement,
   unitId: string,
   topics: { topic?: string; terms?: string[] }[],
-  jumpTo?: (index: number, focus: boolean) => void,
+  jumpTo?: (index: number, focus: boolean, source?: HTMLButtonElement, top?: number) => void,
 ) {
   const photos = photosOf(unitId);
   const note = document.createElement('aside');
@@ -87,7 +87,7 @@ export function wireTerms(
       const jump = document.createElement('button');
       jump.type = 'button';
       jump.textContent = '看讲解 · ' + topics[topic].topic + ' →';
-      jump.onclick = () => { close(); jumpTo(topic + 1, true); };
+      jump.onclick = () => { const top=button.getBoundingClientRect().top; close(); jumpTo(topic + 1, true, button, top); };
       const foot = note.querySelector('.bp-term-foot')!;
       foot.querySelector(':scope > a')?.remove();
       foot.append(jump);

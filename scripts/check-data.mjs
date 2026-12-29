@@ -261,10 +261,26 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
   // 拆结构配的实拍、轮播先显示的那张：都要是这个单位的照片；头图线稿要和 cutouts.json 登记的一致
   const ownPhoto = (f) => (photos[b.unitId] ?? []).some((p) => p.file === f);
   for (const f of k.structure?.photos ?? []) if (!ownPhoto(f)) err(`${w} 拆结构 照片`, `${f} 不在 photos.json 这个单位下`);
+  const guideIds = new Set();
   for (const [i, x] of (k.structure?.facts ?? []).entries()) {
     if ((b.model || b.models) && !x.topic?.trim()) err(`${w} 拆结构 ${i + 1}`, '缺导读短标题 topic');
     if (x.terms && (!x.scene || !Array.isArray(x.terms) || x.terms.some((v) => typeof v !== 'string' || !v.trim()))) err(`${w} 拆结构 ${i + 1}`, 'terms 需要配模型画面和非空术语');
     if (x.comparePhoto && (!x.scene || !ownPhoto(x.comparePhoto))) err(`${w} 拆结构 ${i + 1}`, 'comparePhoto 需要配模型画面及本单位实拍');
+    if (x.guideId || b.id === 'foguang') {
+      if (!x.guideId || !/^[a-z-]+$/.test(x.guideId) || guideIds.has(x.guideId)) err(w, '导读 guideId 缺失、重复或格式不对');
+      guideIds.add(x.guideId);
+    }
+    if (x.comparison) {
+      const c = x.comparison;
+      const label = `${w} 对照实拍 ${x.topic}`;
+      if (!x.comparePhoto || !c.name || !c.view || !c.photoView || !c.items?.length) err(label, '缺实拍、标题、视角或标注');
+      for (const m of c.items ?? []) {
+        item(label, m);
+        if (!m.name || !m.hint || !m.model || !/^[a-z-]+$/.test(m.model) || !existsSync(new URL(`../public/study/${b.id}/${m.model}.jpg`, import.meta.url))) err(label, '缺构件名、提示或模型图');
+        for (const a of [m.at, m.side]) if (!Array.isArray(a) || a.length !== 4 || !a.every(v => Number.isFinite(v) && v >= 0 && v <= 100)) err(label, '标注坐标应为四个 0–100 的百分数');
+        if (m.jump != null && (!x.scene?.jumps || ![1,2,3,4].includes(m.jump))) err(label, '逐跳定位只能填 1–4');
+      }
+    }
     if (x.photo && !ownPhoto(x.photo)) err(`${w} 拆结构 ${i + 1}`, `照片 ${x.photo} 不在 photos.json 这个单位下`);
     if (x.photo && x.scene) err(`${w} 拆结构 ${i + 1}`, 'photo 和 scene 只写一个：模型里有的摆模型，没有的才放照片');
     const z = x.photoZoom;

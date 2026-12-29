@@ -30,6 +30,7 @@ import { dots } from '../dots';
 import { keepWords } from '../phrase';
 import { fieldProgress, openField, type FieldItem } from './field';
 import { wireTerms } from './terms';
+import { wireReading, type StudyTopic } from './study';
 import { mountOffline } from './offline';
 import { fitEmbedHeights } from '../embed-height';
 
@@ -80,7 +81,7 @@ interface Page {
     /** 有模型的页：拆结构的每条可以带 scene，滚动到这一条时模型跟着换视角、高亮（见 docs/agents/data.md 的 5.7） */
     /** photos：没有模型的页，拆结构配的实拍（一到两张，要拍到文字说的那座殿、那种做法） */
     /** facts 的 photo：讲的东西模型里没有做时，画面换成这张实拍；photoZoom 是 [x, y, 倍数]，凑近看照片的这一处 */
-    structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & { topic?: string; terms?: string[]; comparePhoto?: string; scene?: Scene; photo?: string; photoZoom?: [number, number, number] })[]; pending?: string };
+    structure?: { text: string; photos?: string[]; scene?: Scene; facts?: (Item & StudyTopic & { terms?: string[]; comparePhoto?: string; scene?: Scene; photo?: string; photoZoom?: [number, number, number] })[]; pending?: string };
   };
   /** match：和模型同一机位的实拍，左右拖着比（2026-12-14，外部评估 11.1）；照片的机位要在模型页 photoPoses 里算好 */
   onsite?: { note: string; match?: { photos: string[] }; items: (Item & { n: number; title: string; at?: [number, number]; hall?: number; photo?: string; photoPart?: [number, number]; links?: { label: string; url: string }[] })[] };
@@ -585,7 +586,11 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
-  wireTerms(root, unit.id, topics, wireScrolly());
+  const jump = wireScrolly();
+  if (p.id === 'foguang' && jump) {
+    const reading = wireReading(root, unit.id, photosOf(unit.id), topics, jump);
+    wireTerms(root, unit.id, topics, reading);
+  } else wireTerms(root, unit.id, topics, jump);
   wireGallery(root);
   wire(unit, thumb?.state);
 
@@ -1199,6 +1204,7 @@ function wireScrolly() {
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
+    if (id === 'foguang') load(shown);
     if (box.classList.contains('no-model')) {
       dest.scrollIntoView({ block: 'center' });
     } else {

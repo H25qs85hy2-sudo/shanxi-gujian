@@ -1943,6 +1943,32 @@ body:not(.bare) .nc-split-tag {
   font-size: inherit;
 }
 
+/* 逐跳播放 */
+.nc-jump-note {
+  width:154px;
+  padding:13px 15px 8px;
+  pointer-events:auto;
+}
+.nc-jump-note .fg-player {
+  display:flex; align-items:center; justify-content:space-between;
+  margin:9px -6px 0; padding-top:5px; border-top:1px solid var(--line);
+  font:var(--fs-xs)/1 var(--font-ui);
+}
+.fg-player button {
+  width:24px; height:30px; padding:0; background:none; border:0; color:var(--ink-2);
+  display:grid; place-items:center; cursor:pointer; border-radius:var(--r-sm);
+}
+.fg-player button i {
+  font-style:normal; width:21px; height:21px; border-radius:50%; display:grid; place-items:center;
+}
+.fg-player button:hover {background:var(--accent-tint);color:var(--accent)}
+.fg-player button[aria-pressed=true] i {background:var(--accent);color:var(--surface)}
+.fg-player button[data-k=next] svg {transform:scaleX(-1)}
+.fg-player button[data-k=play] {color:var(--accent);margin-left:4px}
+.fg-player button[data-k=play] svg {width:18px;height:18px;stroke-width:2}
+.nc-jump-compact .nc-jump-note {width:144px;padding:8px 11px 4px}
+.nc-jump-compact .nc-jump-note .fg-player {margin-top:5px;padding-top:2px}
+@media (pointer:coarse){.fg-player button{height:34px}}
 /* ---------- 拆开：控制条在画面底下，层名标在模型旁边（src/model/apart.ts） ---------- */
 .nc-apart {
   position: absolute;

@@ -28,6 +28,8 @@
 | 永乐宫三清殿模型 | `sanqing.html` | `src/sanqing/`、`src/wudian/` | 标“示意” |
 | 万荣稷王庙大殿模型 | `jiwang.html` | `src/jiwang/`、`src/wudian/` | 标“示意” |
 
+佛光寺导读分享用 `building-foguang.html?guide=jumps&jump=3`。`guide` 取 `bays`、`columns`、`jumps`、`beams`，只有 `jumps` 接受可选的 `jump=1` 至 `4`。普通入口仍从页首读起。
+
 **网址参数（页面被别的页面嵌入时用）**
 
 - `roof.html?embed`：去掉站点页头，模型在上、三步面板在下排成几栏（嵌在古建入门、专题、建筑页示意 3D 里）；整页高度用 `postMessage` 报给外面（`{ type: 'embed-height', h }`），外面的页面调 `src/embed-height.ts` 的 `fitEmbedHeights()` 把框撑到这么高（要加上框自己的边框：差两像素，框里就能滚两像素，手指在画面上一划先被它接走，页面不动），不在框里再滚。框窄于 620 像素（手机）时，画面、屋顶名、三步操作排在同一屏，说明、读数、出处收到操作下面（`style.css` 的 `body.roof-embed`，靠 `display: contents` 加 `order` 排，改 `roof.html` 面板的结构要一起看）；画面里滚轮、手指上下划都留给页面翻页，左右划转屋顶，按住 Ctrl 或 ⌘ 的滚轮、捏合、双指才缩放（`src/stage.ts` 的 `scrollThrough`，和模型页 `?flow`、`?layermap` 同一段）；独立打开的 `roof.html` 滚轮照旧缩放

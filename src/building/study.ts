@@ -1,0 +1,164 @@
+import { icon } from '../icons';
+import { popup } from './study-dialog';
+import { openPhoto, type Photo } from '../map/photos';
+import { buildingUrl } from '../page-url';
+import { compareStudy, type Mark, type Comparison } from './study-pair';
+import './study.css';
+
+export interface StudyTopic {
+  topic?: string;
+  guideId?: string;
+  comparison?: Comparison;
+}
+
+const link =
+  '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-3 3M13 18l-2 2a5 5 0 0 1-7-7l3-3"/></svg>';
+
+function shareStudy(topic: StudyTopic, k: number, done: () => void) {
+  const url = new URL(buildingUrl('foguang'));
+  url.searchParams.set('guide', topic.guideId!);
+  if (topic.guideId === 'jumps') url.searchParams.set('jump', String(k));
+  const title = topic.topic + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
+  const d = popup(
+    '分享讲解',
+    'fg-share',
+    `<section>
+    <header><h2>分享讲解</h2><button type="button" class="fg-close" aria-label="关闭">${icon('close')}</button></header>
+    <p>佛光寺东大殿 · <b>${title}</b></p>
+    <div class="fg-link"><input readonly aria-label="讲解链接"><button>复制链接</button></div>
+    <footer><small role="status">打开链接会直接定位到这段讲解</small><a target="_blank" rel="noopener">打开链接 ↗</a></footer>
+  </section>`,
+    done,
+  );
+  const input = d.querySelector('input')!;
+  input.value = url.href;
+  input.onclick = () => input.select();
+  d.querySelector('a')!.href = url.href;
+  const copy = d.querySelector<HTMLButtonElement>('.fg-link button')!;
+  copy.onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(url.href);
+      copy.textContent = '已复制';
+    } catch {
+      input.select();
+      if (document.execCommand('copy')) copy.textContent = '已复制';
+      else d.querySelector('small')!.textContent = '链接已选中，可手动复制';
+    }
+  };
+}
+
+export function wireReading(
+  root: HTMLElement,
+  unitId: string,
+  photos: Photo[],
+  topics: StudyTopic[],
+  jump: (index: number, focus?: boolean) => void,
+) {
+  root.classList.add('fg-reading');
+  const cards = [...root.querySelectorAll<HTMLElement>('.bp-scrolly .bp-step')];
+  const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
+  const control = (v: number | boolean) =>
+    frame()?.postMessage({ cmd: 'jump-control', ...(typeof v === 'number' ? { k: v } : { on: v }) }, location.origin);
+  let k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 4 : 1;
+  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let pending: number | undefined;
+  let locked = false;
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== frame() || e.data?.type !== 'jump-state') return;
+    k = e.data.k;
+    playing = e.data.playing;
+    if (pending) {
+      control(pending);
+      pending = undefined;
+    } else if (locked && playing) control(false);
+  });
+  let source: HTMLButtonElement | undefined;
+  let returnTop: number | undefined;
+  const fromTerm = (i: number, focus: boolean, origin?: HTMLButtonElement, top?: number) => {
+    returnTop = top;
+    source = origin;
+    const chapter = origin?.closest('#card')
+      ? '名片'
+      : origin?.closest('#key-form')
+        ? '认形制'
+        : origin?.closest('#key-grade')
+          ? '读等级'
+          : '原文';
+    for (const back of cards.flatMap((c) => [...c.querySelectorAll<HTMLButtonElement>('.fg-back')])) {
+      back.hidden = !origin;
+      back.dataset.brief = '← ' + (origin?.textContent || '返回');
+      back.textContent = origin ? '← 返回' + chapter + '中的「' + origin.textContent + '」' : '';
+    }
+    jump(i, focus);
+  };
+  function goBack() {
+    const el = source;
+    if (!el) return;
+    source = undefined;
+    for (const b of root.querySelectorAll<HTMLButtonElement>('.fg-back')) b.hidden = true;
+    if (el.getAttribute('aria-expanded') !== 'true') el.click();
+    const rect = el.getBoundingClientRect();
+    const spot = returnTop ?? Math.min(innerHeight * 0.44, innerHeight - 400);
+    scrollBy({ top: rect.top - Math.max(75, Math.min(spot, innerHeight - 95)), behavior: 'instant' });
+    returnTop = undefined;
+    el.focus({ preventScroll: true });
+  }
+  cards.forEach((c, i) => {
+    const back = document.createElement('button');
+    back.className = 'fg-back';
+    back.hidden = true;
+    back.onclick = (e) => {
+      e.stopPropagation();
+      goBack();
+    };
+    c.append(back);
+    const topic = topics[i - 1];
+    if (!topic?.guideId) return;
+    c.classList.toggle('fg-jumps', topic.guideId === 'jumps');
+    const head = c.querySelector<HTMLElement>('.bp-guide-head')!;
+    const share = document.createElement('button');
+    share.innerHTML = link + '分享讲解';
+    share.className = 'fg-share-btn';
+    share.setAttribute('aria-haspopup', 'dialog');
+    head.append(share);
+    const pause = () => {
+      const resume = topic.guideId === 'jumps' && playing;
+      if (topic.guideId === 'jumps') {
+        locked = true;
+        control(false);
+      }
+      return (mark?: Mark) => {
+        locked = false;
+        if (topic.guideId === 'jumps' && mark?.jump) control(mark.jump);
+        else if (resume) control(true);
+      };
+    };
+    share.onclick = () => shareStudy(topic, k, pause());
+    const opener = head.querySelector<HTMLButtonElement>('button[data-open-photo]');
+    if (!opener) return;
+    const ph = photos.find((p) => p.file === opener.dataset.openPhoto);
+    const pair = topic.comparison;
+    if (!ph || !pair) return;
+    opener.removeAttribute('data-open-photo');
+    opener.innerHTML = icon('photo') + '对照实拍';
+    opener.setAttribute('aria-haspopup', 'dialog');
+    opener.onclick = () => {
+      const finish = pause();
+      compareStudy(pair, ph, k, (mark, large) => {
+        finish(mark);
+        if (large) openPhoto(unitId, ph.file);
+      });
+    };
+  });
+  const query = new URLSearchParams(location.search);
+  const selected = topics.findIndex((t) => t.guideId === query.get('guide'));
+  if (selected >= 0)
+    void document.fonts.ready.then(() =>
+      requestAnimationFrame(() => {
+        const n = Number(query.get('jump'));
+        if (topics[selected].guideId === 'jumps' && Number.isInteger(n) && n > 0 && n < 5) pending = n;
+        jump(selected + 1, false);
+      }),
+    );
+  return fromTerm;
+}

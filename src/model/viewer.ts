@@ -1675,7 +1675,33 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const NS = 'http://www.w3.org/2000/svg';
   // ---------- 逐跳点亮，说明与构件同步 ----------
   const jumpLabel = cfg.jumps?.length ? createJumpLabel(wrapEl, stage, () => !!photoOn) : null;
-  let jumpTimer = 0;
+  let jumpTimer = 0, index = 1, playing = !STILL;
+  function showJump() {
+    clearTimeout(jumpTimer);
+    const seq = cfg.jumps;
+    if (!seq?.length || !jumpLabel) return;
+    const full = index === seq.length;
+    lightJumps(index);
+    jumpLabel.show(seq[index-1], index, playing);
+    tell('jump-state', {k:index, playing});
+    if (playing) jumpTimer = window.setTimeout(() => {
+      index = full ? 1 : index + 1;
+      showJump();
+    }, full ? 4500 : 3600);
+  }
+  function jumpAction(key: string) {
+    if (!jumpLabel?.active()) return;
+    if (key === 'play') playing = !playing;
+    else if (key === 'resume') playing = true;
+    else {
+      playing = false;
+      if (key === 'prev') index = (index + 2) % 4 + 1;
+      else if (key === 'next') index = index % 4 + 1;
+      else if (/^[1-4]$/.test(key)) index = Number(key);
+    }
+    showJump();
+  }
+  wrapEl.addEventListener('jump-action', e => jumpAction((e as CustomEvent).detail));
   /** 亮到第 k 跳：第 k 跳全亮，前面几跳褪一半；0 是关掉 */
   const lightJumps = (k: number) => {
     if (!k) restoreHighlight(); // 下一步要亮的层可能已经先亮了，别一起清掉
@@ -1704,21 +1730,16 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     lightLayer(null);
     showPart(null, null);
-    if (!jumpLabel.active() && cfg.jumpsPose) {
+    const fresh = !jumpLabel.active();
+    if (fresh && cfg.jumpsPose) {
       const ps = cfg.jumpsPose();
       flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? camera.fov, true);
     }
-    // 留出读说明的时间，最后一跳多停一秒。减少动效时直接显示全部。
-    let k = STILL ? seq.length : 1;
-    const step = () => {
-      lightJumps(k);
-      jumpLabel.show(seq[k - 1], k);
-      if (STILL) return;
-      const full = k === seq.length;
-      k = full ? 1 : k + 1;
-      jumpTimer = window.setTimeout(step, full ? 4200 : 3200);
-    };
-    step();
+    if (fresh) {
+      index = STILL ? seq.length : 1;
+      playing = !STILL;
+    }
+    showJump();
   }
   function setGuides(names: string[]) {
     guideSvg.replaceChildren();
@@ -2238,6 +2259,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
+    if (d.cmd === 'jump-control' && e.source === parent) {
+      if (typeof d.k === 'number') jumpAction(String(d.k));
+      else jumpAction(d.on ? 'resume' : 'pause');
+      return;
+    }
     if (d.cmd === 'tour') {
       if (d.on === true) tour.start();
       else if (d.on === false) tour.stop();

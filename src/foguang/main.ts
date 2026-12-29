@@ -52,7 +52,9 @@ startViewer({
   // 从南边（+x）正对前檐明间南侧那根檐柱的柱头铺作看侧面；建筑页配横剖，剖切面在这朵斗拱南边一点，整朵留在剖面前
   jumpsPose: () => {
     // 小屏把柱头挪向右侧，给左下方的说明让出空间。
-    const z = Db + (innerWidth < 520 ? 1.55 : 0.9);
+    const small = innerWidth < 495 && innerHeight < 755 && document.body.classList.contains('lecture');
+    const space = Math.max(200, (innerHeight + 45) * .58 - 90);
+    const z = Db + (small ? Math.max(1.55, 2.24 + (212 - innerWidth/2)*7.45/space) : innerWidth < 520 ? 1.55 : 0.9);
     const distance = innerWidth >= 520 && innerWidth < 850 ? 10 : 13;
     return { p: new THREE.Vector3(XS[4] + distance, H + 5.4, z), t: new THREE.Vector3(XS[4], H + 5.9, z) };
   },
