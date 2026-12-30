@@ -9,3 +9,8 @@ declare module 'virtual:models' {
   const list: import('../scripts/catalog.d.mts').ModelEntry[];
   export default list;
 }
+
+declare module 'virtual:datong-plans' {
+  const plans: { xs: number[]; zs: number[]; inner: [number, number][]; foot: number; top: number }[];
+  export default plans;
+}

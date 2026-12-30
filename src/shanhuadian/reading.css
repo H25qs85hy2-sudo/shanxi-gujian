@@ -1,0 +1,33 @@
+.sh-action {
+  position: absolute;
+  bottom: calc(var(--in-bottom, 0px) + 12px);
+  left: calc(50% + var(--in-left, 0px) / 2);
+  transform: translateX(-50%);
+  z-index: 10;
+}
+.sh-action button {
+  color: var(--accent);
+  background: var(--surface);
+  font: 14px var(--font-ui);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-1);
+  border-radius: 19px;
+  padding: 7px 15px;
+  cursor: pointer;
+}
+.sh-action button:hover {
+  background: var(--accent-tint);
+}
+.hy-art circle.sh-void {
+  stroke: #ad351d;
+  stroke-width: 1.7;
+  fill: #fffcf36b;
+  stroke-dasharray: 3 3;
+  pointer-events: all;
+  cursor: pointer;
+}
+.hy-art circle.sh-void.fill {
+  stroke-dasharray: none;
+  fill: #ae7959;
+  stroke: #fff6e6;
+}

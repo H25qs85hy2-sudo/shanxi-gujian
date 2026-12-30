@@ -1,3 +1,4 @@
+import { textureCanvas } from '../roof/texture-canvas';
 /**
  * 三清殿屋顶上的琉璃饰件：龙吻、垂兽、走兽、骑凤仙人，正脊和戗脊上的浮雕花纹；华严寺大雄宝殿瓦条垒的灰戗脊。
  * 轮廓和纹样按永乐宫照片 01（正面）画的示意，不是实物测绘；尺寸在参数表（ridge、chuishou、zoushou、qiangjiW、ridgeBall）。
@@ -26,7 +27,7 @@ export function extrude(pts: [number, number][], depth: number, holes: [number, 
   };
   const g = new THREE.ExtrudeGeometry(s, { depth, bevelEnabled: false, curveSegments: 8, UVGenerator: UVGenerator as unknown as THREE.ExtrudeGeometryOptions['UVGenerator'] });
   g.translate(0, 0, -depth / 2);
-  return g.toNonIndexed();
+  return g.index ? g.toNonIndexed() : g;
 }
 
 // ---------------------------------------------------------------- 龙吻
@@ -406,8 +407,8 @@ export function blob(ctx: CanvasRenderingContext2D, x: number, y: number, r: num
 
 /** 一张颜色图和一张凹凸图，画完包成贴图 */
 export function pair(w: number, h: number, ground: string) {
-  const color = document.createElement('canvas');
-  const bump = document.createElement('canvas');
+  const color = textureCanvas();
+  const bump = textureCanvas();
   color.width = bump.width = w;
   color.height = bump.height = h;
   const c = color.getContext('2d')!;

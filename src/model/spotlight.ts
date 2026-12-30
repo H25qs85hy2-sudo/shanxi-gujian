@@ -78,10 +78,10 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
       last = performance.now();
       moving = true;
     },
-    tick() {
+    tick(instant = false) {
       if (!moving) return;
       const now = performance.now();
-      const k = still ? 1 : 1 - Math.exp((-(now - last) / 1000) * 9);
+      const k = instant || still ? 1 : 1 - Math.exp((-(now - last) / 1000) * 9);
       last = now;
       moving = lamp.value !== lampTo;
       lamp.value += (lampTo - lamp.value) * k;

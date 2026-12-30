@@ -1,13 +1,17 @@
+import { textureCanvas } from './texture-canvas';
+import { readTexture } from './read-texture';
 import * as THREE from 'three';
 import { currentTier, TIER_SETTINGS } from '../quality';
 
 // 贴图斜看时的清晰度按画质档定（src/quality.ts）；换档要重新打开页面才生效
-const ANISO = TIER_SETTINGS[currentTier()].aniso;
+const ANISO = TIER_SETTINGS[typeof window === 'undefined' ? 'high' : currentTier()].aniso;
+let photoBase = '';
+export function setPhotoBase(url: string) { photoBase = url; }
 
 /** 门窗的示意贴图，用画布现画，不用照片。 */
 
 function canvasTexture(w: number, h: number, draw: (ctx: CanvasRenderingContext2D) => void): THREE.Texture {
-  const canvas = document.createElement('canvas');
+  const canvas = textureCanvas();
   canvas.width = w;
   canvas.height = h;
   draw(canvas.getContext('2d')!);
@@ -208,6 +212,10 @@ function shared(file: string, saturation: number, contrast: number) {
     };
     const onMain = () => new THREE.ImageLoader().load(url, (image) => done(saturation < 1 || contrast < 1 ? desaturated(image, saturation, contrast) : image), undefined, settle);
     const start = () => {
+      if (photoBase) {
+        void readTexture(new URL(dir + file + '.webp', photoBase).href, saturation, contrast).then(done, settle);
+        return;
+      }
       if (saturation >= 1 && contrast >= 1) return void onMain();
       // 要降饱和的交给后台线程（读图、解码、逐像素算都不占主线程）；后台线程用不了就照旧在主线程上做。
       // 读入计数另记一项，等算好才算读完，模型页“贴图都读好再露出来”照旧
@@ -309,7 +317,7 @@ function offMain(url: string, saturation: number, contrast: number, priority: Re
 
 /** 降低一张照片的饱和度（比如把瓦上过多的黄色地衣压成灰色）、对比度（比如让木纹里的深裂缝淡一些），画在画布上返回 */
 function desaturated(image: HTMLImageElement, saturation: number, contrast = 1) {
-  const canvas = document.createElement('canvas');
+  const canvas = textureCanvas();
   canvas.width = image.width;
   canvas.height = image.height;
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
@@ -347,8 +355,8 @@ export function chiweiGlaze(mouth: [number, number][]) {
   const py = (y: number) => (1 - y / RANGE) * SIZE;
   const rand = mulberry(11);
 
-  const color = document.createElement('canvas');
-  const bump = document.createElement('canvas');
+  const color = textureCanvas();
+  const bump = textureCanvas();
   color.width = color.height = bump.width = bump.height = SIZE;
   const c = color.getContext('2d')!;
   const b = bump.getContext('2d')!;
@@ -487,7 +495,7 @@ export function chiweiGlaze(mouth: [number, number][]) {
 
 /** 龙身上的鳞：一排排错开的半圆，颜色贴图和凹凸贴图共用 */
 export function dragonScales() {
-  const canvas = document.createElement('canvas');
+  const canvas = textureCanvas();
   canvas.width = canvas.height = 128;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#c99a3c';

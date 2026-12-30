@@ -10,6 +10,14 @@ const jinciTerms: Record<string, string> = {
   柱头铺作: 'eave',
   五铺作: 'pingang',
 };
+const shanhuaTerms: Record<string, string> = {
+  斜栱: 'fan',
+  下昂: 'post',
+  六铺作: 'post',
+  佛坛: 'inside',
+  五铺作: 'roofs',
+  内柱: 'rows',
+};
 const huayanTerms: Record<string, string> = {
   华栱: 'first',
   五铺作: 'both',
@@ -55,7 +63,7 @@ export function wireDetails(
   page: string,
 ) {
   const query = new URLSearchParams(location.search);
-  const term = page === 'huayansi' ? huayanTerms : jinciTerms;
+  const term = page === 'shanhuasi' ? shanhuaTerms : page === 'huayansi' ? huayanTerms : jinciTerms;
   if (page === 'huayansi') groupHalls(cards);
   cards.forEach((card, i) => {
     const id = topics[i - 1]?.guideId;
@@ -95,8 +103,12 @@ export function wireDetails(
       buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === k)));
       note.textContent = modes[k].text;
       card.dispatchEvent(new Event('jc-update'));
-      if (send && card.classList.contains('on'))
-        frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id }, location.origin);
+      if (send && card.classList.contains('on')) {
+        if (page === 'shanhuasi') {
+          // 等图解层同步可见性，再一起通知模型，避免发两套相反的指令。
+          queueMicrotask(() => card.dispatchEvent(new Event('guide-part', { bubbles: true })));
+        } else frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id }, location.origin);
+      }
     }
     select(query.get('guide') === id ? query.get('part') || '' : '', false);
     card.addEventListener('jc-return', (e) => select((e as CustomEvent).detail, false));

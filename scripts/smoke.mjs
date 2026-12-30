@@ -158,6 +158,53 @@ try {
           fail(where, '华严寺导读：' + String(e).slice(0, 400));
         }
       }
+      if (path === 'building-shanhuasi.html' && width === 1280) {
+        try {
+          await page.goto(base + path + '?guide=compare');
+          const card = page.locator('.bp-step.on');
+          const duo = page.locator('.sh-layer:not([inert]) .sh-duo');
+          const choose = (label) => tap(card.getByRole('button', { name: label, exact: true }));
+          await tap(duo.locator('[data-bay="-2"]').first());
+          if (await duo.locator('[data-bay="-2"][aria-pressed="true"]').count() !== 2) fail(where, '两座殿没有同步选中开间');
+          await page.locator('.sh-live.bays').waitFor({ timeout: 60000 });
+          if (await page.locator('.bp-stage-frame iframe').count()) fail(where, '直达两寺对照时加载了隐藏的单殿');
+          await duo.press('ArrowLeft');
+          const reset = page.locator('.sh-reset');
+          await tap(reset);
+          await reset.waitFor({ state: 'hidden' });
+          await choose('比柱网');
+          await duo.locator('svg').first().waitFor();
+          await choose('看屋顶');
+          await page.locator('.sh-live.roofs').waitFor();
+          // 停在实拍与两寺对照之间，两个图层均应保留且只有当前层可以交互。
+          const move = (fraction) => page.evaluate((t) => {
+            const a = document.querySelector('.bp-step[data-jc="diagonal"]').getBoundingClientRect().bottom;
+            const b = document.querySelector('.bp-step[data-jc="compare"]').getBoundingClientRect().top;
+            scrollBy({ top: a + (b - a) * t - innerHeight / 2, behavior: 'instant' });
+          }, fraction);
+          await move(0.5);
+          await page.waitForFunction(() => {
+            const layers = [...document.querySelectorAll('.sh-layer')];
+            const mixed = layers.filter(el => {
+              const opacity = Number(getComputedStyle(el).opacity);
+              return opacity > 0.12 && opacity < 0.42;
+            });
+            return mixed.length === 2 && mixed.filter(el => el.inert).length === 1;
+          });
+          await move(1);
+          await page.locator('.sh-layer:not([inert]) .sh-live.roofs').waitFor();
+          await choose('减柱造');
+          const model = page.frameLocator('.bp-stage-frame iframe');
+          await model.locator('.hy-tag').filter({ hasText: '内柱 2 根' }).waitFor({ timeout: 60000 });
+          await choose('看空位');
+          await tap(model.locator('.sh-action button').filter({ hasText: '补上内柱' }));
+          // 柱位标注在下一帧按相机投影更新。
+          await model.locator('circle.sh-void.fill').first().waitFor();
+          if (await model.locator('circle.sh-void.fill').count() !== 8) fail(where, '柱网没有完整显示八根假设柱');
+        } catch (e) {
+          fail(where, '善化寺导读：' + String(e).slice(0, 400));
+        }
+      }
       if (path === 'building-shengmudian.html' && width === 1280) {
         try {
           await page.locator('#card .bp-term').filter({ hasText: '廊柱' }).first().click();
@@ -381,6 +428,7 @@ try {
         ['models.html', '.md-frame.on', '.no3d'],
         ['index.html?map', '#map-hint', '平面示意图'],
         ['building.html?id=foguang', '.bp-scrolly iframe', '.no3d'],
+        ['building-shanhuasi.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building-huayansi.html?guide=columns', '.bp-stage-frame:not([hidden]) iframe', '.no3d'],
         ['building-shengmudian.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building.html?id=foguang', '.bp-scale-stage', '打不开 3D'],

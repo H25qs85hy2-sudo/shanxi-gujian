@@ -2276,11 +2276,40 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if ((e.target as HTMLElement).closest('button')) tour.stop();
   }, true);
 
+  // 画框在视口里仍可能被轴线图、实拍或两寺对照完整遮住。
+  let guideCovered = false;
+  let frameInView = true;
+  // 静止的柱网保留真实画布，切入这一节不重启 WebGL。首次点柱、拖动、缩放等再开始画。
+  let parked = false;
+  if (LAYERMAP && cfg.name === 'shanhuadian') {
+    const wake = () => {
+      if (!parked) return;
+      parked = false;
+      if (frameInView && !guideCovered) stage.setRunning(true);
+    };
+    wrapEl.addEventListener('pointerdown', wake, true);
+    wrapEl.addEventListener('click', wake, true);
+    wrapEl.addEventListener('wheel', (e) => { if (e.ctrlKey || e.metaKey) wake(); }, { passive: true, capture: true });
+    window.addEventListener('resize', wake);
+    canvas.addEventListener('webglcontextrestored', wake);
+  }
   // ---------- 外面的页面发来的指令（古建入门用） ----------
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
+    if (d.cmd === 'study-covered' && LAYERMAP && e.source === parent) {
+      const wasPaused = guideCovered || parked;
+      guideCovered = !!d.on;
+      parked = !guideCovered && e.data.park === true;
+      const paused = guideCovered || parked;
+      if (wasPaused !== paused) stage.setRunning(frameInView && !paused);
+      if (guideCovered && e.data.prepare === true) {
+        spot.tick(true);
+        stage.drawOnce();
+      }
+      return;
+    }
     if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {
       const mode = typeof e.data.mode === 'string' ? e.data.mode : '';
       if (mode) {
@@ -2616,11 +2645,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 滚回来再接着画。iframe 里的 IntersectionObserver 按顶层窗口算可见，不用外面的页面发指令。
   // 标签页切走时浏览器本来就停 requestAnimationFrame，这里不用管。
   if (window.top !== window) {
-    let seen = true;
     new IntersectionObserver(([e]) => {
-      if (e.isIntersecting === seen) return;
-      seen = e.isIntersecting;
-      if (!seen) {
+      if (e.isIntersecting === frameInView) return;
+      frameInView = e.isIntersecting;
+      if (!frameInView || guideCovered || parked) {
         clearTimeout(miniIdle);
         stage.setRunning(false);
       } else if (MINI) kickMini(1500);

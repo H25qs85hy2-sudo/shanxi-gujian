@@ -41,6 +41,11 @@ export function wireTerms(
   jumpTo?: (index: number, focus: boolean, source?: HTMLButtonElement, top?: number) => void,
 ) {
   const pageTerms = new Map(terms);
+  if (unitId === '1-0088-3-041') {
+    const source = { kind: '史料记载', src: ['dt-1933-scan'], where: '第 123、126 页' };
+    pageTerms.set('斜栱', { text: '从上方看，栱斜着向两侧伸出。三圣殿次间的补间铺作里，斜栱与正出的华栱夹角为 45°。', source, link: './intro.html#terms' });
+    pageTerms.set('减柱造', { text: '在部分梁架下少用内柱，让殿内更开阔。', source: { ...source, where: '第 85 页' }, link: './intro.html#terms' });
+  }
   if (unitId === '1-0091-3-044') {
     const source = { kind: '史料记载', src: ['zhou-qian-2023'], where: '1.2.1、2.1 及图 14' };
     for (const [name, text] of [

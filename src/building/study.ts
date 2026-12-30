@@ -1,3 +1,4 @@
+import { wireShanhua } from './shanhua';
 import { wireDetails } from './study-details';
 import { wireTower, towerLink } from './tower';
 import { icon } from '../icons';
@@ -69,6 +70,7 @@ export function wireReading(
   const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame:not([hidden]) iframe')?.contentWindow;
   if (page.id === 'huayansi') root.classList.add('hy-reading');
   if (topics.some(t => t.details)) wireDetails(cards, topics, frame, page.id);
+  if (page.id === 'shanhuasi') wireShanhua(root, cards, photos, unitId);
   if (page.id === 'muta') wireTower(cards, topics, photos, unitId);
   const control = (v: number | boolean) =>
     frame()?.postMessage({ cmd: 'jump-control', ...(typeof v === 'number' ? { k: v } : { on: v }) }, location.origin);

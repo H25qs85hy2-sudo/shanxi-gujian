@@ -540,6 +540,8 @@ export function createStage(canvas: HTMLCanvasElement) {
       await Promise.race([renderer.compileAsync(scene, camera).catch(() => {}), new Promise((r) => setTimeout(r, 2000))]);
       held = false;
     },
+    /** 暂停时只画当前机位一帧，不启动循环。 */
+    drawOnce: loop,
     /** 看不见的时候停下渲染，省电 */
     setRunning(on: boolean) {
       running = on;

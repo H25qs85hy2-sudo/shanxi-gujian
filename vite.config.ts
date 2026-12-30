@@ -52,11 +52,32 @@ function mediaNames(): Plugin {
   };
 }
 
+// 只把开间和柱位发给讲解页。两座模型的完整参数表由绘图线程按需载入。
+function hallPlans() {
+  return ['shanhuadian', 'huayandian'].map(id => {
+    const { params: p } = JSON.parse(readFileSync(new URL(`./data/models/${id}.json`, import.meta.url), 'utf8'));
+    const lines = (mm: number[], sign: number) => {
+      const spans = mm.map(v => sign * v / 1000);
+      const result = [-spans.reduce((sum, v) => sum + v, 0) / 2];
+      for (const v of spans) result.push(result.at(-1)! + v);
+      return result;
+    };
+    const xs = lines(p.bays.value, 1);
+    const zs = lines(p.depths.value, -1);
+    const inner = [
+      ...(p.innerCols?.value ?? []).map(([i, r]: number[]) => [xs[i - 1], zs[r]]),
+      ...(p.innerAt?.value ?? []).map(([i, z]: number[]) => [xs[i - 1], z / 1000]),
+    ];
+    const foot = p.platform.value[0] / 1000;
+    return { xs, zs, inner, foot, top: foot + p.colH.value / 1000 };
+  });
+}
+
 // 页头导航和建筑页目录：只在 scripts/catalog.mjs 一处维护。
 // 每个页面 HTML 里的 <header class="site-header">…</header> 在构建（和开发服务器）时换成生成的页头；
 // 页面代码要用目录时 import 'virtual:catalog'，只要九座模型的名字、年代时 import 'virtual:models'。开发服务器下加了建筑页 JSON，要重开 npm run dev 导航才更新。
 function site(): Plugin {
-  const MODULES: Record<string, () => unknown> = { 'virtual:catalog': () => catalog(), 'virtual:models': () => modelList() };
+  const MODULES: Record<string, () => unknown> = { 'virtual:catalog': () => catalog(), 'virtual:models': () => modelList(), 'virtual:datong-plans': hallPlans };
   return {
     name: 'guanjin-site',
     resolveId: (id) => (Object.hasOwn(MODULES, id) ? '\0' + id : undefined),
@@ -171,7 +192,8 @@ function offlineManifest(bundle: Out, version: string) {
   const textures = (readdirSync(new URL('./public/textures/', import.meta.url), { recursive: true }) as string[]).filter((f) => f.endsWith('.webp')).map((f) => 'textures/' + f.replace(/\\/g, '/'));
   const photos = JSON.parse(readFileSync(new URL('./data/photos.json', import.meta.url), 'utf8')).units as Record<string, { file: string }[]>;
   const termFigures = (readdirSync(new URL('./public/terms/', import.meta.url)) as string[]).filter((f) => f.endsWith('.webp')).map((f) => 'terms/' + f);
-  const buildingCommon = page('building.html', (f) => !!jsonOf(f));
+  const pairWorker = (f: string) => /^assets\/sh-pair\.worker-.*\.js$/.test(f);
+  const buildingCommon = page('building.html', (f) => !!jsonOf(f)).filter(f => !pairWorker(f));
   const bundles: Record<string, { urls: string[]; bytes: number }> = {};
   for (const b of catalog()) {
     const json = Object.keys(bundle).filter((f) => jsonOf(f) === b.id);
@@ -182,8 +204,9 @@ function offlineManifest(bundle: Out, version: string) {
     const shapes = b.models.map((m: string) => `shapes/${m}.webp`);
     const pics = (photos[b.unitId] ?? []).flatMap((p) => [p.file, p.file.replace(/\.jpg$/, '-m.jpg'), p.file.replace(/\.jpg$/, '-s.jpg')].map((f) => 'photos/' + f));
     const studyDir = new URL(`./public/study/${b.id}/`, import.meta.url);
-    const plates = existsSync(studyDir) ? (readdirSync(studyDir) as string[]).filter(f => f.endsWith('.jpg')).map(f => `study/${b.id}/${f}`) : [];
-    const urls = [...new Set([...buildingCommon, ...termFigures, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...shapes, ...fonts, ...textures, ...pics, ...plates, ...(b.sketch ? [b.sketch] : []), 'favicon.svg'])];
+    const plates = existsSync(studyDir) ? (readdirSync(studyDir) as string[]).filter(f => /\.(jpg|webp)$/.test(f)).map(f => `study/${b.id}/${f}`) : [];
+    const pair = b.id === 'shanhuasi' ? Object.keys(bundle).filter(pairWorker) : [];
+    const urls = [...new Set([...buildingCommon, ...pair, ...termFigures, ...json.flatMap((f) => closure(f)), ...models, ...ao, ...shapes, ...fonts, ...textures, ...pics, ...plates, ...(b.sketch ? [b.sketch] : []), 'favicon.svg'])];
     bundles[b.id] = { urls, bytes: urls.reduce((s, f) => s + size(f), 0) };
   }
   return { version, bundles };

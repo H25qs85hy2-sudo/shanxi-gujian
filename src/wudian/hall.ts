@@ -1,3 +1,4 @@
+import { textureCanvas } from '../roof/texture-canvas';
 // 单檐庑殿殿堂生成器：华严寺大雄宝殿、善化寺大雄宝殿、永乐宫三清殿、万荣稷王庙大殿共用。
 // 每座殿一张参数表（data/models/<id>.json），这里按表算出柱网、斗拱、梁架、屋面，分层放好。
 // 坐标：正面朝 +z，x 从正面看向右，y = 0 是台明面，单位米。柱号：行 A（前檐）起往后，列 1 起从正面看自左向右。
@@ -250,7 +251,7 @@ export type Hall = ReturnType<typeof derive>;
 // 材质
 // ======================================================================
 function canvasTex(w: number, h: number, draw: (g: CanvasRenderingContext2D) => void) {
-  const cv = document.createElement('canvas');
+  const cv = textureCanvas();
   cv.width = w;
   cv.height = h;
   draw(cv.getContext('2d')!);

@@ -1,3 +1,4 @@
+import { textureCanvas } from '../roof/texture-canvas';
 /**
  * 大同两座大雄宝殿照照片做的几样。华严寺：琉璃鸱吻（照片 05）、壶门和格窗（照片 02）、两块匾（照片 12、02）；
  * 善化寺：灰陶龙吻（照片 05）、壶门和格窗、一块竖匾（照片 01）。
@@ -298,7 +299,7 @@ const S = 1024, SHU = [8, 8, 612, 680], HENG = [8, 704, 1008, 306];
 /** 竖匾中间那块板占整块的范围（左、上、右、下） */
 export const SHU_BODY = [0.12, 0.03, 0.88, 0.86];
 export function bianTex2(text: string) {
-  const cv = document.createElement('canvas');
+  const cv = textureCanvas();
   cv.width = cv.height = S;
   const g = cv.getContext('2d')!;
   const rand = mulberry(31);

@@ -30,6 +30,7 @@ import { dots } from '../dots';
 import { keepWords } from '../phrase';
 import { fieldProgress, openField, type FieldItem } from './field';
 import { wireTerms } from './terms';
+import { betweenCards, fadeCards, isHall, type Blend } from './sh-motion';
 import { wireReading, type StudyTopic } from './study';
 import { mountOffline } from './offline';
 import { fitEmbedHeights } from '../embed-height';
@@ -1040,6 +1041,9 @@ function wireScrolly() {
   const first = steps[0] ? (JSON.parse(steps[0].dataset.scene!) as Scene) : {};
   let current: Scene & { model?: string } = first;
   let shown = first.model ?? [...frames.keys()][0];
+  // 从对照链接直达时，两殿在自己的画布上渲染。等读者回到单殿讲解再读 iframe。
+  const pairOnly = (card?: HTMLElement) => shown === 'shanhuadian' && card?.dataset.jc === 'compare';
+  let deferredHall = false;
 
   const load = (id: string) => {
     const f = frames.get(id);
@@ -1084,7 +1088,34 @@ function wireScrolly() {
   };
   layout();
 
-  const apply = (sc: Scene, now = false) => {
+  let blend: Blend | undefined;
+  let hallMode = '';
+  let hallVisible = true;
+  let preparedPlan = false;
+  const showDetail = (id: string, scene: Scene, mode: string) => {
+    send(id, { cmd: 'inset', ...inset });
+    send(id, { cmd: 'hide', layers: scene.hide ?? [] });
+    send(id, { cmd: 'study-detail', mode });
+  };
+  // 在中轴图停稳后，复用下节的真实机位和柱位，准备一帧就停。
+  let planTimer = 0;
+  const preparePlan = () => {
+    clearTimeout(planTimer);
+    planTimer = 0;
+    if (blend || preparedPlan) return;
+    planTimer = window.setTimeout(() => {
+      planTimer = 0;
+      const plan = steps.find(s => s.dataset.focus === 'rows');
+      if (!plan?.dataset.scene || !steps.some(s => s.matches('.on[data-jc="axis"]'))) return;
+      const r = stage.getBoundingClientRect();
+      if (r.bottom < 0 || r.top >= innerHeight || document.hidden) return;
+      showDetail(shown, JSON.parse(plan.dataset.scene), 'rows');
+      send(shown, { cmd: 'study-covered', on: true, prepare: true });
+      hallMode = 'rows';
+      preparedPlan = true;
+    }, 460);
+  };
+  const apply = (sc: Scene, now = false, card = steps.find(s => s.classList.contains('on'))) => {
     const id = sc.model ?? shown;
     if (id !== shown) {
       shown = id;
@@ -1097,7 +1128,34 @@ function wireScrolly() {
     prec.textContent = precision.get(id) ?? '';
     full.href = `./${id}.html`;
     cap.textContent = sc.layer ? `正在讲：${sc.layer}层` : '';
+    const focus = card?.dataset.focus;
+    if (deferredHall && isHall(focus)) {
+      deferredHall = false;
+      load(id);
+    }
     if (!ready.has(id)) return;
+    clearTimeout(planTimer);
+    planTimer = 0;
+    if (id === 'shanhuadian') hallVisible = isHall(focus);
+    if (id === 'shanhuadian' && focus) {
+      // 图解和照片不需要后台切镜头；细看模式有自己的取景，不再计算通用视角。
+      if (!isHall(focus)) {
+        send(id, { cmd: 'study-covered', on: true });
+        if (card?.dataset.jc === 'axis') preparePlan();
+        return;
+      }
+      hallMode = focus;
+      const park = preparedPlan && focus === 'rows';
+      preparedPlan = false;
+      if (!park) showDetail(id, sc, focus);
+      send(id, { cmd: 'study-covered', on: false, park });
+      return;
+    }
+    if (id === 'shanhuadian') {
+      hallMode = '';
+      preparedPlan = false;
+      send(id, { cmd: 'study-covered', on: false });
+    }
     lastMove = performance.now();
     // 右上角的名字签、精度签也压着画面，构件标签别摆到它们底下
     const tr = topBox.getBoundingClientRect();
@@ -1113,22 +1171,53 @@ function wireScrolly() {
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
     send(id, { cmd: 'jumps', on: !!sc.jumps });
-    if (['shengmudian', 'huayandian', 'bojia'].includes(id)) {
-      send(id, { cmd: 'study-detail', mode: steps.find(s => s.classList.contains('on'))?.dataset.focus });
+    if (['shengmudian', 'huayandian', 'bojia', 'shanhuadian'].includes(id)) {
+      send(id, { cmd: 'study-detail', mode: focus });
     }
     if (id === 'muta') {
       const c = steps.find((el) => el.classList.contains('on'))?.dataset;
       send(id, { cmd: 'tower-study', topic: c?.tower, level: c?.level, ring: c?.ring, outside: c?.outside });
     }
   };
+  // 反向接近单殿时先摆好相邻卡片的机位，淡入的仍是同一张画布。
+  const prepareNeighbor = (active: HTMLElement) => {
+    const neighbor = blend?.neighbor;
+    if (!neighbor || isHall(active.dataset.focus) || !isHall(neighbor.dataset.focus)) return;
+    if (deferredHall) {
+      deferredHall = false;
+      load(shown);
+    }
+    if (!ready.has(shown) || hallMode === (neighbor.dataset.focus ?? '')) return;
+    apply(JSON.parse(neighbor.dataset.scene!), true, neighbor);
+    send(shown, { cmd: 'study-covered', on: true, prepare: true });
+    hallVisible = false;
+  };
+  let settle = 0;
+  let turn: Animation | undefined;
+  const changeView = (card: HTMLElement, run: () => void) => {
+    clearTimeout(settle);
+    turn?.cancel();
+    const next = card.dataset.focus ?? '';
+    const frame = iframes.get(shown);
+    // 共用画布的不同机位不能叠画。在淡至纸底时切换，快速连点只执行最后一次。
+    if (frame && shown === 'shanhuadian' && !still && !blend && hallVisible &&
+        isHall(next) && next !== hallMode && ready.has(shown)) {
+      turn = frame.animate(
+        [{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }],
+        { duration: 400, easing: 'ease-in-out' },
+      );
+      settle = window.setTimeout(run, 190);
+    } else if (shown === 'shanhuadian') run();
+    else settle = window.setTimeout(run, ready.has(shown) ? 90 : 0);
+  };
   // 从实拍返回同一张导读卡，滚动位置没有变化，只更新模型的选中构件。
   box.addEventListener('guide-part', (e) => {
     const card = e.target as HTMLElement;
     if (!card.classList.contains('on') || !card.dataset.scene) return;
     current = JSON.parse(card.dataset.scene) as Scene;
-    apply(current);
+    if (shown === 'shanhuadian') changeView(card, () => apply(current));
+    else apply(current);
   });
-  let settle = 0;
   const activate = (el: HTMLElement) => {
     if (el.classList.contains('on')) return;
     lastMove = performance.now();
@@ -1140,7 +1229,7 @@ function wireScrolly() {
       guide.inert = i !== at;
       if (i === at) {
         const chosen = guide.querySelector<HTMLElement>('[aria-pressed="true"]');
-        if (chosen) guide.scrollLeft = chosen.offsetLeft + (chosen.offsetWidth - guide.clientWidth) / 2;
+        if (chosen && shown !== 'shanhuadian') guide.scrollLeft = chosen.offsetLeft + (chosen.offsetWidth - guide.clientWidth) / 2;
       }
     });
     // 讲的那座殿没有做模型：画面换成实拍照片，模型先隐去
@@ -1158,13 +1247,12 @@ function wireScrolly() {
     // 模型里看不到的那几条：模型复原成整座、不高亮，视角不动
     current = Object.keys(sc).length ? sc : { model: shown };
     // 一口气滚过好几条时只摆最后停下的那条，镜头不跟着乱跳
-    clearTimeout(settle);
-    settle = window.setTimeout(() => {
+    changeView(el, () => {
       apply(current);
       // 下一条换另一座模型（华严寺）：提前一条开始读，免得到了那儿对着空屏等
       const next = steps[at + 1] && (JSON.parse(steps[at + 1].dataset.scene!) as Scene).model;
       if (next && next !== shown && ready.has(shown)) whenStill(() => load(next));
-    }, ready.has(shown) ? 90 : 0);
+    });
   };
 
   window.addEventListener('message', (e) => {
@@ -1176,11 +1264,17 @@ function wireScrolly() {
       ready.add(id);
       shownUp(id);
       if (d.precision) precision.set(id, `精度：${d.precision}`);
-      if (id === shown) apply(current, true);
+      if (id === shown) {
+        apply(current, true);
+        if (blend) prepareNeighbor(steps.find(s => s.classList.contains('on'))!);
+      }
     } else if (d.type === 'model-failed') {
       shownUp(id);
       // 一开始就打不开 3D：不留一整屏空的，收回成一条条文字，上面一块说明。画到一半断掉的不收，还能重新读入
-      if (!ready.size) box.classList.add('no-model');
+      if (!ready.size) {
+        box.classList.add('no-model');
+        if (id === 'shanhuadian') frames.get(id)!.inert = false;
+      }
     } else if (d.type === 'model-part' && id === shown) {
       cap.textContent = d.name ? `正在讲：${d.name}（${d.layer}层）` : '';
     }
@@ -1189,24 +1283,69 @@ function wireScrolly() {
   // 读到哪一条：离阅读线最近的那张卡片。桌面的线在屏幕正中，手机、窄窗在下面那条卡片区的正中；
   // 滚得再快、停在两张之间，也总有一张亮着
   const readLine = () => (inset.bottom ? stage.getBoundingClientRect().bottom - lane.offsetHeight / 2 : innerHeight / 2);
-  const pick = () => {
+  // 快甩时维持当前舞台，到达阅读位置或减速时再切，避免逐一唤醒略过的模型。
+  let priorY = scrollY;
+  let priorAt = performance.now();
+  let coast = 0;
+  let measuredWidth = innerWidth;
+  let pinnedStep: HTMLElement | undefined;
+  const pick = (settled = false) => {
+    if (shown === 'shanhuadian') {
+      if (planTimer) preparePlan();
+      clearTimeout(coast);
+      const now = performance.now();
+      const delta = Math.abs(scrollY - priorY);
+      const elapsed = Math.max(16, now - priorAt);
+      priorY = scrollY;
+      priorAt = now;
+      if (!settled && (delta > innerHeight * .25 || delta / elapsed > 2.2)) {
+        coast = window.setTimeout(() => pick(true), 115);
+        return;
+      }
+    }
     const view = box.getBoundingClientRect();
+    pinnedStep = undefined;
     if (view.bottom < 0 || view.top > innerHeight) return;
     const line = readLine();
     let best = steps[0];
     let least = Infinity;
+    const rects: DOMRect[] = [];
     for (const s of steps) {
       const r = s.getBoundingClientRect();
+      if (shown === 'shanhuadian') rects.push(r);
       const away = Math.max(r.top - line, line - r.bottom, 0);
       if (away < least) [least, best] = [away, s];
     }
+    if (shown === 'shanhuadian' && best && !still && !box.classList.contains('no-model')) {
+      fadeCards(steps, rects, line, !!inset.bottom);
+      const last = blend;
+      blend = betweenCards(steps, rects, best, line);
+      if (blend || last) {
+        stage.dispatchEvent(new CustomEvent('sh-progress', { detail: blend }));
+        if (blend) prepareNeighbor(best);
+        else if (best.dataset.jc === 'axis' && ready.has(shown)) preparePlan();
+      }
+    }
     if (best) activate(best);
+    if (shown === 'shanhuadian' && view.top <= 45 && view.bottom >= innerHeight - 1 && !box.classList.contains('no-model')) {
+      pinnedStep = best;
+    }
   };
   let frame = 0;
   const onScroll = () => (frame ||= requestAnimationFrame(() => ((frame = 0), pick())));
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', () => {
-    if (layout()) apply(current, true);
+    const stalePlan = preparedPlan;
+    preparedPlan = false;
+    const changed = layout();
+    // 侧栏拖宽时，上方正文会大幅换行。只在舞台吸顶时保持当前讲解，不干预正常上下滚动。
+    if (innerWidth !== measuredWidth && pinnedStep?.classList.contains('on')) {
+      const r = pinnedStep.getBoundingClientRect();
+      const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
+      scrollBy({ top: r.top + r.height / 2 - line, behavior: 'instant' });
+    }
+    measuredWidth = innerWidth;
+    if (changed || stalePlan) apply(current, true);
     onScroll();
   });
   /** 点了、用键盘走到别的卡片：把它滚到阅读线上 */
@@ -1218,13 +1357,24 @@ function wireScrolly() {
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
-    if (box.closest('.fg-reading')) load(shown);
+    if (shown === 'shanhuadian' && blend) {
+      blend = undefined;
+      stage.dispatchEvent(new Event('sh-progress'));
+    }
+    if (box.closest('.fg-reading')) {
+      if (pairOnly(dest)) deferredHall = !iframes.has(shown);
+      else load(shown);
+    }
     if (box.classList.contains('no-model')) {
       dest.scrollIntoView({ block: 'center' });
     } else {
       const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
       const rect = dest.getBoundingClientRect();
       scrollBy({ top: rect.top + rect.height / 2 - line, behavior: 'instant' });
+      if (shown === 'shanhuadian') {
+        dest.style.removeProperty('--leaving');
+        dest.classList.remove('sh-passed');
+      }
       activate(dest);
     }
     if (focus) dest.focus({ preventScroll: true });
@@ -1253,7 +1403,8 @@ function wireScrolly() {
       (entries) => {
         if (!entries.some((e) => e.isIntersecting)) return;
         near.disconnect();
-        load(shown);
+        if (pairOnly(steps.find(s => s.classList.contains('on')))) deferredHall = !iframes.has(shown);
+        else load(shown);
       },
       { rootMargin: '600px 0px' },
     );
