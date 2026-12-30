@@ -1,3 +1,4 @@
+import { wireJinci } from './jinci';
 import { wireTower, towerLink } from './tower';
 import { icon } from '../icons';
 import { popup } from './study-dialog';
@@ -7,9 +8,11 @@ import { compareStudy, type Mark, type Comparison } from './study-pair';
 import './study.css';
 
 export interface StudyTopic {
+  text?: string;
   topic?: string;
   guideId?: string;
   comparison?: Comparison;
+  details?: { id: string; label: string; text: string }[];
 }
 
 const link =
@@ -20,8 +23,10 @@ function shareStudy(page: PageInfo, topic: StudyTopic, k: number, focused: Mark 
   const url = new URL(buildingUrl(page.id));
   url.searchParams.set('guide', topic.guideId!);
   if (topic.guideId === 'jumps') url.searchParams.set('jump', String(k));
-  if (focused?.part) url.searchParams.set('part', focused.part);
-  const title = (page.id === 'muta' ? towerLink(url, topic.topic!) : focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
+  const detail = topic.details?.find(m => m.id === document.querySelector<HTMLElement>('.bp-step.on')?.dataset.focus);
+  const part = detail?.id ?? focused?.part;
+  if (part) url.searchParams.set('part', part);
+  const title = (page.id === 'muta' ? towerLink(url, topic.topic!) : detail?.label ?? focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
   const d = popup(
     '分享讲解',
     'fg-share',
@@ -60,6 +65,7 @@ export function wireReading(
 ) {
   root.classList.add('fg-reading');
   const cards = [...root.querySelectorAll<HTMLElement>('.bp-scrolly .bp-step')];
+  if (page.id === 'shengmudian') wireJinci(cards, topics);
   if (page.id === 'muta') wireTower(cards, topics, photos, unitId);
   const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
   const control = (v: number | boolean) =>
@@ -98,6 +104,7 @@ export function wireReading(
       back.dataset.brief = '← ' + (origin?.textContent || '返回');
       back.textContent = origin ? '← 返回' + chapter + '中的「' + origin.textContent + '」' : '';
     }
+    if (page.id === 'shengmudian' && origin) cards[i]?.dispatchEvent(new CustomEvent('jc-word', { detail: origin.textContent }));
     if (page.id === 'muta' && origin) cards[i]?.dispatchEvent(new CustomEvent('tower-term', { detail: origin.textContent }));
     jump(i, focus);
   };
@@ -155,7 +162,11 @@ export function wireReading(
       const tags = part === initialScene.part ? initialScene.tags : [{ part }];
       c.dataset.scene = JSON.stringify({ ...initialScene, part, tags });
     };
-    if (query.get('guide') === topic.guideId) focusPart(query.get('part'));
+    if (topic.details) {
+      const sync = () => { focused = topic.comparison?.items.find(t => t.model === c.dataset.focus); };
+      sync();
+      c.addEventListener('jc-update', sync);
+    } else if (query.get('guide') === topic.guideId) focusPart(query.get('part'));
     share.onclick = () => shareStudy(page, topic, k, focused, pause());
     const opener = head.querySelector<HTMLButtonElement>('button[data-open-photo]');
     if (!opener) return;
@@ -170,7 +181,8 @@ export function wireReading(
       compareStudy(page, pair, ph, k, focused, (mark, large) => {
         finish(mark);
         if (mark?.part) {
-          focusPart(mark.part);
+          if (topic.details) c.dispatchEvent(new CustomEvent('jc-return', { detail: mark.model }));
+          else focusPart(mark.part);
           c.dispatchEvent(new CustomEvent('guide-part', { bubbles: true }));
         }
         if (large) openPhoto(unitId, ph.file);

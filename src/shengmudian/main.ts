@@ -1,6 +1,7 @@
 // 晋祠圣母殿页：按公开的平面图、剖面图尺寸生成的模型，可以分层拆开，点构件看尺寸和出处。
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
+import { jinciGuide } from './reading';
 import { meters, rect } from '../model/guides';
 import { buildShengmudianAsync } from './model';
 import { COLUMNS, Do, MODEL, ROWS, SIZES, XS, ZS } from './params';
@@ -29,6 +30,7 @@ const guides = {
 
 startViewer({
   name: 'shengmudian',
+  jinciGuide,
   tourParts: { 铺作: 'pingang' },
   build: buildShengmudianAsync,
   table: MODEL,

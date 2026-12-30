@@ -1,0 +1,111 @@
+@media (max-width: 900px) {
+  .bp-scrolly:has([data-jc].on) .bp-stage-top {
+    top: 10px;
+    right: 10px;
+    flex-direction: row;
+    align-items: center;
+  }
+  .bp-scrolly:has([data-jc].on) .bp-stage-top span {
+    padding: 4px 8px;
+    font-size: 12px;
+  }
+}
+@media (max-width: 494px) {
+  .bp-scrolly:has([data-jc].on) .bp-stage-top .bp-stage-title {
+    display: none;
+  }
+}
+.jc-bar {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  background: #8164470e;
+  border-radius: 6px;
+  margin-top: 12px;
+  font: var(--fs-sm)/1.5 var(--font-ui);
+}
+.jc-bar button {
+  flex: 1;
+  padding: 6px 2px;
+  color: var(--muted);
+  font: inherit;
+  background: none;
+  border: 0;
+  border-radius: 4px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.jc-bar button[aria-pressed='true'] {
+  font-weight: 600;
+  color: var(--accent);
+  box-shadow: 0 1px 5px #52361929;
+  background: var(--surface);
+}
+.jc-bar button:hover {
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+.jc-legend {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  margin-top: 8px;
+  font: 13px/1.45 var(--font-ui);
+}
+.jc-legend small {
+  margin-left: auto;
+  font: inherit;
+}
+.jc-legend span:first-child {
+  color: #6b4230;
+}
+.jc-legend span:nth-child(2) {
+  color: var(--accent);
+}
+.bp-step[data-jc] p {
+  min-height: 5.6em;
+}
+.bp-step[data-jc] .bp-guide {
+  margin-top: 12px;
+}
+.bp-scrolly:not(.no-model) .jc-summary,
+.no-model :is(.jc-bar, .jc-legend, .jc-instruction) {
+  display: none;
+}
+@media (max-width: 900px) {
+  .bp-step[data-jc] p {
+    min-height: 0;
+    line-height: 1.7;
+  }
+  .jc-bar {
+    margin-top: 8px;
+  }
+  .bp-step[data-jc] .bp-guide {
+    margin-top: 8px;
+    padding-top: 6px;
+  }
+}
+@media (max-width: 460px) {
+  .jc-bar button {
+    font-size: 13px;
+  }
+  .jc-legend {
+    gap: 6px;
+    font-size: 12px;
+  }
+  .jc-bar {
+    gap: 0;
+  }
+  .bp-step[data-jc] .bp-guide button {
+    padding-block: 4px;
+  }
+}
+
+.jc-legend i {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border: 1px dashed currentColor;
+  border-radius: 50%;
+}

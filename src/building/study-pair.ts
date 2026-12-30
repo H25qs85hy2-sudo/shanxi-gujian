@@ -6,7 +6,9 @@ import { citationDetails, type Citation } from '../cite';
 type Pin = [number, number, number, number];
 export interface Mark extends Citation {
   name: string;
-  at: Pin;
+  photoLabel?: string;
+  photoStatic?: boolean;
+  at?: Pin;
   model: string;
   side: Pin;
   hint: string;
@@ -51,7 +53,7 @@ export function compareStudy(
   let large = false;
   const d = popup(
     '实拍对照 · ' + name,
-    'fg-study' + (page.id === 'nanchan' ? ' fg-wide nc-pair' : jumps ? '' : ' fg-wide'),
+    'fg-study' + (page.id === 'shengmudian' ? '' : page.id === 'nanchan' ? ' fg-wide nc-pair' : jumps ? '' : ' fg-wide'),
     `<section>
     <header>
       <h2>${name}</h2><small>${page.name}</small>
@@ -63,7 +65,7 @@ export function compareStudy(
         <div class="fg-print">
           <img src="${import.meta.env.BASE_URL}photos/${photo.file}" alt="${photo.caption}">
           <b class="fg-badge">实拍 · ${photoView}</b>
-          ${items.map((m, j) => pin(m.at, m.name, j)).join('')}
+          ${items.map((m, j) => m.at ? pin(m.at, m.photoLabel ?? m.name, m.photoStatic ? -1 : j) : '').join('')}
           <button class="fg-zoom" title="放大实拍" aria-label="放大实拍">${icon('zoomIn')}</button>
         </div>
         <figcaption><a target="_blank" rel="noopener" href="${photo.source}">${photo.author} · ${photo.date} ↗</a> · ${photo.license}</figcaption>

@@ -41,6 +41,24 @@ export function wireTerms(
   jumpTo?: (index: number, focus: boolean, source?: HTMLButtonElement, top?: number) => void,
 ) {
   const pageTerms = new Map(terms);
+  if (unitId === '1-0085-3-038') {
+    const source = { kind: '史料记载', src: ['lin-liang-1935'], where: '“太原县 晋祠”' };
+    for (const [name, text] of [
+      ['前廊', '从前檐廊柱到殿门之间的空间。圣母殿前廊深两间。'],
+      ['廊柱', '立在围廊外沿、支撑下檐的柱子。'],
+      ['童柱', '立在梁上的短柱。圣母殿的童柱托着上檐。'],
+      ['四椽栿', '这里指跨过前廊、承托童柱的梁。'],
+      ['下昂', '圣母殿下檐的下昂有两种做法，柱头上平放，补间的昂尾向里挑起。'],
+      ['平昂', '平放的昂，外端做成昂嘴。'],
+      ['柱头铺作', '位于柱子正上方的一组斗拱。'],
+    ])
+      pageTerms.set(name, { text, source, link: '#key-form' });
+    pageTerms.set('减柱法', {
+      text: '在柱网中减少部分内柱的做法。',
+      source: { kind: '史料记载', src: ['sxwwj-jinci'], where: '介绍正文' },
+      link: '#key-form',
+    });
+  }
   if (unitId === '1-0071-3-024') {
     const source = { src: ['sxwwj-muta', 'chen-mingda'], kind: '史料记载', where: '介绍正文' };
     pageTerms.set('明层', { text: '从塔外能辨认的楼层。木塔有五个明层。', source, link: '#key-form' });
@@ -88,7 +106,7 @@ export function wireTerms(
     button.setAttribute('aria-expanded', 'true');
     const floating = !!button.closest('table, .bp-step');
     // 读等级表的第一列是本殿，第二列是作对比的另一座建筑。
-    const canFollow = unitId === '1-0079-3-032' && button.closest('#key-grade td:first-of-type');
+    const canFollow = ['1-0079-3-032', '1-0085-3-038'].includes(unitId) && button.closest('#key-grade td:first-of-type');
     // 例如南禅寺的叉手现状没有侏儒柱，释义和依据取本殿的对应条目。
     const localTerm = definitions.find(m => m.name === word);
     const topic = floating && !canFollow ? -1 : topics.findIndex(t => t.terms?.includes(word));
@@ -155,7 +173,7 @@ export function wireTerms(
   for (const block of root.querySelectorAll('.bp-three, .bp-key')) {
     const seen = new Set<string>();
     for (const p of block.querySelectorAll('p, .bp-grade tbody td')) {
-      if (p.closest('figure, .bp-stage, .bp-step-hint, .bp-step-none, .todo')) continue;
+      if (p.closest('[data-jc], figure, .bp-stage, .bp-step-hint, .bp-step-none, .todo')) continue;
       for (const node of [...p.childNodes]) {
         if (!(node instanceof Text)) continue;
         const parts = document.createDocumentFragment();

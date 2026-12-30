@@ -266,9 +266,13 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if ((b.model || b.models) && !x.topic?.trim()) err(`${w} 拆结构 ${i + 1}`, '缺导读短标题 topic');
     if (x.terms && (!x.scene || !Array.isArray(x.terms) || x.terms.some((v) => typeof v !== 'string' || !v.trim()))) err(`${w} 拆结构 ${i + 1}`, 'terms 需要配模型画面和非空术语');
     if (x.comparePhoto && (!x.scene || !ownPhoto(x.comparePhoto))) err(`${w} 拆结构 ${i + 1}`, 'comparePhoto 需要配模型画面及本单位实拍');
-    if (x.guideId || ['foguang', 'nanchan', 'muta'].includes(b.id)) {
+    if (x.guideId || ['foguang', 'nanchan', 'muta', 'shengmudian'].includes(b.id)) {
       if (!x.guideId || !/^[a-z-]+$/.test(x.guideId) || guideIds.has(x.guideId)) err(w, '导读 guideId 缺失、重复或格式不对');
       guideIds.add(x.guideId);
+    }
+    if (b.id === 'shengmudian') {
+      const modes = { porch: 'depth,langfu,tongzhu', ang: 'eave,pingang,ang', columns: 'voids,short,inner' };
+      if (!x.details?.length || x.details.map(d => d.id).join() !== modes[x.guideId] || x.details.some(d => !d.label || !d.text)) err(w, '圣母殿导读子项与模型视角不符');
     }
     if (x.comparison) {
       const c = x.comparison;
@@ -277,7 +281,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
       for (const m of c.items ?? []) {
         item(label, m);
         if (!m.name || !m.hint || !m.model || !/^[a-z-]+$/.test(m.model) || !existsSync(new URL(`../public/study/${b.id}/${m.model}.jpg`, import.meta.url))) err(label, '缺构件名、提示或模型图');
-        for (const a of [m.at, m.side]) if (!Array.isArray(a) || a.length !== 4 || !a.every(v => Number.isFinite(v) && v >= 0 && v <= 100)) err(label, '标注坐标应为四个 0–100 的百分数');
+        for (const a of (m.at === undefined && b.id === 'shengmudian' ? [m.side] : [m.at, m.side])) if (!Array.isArray(a) || a.length !== 4 || !a.every(v => Number.isFinite(v) && v >= 0 && v <= 100)) err(label, '标注坐标应为四个 0–100 的百分数');
         const count = b.id === 'nanchan' ? 2 : 4;
         if (m.jump != null && (!x.scene?.jumps || !Number.isInteger(m.jump) || m.jump < 1 || m.jump > count)) err(label, `逐跳定位只能填 1–${count}`);
         if (m.definition && !x.terms?.includes(m.name)) err(label, '构件释义需要对应的术语');

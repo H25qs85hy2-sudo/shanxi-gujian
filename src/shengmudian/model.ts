@@ -229,7 +229,7 @@ function upperSet(c: C, o: THREE.Vector3, n: [number, number], kind: 'col' | 'bu
   f.put(c, 'timu', 'bracket', gongGeo(-F.man / 2, F.man / 2, F.timuH, F.timuT), 0, T(4), o3, true);
 }
 /** 下檐：柱头五铺作双平昂；补间单杪单下昂，昂尾向里挑起 */
-function lowerSet(c: C, o: THREE.Vector3, n: [number, number], kind: 'col' | 'bu') {
+export function lowerSet(c: C, o: THREE.Vector3, n: [number, number], kind: 'col' | 'bu') {
   const f = new Frame(o, n);
   const [o1, o2] = F.low;
   ludou(c, f);

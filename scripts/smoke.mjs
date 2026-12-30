@@ -96,6 +96,43 @@ try {
           fail(where, '应县木塔导读：' + String(e).slice(0, 400));
         }
       }
+      if (path === 'building-shengmudian.html' && width === 1280) {
+        try {
+          await page.locator('#card .bp-term').filter({ hasText: '廊柱' }).first().click();
+          await page.locator('.bp-term-foot button').click();
+          await page.locator('.bp-stage-frame.open:not(.loading)').waitFor({ timeout: 60000 });
+          const card = page.locator('.bp-step.on');
+          const model = page.frameLocator('.bp-stage-frame.open iframe');
+          const home = model.locator('.jc-home');
+          await model.locator('button.jc-pin').filter({ hasText: '童柱' }).click();
+          await model.locator('.jc-pin.selected').filter({ hasText: '童柱' }).waitFor();
+          if (await home.isVisible()) fail(where, '默认视角不应显示恢复按钮');
+          const box = await model.locator('.jc-art').boundingBox();
+          await page.mouse.move(box.x + box.width * 0.65, box.y + box.height * 0.55);
+          await page.mouse.down();
+          await page.mouse.move(box.x + box.width * 0.73, box.y + box.height * 0.55, { steps: 5 });
+          await page.mouse.up();
+          await home.filter({ hasText: '恢复视角' }).click();
+          await home.waitFor({ state: 'hidden' });
+          await card.locator('.jc-bar [aria-pressed="true"]').filter({ hasText: '童柱' }).waitFor();
+          await card.getByRole('button', { name: '下昂', exact: true }).click();
+          await model.locator('button.jc-pin').filter({ hasText: '补间铺作' }).click();
+          await model.getByText('昂尾挑起', { exact: true }).waitFor();
+          await card.getByRole('button', { name: '对照实拍' }).click();
+          await page.locator('.fg-tabs [aria-pressed="true"]').filter({ hasText: '补间下昂' }).waitFor();
+          await page.locator('.fg-diagram img').evaluate(img => img.decode());
+          await page.locator('.fg-read').click();
+          await card.getByRole('button', { name: '减柱', exact: true }).click();
+          await model.locator('circle[data-area="inner"]').first().click();
+          await card.locator('.jc-bar [aria-pressed="true"]').filter({ hasText: '殿内' }).waitFor();
+          if (await model.locator('circle.vacant').count() !== 12) fail(where, '圣母殿柱网应标 12 处空位');
+          await card.locator('.fg-share-btn').click();
+          const url = new URL(await page.locator('.fg-link input').inputValue());
+          if (url.searchParams.get('guide') !== 'columns' || url.searchParams.get('part') !== 'inner') fail(where, '分享链接丢失减柱分组');
+        } catch (e) {
+          fail(where, '晋祠圣母殿导读：' + String(e).slice(0, 400));
+        }
+      }
       if (path === 'building-nanchan.html' && width === 375) {
         try {
           const term = page.locator('#key-grade .bp-term').filter({ hasText: '五铺作' });
@@ -282,6 +319,7 @@ try {
         ['models.html', '.md-frame.on', '.no3d'],
         ['index.html?map', '#map-hint', '平面示意图'],
         ['building.html?id=foguang', '.bp-scrolly iframe', '.no3d'],
+        ['building-shengmudian.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building.html?id=foguang', '.bp-scale-stage', '打不开 3D'],
       ];
       await Promise.all(cases.map(async ([path, sel, want]) => {
@@ -294,6 +332,10 @@ try {
           if (want === '.no3d') {
             await el.contentFrame().locator('.no3d').waitFor({ timeout: 20000 });
             await page.waitForFunction(() => !document.querySelector('.bp-stage-frame.open.loading'), null, { timeout: 2000 });
+            if (path.startsWith('building-shengmudian')) {
+              await page.locator('[data-jc="columns"] .jc-summary').waitFor();
+              if (await page.locator('.jc-instruction:visible, .jc-bar:visible').count()) fail(where, '无模型时仍有模型操作提示');
+            }
           } else await (want || sel !== '.no3d' ? el.filter({ hasText: want ?? '打不开 3D' }) : el).waitFor({ timeout: 20000 });
           console.log(`${where}\n  ✓ 有说明`);
         } catch (e) {
