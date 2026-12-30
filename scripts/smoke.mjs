@@ -34,6 +34,24 @@ const pick = (name) => !only.length || only.some((k) => name.includes(k));
 const server = await preview({ root: ROOT, preview: { port: PORT, strictPort: true }, logLevel: 'silent' });
 const base = `http://localhost:${PORT}/`;
 const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-swiftshader'] });
+/** 等元素停稳再按坐标点。locator.click() 等不到停稳时会自己换着位置滚动页面重试，滚动讲解的当前卡片就跟着换了，时过时不过 */
+async function tap(locator) {
+  await locator.waitFor();
+  const page = locator.page();
+  let last = '';
+  for (const until = Date.now() + 30000; Date.now() < until; await page.waitForTimeout(80)) {
+    const b = await locator.boundingBox();
+    const now = b ? [b.x, b.y, b.width, b.height].map(Math.round).join() : '';
+    if (now && now === last) {
+      const { height } = page.viewportSize();
+      const y = b.y + b.height / 2;
+      if (y < 0 || y > height) throw new Error(`要点的 ${locator} 在屏幕外（${Math.round(y)}）`);
+      return page.mouse.click(b.x + b.width / 2, y);
+    }
+    last = now;
+  }
+  throw new Error(`30 秒没有停稳：${locator}`);
+}
 const failures = [];
 const fail = (where, what) => {
   failures.push(`${where}：${what}`);
@@ -76,22 +94,30 @@ try {
           await page.locator('.bp-stage-frame.open:not(.loading)').waitFor({ timeout: 60000 });
           const selected = (name) => model.locator('.mt-tag button[aria-pressed="true"]').filter({ hasText: name }).waitFor();
           await selected('暗层 · 一');
-          await model.getByText('明层 · 三', { exact: true }).click();
-          await current.getByRole('button', { name: '对照实拍' }).click();
+          await tap(model.getByText('明层 · 三', { exact: true }));
+          await tap(current.getByRole('button', { name: '对照实拍' }));
           await page.locator('.mt-list button[aria-pressed="true"]').filter({ hasText: '明层 · 三' }).waitFor();
-          await page.locator('.mt-list button').filter({ hasText: '暗层 · 二' }).click();
+          await tap(page.locator('.mt-list button').filter({ hasText: '暗层 · 二' }));
           await page.locator('.mt-board figure:last-child img').evaluate(img => img.decode());
-          await page.locator('.mt-read').click();
+          await tap(page.locator('.mt-read'));
           await selected('暗层 · 二');
           for (const title of ['柱网', '上下层', '暗层', '塔高', '数九层']) {
-            await current.locator('.bp-guide button').filter({ hasText: title }).click();
+            await tap(current.locator('.bp-guide button').filter({ hasText: title }));
             await current.locator('.bp-guide [aria-pressed="true"]').filter({ hasText: title }).waitFor();
             if (title === '柱网') {
-              await current.locator('.mt-rings button').filter({ hasText: '副阶柱' }).click();
+              await tap(current.locator('.mt-rings button').filter({ hasText: '副阶柱' }));
               await selected('副阶柱');
             }
             if (await model.locator('.nc-draw').count()) fail(where, title + '出现分层小图');
           }
+          // 下一张刚露出来、还没轮到它时点分享，链接要是它自己的，关掉后也停在它上面
+          const next = page.locator('.bp-step[data-tower="columns"]');
+          await next.evaluate((el) => scrollBy({ top: el.querySelector('.fg-share-btn').getBoundingClientRect().top - innerHeight * 0.9, behavior: 'instant' }));
+          await page.locator('.bp-step.on[data-tower="levels"]').waitFor();
+          await tap(next.locator('.fg-share-btn'));
+          const link = new URL(await page.locator('.fg-link input').inputValue());
+          if (link.searchParams.get('guide') !== 'columns' || !link.searchParams.get('ring') || link.searchParams.has('level')) fail(where, '分享链接带了别的卡片的内容');
+          await page.locator('.bp-step.on[data-tower="columns"]').waitFor();
         } catch (e) {
           fail(where, '应县木塔导读：' + String(e).slice(0, 400));
         }
@@ -104,7 +130,7 @@ try {
           const card = page.locator('.bp-step.on');
           const model = page.frameLocator('.bp-stage-frame.open iframe');
           const home = model.locator('.jc-home');
-          await model.locator('button.jc-pin').filter({ hasText: '童柱' }).click();
+          await tap(model.locator('button.jc-pin').filter({ hasText: '童柱' }));
           await model.locator('.jc-pin.selected').filter({ hasText: '童柱' }).waitFor();
           if (await home.isVisible()) fail(where, '默认视角不应显示恢复按钮');
           const box = await model.locator('.jc-art').boundingBox();
@@ -112,21 +138,21 @@ try {
           await page.mouse.down();
           await page.mouse.move(box.x + box.width * 0.73, box.y + box.height * 0.55, { steps: 5 });
           await page.mouse.up();
-          await home.filter({ hasText: '恢复视角' }).click();
+          await tap(home.filter({ hasText: '恢复视角' }));
           await home.waitFor({ state: 'hidden' });
           await card.locator('.jc-bar [aria-pressed="true"]').filter({ hasText: '童柱' }).waitFor();
-          await card.getByRole('button', { name: '下昂', exact: true }).click();
-          await model.locator('button.jc-pin').filter({ hasText: '补间铺作' }).click();
+          await tap(card.getByRole('button', { name: '下昂', exact: true }));
+          await tap(model.locator('button.jc-pin').filter({ hasText: '补间铺作' }));
           await model.getByText('昂尾挑起', { exact: true }).waitFor();
-          await card.getByRole('button', { name: '对照实拍' }).click();
+          await tap(card.getByRole('button', { name: '对照实拍' }));
           await page.locator('.fg-tabs [aria-pressed="true"]').filter({ hasText: '补间下昂' }).waitFor();
           await page.locator('.fg-diagram img').evaluate(img => img.decode());
-          await page.locator('.fg-read').click();
-          await card.getByRole('button', { name: '减柱', exact: true }).click();
-          await model.locator('circle[data-area="inner"]').first().click();
+          await tap(page.locator('.fg-read'));
+          await tap(card.getByRole('button', { name: '减柱', exact: true }));
+          await tap(model.locator('circle[data-area="inner"]').first());
           await card.locator('.jc-bar [aria-pressed="true"]').filter({ hasText: '殿内' }).waitFor();
           if (await model.locator('circle.vacant').count() !== 12) fail(where, '圣母殿柱网应标 12 处空位');
-          await card.locator('.fg-share-btn').click();
+          await tap(card.locator('.fg-share-btn'));
           const url = new URL(await page.locator('.fg-link input').inputValue());
           if (url.searchParams.get('guide') !== 'columns' || url.searchParams.get('part') !== 'inner') fail(where, '分享链接丢失减柱分组');
         } catch (e) {
@@ -141,26 +167,26 @@ try {
           const current = page.locator('.bp-step.on');
           const model = page.frameLocator('.bp-stage-frame.open iframe');
           await page.locator('.bp-stage-frame.open:not(.loading)').waitFor({ timeout: 60000 });
-          await model.locator('.fg-player [data-k="2"]').click();
+          await tap(model.locator('.fg-player [data-k="2"]'));
           await model.locator('.nc-jump-note').filter({ hasText: '第二跳' }).waitFor();
           if (await model.locator('.fg-player [aria-pressed]').count() !== 2) fail(where, '南禅寺应有两跳');
-          await current.getByRole('button', { name: '对照实拍' }).click();
+          await tap(current.getByRole('button', { name: '对照实拍' }));
           await page.locator('.fg-tabs [aria-pressed="true"]').filter({ hasText: '第二跳' }).waitFor();
-          await page.locator('.fg-print [data-mark="1"]').click();
-          await page.locator('.fg-read').click();
+          await tap(page.locator('.fg-print [data-mark="1"]'));
+          await tap(page.locator('.fg-read'));
           await model.locator('.nc-jump-note').filter({ hasText: '第一跳' }).waitFor();
-          await current.getByRole('button', { name: '叉手', exact: true }).click();
+          await tap(current.getByRole('button', { name: '叉手', exact: true }));
           await model.locator('.nc-jump-line').waitFor({ state: 'hidden' });
-          await current.getByRole('button', { name: '对照实拍' }).click();
-          await page.locator('.fg-tabs').getByText('平梁', { exact: true }).click();
+          await tap(current.getByRole('button', { name: '对照实拍' }));
+          await tap(page.locator('.fg-tabs').getByText('平梁', { exact: true }));
           await page.locator('.fg-diagram img').evaluate(img => img.decode());
-          await page.locator('.fg-read').click();
+          await tap(page.locator('.fg-read'));
           await model.locator('.nc-tag span').filter({ hasText: '平梁' }).waitFor();
-          await current.locator('.fg-share-btn').click();
+          await tap(current.locator('.fg-share-btn'));
           const link = new URL(await page.locator('.fg-link input').inputValue());
           if (link.searchParams.get('guide') !== 'braces' || link.searchParams.get('part') !== 'pingliang') fail(where, '分享链接丢失平梁定位');
           await page.keyboard.press('Escape');
-          await current.locator('.fg-back').click();
+          await tap(current.locator('.fg-back'));
           await page.locator('.bp-term-dialog[open] .bp-term-top b').filter({ hasText: '五铺作' }).waitFor();
         } catch (e) {
           fail(where, `南禅寺导读：${String(e).slice(0, 400)}`);
@@ -180,24 +206,24 @@ try {
           const model = page.frameLocator('.bp-stage-frame.open iframe');
           await model.locator('.nc-jump-note').filter({ hasText: '华栱' }).waitFor();
           await model.locator('.nc-jump-line path[d]').first().waitFor();
-          await model.locator('.fg-player [data-k="3"]').click();
+          await tap(model.locator('.fg-player [data-k="3"]'));
           await model.locator('.nc-jump-note').filter({ hasText: '第三跳' }).waitFor();
-          await current.getByRole('button', { name: '对照实拍' }).click();
+          await tap(current.getByRole('button', { name: '对照实拍' }));
           await page.locator('.fg-study .fg-diagram img').evaluate(img => img.decode());
           await page.locator('.fg-tabs [data-mark="2"][aria-pressed="true"]').waitFor();
-          await page.locator('.fg-toggle').click();
+          await tap(page.locator('.fg-toggle'));
           await page.locator('.fg-study.fg-raw').waitFor();
-          await page.locator('.fg-tabs [data-mark="1"]').click();
-          await page.locator('.fg-read').click();
+          await tap(page.locator('.fg-tabs [data-mark="1"]'));
+          await tap(page.locator('.fg-read'));
           await model.locator('.nc-jump-note').filter({ hasText: '第一跳' }).waitFor();
-          await current.locator('.fg-share-btn').click();
+          await tap(current.locator('.fg-share-btn'));
           const link = new URL(await page.locator('.fg-link input').inputValue());
           if (link.searchParams.get('guide') !== 'jumps' || link.searchParams.get('jump') !== '1') fail(where, '分享链接没有保留跳数');
           await page.keyboard.press('Escape');
-          await current.getByRole('button', { name: '梁架', exact: true }).click();
+          await tap(current.getByRole('button', { name: '梁架', exact: true }));
           await current.locator('[aria-pressed="true"]').filter({ hasText: '梁架' }).waitFor();
           await model.locator('.nc-jump-line').waitFor({ state: 'hidden' });
-          await current.locator('.fg-back').click();
+          await tap(current.locator('.fg-back'));
           await page.locator('#card .bp-term[aria-expanded="true"]').filter({ hasText: '斗拱' }).waitFor();
         } catch (e) {
           fail(where, `释义与模型导读：${String(e).slice(0, 400)}`);

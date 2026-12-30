@@ -11,6 +11,9 @@
   align-items: center;
   gap: 4px;
   white-space: nowrap;
+  /* 字小，点按的范围撑到 40 像素高；负边距抵掉，卡片不变高 */
+  padding-block: 10px;
+  margin-block: -10px;
 }
 .fg-reading .bp-guide-head .icon {
   width: 16px;

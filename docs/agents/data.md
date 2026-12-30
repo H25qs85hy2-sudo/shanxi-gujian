@@ -18,7 +18,7 @@
 - `where`：出处里的位置（页码、卷次、表号、章节）。建筑页和古建入门必填
 - `check`：还没核对的地方，照实写
 
-### 5.2 `data/sources.json`：出处登记（现有 273 条）
+### 5.2 `data/sources.json`：出处登记（现有 272 条）
 
 键是出处 id，值的字段有 `title`（必填）、`author`、`publisher`、`date`、`url`、`accessed`（访问日期）、`license`、`note`（读的是哪个版本、取了什么、有什么问题）。**读的是网上转载而不是原刊的，要在 note 里写明。**
 

@@ -1235,6 +1235,9 @@ function wireScrolly() {
         const index = Number(jump.dataset.step);
         jumpTo(index);
         if (e.detail === 0) steps[index].querySelector<HTMLButtonElement>('.bp-guide [aria-pressed="true"]')?.focus({ preventScroll: true });
+      } else if (target.closest('.bp-guide-head button')) {
+        // 点了还没轮到的那张的“对照实拍”“分享讲解”：弹窗底下先换到这一张，回模型时对得上
+        if (!s.classList.contains('on')) jumpTo(steps.indexOf(s));
       } else if (!target.closest('button, a, .cite-ref, .cite-card')) goto(s);
     });
     s.addEventListener('focus', () => s.matches(':focus-visible') && goto(s));

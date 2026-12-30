@@ -42,7 +42,7 @@ export function wireJinci(cards: HTMLElement[], topics: StudyTopic[]) {
     card.querySelector('.bp-guide')!.before(bar);
     if (id === 'columns') {
       bar.after(legend);
-      legend.innerHTML = '<span>● 落地柱</span><span><i></i> 空位</span><small>按模型柱网推演</small>';
+      legend.innerHTML = '<span>● 落地柱</span><span><i></i> 空位</span><small>空位为本站推测</small>';
     }
     function select(key: string, send = true) {
       const index = modes.findIndex((m) => m.id === key);

@@ -19,14 +19,15 @@ const link =
   '<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 15 6-6m-4-3 2-2a5 5 0 0 1 7 7l-3 3M13 18l-2 2a5 5 0 0 1-7-7l3-3"/></svg>';
 
 type PageInfo = { id: string; name: string };
-function shareStudy(page: PageInfo, topic: StudyTopic, k: number, focused: Mark | undefined, done: () => void) {
+// 卡片由调用处传进来：下一张刚露出来、还没轮到它时也能点，不能去找当前亮着的那张
+function shareStudy(page: PageInfo, card: HTMLElement, topic: StudyTopic, k: number, focused: Mark | undefined, done: () => void) {
   const url = new URL(buildingUrl(page.id));
   url.searchParams.set('guide', topic.guideId!);
   if (topic.guideId === 'jumps') url.searchParams.set('jump', String(k));
-  const detail = topic.details?.find(m => m.id === document.querySelector<HTMLElement>('.bp-step.on')?.dataset.focus);
+  const detail = topic.details?.find(m => m.id === card.dataset.focus);
   const part = detail?.id ?? focused?.part;
   if (part) url.searchParams.set('part', part);
-  const title = (page.id === 'muta' ? towerLink(url, topic.topic!) : detail?.label ?? focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
+  const title = (page.id === 'muta' ? towerLink(url, card, topic.topic!) : detail?.label ?? focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
   const d = popup(
     '分享讲解',
     'fg-share',
@@ -167,7 +168,7 @@ export function wireReading(
       sync();
       c.addEventListener('jc-update', sync);
     } else if (query.get('guide') === topic.guideId) focusPart(query.get('part'));
-    share.onclick = () => shareStudy(page, topic, k, focused, pause());
+    share.onclick = () => shareStudy(page, c, topic, k, focused, pause());
     const opener = head.querySelector<HTMLButtonElement>('button[data-open-photo]');
     if (!opener) return;
     const ph = photos.find((p) => p.file === opener.dataset.openPhoto);

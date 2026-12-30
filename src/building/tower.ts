@@ -8,14 +8,14 @@ const nums = '一二三四五';
 const label = (level: number) => (level % 2 ? '明层' : '暗层') + ' · ' + nums[Math.floor((level - 1) / 2)];
 const keys = ['neizhu', 'zhu', 'fjz'];
 const names = ['里圈柱', '外圈柱', '副阶柱'];
-export function towerLink(url: URL, title: string) {
-  const d = document.querySelector<HTMLElement>('.bp-step.on')?.dataset;
-  if (d?.level) {
+export function towerLink(url: URL, card: HTMLElement, title: string) {
+  const d = card.dataset;
+  if (d.level) {
     url.searchParams.set('level', d.level);
     if (d.outside === '1') url.searchParams.set('view', 'outside');
     return label(+d.level) + (d.outside === '1' ? ' · 外观' : ' · 纵剖');
   }
-  if (d?.ring) {
+  if (d.ring) {
     url.searchParams.set('ring', d.ring);
     return names[keys.indexOf(d.ring)];
   }
