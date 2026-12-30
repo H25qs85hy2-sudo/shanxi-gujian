@@ -4578,6 +4578,856 @@
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:Fanshi_Yanshansi_20171005.082635.jpg"
       }
+    ],
+    "6-0398-3-101": [
+      {
+        "file": "jingtu/01.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "大雄宝殿侧前方",
+        "kind": "全景",
+        "cover": true,
+        "date": "2009",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wutai_2009_364.jpg"
+      },
+      {
+        "file": "jingtu/02.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "大雄宝殿正面",
+        "kind": "立面",
+        "date": "2025",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250604_Jingtu_Si_(090819).jpg"
+      },
+      {
+        "file": "jingtu/03.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "大雄宝殿的双龙藻井，四周架着小木楼阁",
+        "kind": "细部",
+        "date": "2025",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250604_Jingtu_Si_(091055).jpg"
+      },
+      {
+        "file": "jingtu/04.jpg",
+        "w": 1280,
+        "h": 839,
+        "caption": "大雄宝殿的六角藻井",
+        "kind": "细部",
+        "date": "2020",
+        "author": "ScareCriterion12",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%BA%94%E5%8E%BF%E5%87%80%E5%9C%9F%E5%AF%BA2020_(3).jpg"
+      },
+      {
+        "file": "jingtu/05.jpg",
+        "w": 1280,
+        "h": 824,
+        "caption": "大雄宝殿檐下的斗拱",
+        "kind": "斗拱",
+        "date": "2020",
+        "author": "ScareCriterion12",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%BA%94%E5%8E%BF%E5%87%80%E5%9C%9F%E5%AF%BA2020_(2).jpg"
+      }
+    ],
+    "7-0788-3-086": [
+      {
+        "file": "yuanjue/01.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "砖塔全景",
+        "kind": "全景",
+        "cover": true,
+        "whole": true,
+        "focus": { "banner": [0.5, 0.12] },
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Yuanjue_Si_Ta_2013.08.30_10-30-59.jpg"
+      },
+      {
+        "file": "yuanjue/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "塔身下部，斗拱、门窗都是砖做的",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Yuanjue_Si_Ta_2013.08.30_10-32-16.jpg"
+      },
+      {
+        "file": "yuanjue/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "塔身的砖斗拱",
+        "kind": "斗拱",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Yuanjue_Si_Ta_2013.08.30_10-32-42.jpg"
+      },
+      {
+        "file": "yuanjue/04.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "砖做的直棂窗",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Yuanjue_Si_Ta_2013.08.30_10-33-47.jpg"
+      },
+      {
+        "file": "yuanjue/05.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "塔座的砖雕",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Yuanjue_Si_Ta_2013.08.30_10-33-31.jpg"
+      },
+      {
+        "file": "yuanjue/06.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "塔刹",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Hunyuan_Yuanjue_Si_Ta_2013.08.30_10-32-26.jpg"
+      }
+    ],
+    "6-0381-3-084": [
+      {
+        "file": "yanqing/01.jpg",
+        "w": 1280,
+        "h": 1018,
+        "caption": "大佛殿正面",
+        "kind": "立面",
+        "cover": true,
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%BB%B6%E5%BA%86%E5%AF%BA%E5%A4%A7%E4%BD%9B%E6%AE%BF%E6%AD%A3%E9%9D%A2.jpg"
+      },
+      {
+        "file": "yanqing/02.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "大佛殿侧前方",
+        "kind": "全景",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%BB%B6%E5%BA%86%E5%AF%BA%E5%A4%A7%E4%BD%9B%E6%AE%BF%E5%8F%B3%E4%BE%A7%E9%9D%A2.jpg"
+      },
+      {
+        "file": "yanqing/03.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "大佛殿檐下的斗拱和兽面",
+        "kind": "斗拱",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%BB%B6%E5%BA%86%E5%AF%BA%E5%A4%A7%E4%BD%9B%E6%AE%BF%E9%93%BA%E4%BD%9C.jpg"
+      },
+      {
+        "file": "yanqing/04.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "大佛殿梁架",
+        "kind": "梁架",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%BB%B6%E5%BA%86%E5%AF%BA%E5%A4%A7%E4%BD%9B%E6%AE%BF%E6%A2%81%E6%9E%B6.jpg"
+      },
+      {
+        "file": "yanqing/05.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "经幢和寺院外景",
+        "kind": "环境",
+        "date": "2010",
+        "author": "Zeus1234",
+        "license": "CC BY 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Yanqing_Temple_2.JPG"
+      }
+    ],
+    "6-0458-3-161": [
+      {
+        "file": "gongzhu/01.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "过殿正面",
+        "kind": "立面",
+        "cover": true,
+        "date": "2026",
+        "author": "Steven Sun",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%85%AC%E4%B8%BB%E5%AF%BA_20260128.jpg"
+      },
+      {
+        "file": "gongzhu/02.jpg",
+        "w": 1280,
+        "h": 850,
+        "caption": "大雄宝殿，前面是两排柏树",
+        "kind": "全景",
+        "date": "2012",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%85%AC%E4%B8%BB%E5%AF%BA-7.jpg"
+      },
+      {
+        "file": "gongzhu/03.jpg",
+        "w": 1280,
+        "h": 850,
+        "caption": "殿内的佛像和弟子像",
+        "kind": "彩塑",
+        "date": "2012",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%85%AC%E4%B8%BB%E5%AF%BA-2.jpg"
+      },
+      {
+        "file": "gongzhu/04.jpg",
+        "w": 1280,
+        "h": 850,
+        "caption": "壁画局部",
+        "kind": "壁画",
+        "date": "2012",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%85%AC%E4%B8%BB%E5%AF%BA-4.jpg"
+      },
+      {
+        "file": "gongzhu/05.jpg",
+        "w": 1280,
+        "h": 850,
+        "caption": "壁画局部，成排的神像",
+        "kind": "壁画",
+        "date": "2012",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%85%AC%E4%B8%BB%E5%AF%BA-5.jpg"
+      }
+    ],
+    "5-0235-3-041": [
+      {
+        "file": "bianjing/01.jpg",
+        "w": 1280,
+        "h": 851,
+        "caption": "正面，砖台上三层木楼，挂“声闻四达”匾",
+        "kind": "全景",
+        "cover": true,
+        "focus": { "banner": [0.5, 0.35] },
+        "date": "2008",
+        "author": "林高志",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%AD%E5%9C%8B%E5%B1%B1%E8%A5%BF%E5%B9%B3%E9%81%99%E5%8F%A4%E8%B9%9F977.jpg"
+      },
+      {
+        "file": "bianjing/02.jpg",
+        "w": 1280,
+        "h": 851,
+        "caption": "另一面，挂“威镇三关”匾",
+        "kind": "立面",
+        "date": "2008",
+        "author": "林高志",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%AD%E5%9C%8B%E5%B1%B1%E8%A5%BF%E4%BB%A3%E7%B8%A3%E5%8F%A4%E8%B9%9FC475.jpg"
+      },
+      {
+        "file": "bianjing/03.jpg",
+        "w": 1280,
+        "h": 851,
+        "caption": "三层木楼和回廊",
+        "kind": "立面",
+        "date": "2008",
+        "author": "林高志",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%AD%E5%9C%8B%E5%B1%B1%E8%A5%BF%E5%B9%B3%E9%81%99%E5%8F%A4%E8%B9%9F981.jpg"
+      },
+      {
+        "file": "bianjing/04.jpg",
+        "w": 1280,
+        "h": 851,
+        "caption": "“威镇三关”和“万里长城第一楼”匾",
+        "kind": "细部",
+        "date": "2008",
+        "author": "林高志",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%AD%E5%9C%8B%E5%B1%B1%E8%A5%BF%E5%B9%B3%E9%81%99%E5%8F%A4%E8%B9%9F919.jpg"
+      },
+      {
+        "file": "bianjing/05.jpg",
+        "w": 1280,
+        "h": 851,
+        "caption": "檐角和风铃",
+        "kind": "细部",
+        "date": "2008",
+        "author": "林高志",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%AD%E5%9C%8B%E5%B1%B1%E8%A5%BF%E5%B9%B3%E9%81%99%E5%8F%A4%E8%B9%9F963.jpg"
+      }
+    ],
+    "5-0227-3-033": [
+      {
+        "file": "jiexiu/01.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "后土大殿正面",
+        "kind": "立面",
+        "cover": true,
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Jiexiu_Houtu_Miao_2013.08.24_09-49-22.jpg"
+      },
+      {
+        "file": "jiexiu/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "戏楼和两侧的琉璃影壁",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Jiexiu_Houtu_Miao_2013.08.24_09-50-43.jpg"
+      },
+      {
+        "file": "jiexiu/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "前院的楼，屋顶叠了几层",
+        "kind": "全景",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Jiexiu_Houtu_Miao_2013.08.24_09-44-04.jpg"
+      },
+      {
+        "file": "jiexiu/04.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "黄琉璃脊饰",
+        "kind": "屋顶",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Jiexiu_Houtu_Miao_2013.08.24_09-53-36.jpg"
+      },
+      {
+        "file": "jiexiu/05.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "戏楼旁影壁的琉璃檐",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Jiexiu_Houtu_Miao_2013.08.24_09-54-35.jpg"
+      }
+    ],
+    "5-0243-3-049": [
+      {
+        "file": "taifu/01.jpg",
+        "w": 1280,
+        "h": 854,
+        "caption": "昊天玉皇上帝殿正面",
+        "kind": "全景",
+        "cover": true,
+        "focus": { "banner": [0.5, 0.2] },
+        "date": "2016",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%A4%AA%E7%AC%A6%E8%A7%82-2.jpg"
+      },
+      {
+        "file": "taifu/02.jpg",
+        "w": 1280,
+        "h": 854,
+        "caption": "山墙上的悬塑，出巡的队伍",
+        "kind": "彩塑",
+        "date": "2016",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%A4%AA%E7%AC%A6%E8%A7%82-4.jpg"
+      },
+      {
+        "file": "taifu/03.jpg",
+        "w": 1280,
+        "h": 854,
+        "caption": "山墙悬塑和下面的塑像",
+        "kind": "彩塑",
+        "date": "2016",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%A4%AA%E7%AC%A6%E8%A7%82-8.jpg"
+      },
+      {
+        "file": "taifu/04.jpg",
+        "w": 1280,
+        "h": 854,
+        "caption": "神龛和盘龙柱",
+        "kind": "彩塑",
+        "date": "2016",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%A4%AA%E7%AC%A6%E8%A7%82-5.jpg"
+      },
+      {
+        "file": "taifu/05.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "山门",
+        "kind": "环境",
+        "date": "2016",
+        "author": "Fymking",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%A4%AA%E7%AC%A6%E8%A7%82-1.jpg"
+      }
+    ],
+    "5-0240-3-046": [
+      {
+        "file": "pywen/01.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "大成殿侧前方",
+        "kind": "全景",
+        "cover": true,
+        "date": "2016",
+        "author": "Bairuilong",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Konfuciustemplet_i_Pingyao.jpg"
+      },
+      {
+        "file": "pywen/02.jpg",
+        "w": 1280,
+        "h": 1018,
+        "caption": "大成殿转角和山面",
+        "kind": "立面",
+        "date": "2009",
+        "author": "G41rn8",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_2009_584.jpg"
+      },
+      {
+        "file": "pywen/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "大成殿东南角的斗拱",
+        "kind": "斗拱",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Wenmiao_2013.08.25_10-27-36.jpg"
+      },
+      {
+        "file": "pywen/04.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "大成殿前檐的斗拱",
+        "kind": "斗拱",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Wenmiao_2013.08.25_10-33-56.jpg"
+      },
+      {
+        "file": "pywen/05.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "泮池和大成门",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Wenmiao_2013.08.25_10-18-34.jpg"
+      },
+      {
+        "file": "pywen/06.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "棂星门",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Pingyao_Wenmiao_2013.08.25_10-16-52.jpg"
+      }
+    ],
+    "6-0360-3-063": [
+      {
+        "file": "anchan/01.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "藏经殿全景",
+        "kind": "全景",
+        "cover": true,
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Taigu_Anchan_Si_2013.08.27_10-06-30.jpg"
+      },
+      {
+        "file": "anchan/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "藏经殿檐下的斗拱",
+        "kind": "斗拱",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Taigu_Anchan_Si_2013.08.27_10-08-27.jpg"
+      },
+      {
+        "file": "anchan/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "藏经殿转角",
+        "kind": "斗拱",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Taigu_Anchan_Si_2013.08.27_10-06-39.jpg"
+      },
+      {
+        "file": "anchan/04.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "藏经殿（右）和后殿",
+        "kind": "全景",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Taigu_Anchan_Si_2013.08.27_10-08-52.jpg"
+      }
+    ],
+    "6-0459-3-162": [
+      {
+        "file": "wangjia/01.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "红门堡，中间是主街",
+        "kind": "全景",
+        "cover": true,
+        "date": "2025",
+        "author": "Yumeto",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20250606_Wangjia_Dayuan_(161224).jpg"
+      },
+      {
+        "file": "wangjia/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "从高处看红门堡的院落",
+        "kind": "全景",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Lingshi_Jingsheng_Wangjia_Dayuan_2013.08.24_14-06-45.jpg"
+      },
+      {
+        "file": "wangjia/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "高家崖的院子",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Lingshi_Jingsheng_Wangjia_Dayuan_2013.08.24_13-42-05.jpg"
+      },
+      {
+        "file": "wangjia/04.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "红门堡树德院，正面是窑洞",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Lingshi_Jingsheng_Wangjia_Dayuan_2013.08.24_13-57-57.jpg"
+      },
+      {
+        "file": "wangjia/05.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "高家崖的砖雕",
+        "kind": "细部",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Lingshi_Jingsheng_Wangjia_Dayuan_2013.08.24_13-41-37.jpg"
+      },
+      {
+        "file": "wangjia/06.jpg",
+        "w": 933,
+        "h": 1400,
+        "caption": "红门堡的巷子",
+        "kind": "环境",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Lingshi_Jingsheng_Wangjia_Dayuan_2013.08.24_13-53-26.jpg"
+      }
+    ],
+    "5-0263-3-069": [
+      {
+        "file": "daimiao/01.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "天齐殿正面",
+        "kind": "立面",
+        "cover": true,
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260530_Zezhou_Dai_Temple_04.jpg"
+      },
+      {
+        "file": "daimiao/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "舞楼",
+        "kind": "全景",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260530_Zezhou_Dai_Temple_05.jpg"
+      },
+      {
+        "file": "daimiao/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "山门",
+        "kind": "环境",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260530_Zezhou_Dai_Temple_01.jpg"
+      }
+    ],
+    "3-0106-3-054": [
+      {
+        "file": "faxing/01.jpg",
+        "w": 1280,
+        "h": 809,
+        "caption": "舍利塔侧面",
+        "kind": "全景",
+        "cover": true,
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E6%B3%95%E5%85%B4%E5%AF%BA%E8%88%8D%E5%88%A9%E5%A1%94%E4%BE%A7%E7%85%A7.jpg"
+      },
+      {
+        "file": "faxing/02.jpg",
+        "w": 1280,
+        "h": 1000,
+        "caption": "舍利塔正面",
+        "kind": "立面",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E6%B3%95%E5%85%B4%E5%AF%BA%E8%88%8D%E5%88%A9%E5%A1%94.jpg"
+      },
+      {
+        "file": "faxing/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "圆觉殿",
+        "kind": "全景",
+        "date": "2016",
+        "author": "Xin",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Faxing_Temple_Zhangzi.jpg"
+      },
+      {
+        "file": "faxing/04.jpg",
+        "w": 617,
+        "h": 1400,
+        "caption": "燃灯塔正面",
+        "kind": "细部",
+        "whole": true,
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%87%83%E7%81%AF%E5%A1%94%E6%AD%A3%E9%9D%A2.jpg"
+      },
+      {
+        "file": "faxing/05.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "燃灯塔底座的雕刻",
+        "kind": "细部",
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E7%87%83%E7%81%AF%E5%A1%94%E5%BA%95%E5%BA%A7%E5%B7%A6%E9%9D%A2.jpg"
+      }
+    ],
+    "4-0098-3-020": [
+      {
+        "file": "chongqing/01.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "千佛殿",
+        "kind": "全景",
+        "cover": true,
+        "date": "2024",
+        "author": "Patrick20242023",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E5%B4%87%E5%BA%86%E5%AF%BA%E5%8D%83%E4%BD%9B%E6%AE%BF.jpg"
+      }
+    ],
+    "5-0276-3-082": [
+      {
+        "file": "yuanqi/01.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "大雄宝殿（左）和殿前的亭子",
+        "kind": "全景",
+        "cover": true,
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Yuanqi_Temple_03.jpg"
+      },
+      {
+        "file": "yuanqi/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "大雄宝殿转角",
+        "kind": "立面",
+        "date": "2014",
+        "author": "Huang Xin",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Lucheng_yuanqisi.JPG"
+      },
+      {
+        "file": "yuanqi/03.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "殿里的梁架和塑像",
+        "kind": "梁架",
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Yuanqi_Temple_05.jpg"
+      }
+    ],
+    "4-0167-3-089": [
+      {
+        "file": "wrhoutu/01.jpg",
+        "w": 960,
+        "h": 1280,
+        "caption": "秋风楼",
+        "kind": "全景",
+        "cover": true,
+        "whole": true,
+        "focus": { "banner": [0.5, 0.55] },
+        "date": "2013",
+        "author": "猫猫的日记本",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Qiufeng_Tower_in_Wanrong_Houtu_Temple_03_2013-09.JPG"
+      },
+      {
+        "file": "wrhoutu/02.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "山门，南面",
+        "kind": "立面",
+        "date": "2013",
+        "author": "猫猫的日记本",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wanrong_Houtu_Temple_01_2013-09.JPG"
+      },
+      {
+        "file": "wrhoutu/03.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "并排的两座戏台，南面",
+        "kind": "立面",
+        "date": "2013",
+        "author": "猫猫的日记本",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wanrong_Houtu_Temple_02_2013-09.JPG"
+      },
+      {
+        "file": "wrhoutu/04.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "献殿和正殿侧面",
+        "kind": "全景",
+        "date": "2013",
+        "author": "猫猫的日记本",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Wanrong_Houtu_Temple_04_2013-09.JPG"
+      },
+      {
+        "file": "wrhoutu/05.jpg",
+        "w": 1280,
+        "h": 960,
+        "caption": "秋风楼里的《秋风辞》碑",
+        "kind": "题记",
+        "date": "2013",
+        "author": "猫猫的日记本",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:The_Songs_of_Autumn_Wind_by_Emperor_Hanwu_in_Qiufeng_Tower_2013-09.JPG"
+      }
+    ],
+    "6-0403-3-106": [
+      {
+        "file": "dongyang/01.jpg",
+        "w": 1280,
+        "h": 993,
+        "caption": "庙门，后面露出戏台的屋顶",
+        "kind": "环境",
+        "cover": true,
+        "date": "2016",
+        "author": "三猎",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:%E4%B8%9C%E7%BE%8A%E5%90%8E%E5%9C%9F%E5%BA%99.JPG"
+      }
+    ],
+    "5-0275-3-081": [
+      {
+        "file": "qinglongsi/01.jpg",
+        "w": 1400,
+        "h": 670,
+        "caption": "山门和寺院远景",
+        "kind": "全景",
+        "cover": true,
+        "date": "2013",
+        "author": "Chlukoe",
+        "license": "CC0",
+        "source": "https://commons.wikimedia.org/wiki/File:Qinglong_Jishan_Shanxi.jpg"
+      },
+      {
+        "file": "qinglongsi/02.jpg",
+        "w": 1280,
+        "h": 853,
+        "caption": "殿内的佛教壁画",
+        "kind": "壁画",
+        "date": "2013",
+        "author": "Chlukoe",
+        "license": "CC0",
+        "source": "https://commons.wikimedia.org/wiki/File:Qinglongpaintings_Jishan_Shanxi.jpg"
+      }
     ]
   }
 }
