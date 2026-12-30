@@ -1,4 +1,4 @@
-// 随文释义只读“古建入门”的词条及出处。只在读者展开时取图，不在正文插入第二份讲解。
+// 通用词条来自“古建入门”，木塔专有解释仅在应县木塔页使用。只在读者展开时取图，不在正文插入第二份讲解。
 import intro from '../../data/intro.json';
 import { citationDetails, type Citation } from '../cite';
 import { photosOf, openPhoto } from '../map/photos';
@@ -33,8 +33,6 @@ terms.set('斗栱', dougong);
 for (const term of ['铺作', '四铺作', '五铺作', '六铺作', '七铺作', '八铺作']) {
   terms.set(term, { text: rule.text, source: rule, link: './intro.html#grade' });
 }
-// 长词优先，防止把“补间铺作”拆成两个词。
-const pattern = new RegExp([...terms.keys()].sort((a, b) => b.length - a.length).join('|'), 'g');
 
 export function wireTerms(
   root: HTMLElement,
@@ -42,6 +40,19 @@ export function wireTerms(
   topics: (StudyTopic & { terms?: string[] })[],
   jumpTo?: (index: number, focus: boolean, source?: HTMLButtonElement, top?: number) => void,
 ) {
+  const pageTerms = new Map(terms);
+  if (unitId === '1-0071-3-024') {
+    const source = { src: ['sxwwj-muta', 'chen-mingda'], kind: '史料记载', where: '介绍正文' };
+    pageTerms.set('明层', { text: '从塔外能辨认的楼层。木塔有五个明层。', source, link: '#key-form' });
+    pageTerms.set('暗层', { text: '夹在相邻两个明层之间的结构层。木塔有四道暗层，从外面很难看出它们也是一层。', source, link: '#key-form' });
+    pageTerms.set('副阶', {
+      text: '绕首层外面一圈的围廊。木塔最下方那道檐就属于这圈围廊。',
+      source: { src: ['li-zehui-2021'], kind: '史料记载', where: '面阔折线图里副阶、一至五层分列' },
+      link: '#key-form',
+    });
+  }
+  // 长词优先，防止把“补间铺作”拆成两个词。
+  const pattern = new RegExp([...pageTerms.keys()].sort((a, b) => b.length - a.length).join('|'), 'g');
   const photos = photosOf(unitId);
   const definitions = topics.flatMap(t => t.comparison?.items ?? []).filter(m => m.definition);
   const note = document.createElement('aside');
@@ -150,7 +161,7 @@ export function wireTerms(
         const parts = document.createDocumentFragment();
         let start = 0;
         for (const match of node.data.matchAll(pattern)) {
-          const word = match[0], entry = terms.get(word)!;
+          const word = match[0], entry = pageTerms.get(word)!;
           const name = entry.shape ?? word;
           if (seen.has(name)) continue;
           seen.add(name);

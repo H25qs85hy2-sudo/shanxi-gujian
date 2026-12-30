@@ -543,15 +543,15 @@ html:has(.fg-modal[open]) {
   }
 }
 @media (max-width: 494px) and (max-height: 800px) {
-  .fg-reading .bp-scrolly:has(.bp-step.on.fg-jumps) .bp-stage-top {
+  .fg-reading .bp-scrolly:has(.bp-step.on:is(.fg-jumps, [data-tower="levels"], [data-tower="columns"])) .bp-stage-top {
     top: auto;
     bottom: calc(42svh + 100lvh - 100svh + 49px);
     right: 12px;
   }
-  .fg-reading .bp-scrolly:has(.bp-step.on.fg-jumps) .bp-stage-title {
+  .fg-reading .bp-scrolly:has(.bp-step.on:is(.fg-jumps, [data-tower="levels"], [data-tower="columns"])) .bp-stage-title {
     display: none;
   }
-  .fg-reading .bp-scrolly:has(.bp-step.on.fg-jumps) .bp-stage-prec {
+  .fg-reading .bp-scrolly:has(.bp-step.on:is(.fg-jumps, [data-tower="levels"], [data-tower="columns"])) .bp-stage-prec {
     font-size: 11px;
     padding: 2px 7px;
   }

@@ -1,6 +1,7 @@
 // 应县木塔页：按公开论文里的实测数生成的模型，按层拆开，点构件看尺寸和出处。
 import * as THREE from 'three';
 import { startViewer, type GuideItem } from '../model/viewer';
+import { towerGuide } from './tower-guide';
 import { octagon } from '../model/guides';
 import { buildMutaAsync, type MutaModel } from './model';
 import { FLOOR, FUJIE, INNER, MODEL, NAMES, SIZES, TIERS, TOTAL, apo } from './params';
@@ -40,6 +41,7 @@ const guides = {
 
 const viewer = startViewer({
   name: 'muta',
+  towerGuide,
   tourParts: { 梁架: 'zaojing' },
   build: () => buildMutaAsync().then((m) => (model = m)),
   table: MODEL,

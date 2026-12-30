@@ -67,6 +67,35 @@ try {
         return { sw: doc.scrollWidth, vw, out };
       });
       if (over) fail(where, `横向溢出 ${over.sw} > ${over.vw}：${over.out.join('、')}`);
+      if (path === 'building-muta.html' && width === 1280) {
+        try {
+          await page.locator('#card .bp-term').filter({ hasText: '暗层' }).click();
+          await page.locator('.bp-term-foot button').click();
+          const current = page.locator('.bp-step.on');
+          const model = page.frameLocator('.bp-stage-frame.open iframe');
+          await page.locator('.bp-stage-frame.open:not(.loading)').waitFor({ timeout: 60000 });
+          const selected = (name) => model.locator('.mt-tag button[aria-pressed="true"]').filter({ hasText: name }).waitFor();
+          await selected('暗层 · 一');
+          await model.getByText('明层 · 三', { exact: true }).click();
+          await current.getByRole('button', { name: '对照实拍' }).click();
+          await page.locator('.mt-list button[aria-pressed="true"]').filter({ hasText: '明层 · 三' }).waitFor();
+          await page.locator('.mt-list button').filter({ hasText: '暗层 · 二' }).click();
+          await page.locator('.mt-board figure:last-child img').evaluate(img => img.decode());
+          await page.locator('.mt-read').click();
+          await selected('暗层 · 二');
+          for (const title of ['柱网', '上下层', '暗层', '塔高', '数九层']) {
+            await current.locator('.bp-guide button').filter({ hasText: title }).click();
+            await current.locator('.bp-guide [aria-pressed="true"]').filter({ hasText: title }).waitFor();
+            if (title === '柱网') {
+              await current.locator('.mt-rings button').filter({ hasText: '副阶柱' }).click();
+              await selected('副阶柱');
+            }
+            if (await model.locator('.nc-draw').count()) fail(where, title + '出现分层小图');
+          }
+        } catch (e) {
+          fail(where, '应县木塔导读：' + String(e).slice(0, 400));
+        }
+      }
       if (path === 'building-nanchan.html' && width === 375) {
         try {
           const term = page.locator('#key-grade .bp-term').filter({ hasText: '五铺作' });
@@ -230,6 +259,9 @@ try {
           });
           return { over, rail: document.querySelector('.stage-wrap').classList.contains('rail') };
         });
+        if (w === 1440 && !(await page.locator('.nc-draw:not(.compact) .nc-draw-art').waitFor({ state: 'attached', timeout: 20000 }).then(() => true, () => false))) {
+          fail(where, '独立模型页缺分层线稿');
+        }
         if (r.over.length) fail(where, `${r.over.join('、')} 压着台基`);
         if (r.rail !== rail) fail(where, rail ? '滑轨没有竖到右边' : '滑轨该横在底下');
       }

@@ -1,0 +1,95 @@
+.mt-labels,
+.mt-tag,
+.mt-tag svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.mt-labels {
+  z-index: 5;
+}
+.mt-tag {
+  color: #735b42;
+}
+.mt-tag.dark {
+  color: #994028;
+}
+.mt-tag path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1;
+  opacity: 0.73;
+}
+.mt-tag path:first-child {
+  stroke: #fffaf1;
+  stroke-width: 3;
+  opacity: 0.7;
+}
+.mt-tag circle {
+  fill: currentColor;
+  stroke: #fff9f0;
+  stroke-width: 1.25;
+}
+.mt-tag button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  cursor: pointer;
+  pointer-events: auto;
+  border: 1px solid #b299764f;
+  border-radius: 5px;
+  padding: 5px 12px;
+  white-space: nowrap;
+  background: #fffcf5f5;
+  color: inherit;
+  font: 500 15px/1.4 var(--font-serif);
+  box-shadow: 0 2px 7px #4026080d;
+}
+.mt-tag button:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.mt-tag:has([aria-pressed='true']) {
+  color: var(--accent);
+  z-index: 2;
+}
+.mt-tag:has([aria-pressed='true']) path:last-of-type {
+  opacity: 1;
+  stroke-width: 1.7;
+}
+.mt-tag:has([aria-pressed='true']) circle {
+  r: 4.5px;
+}
+.mt-tag button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fffaf0;
+  border-color: var(--accent);
+  box-shadow: 0 3px 9px #84331d30;
+  font-weight: 600;
+}
+.mt-labels.small button {
+  font-size: 13px;
+  padding: 3px 6px;
+}
+
+.mt-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mt-outline path {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+  fill: #bc543015;
+  opacity: 0.87;
+}
+@media (max-width: 494px) {
+  body.lecture .mt-focus > .nc-views {
+    display: none;
+  }
+}

@@ -1113,6 +1113,10 @@ function wireScrolly() {
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
     send(id, { cmd: 'jumps', on: !!sc.jumps });
+    if (id === 'muta') {
+      const c = steps.find((el) => el.classList.contains('on'))?.dataset;
+      send(id, { cmd: 'tower-study', topic: c?.tower, level: c?.level, ring: c?.ring, outside: c?.outside });
+    }
   };
   // 从实拍返回同一张导读卡，滚动位置没有变化，只更新模型的选中构件。
   box.addEventListener('guide-part', (e) => {

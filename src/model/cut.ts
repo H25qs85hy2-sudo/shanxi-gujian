@@ -136,7 +136,7 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
    * room：画面上下被按钮压着的那两截，占画面高的比例；剖面夹在中间，不够才缩小或挪开。
    * tilt：平剖时镜头从正上方往殿前、往右歪多少度（建筑页的讲解用），柱子立起来看；0 是正对着往下看
    */
-  function pose(axis: CutAxis, room = { top: 0, bottom: 0 }, tilt = 0) {
+  function pose(axis: CutAxis, room: { top: number; bottom: number; fill?: number } = { top: 0, bottom: 0 }, tilt = 0) {
     const fb = frameBox(tilt > 0);
     const t = fb.getCenter(new THREE.Vector3());
     t[axis] = plane.constant;
@@ -146,7 +146,7 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
     const width = axis === 'x' ? size.z : size.x;
     const height = axis === 'y' ? size.z : size.y;
     // 画布已经为右侧面板留出一列。按剖切面本身的距离取景，高度约占七成；画布窄时先保证宽度放得下。
-    const span = Math.max(height / Math.min(0.7, 1 - room.top - room.bottom), width / (camera.aspect * 0.9));
+    const span = Math.max(height / Math.min(room.fill ?? 0.7, 1 - room.top - room.bottom), width / (camera.aspect * 0.9));
     const distance = span / (2 * halfHeight);
     const gap = (1 - height / span) / 2;
     // 正数是剖面往画面上方挪：镜头往下（平剖时往殿前）移

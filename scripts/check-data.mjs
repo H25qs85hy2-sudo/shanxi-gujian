@@ -266,7 +266,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if ((b.model || b.models) && !x.topic?.trim()) err(`${w} 拆结构 ${i + 1}`, '缺导读短标题 topic');
     if (x.terms && (!x.scene || !Array.isArray(x.terms) || x.terms.some((v) => typeof v !== 'string' || !v.trim()))) err(`${w} 拆结构 ${i + 1}`, 'terms 需要配模型画面和非空术语');
     if (x.comparePhoto && (!x.scene || !ownPhoto(x.comparePhoto))) err(`${w} 拆结构 ${i + 1}`, 'comparePhoto 需要配模型画面及本单位实拍');
-    if (x.guideId || b.id === 'foguang' || b.id === 'nanchan') {
+    if (x.guideId || ['foguang', 'nanchan', 'muta'].includes(b.id)) {
       if (!x.guideId || !/^[a-z-]+$/.test(x.guideId) || guideIds.has(x.guideId)) err(w, '导读 guideId 缺失、重复或格式不对');
       guideIds.add(x.guideId);
     }
@@ -287,6 +287,13 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if (x.photo && x.scene) err(`${w} 拆结构 ${i + 1}`, 'photo 和 scene 只写一个：模型里有的摆模型，没有的才放照片');
     const z = x.photoZoom;
     if (z && !(x.photo && z.length === 3 && z[0] >= 0 && z[0] <= 1 && z[1] >= 0 && z[1] <= 1 && z[2] >= 1 && z[2] <= 2)) err(`${w} 拆结构 ${i + 1}`, 'photoZoom 写成 [x, y, 倍数]，x、y 是 0–1，倍数 1–2，要有 photo');
+  }
+  if (b.id === 'muta') {
+    for (const id of ['levels', 'columns', 'stack', 'bracing', 'height']) if (!guideIds.has(id)) err(w, '木塔导读缺 ' + id);
+    if (!k.structure?.facts?.find(x => x.guideId === 'levels')?.comparePhoto) err(w, '数九层缺对照实拍');
+    for (let i = 1; i <= 9; i++) {
+      if (!existsSync(new URL(`../public/study/muta/level${i}.jpg`, import.meta.url))) err(w, '缺木塔剖面图 ' + i);
+    }
   }
   if ((k.structure?.photos ?? []).length > 2) err(`${w} 拆结构 照片`, '最多两张');
   for (const h of b.halls ?? []) if (!curated[b.unitId]?.buildings?.some((x) => x.id === h)) err(`${w} halls`, `${h} 不在 curated.json 这个单位的 buildings 里`);

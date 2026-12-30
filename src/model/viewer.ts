@@ -27,6 +27,7 @@ import { createPhotoBar } from './photobar';
 import { soundOf } from './readings';
 import { whereSeen } from './seen';
 import { setupSide } from './side';
+import type { towerGuide } from '../muta/tower-guide';
 import { createSpotlight } from './spotlight';
 
 export type View = 'front' | 'corner' | 'eave' | 'inside' | 'top';
@@ -38,6 +39,8 @@ export interface Pose {
 export interface ViewerConfig {
   /** 控制台里调试用的名字 */
   name: string;
+  /** 应县木塔建筑页自行标注楼层、柱网，不再生成角落的分层小图。 */
+  towerGuide?: typeof towerGuide;
   /** 建模型；可以给 Promise（木塔分段建，段间让出主线程） */
   build: () => BuiltModel | Promise<BuiltModel>;
   table: ModelTable;
@@ -191,6 +194,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 讲到哪里，哪里留本色，其余褪成素坯（spotlight.ts）
   const spot = createSpotlight(model, STILL, (part) => MODEL.parts[part]?.layer === '屋面');
   stage.beforeRender.push(spot.tick);
+  const tower = LAYERMAP ? cfg.towerGuide?.(wrapEl, stage, spot) : undefined;
   /** 点亮一类构件（写了 colId 就只亮那一根柱） */
   const lightPart = (part: string | null, colId: string | null) =>
     spot.set(part ? (m) => (m.userData.part === part && (!colId || m.userData.col === colId) ? 1 : 0) : null);
@@ -949,6 +953,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   /** 剖切时画面上下被压着的地方：上面剖法那一条，下面退出按钮（滑轨横在底下时更高，见 nanchan.css 的 .nc-exits）。嵌在别的页面里没有这些 */
   function cutRoom() {
     const h = canvas.clientHeight - stage.inset.top - stage.inset.bottom;
+    if (tower) return { top: h < 400 ? 0.17 : 0.086, bottom: 0.07, fill: 0.838 };
     return side && h > 0 ? { top: 66 / h, bottom: (upright ? 92 : 112) / h } : undefined;
   }
   /** 读者选了一种剖法：先合拢，再切在该切的地方 */
@@ -2266,6 +2271,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
+    if (d.cmd === 'tower-study' && e.source === parent) { tower?.(e.data); return; }
     if (d.cmd === 'jump-control' && e.source === parent) {
       if (typeof d.k === 'number') jumpAction(String(d.k));
       else jumpAction(d.on ? 'resume' : 'pause');
@@ -2463,7 +2469,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
       // ?bare&layermap（建筑页滚动讲解）：小图压在画面左上角，标出讲到哪一层，不能点（2026-12-14，外部评估 6.3）
       // 画面太小（手机上讲解的模型框只有半屏）时不放，免得挡住模型
-      if (!MINI && (!BARE || (LAYERMAP && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420 && !matchMedia(LYING).matches))) {
+      if (!MINI && (!BARE || (LAYERMAP && !tower && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420 && !matchMedia(LYING).matches))) {
         const layerOf = (m: THREE.Object3D) => MODEL.parts[m.userData.part]?.layer;
         const make = () => {
           // 线稿要把模型全拆开照一次，等搭完再照

@@ -1,3 +1,4 @@
+import { wireTower, towerLink } from './tower';
 import { icon } from '../icons';
 import { popup } from './study-dialog';
 import { openPhoto, type Photo } from '../map/photos';
@@ -20,7 +21,7 @@ function shareStudy(page: PageInfo, topic: StudyTopic, k: number, focused: Mark 
   url.searchParams.set('guide', topic.guideId!);
   if (topic.guideId === 'jumps') url.searchParams.set('jump', String(k));
   if (focused?.part) url.searchParams.set('part', focused.part);
-  const title = (focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
+  const title = (page.id === 'muta' ? towerLink(url, topic.topic!) : focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
   const d = popup(
     '分享讲解',
     'fg-share',
@@ -59,6 +60,7 @@ export function wireReading(
 ) {
   root.classList.add('fg-reading');
   const cards = [...root.querySelectorAll<HTMLElement>('.bp-scrolly .bp-step')];
+  if (page.id === 'muta') wireTower(cards, topics, photos, unitId);
   const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
   const control = (v: number | boolean) =>
     frame()?.postMessage({ cmd: 'jump-control', ...(typeof v === 'number' ? { k: v } : { on: v }) }, location.origin);
@@ -96,6 +98,7 @@ export function wireReading(
       back.dataset.brief = '← ' + (origin?.textContent || '返回');
       back.textContent = origin ? '← 返回' + chapter + '中的「' + origin.textContent + '」' : '';
     }
+    if (page.id === 'muta' && origin) cards[i]?.dispatchEvent(new CustomEvent('tower-term', { detail: origin.textContent }));
     jump(i, focus);
   };
   function goBack() {
