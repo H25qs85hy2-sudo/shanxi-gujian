@@ -193,7 +193,7 @@ const [J1, J2] = F.jumps;
 const SHU = F.shuzhu[1];
 
 /** 外檐柱头铺作：五铺作双抄重栱计心，里跳也出两跳；补间坐在蜀柱上，第二跳上不用令栱、耍头 */
-function outerSet(c: C, o: THREE.Vector3, n: [number, number], kind: 'col' | 'bu') {
+export function outerSet(c: C, o: THREE.Vector3, n: [number, number], kind: 'col' | 'bu') {
   const f = new Frame(o, n);
   const y0 = kind === 'bu' ? SHU : 0;
   if (kind === 'bu') {

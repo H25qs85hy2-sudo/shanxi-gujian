@@ -266,9 +266,20 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     if ((b.model || b.models) && !x.topic?.trim()) err(`${w} 拆结构 ${i + 1}`, '缺导读短标题 topic');
     if (x.terms && (!x.scene || !Array.isArray(x.terms) || x.terms.some((v) => typeof v !== 'string' || !v.trim()))) err(`${w} 拆结构 ${i + 1}`, 'terms 需要配模型画面和非空术语');
     if (x.comparePhoto && (!x.scene || !ownPhoto(x.comparePhoto))) err(`${w} 拆结构 ${i + 1}`, 'comparePhoto 需要配模型画面及本单位实拍');
-    if (x.guideId || ['foguang', 'nanchan', 'muta', 'shengmudian'].includes(b.id)) {
+    if (x.guideId || ['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi'].includes(b.id)) {
       if (!x.guideId || !/^[a-z-]+$/.test(x.guideId) || guideIds.has(x.guideId)) err(w, '导读 guideId 缺失、重复或格式不对');
       guideIds.add(x.guideId);
+    }
+    if (b.id === 'huayansi') {
+      const upper = ['columns', 'height', 'base'];
+      const lower = ['lean', 'brackets', 'ceiling'];
+      if (x.guideId !== [...upper, ...lower][i] || x.scene?.model !== (upper.includes(x.guideId) ? 'huayandian' : 'bojia'))
+        err(w, '华严寺导读与上下寺分组不符');
+      const modes = { columns: 'pair,inside,total', height: 'frontage,compare,tops', brackets: 'locate,first,second,both' };
+      if (x.details?.map(d => d.id).join() !== modes[x.guideId] || x.details?.some(d => !d.label || !d.text))
+        err(w, '华严寺导读子项与模型视角不符');
+      if (['height', 'brackets'].includes(x.guideId) && (x.comparison?.items?.map(m => m.model).join() !== modes[x.guideId] || !x.comparison.items[0].at || x.comparison.items.some(m => !m.part)))
+        err(w, '华严寺实拍必须有定位标注，各子项须能返回对应模型');
     }
     if (b.id === 'shengmudian') {
       const modes = { porch: 'depth,langfu,tongzhu', ang: 'eave,pingang,ang', columns: 'voids,short,inner' };
@@ -281,7 +292,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
       for (const m of c.items ?? []) {
         item(label, m);
         if (!m.name || !m.hint || !m.model || !/^[a-z-]+$/.test(m.model) || !existsSync(new URL(`../public/study/${b.id}/${m.model}.jpg`, import.meta.url))) err(label, '缺构件名、提示或模型图');
-        for (const a of (m.at === undefined && b.id === 'shengmudian' ? [m.side] : [m.at, m.side])) if (!Array.isArray(a) || a.length !== 4 || !a.every(v => Number.isFinite(v) && v >= 0 && v <= 100)) err(label, '标注坐标应为四个 0–100 的百分数');
+        for (const a of (m.at === undefined && ['shengmudian', 'huayansi'].includes(b.id) ? [m.side] : [m.at, m.side])) if (!Array.isArray(a) || a.length !== 4 || !a.every(v => Number.isFinite(v) && v >= 0 && v <= 100)) err(label, '标注坐标应为四个 0–100 的百分数');
         const count = b.id === 'nanchan' ? 2 : 4;
         if (m.jump != null && (!x.scene?.jumps || !Number.isInteger(m.jump) || m.jump < 1 || m.jump > count)) err(label, `逐跳定位只能填 1–${count}`);
         if (m.definition && !x.terms?.includes(m.name)) err(label, '构件释义需要对应的术语');
@@ -292,6 +303,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     const z = x.photoZoom;
     if (z && !(x.photo && z.length === 3 && z[0] >= 0 && z[0] <= 1 && z[1] >= 0 && z[1] <= 1 && z[2] >= 1 && z[2] <= 2)) err(`${w} 拆结构 ${i + 1}`, 'photoZoom 写成 [x, y, 倍数]，x、y 是 0–1，倍数 1–2，要有 photo');
   }
+  if (b.id === 'huayansi' && guideIds.size !== 6) err(w, '华严寺上下寺需各有三条导读');
   if (b.id === 'muta') {
     for (const id of ['levels', 'columns', 'stack', 'bracing', 'height']) if (!guideIds.has(id)) err(w, '木塔导读缺 ' + id);
     if (!k.structure?.facts?.find(x => x.guideId === 'levels')?.comparePhoto) err(w, '数九层缺对照实拍');

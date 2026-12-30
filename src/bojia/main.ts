@@ -1,4 +1,5 @@
 // 薄伽教藏殿页：按 1933 年调查报告和 2023 年论文里的实测数字生成的模型，缺的按《营造法式》和照片推测，可以分层拆开，点构件看尺寸和出处。
+import { lower } from './reading';
 import * as THREE from 'three';
 import { startViewer } from '../model/viewer';
 import { buildBojiaAsync } from './model';
@@ -9,6 +10,7 @@ const H = SIZES.platform[0];
 
 startViewer({
   name: 'bojia',
+  detailGuide: lower,
   tourParts: { 梁架: 'pingqi' },
   build: buildBojiaAsync,
   table: MODEL,

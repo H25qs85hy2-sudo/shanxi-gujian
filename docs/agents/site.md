@@ -30,6 +30,8 @@
 
 佛光寺导读分享用 `building-foguang.html?guide=jumps&jump=3`。`guide` 取 `bays`、`columns`、`jumps`、`beams`，只有 `jumps` 接受可选的 `jump=1` 至 `4`。普通入口仍从页首读起。
 
+华严寺可用 `building-huayansi.html?guide=brackets&part=second` 定位到下寺第二跳。上寺 `columns` 对应 `pair/inside/total`，`height` 对应 `frontage/compare/tops`。下寺 `brackets` 对应 `locate/first/second/both`。柱础、檐柱、平棋分别用 `base`、`lean`、`ceiling`，无子项。
+
 晋祠圣母殿可用 `building-shengmudian.html?guide=porch&part=tongzhu` 定位到童柱。`guide=porch` 对应 `depth/langfu/tongzhu`，`ang` 对应 `eave/pingang/ang`，`columns` 对应 `voids/short/inner`。不传 `part` 或与主题不匹配时显示首项。
 
 应县木塔可用 `building-muta.html?guide=levels&level=4` 分享第二道暗层。楼层按自下而上的结构顺序编号 1–9，奇数为明层，偶数为暗层。默认纵剖，`view=outside` 看外观。`guide=columns` 可配 `ring=neizhu`、`zhu`、`fjz` 选择里圈、外圈、副阶。其余导读用 `stack`、`bracing`、`height`。

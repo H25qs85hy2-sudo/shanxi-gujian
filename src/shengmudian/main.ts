@@ -30,7 +30,7 @@ const guides = {
 
 startViewer({
   name: 'shengmudian',
-  jinciGuide,
+  detailGuide: jinciGuide,
   tourParts: { 铺作: 'pingang' },
   build: buildShengmudianAsync,
   table: MODEL,

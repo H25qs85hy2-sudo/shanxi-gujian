@@ -27,7 +27,6 @@ import { createPhotoBar } from './photobar';
 import { soundOf } from './readings';
 import { whereSeen } from './seen';
 import { setupSide } from './side';
-import type { jinciGuide } from '../shengmudian/reading';
 import type { towerGuide } from '../muta/tower-guide';
 import { createSpotlight } from './spotlight';
 
@@ -37,12 +36,20 @@ export interface Pose {
   t: THREE.Vector3;
   fov?: number;
 }
+/** 建筑页细看模式。普通讲解传空字符串，交还取景和标注。 */
+export type DetailGuide = (
+  wrap: HTMLElement,
+  stage: ReturnType<typeof createStage>,
+  model: BuiltModel,
+  spot: ReturnType<typeof createSpotlight>,
+  place: (position: THREE.Vector3, target: THREE.Vector3, fov: number) => void,
+) => (mode: string) => void;
 export interface ViewerConfig {
   /** 控制台里调试用的名字 */
   name: string;
   /** 应县木塔建筑页自行标注楼层、柱网，不再生成角落的分层小图。 */
   towerGuide?: typeof towerGuide;
-  jinciGuide?: typeof jinciGuide;
+  detailGuide?: DetailGuide;
   /** 建模型；可以给 Promise（木塔分段建，段间让出主线程） */
   build: () => BuiltModel | Promise<BuiltModel>;
   table: ModelTable;
@@ -196,7 +203,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 讲到哪里，哪里留本色，其余褪成素坯（spotlight.ts）
   const spot = createSpotlight(model, STILL, (part) => MODEL.parts[part]?.layer === '屋面');
   stage.beforeRender.push(spot.tick);
-  const jinci = LAYERMAP ? cfg.jinciGuide?.(wrapEl, stage, model, spot, placeCamera) : undefined;
+  const detailGuide = LAYERMAP ? cfg.detailGuide?.(wrapEl, stage, model, spot, placeCamera) : undefined;
   const tower = LAYERMAP ? cfg.towerGuide?.(wrapEl, stage, spot) : undefined;
   /** 点亮一类构件（写了 colId 就只亮那一根柱） */
   const lightPart = (part: string | null, colId: string | null) =>
@@ -2274,10 +2281,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
-    if (d.cmd === 'jinci' && e.source === parent && jinci) {
-      setTags([]);
-      autoTag = null;
-      jinci(e.data.mode);
+    if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {
+      const mode = typeof e.data.mode === 'string' ? e.data.mode : '';
+      if (mode) {
+        // 切殿时 iframe 会重新测量尺寸，不能让上次的通用视角覆盖导读取景。
+        lastView = null;
+        setTags([]);
+        autoTag = null;
+      }
+      detailGuide(mode);
       return;
     }
     if (d.cmd === 'tower-study' && e.source === parent) { tower?.(e.data); return; }
@@ -2478,7 +2490,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
       // ?bare&layermap（建筑页滚动讲解）：小图压在画面左上角，标出讲到哪一层，不能点（2026-12-14，外部评估 6.3）
       // 画面太小（手机上讲解的模型框只有半屏）时不放，免得挡住模型
-      if (!MINI && (!BARE || (LAYERMAP && !tower && !jinci && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420 && !matchMedia(LYING).matches))) {
+      if (!MINI && (!BARE || (LAYERMAP && !tower && !detailGuide && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420 && !matchMedia(LYING).matches))) {
         const layerOf = (m: THREE.Object3D) => MODEL.parts[m.userData.part]?.layer;
         const make = () => {
           // 线稿要把模型全拆开照一次，等搭完再照

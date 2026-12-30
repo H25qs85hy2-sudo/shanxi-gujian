@@ -1,4 +1,4 @@
-import { wireJinci } from './jinci';
+import { wireDetails } from './study-details';
 import { wireTower, towerLink } from './tower';
 import { icon } from '../icons';
 import { popup } from './study-dialog';
@@ -66,9 +66,10 @@ export function wireReading(
 ) {
   root.classList.add('fg-reading');
   const cards = [...root.querySelectorAll<HTMLElement>('.bp-scrolly .bp-step')];
-  if (page.id === 'shengmudian') wireJinci(cards, topics);
+  const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame:not([hidden]) iframe')?.contentWindow;
+  if (page.id === 'huayansi') root.classList.add('hy-reading');
+  if (topics.some(t => t.details)) wireDetails(cards, topics, frame, page.id);
   if (page.id === 'muta') wireTower(cards, topics, photos, unitId);
-  const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
   const control = (v: number | boolean) =>
     frame()?.postMessage({ cmd: 'jump-control', ...(typeof v === 'number' ? { k: v } : { on: v }) }, location.origin);
   const query = new URLSearchParams(location.search);
@@ -105,7 +106,7 @@ export function wireReading(
       back.dataset.brief = '← ' + (origin?.textContent || '返回');
       back.textContent = origin ? '← 返回' + chapter + '中的「' + origin.textContent + '」' : '';
     }
-    if (page.id === 'shengmudian' && origin) cards[i]?.dispatchEvent(new CustomEvent('jc-word', { detail: origin.textContent }));
+    if (topics[i - 1]?.details && origin) cards[i]?.dispatchEvent(new CustomEvent('jc-word', { detail: origin.textContent }));
     if (page.id === 'muta' && origin) cards[i]?.dispatchEvent(new CustomEvent('tower-term', { detail: origin.textContent }));
     jump(i, focus);
   };

@@ -1113,7 +1113,9 @@ function wireScrolly() {
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
     send(id, { cmd: 'jumps', on: !!sc.jumps });
-    if (id === 'shengmudian') send(id, { cmd: 'jinci', mode: steps.find(s => s.classList.contains('on'))?.dataset.focus });
+    if (['shengmudian', 'huayandian', 'bojia'].includes(id)) {
+      send(id, { cmd: 'study-detail', mode: steps.find(s => s.classList.contains('on'))?.dataset.focus });
+    }
     if (id === 'muta') {
       const c = steps.find((el) => el.classList.contains('on'))?.dataset;
       send(id, { cmd: 'tower-study', topic: c?.tower, level: c?.level, ring: c?.ring, outside: c?.outside });

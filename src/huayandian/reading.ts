@@ -1,0 +1,156 @@
+import * as THREE from 'three';
+import { board, V, type Guide } from '../model/huayan';
+import { derive } from '../wudian/hall';
+import table from '../../data/models/huayandian.json';
+import type { ModelTable } from '../model/kit';
+
+export const upper: Guide = (...args) => {
+  const { onPick, model, spot, pt, details, mode, area, frame, project, add, mark, tag, line, dot, start } = board(...args);
+  const { XS, COLUMNS, Db, Wb, cejF, cejS, NI, NR } = derive(table as unknown as ModelTable);
+  const a = COLUMNS.find((c) => c.id === 'A5')!,
+    b = COLUMNS.find((c) => c.id === 'A1')!;
+  const rise = Math.round((b.top - a.top) * 100);
+  const compare = () => ['compare', 'tops'].includes(mode());
+  const plan = () => ['pair', 'inside', 'total'].includes(mode());
+  let side = 2,
+    middle = 5;
+  onPick((n) => {
+    if (n === 2 || n === 9) side = n;
+    else middle = n;
+  });
+  const gap = () => (mode() === 'tops' ? 1.05 : 1.62);
+  const copies = [a, b].map((c) => {
+    const src = model.meshes.find((m) => m.userData.col === c.id)!;
+    const mat = (src.userData.material as THREE.MeshStandardMaterial).clone();
+    mat.clippingPlanes = null;
+    mat.emissive.set(0x432016);
+    const mesh = new THREE.Mesh(src.geometry, mat);
+    mesh.castShadow = true;
+    details.add(mesh);
+    return mesh;
+  });
+  function change() {
+    details.visible = compare();
+    if (details.visible) {
+      copies.forEach((m, i) => m.position.copy(pt((i ? 1 : -1) * gap(), 0)));
+      return;
+    }
+    if (plan()) spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : 0.15));
+    else spot.set((m) => ([a.id, b.id].includes(m.userData.col) ? 1 : m.userData.part === 'zhu' ? 0.36 : 0.12));
+  }
+  function pose() {
+    const { mini } = area();
+    if (plan()) frame(pt(0, 0, 0), new V(0, 1, 0.006), 2 * Wb + 12, 2 * Db + (mini ? 20 : 17), 28);
+    else if (mode() === 'frontage') frame(pt((a.x + b.x) / 2, 5, Db), new V(0, 0.012, 1), 34.5, 14, 21);
+    else if (mode() === 'compare') frame(pt(0, mini ? 4.18 : 3.9), new V(0, 0.01, 1), mini ? 8 : 9.8, 10.8, 14);
+    else frame(pt(0, (a.top + b.top) / 2 - 0.32), new V(0, 0.032, 1), 5.3, 3, 14);
+  }
+  function draw() {
+    const { l, w, t, h, mini } = area();
+    if (plan()) {
+      const total = mode() === 'total',
+        inside = mode() === 'inside';
+      const rows = total ? [3, 4, 5, 6, 7, 8] : [side, middle];
+      const P = (x: number, z: number) => project(pt(x, 0.12, z));
+      const foot = (c: typeof a) =>
+        P(
+          c.x + (!c.inner && (c.i === 1 || c.i === NI) ? Math.sign(c.x) * cejS * c.top : 0),
+          c.z + (!c.inner && (c.r === 0 || c.r === NR - 1) ? Math.sign(c.z) * cejF * c.top : 0),
+        );
+      const step = Math.hypot(...P(XS[1], 0).map((v, i) => v - P(XS[0], 0)[i]));
+      const radius = Math.min(8, step * 0.14);
+      for (const x of XS) line(P(x, -Db), P(x, Db), 'soft');
+      for (const z of [Db, -Db]) line(P(-Wb, z), P(Wb, z), 'soft');
+      for (const i of rows) {
+        const x = XS[i - 1],
+          cs = COLUMNS.filter((c) => c.i === i && (!inside || c.inner));
+        const hi = Math.max(...cs.map((c) => c.z)),
+          lo = Math.min(...cs.map((c) => c.z));
+        const q = P(x, hi),
+          r = P(x, lo);
+        add(
+          `<path class="stripe ${i === side ? 'brown' : ''}" d="M${q} L${r}" style="stroke-width:${Math.min(step * 0.54, 32)};opacity:.22"/>`,
+        );
+        line(q, r, i === side ? 'dim' : '');
+      }
+      if (inside) {
+        const z = COLUMNS.find((c) => c.inner && c.i === 5 && c.z > 0)!.z;
+        for (const d of [z, -z]) line(P(XS[side - 1], d), P(XS[middle - 1], d), 'dash');
+      }
+      for (const c of COLUMNS) {
+        const main = rows.includes(c.i) && (!inside || c.inner);
+        dot(foot(c), main ? radius : radius * 0.69, main ? (c.i === side ? 'ref' : '') : 'weak');
+      }
+      if (!total)
+        for (const c of COLUMNS.filter((c) => c.i > 1 && c.i < 10)) {
+          const [x, y] = foot(c);
+          add(`<circle class="hy-hit" data-row="${c.i}" cx="${x}" cy="${y}" r="${Math.min(17, step * 0.4)}"/>`);
+        }
+      const [cx, y] = P(0, -Db),
+        front = P(0, Db)[1];
+      const ytag = Math.max(t + (mini ? 56 : 46), y - (mini ? 30 : 40));
+      if (total) {
+        const x0 = P(XS[2], -Db)[0],
+          x1 = P(XS[7], -Db)[0];
+        const top = ytag + (mini ? 17 : 22);
+        add(`<path d="M${x0} ${top + 5} v-5 H${x1} v5"/>`);
+        tag('2 根 × 6 缝 ＝ 12 根', [cx, ytag], 'pair', 'hot');
+      } else {
+        const p = P(XS[side - 1], -Db),
+          q = P(XS[middle - 1], -Db);
+        const align = p[0] < q[0] ? 1 : -1;
+        const left = Math.min(l + w - (mini ? 46 : 62), Math.max(l + (mini ? 46 : 62), p[0]));
+        const right = left + align * Math.max(Math.abs(q[0] - left), mini ? 88 : 132);
+        const a = P(XS[side - 1], inside ? Math.min(...COLUMNS.filter((c) => c.inner && c.i === side).map((c) => c.z)) : -Db);
+        const b = P(XS[middle - 1], inside ? Math.min(...COLUMNS.filter((c) => c.inner && c.i === middle).map((c) => c.z)) : -Db);
+        line([left, ytag], a, 'dim');
+        line([right, ytag], b);
+        tag(inside ? '内柱 4 根' : '尽间 · 六柱', [left, ytag], inside ? 'pair' : 'inside');
+        tag(inside ? '内柱 2 根' : '中间 · 四柱', [right, ytag], inside ? 'total' : 'inside', 'hot');
+      }
+      tag('前 檐', [cx, front + (mini ? 24 : 32)], '', 'note');
+    } else if (mode() === 'frontage') {
+      mark('角柱 · ' + b.top.toFixed(2) + ' 米', 0.22, 0.24, pt(b.x, b.top, Db), 'compare', 'hot');
+      mark('明间檐柱 · ' + a.top.toFixed(2) + ' 米', 0.73, 0.69, pt(a.x, a.top * 0.58, Db), 'compare');
+    } else {
+      const close = mode() === 'tops';
+      const x = gap();
+      const u = project(pt(-x, a.top)),
+        v = project(pt(x, b.top)),
+        k = project(pt(x, a.top));
+      const end = close ? 'compare' : 'tops';
+      if (!close) {
+        const foot = project(pt(-x, 0)),
+          foot2 = project(pt(x, 0));
+        line([foot[0] - w * 0.1, foot[1]], [foot2[0] + w * 0.1, foot2[1]], 'dim');
+        tag('明间檐柱', [foot[0], foot[1] + 22], end, 'note');
+        tag('角柱', [foot2[0], foot2[1] + 22], end, 'note');
+      }
+      const top = project(pt(0, b.top)),
+        bot = project(pt(0, a.top));
+      line(u, k, 'dash');
+      line(top, v, 'dim');
+      line(top, bot);
+      for (const [x, y] of [top, bot]) line([x - 5, y], [x + 5, y]);
+      dot(u);
+      dot(v);
+      tag(
+        (close ? '相差 ' : '放大看 · ') + rise + ' 厘米',
+        [top[0], Math.min(top[1], v[1], u[1]) - (close ? 60 : mini ? 25 : 34)],
+        end,
+        'hot',
+      );
+      if (close) {
+        tag('明间檐柱', [u[0], u[1] + h * 0.23], end, 'note');
+        tag('角柱', [v[0], v[1] + h * 0.23], end, 'note');
+      }
+      for (const [i, p] of [u, v].entries()) {
+        const s = i ? 1 : -1;
+        const d = (i ? b : a).top.toFixed(2) + ' 米';
+        const xx = close ? p[0] : p[0] + s * w * (mini ? 0.18 : 0.175);
+        tag(d, [xx, p[1] + (close ? (mini ? -19 : -37) : h * 0.19)], end, 'value', p);
+      }
+    }
+  }
+  return start(pose, draw, change);
+};

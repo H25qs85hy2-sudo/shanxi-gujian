@@ -51,9 +51,11 @@ export function compareStudy(
   const target = (index: number) => (index === initial ? k : items[index].jump);
   let resume: Mark | undefined;
   let large = false;
+  const layout = page.id === 'huayansi' ? ' fg-wide hy-pair' : page.id === 'nanchan' ? ' fg-wide nc-pair'
+    : page.id === 'shengmudian' || jumps ? '' : ' fg-wide';
   const d = popup(
     '实拍对照 · ' + name,
-    'fg-study' + (page.id === 'shengmudian' ? '' : page.id === 'nanchan' ? ' fg-wide nc-pair' : jumps ? '' : ' fg-wide'),
+    'fg-study' + layout,
     `<section>
     <header>
       <h2>${name}</h2><small>${page.name}</small>
@@ -92,11 +94,13 @@ export function compareStudy(
     for (const b of d.querySelectorAll<HTMLButtonElement>('[data-mark]')) {
       b.setAttribute('aria-pressed', String(Number(b.dataset.mark) === n));
     }
-    diagram.innerHTML = `<img src="${import.meta.env.BASE_URL}study/${page.id}/${m.model}.jpg" alt="${name}的模型${view}图"><b class="fg-badge">模型 · ${view}</b>${pin(m.side, m.name, -1)}`;
+    diagram.innerHTML = `<img src="${import.meta.env.BASE_URL}study/${page.id}/${m.model}.jpg" alt="${name}的模型${view}图"><b class="fg-badge">模型 · ${view}</b>${pin(m.side, page.id === 'huayansi' ? m.photoLabel ?? m.name : m.name, -1)}`;
     q('.fg-explain').innerHTML = `<h3>${m.name}<small>${m.hint}</small></h3><p>${m.text}</p>`;
     q('.fg-src').innerHTML = citationDetails(m, undefined, false);
     const jump = target(n);
-    read.textContent = jump ? '回模型看第' + '一二三四'[jump - 1] + '跳 →' : m.part ? '回模型看' + m.name + ' →' : '回到模型 →';
+    read.textContent = jump ? '回模型看第' + '一二三四'[jump - 1] + '跳 →'
+      : page.id === 'huayansi' ? '回到模型 · ' + m.name + ' →'
+      : m.part ? '回模型看' + m.name + ' →' : '回到模型 →';
   }
   select(selected);
   for (const b of d.querySelectorAll<HTMLButtonElement>('[data-mark]')) b.onclick = () => select(Number(b.dataset.mark));

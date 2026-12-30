@@ -1,7 +1,7 @@
 import type { StudyTopic } from './study';
-import './jinci.css';
+import './study-details.css';
 
-const term: Record<string, string> = {
+const jinciTerms: Record<string, string> = {
   童柱: 'tongzhu',
   四椽栿: 'langfu',
   下昂: 'pingang',
@@ -10,9 +10,53 @@ const term: Record<string, string> = {
   柱头铺作: 'eave',
   五铺作: 'pingang',
 };
-export function wireJinci(cards: HTMLElement[], topics: StudyTopic[]) {
+const huayanTerms: Record<string, string> = {
+  华栱: 'first',
+  五铺作: 'both',
+  双杪: 'second',
+  栌斗: 'first',
+  内柱: 'inside',
+  角柱: 'compare',
+  生起: 'tops',
+};
+
+// 取殿名和分组自模型登记。同一页两座殿各有 iframe，只有当前殿可以收发导读消息。
+function groupHalls(cards: HTMLElement[]) {
+  const titles = new Map(
+    Array.from(
+      document.querySelectorAll<HTMLElement>('.bp-stage-frame'),
+      (f) => [f.dataset.model, f.dataset.title!.split(' · ')] as const,
+    ),
+  );
+  const halls = cards.slice(1).map((card) => JSON.parse(card.dataset.scene!).model as string);
+  cards.forEach((card, i) => {
+    const buttons = card.querySelectorAll('.bp-guide button');
+    halls.forEach((hall, j) => {
+      const title = titles.get(hall);
+      if (!title) return;
+      if (i === j + 1) {
+        const name = document.createElement('span');
+        name.className = 'hy-name';
+        name.textContent = title[1];
+        card.querySelector('.bp-step-n')!.append(name);
+      }
+      if (hall === halls[j - 1]) return;
+      const label = document.createElement('span');
+      label.textContent = title[0];
+      buttons[j].before(label);
+    });
+  });
+}
+
+export function wireDetails(
+  cards: HTMLElement[],
+  topics: StudyTopic[],
+  frame: () => Window | null | undefined,
+  page: string,
+) {
   const query = new URLSearchParams(location.search);
-  const frame = () => document.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
+  const term = page === 'huayansi' ? huayanTerms : jinciTerms;
+  if (page === 'huayansi') groupHalls(cards);
   cards.forEach((card, i) => {
     const id = topics[i - 1]?.guideId;
     const modes = topics[i - 1]?.details ?? [];
@@ -40,7 +84,7 @@ export function wireJinci(cards: HTMLElement[], topics: StudyTopic[]) {
     const legend = document.createElement('div');
     legend.className = 'jc-legend';
     card.querySelector('.bp-guide')!.before(bar);
-    if (id === 'columns') {
+    if (page === 'shengmudian' && id === 'columns') {
       bar.after(legend);
       legend.innerHTML = '<span>● 落地柱</span><span><i></i> 空位</span><small>空位为本站推测</small>';
     }
@@ -51,7 +95,8 @@ export function wireJinci(cards: HTMLElement[], topics: StudyTopic[]) {
       buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === k)));
       note.textContent = modes[k].text;
       card.dispatchEvent(new Event('jc-update'));
-      if (send && card.classList.contains('on')) frame()?.postMessage({ cmd: 'jinci', mode: modes[k].id }, location.origin);
+      if (send && card.classList.contains('on'))
+        frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id }, location.origin);
     }
     select(query.get('guide') === id ? query.get('part') || '' : '', false);
     card.addEventListener('jc-return', (e) => select((e as CustomEvent).detail, false));

@@ -122,6 +122,42 @@ try {
           fail(where, '应县木塔导读：' + String(e).slice(0, 400));
         }
       }
+      if (path === 'building-huayansi.html' && width === 1280) {
+        try {
+          await page.goto(base + path + '?guide=columns');
+          const card = page.locator('.bp-step.on');
+          const model = page.frameLocator('.bp-stage-frame.open:not([hidden]) iframe');
+          const label = text => model.locator('.hy-tag').filter({ hasText: text });
+          const choose = name => tap(card.getByRole('button', { name, exact: true }));
+          await label('尽间 · 六柱').waitFor({ timeout: 60000 });
+          await choose('只数内柱');
+          await label('内柱 2 根').waitFor();
+          await choose('合计六缝');
+          await label('12 根').waitFor();
+          await choose('柱高');
+          await choose('并排比高');
+          await tap(label('放大看'));
+          await label('相差 32 厘米').waitFor();
+          await choose('斗拱');
+          await tap(label('柱头铺作'));
+          await card.locator('.jc-bar [aria-pressed="true"]').filter({ hasText: '第一跳' }).waitFor();
+          await tap(card.getByRole('button', { name: '对照实拍' }));
+          await tap(page.locator('.fg-tabs button').filter({ hasText: '第二跳' }));
+          await page.locator('.fg-diagram img').evaluate(img => img.decode());
+          await tap(page.locator('.fg-read'));
+          await model.locator('.hy-tag.hot').filter({ hasText: '第二跳' }).waitFor();
+          await choose('减柱');
+          await label('12 根').waitFor();
+          if (await model.locator('.hy-home').isVisible()) fail(where, '换殿后误显示恢复视角');
+          await choose('斗拱');
+          await model.locator('.hy-tag.hot').filter({ hasText: '第二跳' }).waitFor();
+          await tap(card.locator('.fg-share-btn'));
+          const link = new URL(await page.locator('.fg-link input').inputValue());
+          if (link.searchParams.get('guide') !== 'brackets' || link.searchParams.get('part') !== 'second') fail(where, '分享没有定位到第二跳');
+        } catch (e) {
+          fail(where, '华严寺导读：' + String(e).slice(0, 400));
+        }
+      }
       if (path === 'building-shengmudian.html' && width === 1280) {
         try {
           await page.locator('#card .bp-term').filter({ hasText: '廊柱' }).first().click();
@@ -345,6 +381,7 @@ try {
         ['models.html', '.md-frame.on', '.no3d'],
         ['index.html?map', '#map-hint', '平面示意图'],
         ['building.html?id=foguang', '.bp-scrolly iframe', '.no3d'],
+        ['building-huayansi.html?guide=columns', '.bp-stage-frame:not([hidden]) iframe', '.no3d'],
         ['building-shengmudian.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building.html?id=foguang', '.bp-scale-stage', '打不开 3D'],
       ];
@@ -358,7 +395,7 @@ try {
           if (want === '.no3d') {
             await el.contentFrame().locator('.no3d').waitFor({ timeout: 20000 });
             await page.waitForFunction(() => !document.querySelector('.bp-stage-frame.open.loading'), null, { timeout: 2000 });
-            if (path.startsWith('building-shengmudian')) {
+            if (path.startsWith('building-shengmudian') || path.startsWith('building-huayansi')) {
               await page.locator('[data-jc="columns"] .jc-summary').waitFor();
               if (await page.locator('.jc-instruction:visible, .jc-bar:visible').count()) fail(where, '无模型时仍有模型操作提示');
             }

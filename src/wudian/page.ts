@@ -16,6 +16,7 @@ export interface WudianPage {
   basisDesc: Record<string, string>;
   /** 殿里提亮多少，见 viewer.ts 的 indoors */
   indoors: number;
+  detailGuide?: ViewerConfig['detailGuide'];
   tourParts?: TourParts;
   /** 讲解标注（见 viewer.ts 的 guides）：柱网从生成模型的同一份尺寸里取 */
   guides?: (h: ReturnType<typeof derive>) => ViewerConfig['guides'];
@@ -31,6 +32,7 @@ export function startWudian(cfg: WudianPage) {
   const top = h.yR[h.yR.length - 1];
   startViewer({
     name: cfg.name,
+    detailGuide: cfg.detailGuide,
     build: () => buildHallAsync(h),
     table: cfg.table,
     tourParts: cfg.tourParts,

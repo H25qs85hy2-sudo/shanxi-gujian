@@ -1,0 +1,136 @@
+.hy-active :is(.nc-views, .nc-gos, .nc-draw-inset) {
+  display: none !important;
+}
+.hy-art,
+.hy-art svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.hy-art {
+  z-index: 7;
+  color: var(--accent);
+  overflow: hidden;
+  font: 16px/1.5 var(--font-serif);
+}
+.hy-art path {
+  stroke: #984128;
+  stroke-width: 1.35;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.hy-art .rim {
+  stroke: #fffaf1;
+  stroke-width: 3.5;
+}
+.hy-art .dash {
+  stroke-dasharray: 4 4;
+  stroke: #9c482f;
+}
+.hy-art .dim {
+  stroke: #896046;
+  stroke-width: 1.1;
+}
+.hy-art .soft {
+  stroke: #765f48;
+  stroke-width: 1;
+  opacity: 0.5;
+  stroke-dasharray: 3 5;
+}
+.hy-art .stripe {
+  stroke: #b1472e;
+  fill: #cb48221f;
+  stroke-width: 1.35;
+}
+.hy-art .brown {
+  stroke: #80624b;
+  fill: #8c674524;
+}
+.hy-art circle {
+  fill: #ad301a;
+  stroke: #fff9f2;
+  stroke-width: 1.6;
+}
+.hy-art circle.weak {
+  fill: #92775b;
+  stroke-width: 1.1;
+  opacity: 0.78;
+}
+.hy-art circle.ref {
+  fill: #69442b;
+}
+.hy-art .hy-tag,
+.hy-art .hy-home {
+  position: absolute;
+  font: inherit;
+  color: #63391f;
+  background: #fffaf2fa;
+  padding: 6px 13px;
+  border-radius: 5px;
+  border: 1px solid #8c624636;
+  box-shadow: 0 3px 10px #5026061a;
+  white-space: nowrap;
+}
+.hy-art .hy-tag {
+  transform: translate(-50%, -50%);
+}
+.hy-tag.hot {
+  color: #fffaf1;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.hy-tag.value {
+  color: #9e311b;
+  font-weight: 600;
+}
+.hy-art button {
+  cursor: pointer;
+  pointer-events: auto;
+}
+.hy-art button:hover {
+  border-color: var(--accent);
+  box-shadow: 0 3px 9px #72261930;
+}
+.hy-art .hy-home {
+  left: calc(var(--in-left, 0px) + 14px);
+  top: 14px;
+  border-radius: 22px;
+  font: 14px/1.5 var(--font-ui);
+}
+.hy-tag.note {
+  font: 14px/1.4 var(--font-serif);
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  background: #fffaf1ef;
+  box-shadow: none;
+  border: 0;
+}
+.hy-art.mini {
+  font-size: 13px;
+}
+.hy-art.mini .hy-tag,
+.hy-art.mini .hy-home {
+  padding: 4px 7px;
+}
+.hy-art.mini .hy-home {
+  font-size: 12px;
+  left: calc(var(--in-left, 0px) + 9px);
+  top: 10px;
+}
+.hy-art.mini .hy-tag.note {
+  font-size: 12px;
+  padding: 2px 5px;
+}
+.hy-art circle.hy-hit {
+  cursor: pointer;
+  fill: transparent;
+  stroke: none;
+  pointer-events: all;
+}
+.hy-art circle.hy-hit:hover {
+  stroke: var(--accent);
+  stroke-width: 1.3;
+}

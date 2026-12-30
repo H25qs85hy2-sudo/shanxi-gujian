@@ -41,6 +41,15 @@ export function wireTerms(
   jumpTo?: (index: number, focus: boolean, source?: HTMLButtonElement, top?: number) => void,
 ) {
   const pageTerms = new Map(terms);
+  if (unitId === '1-0091-3-044') {
+    const source = { kind: '史料记载', src: ['zhou-qian-2023'], where: '1.2.1、2.1 及图 14' };
+    for (const [name, text] of [
+      ['减柱造', '减少部分内柱，让殿内更空敞。大雄宝殿中央六缝梁架各少用两根柱子。'],
+      ['角柱', '位于建筑四角的檐柱。大雄宝殿角柱高 7.30 米。'],
+      ['生起', '从明间往两端，檐柱逐渐加高的做法。'],
+    ])
+      pageTerms.set(name, { text, source, link: '#key-form' });
+  }
   if (unitId === '1-0085-3-038') {
     const source = { kind: '史料记载', src: ['lin-liang-1935'], where: '“太原县 晋祠”' };
     for (const [name, text] of [

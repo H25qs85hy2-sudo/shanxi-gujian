@@ -1,4 +1,5 @@
 // 华严寺大雄宝殿：按周乾 2023 年论文里的尺寸生成的示意模型（四座单檐庑殿殿共用 src/wudian/）。
+import { upper } from './reading';
 import model from '../../data/models/huayandian.json';
 import { rect, ring } from '../model/guides';
 import type { ModelTable } from '../model/kit';
@@ -7,6 +8,7 @@ import { basisDesc, startWudian } from '../wudian/page';
 
 startWudian({
   name: 'huayandian',
+  detailGuide: upper,
   table: model as unknown as ModelTable,
   indoors: 1.35,
   order: '从正面看自左向右，左手是南',
