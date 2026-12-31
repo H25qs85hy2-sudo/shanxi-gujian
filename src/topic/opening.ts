@@ -4,7 +4,7 @@
 // 梁架只画个意思。x 从正中往外，y 向上，单位米。
 import './section.css';
 import { BRACKET_TIERS, computeDims, roofProfile } from '../roof/params';
-import { ERA_REFS, eraValue, nearestRef } from '../roof/references';
+import { ERA_REFS, eraValue } from '../roof/references';
 
 const SONG = ERA_REFS[1].at;
 /** 屋面瓦的厚度、正脊的高，示意 */
@@ -127,7 +127,13 @@ const tag = (kind: string) => `<span class="tp-k tp-k-${kind}">${kind}</span>`;
 export type KindOf = (at: number, key: 'slopeRidge' | 'eave' | 'jumps') => string;
 
 export function openingHtml() {
-  return `<figure class="tp-open">
+  return `<div class="tp-journey"><figure class="tp-open">
+    <div class="tp-reading">
+      <span class="tp-step"><b data-step>01</b> / 03</span>
+      <span class="tp-basis"></span>
+      <span class="tp-scroll-tip">下滑看变化 ↓</span>
+    </div>
+    <div class="tp-cut">
     <p class="tp-era-name is-left"><b>${ERA_REFS[0].name}</b><small>${ERA_REFS[0].basis}</small></p>
     <p class="tp-era-name is-right"><b data-name></b><small>红虚线是唐的屋面</small></p>
     <div class="tp-pic" style="aspect-ratio:${n(HALF * 2)} / ${n(TOP + FOOT)}">
@@ -141,9 +147,11 @@ export function openingHtml() {
       <span class="tp-dim is-eave" data-l="eave"></span><span class="tp-dim is-eave" data-r="eave"></span>
       <span class="tp-dim is-slope is-left" data-l="slope"></span><span class="tp-dim is-slope" data-r="slope"></span>
     </div>
+    </div>
+    <div class="tp-reader" aria-live="polite"></div>
     <dl class="tp-vals">
       ${[['slopeRidge', '屋脊处进 1 米升', '米'], ['eave', '出檐', '米'], ['jumps', '斗拱出跳', '跳']]
-        .map(([key, label, unit]) => `<div><dt>${label}</dt><dd class="tnum"><span data-from="${key}"></span><i aria-hidden="true">→</i><b data-to="${key}"></b> ${unit}</dd><dd class="tp-kinds" data-kind="${key}"></dd></div>`)
+        .map(([key, label, unit]) => `<div><dt><button type="button" data-part="${key}" aria-pressed="false">${label}</button></dt><dd class="tnum"><span data-from="${key}"></span><i aria-hidden="true">→</i><b data-to="${key}"></b> ${unit}</dd><dd class="tp-kinds" data-kind="${key}"></dd></div>`)
         .join('')}
     </dl>
     <div class="tp-ctl">
@@ -151,7 +159,7 @@ export function openingHtml() {
       <button type="button" class="tp-play">从唐到清放一遍</button>
     </div>
     <figcaption><span class="tag">示意</span><span class="tp-ghost-note">红虚线是唐的屋面。</span>不是哪一座殿的复原，梁架只画个意思。唐取佛光寺东大殿，宋、清取《营造法式》《工程做法》的规定，中间是按比例插出来的。<a href="#era-table">每个数怎么来的</a></figcaption>
-  </figure>`;
+  </figure></div>`;
 }
 
 export function wireOpening(root: HTMLElement, kindOf: KindOf) {
@@ -160,7 +168,28 @@ export function wireOpening(root: HTMLElement, kindOf: KindOf) {
   const pic = $('.tp-pic');
   const range = $<HTMLInputElement>('input');
   const play = $<HTMLButtonElement>('.tp-play');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const journey = fig.closest<HTMLElement>('.tp-journey')!;
+  const heading = $('.tp-basis');
+  const buttons = [...fig.querySelectorAll<HTMLButtonElement>('[data-at]')];
+  const parts = [...fig.querySelectorAll<HTMLButtonElement>('[data-part]')];
+  const embed = root.querySelector<HTMLIFrameElement>('#roof .in-roof iframe')!;
+  const table = root.querySelector<HTMLTableElement>('.tp-era')!;
+  const tips = {
+    slopeRidge: '看屋脊两边的小三角，比较相同水平距离内的升高。',
+    eave: '沿横线从檐柱中心量到檐口，比较屋檐伸出的距离。',
+    jumps: '从柱头往上，数一数斗拱向外挑出的层次。',
+  };
+  const rows = { slopeRidge: 1, eave: 4, jumps: 2 };
+  type Part = keyof typeof rows;
+  function choosePart(key?: Part) {
+    fig.dataset.part = key ?? '';
+    parts.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.part === key)));
+    Array.from(table.tBodies[0].rows).forEach((row, i) => row.classList.toggle('tp-track', !!key && rows[key] === i));
+    $('.tp-reader').textContent = key ? tips[key] : '点选下方读数，对照图中部位';
+  }
+  for (const b of parts) b.onclick = () => choosePart(b.dataset.part === fig.dataset.part ? undefined : b.dataset.part as Part);
+  choosePart();
   const put = (el: HTMLElement, x: number, y: number) => {
     el.style.left = `${((x + HALF) / (HALF * 2)) * 100}%`;
     el.style.top = `${((TOP - y) / (TOP + FOOT)) * 100}%`;
@@ -180,11 +209,21 @@ export function wireOpening(root: HTMLElement, kindOf: KindOf) {
     era = at;
     const g = geometry(at);
     const m = marks(g);
-    const ref = nearestRef(at);
+    const ref = ERA_REFS.find(r => Math.abs(r.at - at) < 0.00001);
     const name = ref?.name ?? (at < SONG ? '唐、宋之间' : '宋、清之间');
     $('[data-now]').innerHTML = half(g);
     $('[data-marks]').innerHTML = m.svg;
+    const stage = at < SONG / 2 ? 0 : at < (1 + SONG) / 2 ? 1 : 2;
+    const current = ref ? ERA_REFS.indexOf(ref) : -1;
+    const label = ref ? ref.at === 0 ? '先看唐代的屋面、出檐与斗拱' : ref.basis : '两处参照之间的插值示意';
+    if (heading.textContent !== label) {
+      heading.textContent = label;
+      table.dataset.era = String(current);
+      buttons.forEach((b,i) => b.setAttribute('aria-pressed', String(i === current)));
+    }
+    if ($('[data-step]').textContent !== '0' + (stage + 1)) $('[data-step]').textContent = '0' + (stage + 1);
     $('[data-name]').textContent = name;
+    fig.style.setProperty('--era', String(at));
     const eave = $('[data-r=eave]');
     // 出檐短到放不下字时（手机），字写到檐口外面
     const tight = (g.eave / (HALF * 2)) * pic.clientWidth < 40;
@@ -210,60 +249,132 @@ export function wireOpening(root: HTMLElement, kindOf: KindOf) {
   }
 
   let raf = 0;
+  let playing = false;
   const halt = () => {
     cancelAnimationFrame(raf);
     raf = 0;
+    playing = false;
     play.textContent = '从唐到清放一遍';
   };
-  /** 几段接着走：[到哪, 用几毫秒]，到原地就是停一会儿 */
-  function run(steps: [to: number, ms: number][]) {
+  /** 每次从当前剖面接着变，不排队，也不让上一段动画改写新选择。 */
+  function run(steps: [to: number, ms: number][], autoplay = false) {
+    halt();
+    playing = autoplay;
+    if (playing) play.textContent = '停在这里';
     let from = era;
     let start = performance.now();
     const tick = (now: number) => {
       const [to, ms] = steps[0];
       const k = Math.min(1, Math.max(0, (now - start) / ms));
-      if (to !== era || k < 1) show(from + (to - from) * k * k * (3 - 2 * k));
+      if (to !== era) show(k === 1 ? to : from + (to - from) * k * k * (3 - 2 * k));
       if (k === 1) {
         steps.shift();
         from = to;
         start = now;
       }
       if (steps.length) raf = requestAnimationFrame(tick);
-      else halt();
+      else {
+        if (playing) select(era);
+        halt();
+        if (visible) syncRoof();
+      }
     };
     raf = requestAnimationFrame(tick);
   }
-  function start() {
-    halt();
-    if (still) return show(era === 1 ? 0 : 1);
-    show(0);
-    play.textContent = '停在这里';
-    // 唐停一下，到宋停一下，再到清
-    run([[0, 900], [SONG, 2200], [SONG, 1000], [1, 3000]]);
+  function travel(to: number) {
+    if (still.matches || to === era) { halt(); show(to); }
+    else run([[to, 440 + Math.abs(to - era) * 190]]);
   }
-  play.addEventListener('click', () => (raf ? halt() : start()));
+
+  // Motion Prompt #076 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#076
+  // 原生 sticky 分三站。两段间沿同一剖面插值，直接拖动、点朝代则立即接管。
+  const progress = () => {
+    const distance = journey.offsetHeight - fig.offsetHeight;
+    return distance > 0 ? (parseFloat(getComputedStyle(fig).top) - journey.getBoundingClientRect().top) / distance : null;
+  };
+  const station = (p: number) => p < 1 / 3 ? 0 : p < 2 / 3 ? 1 : 2;
+  let last = -1;
+  let byHand = false;
+  let scrollRaf = 0;
+  let override: number | undefined;
+  function follow() {
+    scrollRaf = 0;
+    const p = progress();
+    if (p == null || !Number.isFinite(p)) return;
+    const i = station(p);
+    if (i === last) return;
+    const forward = i > last;
+    last = i;
+    // 在图顶先点了“清”，往下经过宋的站位时不要先退回宋。
+    if (byHand && override != null && (forward ? ERA_REFS[i].at <= override : ERA_REFS[i].at >= override)) return;
+    // 锚点直接跳到依据表时保留读者选的参照点。
+    if (p > 1 && byHand && location.hash === '#era-table') return;
+    byHand = false;
+    travel(ERA_REFS[i].at);
+  }
+  addEventListener('scroll', () => {
+    if (!scrollRaf) scrollRaf = requestAnimationFrame(follow);
+  }, { passive: true });
+
+  // 手动读图时对齐对应的滚动站位。图还没停驻时不自动卷走页头。
+  function select(at: number) {
+    byHand = true;
+    override = at;
+    const p = progress();
+    if (p === null || p < 0 || p > 1) return;
+    last = at < SONG / 2 ? 0 : at < (1 + SONG) / 2 ? 1 : 2;
+    const target = [0.08, 0.5, 0.92][last];
+    scrollBy({ top: (target - p) * (journey.offsetHeight - fig.offsetHeight), behavior: 'instant' });
+  }
+  play.addEventListener('click', () => {
+    if (playing) { halt(); select(era); return; }
+    byHand = true;
+    override = undefined;
+    if (still.matches) { const to = era === 1 ? 0 : 1; select(to); travel(to); return; }
+    run([[0, era ? 600 : 420], [SONG, 2200], [SONG, 1000], [1, 3000]], true);
+  });
   range.addEventListener('input', () => {
     halt();
+    byHand = true;
     show(Number(range.value));
   });
-  for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-at]'))
-    b.addEventListener('click', () => {
-      halt();
-      if (still) show(Number(b.dataset.at));
-      else run([[Number(b.dataset.at), 700]]);
-    });
-  new ResizeObserver(() => show(era)).observe(pic);
+  range.addEventListener('change', () => select(era));
+  for (const b of buttons) b.onclick = () => {
+    const at = Number(b.dataset.at);
+    select(at);
+    travel(at);
+  };
+  fig.querySelector('a[href="#era-table"]')!.addEventListener('click', () => {
+    halt();
+    select(era);
+  });
+  show(0);
+  const resize = () => {
+    const pin = fig.offsetHeight + 26 < innerHeight && !still.matches;
+    journey.classList.toggle('tp-pinned', pin);
+    journey.style.setProperty('--rest', Math.max(12, Math.floor((innerHeight - fig.offsetHeight) / 2)) + 'px');
+    show(era);
+    if (!byHand && !pin && !raf) { last = -1; show(1); }
+    if (pin && !byHand) follow();
+  };
+  new ResizeObserver(resize).observe(fig);
+  addEventListener('resize', resize);
+  still.addEventListener('change', () => { halt(); resize(); });
+  resize();
 
-  show(still ? 1 : 0);
-  if (still) return;
-  // 看得到这张图才放第一遍（从链接直接落到后面几节的，翻上来再放）
-  const io = new IntersectionObserver(
-    (entries) => {
-      if (!entries.some((e) => e.isIntersecting)) return;
-      io.disconnect();
-      if (!raf && era === 0) start();
-    },
-    { threshold: 0.6 },
-  );
-  io.observe(pic);
+  // 只在立体图即将进屏时同步一次。随后留给读者自己调，不逐帧重建屋顶。
+  let synced = -1;
+  function syncRoof() {
+    const slider = embed.contentDocument?.querySelector<HTMLInputElement>('#era');
+    if (!slider || synced === era) return;
+    synced = era;
+    slider.value = String(100 * era);
+    slider.dispatchEvent(new Event('input'));
+  }
+  let visible = false;
+  embed.addEventListener('load', () => { synced = -1; if (visible) syncRoof(); });
+  new IntersectionObserver(entries => {
+    visible = entries[0].isIntersecting;
+    if (visible) syncRoof();
+  }, {rootMargin: '80px'}).observe(embed);
 }

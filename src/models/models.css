@@ -439,3 +439,92 @@
     animation: none !important;
   }
 }
+
+/* Motion Prompt #060 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#060 */
+/* 按钮切换机位。读者拖动后退去选中底色，点一次就能回到对应机位。 */
+.md-look {
+  position: absolute;
+  top: calc(var(--hd) + 12px);
+  right: clamp(24px, 4.4vw, 72px);
+  display: grid;
+  justify-items: end;
+  gap: 9px;
+  font-size: var(--fs-ui);
+  border-radius: var(--r-sm);
+}
+.md-angles:not([hidden]) {
+  position: relative;
+  display: flex;
+  padding: 3px;
+  background: color-mix(in srgb, var(--paper) 90%, transparent);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  box-shadow: 0 3px 12px #57321110;
+}
+.md-angles::before {
+  content: '';
+  position: absolute;
+  inset: 3px auto 3px 3px;
+  width: calc((100% - 6px) / 3);
+  transform: translateX(calc(100% * var(--index)));
+  transition: transform 250ms cubic-bezier(.65,0,.35,1), opacity 180ms;
+  background: var(--accent);
+  border-radius: var(--r-sm);
+  box-shadow: 0 2px 6px #57321121;
+}
+.md-angles.free::before { opacity: 0 }
+.md-angles button {
+  position: relative;
+  width: 3.75em;
+  border: 0;
+  border-radius: var(--r-sm);
+  padding: 0;
+  height: 32px;
+  color: var(--ink);
+  font: inherit;
+  background: transparent;
+  cursor: pointer;
+  transition: color .18s;
+}
+.md-angles button[aria-pressed=true] { color: var(--on-dark); font-weight: 700 }
+.md-angles button[aria-pressed=false]:hover { color: var(--accent) }
+.md-look a { color: var(--accent); text-decoration: none; white-space: nowrap; }
+.md-look a:hover { text-decoration: underline; text-underline-offset: 4px }
+.md-look a span + span { display: none }
+/* Motion Prompt #057 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057 */
+.md-line::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--row-pad) + 45px);
+  background: var(--accent);
+  border-radius: 2px;
+  height: 3px;
+  width: var(--active-w);
+  transform: translateX(var(--active-x));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .md-line.slide::after { transition: transform 250ms cubic-bezier(.65,0,.35,1), width 250ms cubic-bezier(.65,0,.35,1) }
+}
+@media(max-width:960px) {
+  .md-look { top: calc(var(--hd) + 79px); left: 16px; right: 16px; display: flex; justify-content: space-between; align-items: center; font-size: var(--fs-sm) }
+  .md-angles button { width: 3.5em; height: 30px }
+  .md-facts:has(.md-width-note) ~ .md-look { top: calc(var(--hd) + 96px) }
+  .md-links { top: calc(var(--hd) + 131px) }
+  .md-facts:has(.md-width-note) + .md-links { top: calc(var(--hd) + 148px) }
+}
+@media(max-width:540px), (max-height:480px) {
+  .md-look a span:first-child { display: none }
+  .md-look a span + span { display: inline }
+}
+@media(max-width:960px) and (max-height:640px) {
+  .md-look, .md-facts:has(.md-width-note) ~ .md-look { top: calc(var(--hd) + 46px) }
+  .md-links, .md-facts:has(.md-width-note) + .md-links { top: calc(var(--hd) + 95px) }
+}
+@media(max-width:960px) and (max-height:480px) {
+  .md-look { right: auto; flex-direction: column; gap: 4px; align-items: flex-start }
+  .md-links, .md-facts:has(.md-width-note) + .md-links { top: calc(var(--hd) + 120px) }
+}
+@media(prefers-reduced-motion:reduce) {
+  .md-angles::before, .md-angles button { transition: none }
+}

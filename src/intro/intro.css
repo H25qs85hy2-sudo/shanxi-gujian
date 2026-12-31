@@ -466,3 +466,131 @@
   font-size: var(--fs-sm);
   color: var(--muted);
 }
+
+/* 入门页的分步识读，保持专题页独立 */
+.in-shape-open {
+  display:block;
+  position:relative;
+  width:100%;
+  margin:0 0 8px;
+  padding:0;
+  background:transparent;
+  border:0;
+  cursor:pointer;
+}
+.in-shape-open span {
+  position:absolute;
+  bottom:6px;
+  right:6px;
+  background:var(--surface);
+  border-radius:var(--r-sm);
+  font:var(--fs-xs) var(--font-ui);
+  color:var(--accent);
+  padding:3px 7px;
+}
+.in-shapes li { transition:border-color .2s,box-shadow .2s; scroll-margin-top:64px }
+.in-shapes li.in-picked, .in-shapes li:has(.in-shape-open:hover) { border-color:var(--accent);box-shadow:var(--shadow-1) }
+.in-segments {
+  position:relative;
+  display:grid;
+  isolation:isolate;
+  grid-template-columns:repeat(var(--n),minmax(0,1fr));
+  padding:3px;
+  border-radius:var(--r);
+  background:var(--line-soft);
+}
+.in-segments[hidden] { display:none }
+.in-segments::before {
+  content:'';
+  position:absolute;
+  z-index:-1;
+  inset:3px auto 3px 3px;
+  width:calc((100% - 6px)/var(--n));
+  border-radius:var(--r-md);
+  background:var(--accent);
+  box-shadow:var(--shadow-1);
+  transform:translateX(calc(100% * var(--step)));
+  transition:transform .25s cubic-bezier(.65,0,.35,1),opacity .18s;
+}
+.in-segments.in-free::before { opacity:0 }
+.in-segments button,.in-roof-line button,.in-walk button {
+  color:var(--ink-2);
+  background:none;
+  border:none;
+  padding:8px 2px;
+  font:var(--fs-ui) var(--font-ui);
+  border-radius:var(--r-md);
+  cursor:pointer;
+}
+.in-segments button[aria-pressed=true] { color:var(--on-dark);font-weight:600 }
+.in-roof-line, .in-walk {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  font-size:var(--fs-body);
+}
+.in-roof-line { margin-top:7px }
+.in-roof-line button,.in-walk button { color:var(--accent);white-space:nowrap }
+.in-roof-line button:hover,.in-walk button:hover:not(:disabled) { color:var(--accent-deep);text-decoration:underline }
+.in-walk button:disabled { cursor:default;color:var(--faint) }
+#roof-study,#count-box { scroll-margin-top:64px }
+.in-count-side .in-segments { margin-bottom:14px }
+.in-count-side:has(.in-segments button:last-child[aria-pressed=true]) .in-btns button[aria-pressed=true] {
+  color:var(--ink);
+  background:var(--panel);
+  border-color:var(--line);
+}
+.in-study-stage {
+  position:sticky;
+  top:20px;
+  min-width:0;
+  z-index:2;
+}
+.in-study-stage #struct-box { position:relative;top:0;height:min(460px,calc(100svh - 94px)); }
+.in-walk {
+  background:var(--panel);
+  position:relative;
+  padding:5px 12px;
+  border-radius:var(--r-md);
+  font-size:var(--fs-ui);
+}
+.in-walk::after {
+  content:'';
+  position:absolute;
+  inset:auto 0 0;
+  height:2px;
+  background:var(--accent);
+  transform-origin:left;
+  transform:scaleX(var(--walk,0));
+  transition:transform .3s cubic-bezier(.65,0,.35,1);
+}
+.in-layers li { transition:background .2s }
+.in-layers li.on { background:var(--accent-tint) }
+@media (max-width:1000px) {
+  .in-study-stage { top:0 }
+  .in-study-stage #struct-box { height:clamp(156px,36svh,400px) }
+  .in-study-stage:not(:has(#struct-box.open)) { position:relative }
+  .in-count-side { display:flex;flex-direction:column }
+  .in-count-side .in-btns { order:1 }
+  .in-count-side .in-part { order:2 }
+}
+@media (max-width:760px) {
+  .in-study-stage { top:44px }
+  .in-study-stage:has(#struct-box.open) { margin:0 -16px }
+  .in-study-stage #struct-box.open { margin:0 }
+  .in-segments button, .in-walk button, .in-roof-line button { font-size:var(--fs-sm) }
+  .in-roof-line { font-size:var(--fs-sm) }
+  .in-shape-open img { margin-bottom:0 }
+  .in-shape-open span { position:static;display:block;text-align:right;background:none;padding:4px 0 0 }
+  .in-walk { gap:4px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .in-walk::after,.in-segments::before,.in-shapes li,.in-layers li { transition:none }
+}
+@media (max-width:540px) {
+  .in-count:has(.in-segments button:last-child[aria-pressed=true]) .in-model {
+    height:460px;
+    margin-inline:-16px;
+  }
+}

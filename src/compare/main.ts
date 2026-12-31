@@ -16,6 +16,7 @@ import { failText } from '../no3d';
 import { reportEmbedHeight } from '../embed-height';
 import { dimensionsOf, renderSilhouette } from './silhouette';
 import { arrange, SIZE_NOTE, TOWER_NOTE, formatMeters, PERSON, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
+import { splitView } from './split';
 import { createScene, type Piece } from './scene';
 
 const DEFAULT: ModelId[] = ['nanchan', 'foguang', 'shengmudian', 'muta'];
@@ -100,7 +101,7 @@ const crowded = matchMedia('(max-width: 639px)').matches && (qIds.length || DEFA
 const state = {
   picked: new Set(qIds.length ? qIds : DEFAULT),
   side: (qs.get('side') === 'side' ? 'side' : 'front') as Side,
-  mode: (qs.get('mode') === 'overlay' || (crowded && qs.get('mode') !== 'row') ? 'overlay' : 'row') as Mode,
+  mode: (!EMBED && qs.get('mode') === 'split' ? 'split' : qs.get('mode') === 'overlay' || (crowded && qs.get('mode') !== 'row') ? 'overlay' : 'row') as Mode,
   /** 剪影还是 3D */
   look: (qs.get('look') === '3d' ? '3d' : 'flat') as 'flat' | '3d',
 };
@@ -125,6 +126,8 @@ function syncUrl() {
   url.searchParams.set('side', state.side);
   url.searchParams.set('mode', state.mode);
   url.searchParams.set('look', state.look);
+  if (state.mode === 'split') split.params().forEach((v,k) => url.searchParams.set(k,v));
+  else { url.searchParams.delete('pair'); url.searchParams.delete('cut'); }
   // 逗号不转成 %2C，复制出去的网址好认
   history.replaceState(history.state, '', `${url.search.replace(/%2C/gi, ',')}${url.hash}`);
 }
@@ -134,12 +137,13 @@ function shareUrl(list: Info[], side: Side, mode: Mode) {
   const url = new URL(location.pathname, location.href);
   const params = [`ids=${list.map(({ e }) => e.id).join(',')}`];
   if (side === 'side') params.push('side=side');
-  if (mode === 'overlay' || list.length > 2) params.push(`mode=${mode}`);
+  if (mode !== 'row' || list.length > 2) params.push(`mode=${mode}`);
+  if (mode === 'split') params.push(split.params().toString());
   return `${url.href}?${params.join('&')}`;
 }
 
 // 3D 只能并排，切回剪影时恢复读者原先选的摆法。
-const effectiveMode = () => state.look === '3d' ? 'row' : state.mode;
+const effectiveMode = () => state.look === '3d' || (state.mode === 'split' && state.picked.size < 2) ? 'row' : state.mode;
 
 root.innerHTML = `
   <header class="cmp-head">
@@ -159,6 +163,7 @@ root.innerHTML = `
       <div class="seg" role="group" aria-label="怎么摆">
         <button type="button" data-mode="row" aria-pressed="${state.mode === 'row'}">并排</button>
         <button type="button" data-mode="overlay" aria-pressed="${state.mode === 'overlay'}">叠在一起</button>
+        ${EMBED ? '' : '<button type="button" data-mode="split">拉线对照</button>'}
       </div>
       <button type="button" class="share-trigger" id="save-comparison" disabled>保存对比图</button>
     </div>
@@ -173,6 +178,7 @@ root.innerHTML = `
 const picksEl = document.getElementById('picks')!;
 const stage = document.getElementById('cmp-stage')!;
 const flat = document.getElementById('cmp-flat')!;
+const split = splitView(stage, qs, syncUrl);
 const legend = document.getElementById('legend')!;
 const save = document.querySelector<HTMLButtonElement>('#save-comparison')!;
 let infos: Info[] = [];
@@ -194,6 +200,7 @@ Promise.all(COMPARE_MODEL_IDS.map((id) => infoOf({ id, ...ENTRIES[id] }))).then(
         state.picked.delete(id);
       } else state.picked.add(id);
       b.setAttribute('aria-pressed', String(state.picked.has(id)));
+      syncButtons();
       syncUrl();
       draw();
     });
@@ -207,7 +214,8 @@ wireImageDialog(save, {
   alt: '观晋的建筑同比例对比图',
   filename: '同比例对比.png',
   async draw(isOpen) {
-    const list = selected();
+    const all = selected();
+    const list = effectiveMode() === 'split' ? split.pair(all.map(i => ({id:i.e.id,i}))).map(a => a.i) : all;
     const { side } = state;
     const mode = effectiveMode();
     const { drawComparison } = await import('./image');
@@ -219,7 +227,7 @@ wireImageDialog(save, {
       const shape = shapeOf(e, m, side);
       items.push({ name, era, precision, shape, tint: tintOf(e.id) });
     }
-    return drawComparison(items, side, mode, shareUrl(list, side, mode));
+    return drawComparison(items, side, mode, shareUrl(list, side, mode), split.fraction());
   },
 });
 
@@ -228,11 +236,11 @@ function syncButtons() {
   for (const x of document.querySelectorAll<HTMLButtonElement>('[data-mode]')) {
     x.setAttribute('aria-pressed', String(x.dataset.mode === effectiveMode()));
     // 3D 只能并排：几座模型叠在一个地方会互相穿插
-    x.disabled = state.look === '3d' && x.dataset.mode === 'overlay';
+    x.disabled = (state.look === '3d' && x.dataset.mode !== 'row') || (x.dataset.mode === 'split' && state.picked.size < 2);
   }
   for (const x of document.querySelectorAll<HTMLButtonElement>('[data-look]')) x.setAttribute('aria-pressed', String(x.dataset.look === state.look));
   stage.classList.toggle('is-3d', state.look === '3d');
-  stage.classList.toggle('is-row', state.look === 'flat' && state.mode === 'row');
+  stage.classList.toggle('is-row', state.look === 'flat' && effectiveMode() === 'row');
 }
 for (const b of document.querySelectorAll<HTMLButtonElement>('[data-side], [data-mode], [data-look]')) {
   b.addEventListener('click', () => {
@@ -299,7 +307,7 @@ async function draw() {
   tintsOf(list);
   const label = look === '3d' ? '正在读入模型' : '正在按模型画剪影';
   // 第一次画：先只有一个人，读好一座立起一座
-  const opening = look === 'flat' && !opened;
+  const opening = look === 'flat' && !opened && effectiveMode() !== 'split';
   opened = true;
   let last = performance.now() - BEAT / 2;
   stage.classList.add('loading');
@@ -334,6 +342,7 @@ async function draw() {
         stage3d = make3d(createStage);
       }
       stage.style.height = ''; // 收矮过的（fitRow）放回来
+      split.box.hidden = true;
       flat.hidden = true;
       stage3d.box.hidden = false;
       stage3d.st.setRunning(true);
@@ -341,14 +350,20 @@ async function draw() {
       fillLegend(loaded.map(({ i, m }) => ({ i, s: dimensionsOf(m.box, side) })), false);
     } else {
       hide3d();
-      flat.hidden = false;
-      paint(silhouettes, SLIDE);
+      flat.hidden = effectiveMode() === 'split';
+      split.box.hidden = !flat.hidden;
+      if (flat.hidden) {
+        shown = silhouettes;
+        split.show(shown);
+        syncUrl();
+      } else paint(silhouettes, SLIDE);
       fillLegend(silhouettes, true);
     }
   } catch (error) {
     if (ticket !== drawing) return;
     hide3d();
     flat.hidden = false;
+    split.box.hidden = true;
     scene = null;
     flat.innerHTML = `<p class="cmp-wait">${failText('对比内容读入失败，请切换选项后重试。')}</p>`;
     legend.replaceChildren();
@@ -395,6 +410,40 @@ function make3d(createStage: typeof import('../stage').createStage) {
   const holder = new THREE.Group();
   st.scene.add(holder);
   const labels = box.querySelector<HTMLElement>('.cmp-3d-labels')!;
+  // Motion Prompt #030 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#030
+  // 以整排模型为中心，走最短圆弧；切换未完时从当前机位接上，拖动或滚轮随时接管。
+  let arc: ((now: number) => void) | undefined;
+  let lastGroup = '';
+  let lastSide: Side | undefined;
+  const stop = () => { arc = undefined; };
+  st.controls.addEventListener('start', stop);
+  box.addEventListener('wheel', stop, {passive: true});
+  st.beforeRender.push(() => arc?.(performance.now()));
+  let rowAngle = 0;
+  function orbit(to: THREE.Vector3, dir: THREE.Vector3, dist: number, animate: boolean, angle: number, layout: (angle:number) => number) {
+    const oldAngle = rowAngle;
+    const t0 = performance.now();
+    const from = st.controls.target.clone();
+    const start = new THREE.Spherical().setFromVector3(st.camera.position.clone().sub(from));
+    const end = new THREE.Spherical().setFromVector3(dir);
+    const azimuth = end.theta - start.theta;
+    const delta = Math.atan2(Math.sin(azimuth), Math.cos(azimuth));
+    arc = (now: number) => {
+      const t = animate && !STILL ? Math.min(1, (now - t0) / 640) : 1;
+      const f = t < .5 ? 4*t*t*t : 1 - 4*(1-t)**3;
+      rowAngle = THREE.MathUtils.lerp(oldAngle, angle, f);
+      const pathDistance = layout(rowAngle);
+      st.controls.target.lerpVectors(from, to, f);
+      st.camera.position.setFromSphericalCoords(
+        THREE.MathUtils.lerp(start.radius, dist, f) + Math.sin(f * Math.PI) * Math.max(0, pathDistance - dist),
+        THREE.MathUtils.lerp(start.phi, end.phi, f),
+        start.theta + delta*f,
+      ).add(st.controls.target);
+      st.controls.update();
+      if (t === 1) stop();
+    };
+    arc(t0);
+  }
   let tags: { el: HTMLElement; at: THREE.Vector3; w: number; h: number }[] = [];
   const v = new THREE.Vector3();
   st.beforeRender.push(() => {
@@ -420,19 +469,44 @@ function make3d(createStage: typeof import('../stage').createStage) {
     box,
     st,
     place(got: { i: Info; m: Model }[], side: Side) {
-      holder.clear();
+      const groupKey = got.map(({i}) => i.e.id).join(',') + ':' + box.clientWidth;
+      const same = groupKey === lastGroup;
+      // 剪影往返时保留读者手调的相机。换方向时只转镜头，模型和标签都复用。
+      if (same && side === lastSide) return;
+      const animate = same && !!lastGroup;
+      lastGroup = groupKey;
+      lastSide = side;
+      if (!same) holder.clear();
       const gap = 6;
-      // 每座按自己正面的宽度排开，人站在最左边
+      // 用各座沿画面横轴的投影范围排开；转动时渐次让位，避免大殿挡住另一座。
       const boxes = got.map(({ m }) => m.box);
-      const widths = boxes.map((b) => b.max.x - b.min.x);
-      const span = widths.reduce((a, w) => a + w + gap, 0) - gap;
-      let x = -span / 2;
-      tags = [];
-      labels.innerHTML = '';
-      got.forEach(({ i, m }, n) => {
-        const b = boxes[n];
+      const cam = st.camera;
+      const tangent = Math.tan(THREE.MathUtils.degToRad(cam.fov / 2));
+      const H = Math.max(...boxes.map((b) => b.max.y));
+      const angle = side === 'front' ? 0 : Math.PI / 2;
+      const widths = (a: number) => boxes.map(b => (b.max.x-b.min.x)*Math.cos(a) + (b.max.z-b.min.z)*Math.sin(a));
+      const total = (w: number[]) => w.reduce((a, b) => a + b + gap, 0) - gap;
+      const span = total(widths(angle));
+      const depth = Math.max(...widths(Math.PI / 2 - angle));
+      const distance = (span: number) => Math.max((span/2 + 6) / (tangent*cam.aspect), H*.72 / tangent)*1.14 + depth*.21;
+      function layout(a: number) {
+        const sizes = widths(a);
+        const length = total(sizes);
+        const dx = Math.cos(a), dz = -Math.sin(a);
+        let x = -length / 2;
+        person.position.x = (x - 2.5)*dx;
+        person.position.z = (x - 2.5)*dz;
+        boxes.forEach((b, n) => {
+          const mid = x + sizes[n]/2;
+          holder.children[n].position.set(mid*dx - (b.min.x+b.max.x)/2, 0, mid*dz - (b.min.z+b.max.z)/2);
+          tags[n].at.set(mid*dx, b.max.y + 1.5, mid*dz);
+          x += sizes[n] + gap;
+        });
+        return distance(length);
+      }
+      if (!same) { tags = []; labels.innerHTML = ''; }
+      if (!same) got.forEach(({ i, m }) => {
         const anchor = new THREE.Group();
-        anchor.position.set(x - b.min.x, 0, -(b.min.z + b.max.z) / 2);
         weather(m.group);
         anchor.add(m.group);
         holder.add(anchor);
@@ -440,12 +514,9 @@ function make3d(createStage: typeof import('../stage').createStage) {
         el.className = 'cmp-3d-tag';
         el.textContent = i.name;
         labels.append(el);
-        tags.push({ el, at: new THREE.Vector3(x + widths[n] / 2, b.max.y + 1.5, 0), w: el.offsetWidth, h: el.offsetHeight });
-        x += widths[n] + gap;
+        tags.push({ el, at: new THREE.Vector3(), w: el.offsetWidth, h: el.offsetHeight });
       });
-      person.position.x = -span / 2 - 2.5;
       // 阴影、雾、镜头距离按整排的大小放
-      const H = Math.max(...boxes.map((b) => b.max.y));
       const S = Math.max(span / 2 + 6, H) + 8;
       st.scene.traverse((o) => {
         if (!(o instanceof THREE.DirectionalLight) || !o.castShadow) return;
@@ -456,19 +527,15 @@ function make3d(createStage: typeof import('../stage').createStage) {
         c.updateProjectionMatrix();
         o.position.setLength(S * 2);
       });
-      const cam = st.camera;
-      const fit = Math.max((span / 2 + 6) / Math.tan(((cam.fov * cam.aspect) / 2) * (Math.PI / 180)), (H * 0.72) / Math.tan((cam.fov / 2) * (Math.PI / 180)));
-      const dist = fit * 1.15;
+      const dist = distance(span);
       const fog = st.scene.fog as THREE.Fog;
       fog.near = dist * 1.2;
       fog.far = dist * 4;
       st.camera.far = dist * 6;
       st.camera.updateProjectionMatrix();
       st.controls.maxDistance = dist * 2;
-      st.controls.target.set(0, H * 0.35, 0);
-      const dir = side === 'front' ? new THREE.Vector3(0.18, 0.22, 1) : new THREE.Vector3(1, 0.22, 0.18);
-      st.camera.position.copy(st.controls.target).addScaledVector(dir.normalize(), dist);
-      st.controls.update();
+      const dir = side === 'front' ? new THREE.Vector3(0.18, 0.22, 1) : new THREE.Vector3(1, 0.22, 0.12);
+      orbit(new THREE.Vector3(0, H * 0.35, 0), dir, dist, animate, angle, layout);
     },
   };
 }
@@ -484,7 +551,8 @@ let lastWidth = window.innerWidth;
 window.addEventListener('resize', () => {
   clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(() => {
-    if (scene && !flat.hidden) paint(shown, 0);
+    if (!split.box.hidden) split.show(shown);
+    else if (scene && !flat.hidden) paint(shown, 0);
     // 3D 重新取景会把读者转好的角度放回去：手机收起地址栏只变高，不算
     else if (state.look === '3d' && window.innerWidth !== lastWidth) draw();
     lastWidth = window.innerWidth;

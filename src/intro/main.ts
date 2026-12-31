@@ -5,6 +5,7 @@ import '../style.css';
 import '../map/map.css';
 import '../building/building.css';
 import './intro.css';
+import { wireRoofs, wireSegments } from './study';
 import catalog from 'virtual:catalog';
 import { photoPoster } from '../building/poster';
 import { scaleFigure, wireScaleFigure } from '../building/scalefig';
@@ -73,10 +74,10 @@ function examples(form: string) {
     });
 }
 const shapes = F.shapes
-  .map((s) => {
+  .map((s, i) => {
     const ex = examples(s.form);
     return `<li>
-      <img data-shape="${esc(s.form)}" alt="${esc(s.form)}顶示意" />
+      <button class="in-shape-open" type="button" data-roof="${i}" aria-label="在模型中看${esc(s.form)}"><img data-shape="${esc(s.form)}" alt="${esc(s.form)}顶示意" /><span>看模型 ↘</span></button>
       <h4 aria-level="3">${esc(s.form)}</h4>
       <p>${esc(s.text)}</p>
       <p class="in-ex">${ex.length ? `山西：${ex.map((u) => `<a href="${esc(u.href)}">${esc(u.label)}</a>`).join('、')}` : '<span class="todo">还没有整理山西的实例</span>'}</p>
@@ -91,6 +92,10 @@ const formSec = add(
   <p class="in-small"><span class="tag">示意</span>小图用屋顶变形器的示意殿堂画，不是哪一座建筑。${cite.text(F.shapesSrc)}点殿名看它的建筑页，还没有建筑页的到地图上看名片。</p>
   <h3>动手拖一拖</h3>
   <p>前四种其实是连续变过去的：拖“基本形”滑块，看山面从多高开始变成三角形。再拖“时代”滑块看屋面和斗拱怎么变。</p>
+  <div id="roof-study">
+    <div class="in-segments" role="group" aria-label="逐个看屋顶">${F.shapes.map(({form})=>`<button type="button">${esc(form)}</button>`).join('')}</div>
+    <div class="in-roof-line"><span aria-live="polite"></span><button type="button">回到图卡 ↑</button></div>
+  </div>
   <div class="in-frame in-roof"><iframe src="./roof.html?embed" title="屋顶变形器" loading="lazy"></iframe></div>
   <h3>屋面陡不陡，斗拱大不大</h3>
   <p class="bp-lead">${esc(F.era.lead)}</p>
@@ -117,6 +122,7 @@ const gradeSec = add(
   <div class="in-count">
     ${modelBox('count-box', 'foguang', '佛光寺东大殿', foguangPage.unitId, '06')}
     <div class="in-count-side">
+      <div class="in-segments" role="group" aria-label="佛光寺斗拱视角"><button type="button">檐下看构件</button><button type="button">侧看数四跳</button></div>
       <p>${esc(G.count.text)}</p>
       <div class="in-btns" role="group" aria-label="高亮构件">${G.count.parts
         .map(([k, label]) => `<button type="button" data-part="${esc(k)}" disabled>${esc(label)}</button>`)
@@ -144,7 +150,10 @@ const structSec = add(
   `<p class="bp-lead">${esc(S.lead)}</p>
   <p>${esc(S.how)}</p>
   <div class="in-struct">
-    ${modelBox('struct-box', 'nanchan', '南禅寺大殿', nanchanPage.unitId, '02')}
+    <div class="in-study-stage">
+      ${modelBox('struct-box', 'nanchan', '南禅寺大殿', nanchanPage.unitId, '02')}
+      <div class="in-walk"><button type="button" data-prev>← 上一层</button><span aria-live="polite"></span><button type="button" data-next>逐层看 →</button></div>
+    </div>
     <div class="in-struct-side">
       <div class="row"><label for="in-explode">拆开</label><output id="in-explode-out">合拢</output></div>
       <input type="range" id="in-explode" min="0" max="1" step="0.01" value="0" disabled />
@@ -217,6 +226,7 @@ cite.wire(root, (button) => {
   // 回到折起的构件说明时，先展开这一层，让角标能接到焦点。
   const layer = button.closest('.in-layers li')?.querySelector<HTMLButtonElement>('[data-layer]')?.dataset.layer;
   if (layer) {
+    following = false;
     markLayer(layer);
     structPart.textContent = '';
     showLayer(layer);
@@ -224,6 +234,7 @@ cite.wire(root, (button) => {
 });
 reveal(root, '.bp-sec > *');
 wireScaleFigure();
+wireRoofs(root, F.shapes);
 
 // ---------- 交互 ----------
 // 形制的小图：一张张排队画，共用一个离屏画布
@@ -291,14 +302,18 @@ window.addEventListener('message', (e) => {
   if (d.type === 'model-ready' && !ready.has(which)) {
     ready.add(which);
     if (which === 'foguang') {
+      if (counting) countView(true);
       for (const b of countBox.parentElement!.querySelectorAll<HTMLButtonElement>('[data-part]')) b.disabled = false;
     } else {
       explode.disabled = false;
       // 读好之前点过的层、拖过的滑块，补发一次
-      const cur = structBox.parentElement!.querySelector<HTMLButtonElement>('[data-layer][aria-pressed="true"]');
+      const cur = root.querySelector<HTMLButtonElement>('.in-layers [data-layer][aria-pressed="true"]');
       showLayer(cur?.dataset.layer ?? null);
       send('nanchan', { cmd: 'explode', k: Number(explode.value) });
     }
+  }
+  if (d.type === 'model-failed' && which === 'foguang') {
+    countModes.hidden = true;
   }
   if (d.type === 'model-part') {
     const out = which === 'foguang' ? countPart : structPart;
@@ -307,10 +322,52 @@ window.addEventListener('message', (e) => {
   }
 });
 
+// 在同一个模型中进出局部，回到檐下恢复之前选中的构件。
+const countModes = root.querySelector<HTMLElement>('.in-count-side .in-segments')!;
+const jumpScene = FS.facts.find(f => f.scene && 'jumps' in f.scene && f.scene.jumps)?.scene;
+let counting = false;
+let selectedJump = 1;
+const markView = wireSegments(countModes, i => {
+  countView(i === 1);
+  revealCount();
+});
+function revealCount() {
+  const top = innerWidth <= 760 ? 48 : 12;
+  const rect = countBox.getBoundingClientRect();
+  if (rect.top >= top && rect.bottom <= innerHeight - 12) return;
+  const spare = Math.max(0, innerHeight - rect.height - top - 12);
+  const target = top + spare * (innerWidth <= 1000 ? .15 : .5);
+  scrollBy({top:rect.top - target, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth'});
+}
+function countView(on: boolean) {
+  counting = on;
+  markView(Number(on));
+  const previous = root.querySelector<HTMLButtonElement>('.in-btns [aria-pressed="true"]');
+  countPart.hidden = on;
+  if (!frames.foguang) countBox.querySelector<HTMLButtonElement>('[data-open]')?.click();
+  if (!ready.has('foguang')) return;
+  if (on && jumpScene?.cut) {
+    send('foguang', {cmd:'part', part:null});
+    send('foguang', {cmd:'cut', ...jumpScene.cut});
+    send('foguang', {cmd:'jumps', on:true, near: countBox.clientWidth < 495 ? 1 : .64});
+    send('foguang', {cmd:'jump-control', k:selectedJump});
+  } else {
+    send('foguang', {cmd:'jumps', on:false});
+    send('foguang', {cmd:'cut', axis:null});
+    send('foguang', {cmd:'view', view:'eave', ms:580});
+    if (previous) send('foguang', {cmd:'part', part:previous.dataset.part});
+  }
+}
+window.addEventListener('message', e => {
+  if (e.origin === location.origin && e.source === frames.foguang?.contentWindow && e.data?.type === 'jump-state') selectedJump = e.data.k;
+});
+
 // 数出跳：高亮佛光寺的一类构件
 for (const b of countBox.parentElement!.querySelectorAll<HTMLButtonElement>('[data-part]')) {
   b.addEventListener('click', () => {
-    const on = b.getAttribute('aria-pressed') !== 'true';
+    const on = counting || b.getAttribute('aria-pressed') !== 'true';
+    if (counting) countView(false);
+    revealCount();
     for (const o of countBox.parentElement!.querySelectorAll('[data-part]')) o.setAttribute('aria-pressed', 'false');
     b.setAttribute('aria-pressed', String(on));
     const part = on ? b.dataset.part! : null;
@@ -337,16 +394,18 @@ function showLayer(layer: string | null) {
   send('nanchan', { cmd: 'layer', layer });
 }
 function markLayer(layer: string | null) {
-  for (const o of structBox.parentElement!.querySelectorAll<HTMLButtonElement>('[data-layer]')) {
+  for (const o of root.querySelectorAll<HTMLButtonElement>('.in-layers [data-layer]')) {
     const on = o.dataset.layer === layer;
     o.setAttribute('aria-pressed', String(on));
     o.parentElement!.classList.toggle('on', on);
   }
+  syncWalk();
 }
-for (const b of structBox.parentElement!.querySelectorAll<HTMLButtonElement>('[data-layer]')) {
+for (const b of root.querySelectorAll<HTMLButtonElement>('.in-layers [data-layer]')) {
   b.addEventListener('click', () => {
     const on = b.getAttribute('aria-pressed') !== 'true';
     const layer = on ? b.dataset.layer! : null;
+    following = false;
     markLayer(layer);
     structPart.textContent = '';
     if (!frames.nanchan) structBox.querySelector<HTMLButtonElement>('[data-open]')?.click();
@@ -375,3 +434,55 @@ for (const k of links.keys()) {
   const el = document.getElementById(k);
   if (el) io.observe(el);
 }
+
+// Motion Prompt #068 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#068
+// 只在主动选择逐层看以后跟随阅读，普通滚动不接管模型。
+const walk = root.querySelector<HTMLElement>('.in-walk')!;
+const prev = walk.querySelector<HTMLButtonElement>('[data-prev]')!;
+const next = walk.querySelector<HTMLButtonElement>('[data-next]')!;
+const layers = [...root.querySelectorAll<HTMLButtonElement>('.in-layers [data-layer]')];
+const position = () => layers.findIndex(b => b.getAttribute('aria-pressed') === 'true');
+let following = false;
+let moving = false;
+function syncWalk() {
+  const i = position();
+  prev.disabled = i <= 0;
+  next.textContent = i < 0 ? '逐层看 →' : i === layers.length - 1 ? '回到整座' : '下一层 →';
+  walk.querySelector('span')!.textContent = i < 0 ? '整座' : `${i+1} / ${layers.length}　${layers[i].dataset.layer}`;
+  walk.style.setProperty('--walk', String((i+1)/layers.length));
+}
+syncWalk();
+function stepLayer(i: number, scroll = true) {
+  const layer = layers[i]?.dataset.layer ?? null;
+  if (!frames.nanchan) structBox.querySelector<HTMLButtonElement>('[data-open]')?.click();
+  following = !!layer;
+  markLayer(layer);
+  structPart.textContent = '';
+  showLayer(layer);
+  if (!scroll) return;
+  const mobile = matchMedia('(max-width: 1000px)').matches;
+  const item = layers[i]?.parentElement ?? structBox.closest('.in-struct')!;
+  const box = item.getBoundingClientRect();
+  const top = !layer ? 64 : mobile ? (innerWidth <= 760 ? 44 : 0) + walk.parentElement!.offsetHeight + 16 : innerHeight * .4;
+  moving = true;
+  if (mobile || box.top < 36 || box.bottom > innerHeight - 16 || !layer || walk.getBoundingClientRect().bottom > innerHeight - 8) {
+    scrollBy({top:box.top-top, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant':'smooth'});
+  }
+}
+prev.onclick = () => stepLayer(position()-1);
+next.onclick = () => stepLayer(position()+1);
+const resume = () => { moving = false; };
+window.addEventListener('wheel', resume, {passive:true});
+window.addEventListener('touchmove', resume, {passive:true});
+window.addEventListener('keydown', e => {
+  if (['PageUp','PageDown','ArrowUp','ArrowDown',' '].includes(e.key)) resume();
+});
+window.addEventListener('scroll', () => {
+  if (!following || moving) return;
+  const mobile = matchMedia('(max-width: 1000px)').matches;
+  const line = mobile ? walk.getBoundingClientRect().bottom + 45 : innerHeight * .4;
+  if (layers[0].getBoundingClientRect().top > innerHeight || layers.at(-1)!.getBoundingClientRect().bottom < 0) return;
+  const i = layers.findIndex(b => b.parentElement!.getBoundingClientRect().bottom > line);
+  const target = i < 0 ? layers.length-1 : i;
+  if (target !== position()) stepLayer(target, false);
+}, {passive:true});

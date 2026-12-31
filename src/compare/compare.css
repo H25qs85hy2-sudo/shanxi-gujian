@@ -607,3 +607,86 @@ body.solo :is(.cmp-head, .cmp-picks, .cmp-note) {
     height: 160px;
   }
 }
+
+/* 拉线对照。分界线只裁剪，图层始终共用一个模型比例。 */
+.cmp-split:not([hidden]) {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  font-variant-numeric: tabular-nums;
+}
+.cs-titles, .cs-note {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 20px;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+.cs-titles { padding-bottom: 6px; }
+.cs-titles label { max-width: 49%; }
+.cs-titles label:last-child { text-align: right; }
+.cs-titles select {
+  max-width: 100%;
+  font: 700 var(--fs-md) var(--font-serif);
+  color: var(--tint);
+  cursor: pointer;
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+}
+.cs-titles small { display: block; margin-top: 2px; font-size: var(--fs-xs); font-family: var(--font-ui); }
+.cs-field { position: relative; border-bottom: 2px solid var(--ink-2); }
+.cs-field > svg { position: absolute; bottom: 0; left: var(--px); width: var(--pw); height: var(--ph); fill: var(--accent); }
+.cs-stack { position: absolute; bottom: 0; right: var(--px); width: var(--cw); height: var(--ch); }
+.cs-half { position: absolute; inset: 0; clip-path: inset(0 calc(100% - var(--cut)) 0 0); }
+.cs-half + .cs-half { clip-path: inset(0 0 0 var(--cut)); }
+.cs-half i { position: absolute; bottom: 0; left: 50%; translate: -50% 0; mask-size: 100% 100%; }
+.cs-line { position: absolute; left: var(--cut); top: -6px; bottom: 0; width: 3px; translate: -50% 0; background: var(--surface); box-shadow: 0 0 0 1px rgb(68 43 24 / .22); pointer-events: none; }
+.cs-line b {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 2px 9px #35221147;
+  transition: color 180ms, background 180ms;
+}
+.cs-stack input {
+  appearance: none;
+  position: absolute;
+  left: -18px;
+  top: 0;
+  width: calc(100% + 36px);
+  height: 100%;
+  opacity: 0;
+  margin: 0;
+  padding: 0;
+  cursor: ew-resize;
+  touch-action: pan-y;
+}
+.cs-stack input::-webkit-slider-thumb { appearance: none; width: 36px; height: 36px; }
+.cs-stack input::-moz-range-thumb { width: 36px; height: 36px; }
+.cs-stack input:is(:active,:focus-visible) + .cs-line b { color: var(--surface); background: var(--accent); }
+.cs-note { background: var(--paper); padding-block: 10px; }
+.cs-note strong { color: var(--accent); }
+@media (max-width: 630px) {
+  .cs-titles { padding: 9px 8px 0; }
+  .cs-titles select { font-size: var(--fs-xs); }
+  .cs-titles small { font-size: var(--fs-2xs); }
+  .cs-note { padding: 5px; flex-direction: column; font-size: var(--fs-xs); }
+  .cmp .seg button { padding-inline: 8px; }
+}
+@media (max-width: 630px) {
+  body:not(.embed) .cmp-opts { width: 100%; gap: 7px; }
+  body:not(.embed) .cmp-opts .seg:nth-child(3) { order: 1; }
+  body:not(.embed) .cmp-opts #save-comparison { margin-left: auto; padding-inline: 6px; font-size: var(--fs-xs); }
+  body:not(.embed) .cmp-stage:has(.cmp-split:not([hidden])) { height: clamp(232px, 73vw, 350px); }
+}

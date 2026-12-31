@@ -1,5 +1,5 @@
 export type Side = 'front' | 'side';
-export type Mode = 'row' | 'overlay';
+export type Mode = 'row' | 'overlay' | 'split';
 
 /** 剪影取整个模型的投影包围盒，含台基和月台。 */
 export const SIZE_NOTE = '宽取当前视角下模型最宽处，高从地面量到模型最高处，均含台基。';

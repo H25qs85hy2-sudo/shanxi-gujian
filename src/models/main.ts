@@ -34,6 +34,14 @@ root.innerHTML = `
   </div>
   <p class="md-facts" id="facts"></p>
   <p class="md-links" id="links"><a id="to-model"></a><a id="to-page"></a></p>
+  <div class="md-look" id="look">
+    <div role="group" aria-label="模型视角" class="md-angles">
+      <button type="button" data-angle="front">正面</button>
+      <button type="button" data-angle="corner">斜看</button>
+      <button type="button" data-angle="top">俯瞰</button>
+    </div>
+    <a id="to-compare"></a>
+  </div>
   <nav class="md-row" id="row" aria-label="九座模型，按同一比例">
     <div class="md-line">
       <span class="md-person" style="--w:${PERSON_WIDTH};--h:${PERSON}" title="${PERSON} 米高的人"><svg viewBox="0 0 30 85" preserveAspectRatio="none" aria-hidden="true"><circle cx="15" cy="9" r="7"/><path d="${PERSON_BODY}"/></svg><small>人高 ${PERSON} 米</small></span>
@@ -72,7 +80,7 @@ function insets() {
 // 名字、尺寸淡出；页头和链接还要能点，垫一层纸色。模型缩回去就复原
 const YIELD: [HTMLElement, string][] = [
   ...['.md-title', '.md-facts'].map((s): [HTMLElement, string] => [root.querySelector(s)!, 'md-off']),
-  ...[...header.querySelectorAll<HTMLElement>('.site-name, .site-header > p, .site-nav'), $('links')].map((el): [HTMLElement, string] => [el, 'md-back']),
+  ...[...header.querySelectorAll<HTMLElement>('.site-name, .site-header > p, .site-nav'), $('links'), $('look')].map((el): [HTMLElement, string] => [el, 'md-back']),
 ];
 /** 台上这一座最近一次报来的外轮廓；它还没显出来时先记着，不动字 */
 let hull: [number, number][] = [];
@@ -107,9 +115,68 @@ function place(b: Box) {
 let frame: HTMLIFrameElement | null = null;
 let current: Id | null = null;
 let turn = 0;
+let partner: Id;
+let lastDisplayed: Id | null = null;
+const params = new URLSearchParams(location.search);
+const angles = [...root.querySelectorAll<HTMLButtonElement>('[data-angle]')];
+const angleBar = root.querySelector<HTMLElement>('.md-angles')!;
+let angle = angles.find(b => b.dataset.angle === params.get('angle'))?.dataset.angle ?? 'corner';
+let ready = false;
+let moved = false;
+function markAngle() {
+  angles.forEach((b, i) => {
+    const active = b.dataset.angle === angle;
+    b.setAttribute('aria-pressed', String(active && !moved));
+    if (active) angleBar.style.setProperty('--index', String(i));
+  });
+  angleBar.classList.toggle('free', moved);
+}
+function aim(ms: number) {
+  frame?.contentWindow?.postMessage({ cmd: 'view', view: angle, ms, now: STILL }, location.origin);
+}
+function remember() {
+  params.set('m', current!);
+  params.set('angle', angle);
+  params.set('with', partner);
+  history.replaceState(history.state, '', '?' + params);
+}
+for (const b of angles) {
+  b.addEventListener('keydown', e => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    e.preventDefault();
+    const next = angles[(angles.indexOf(b) + (e.key === 'ArrowRight' ? 1 : -1) + angles.length) % angles.length];
+    next.focus({preventScroll:true});
+    next.click();
+  });
+  b.addEventListener('click', () => {
+    angle = b.dataset.angle!;
+    moved = false;
+    markAngle();
+    if (ready) aim(650);
+    remember();
+  });
+}
+// 两座依次看过的建筑可以直接对照。首座尚无上一座时，给出明确标名的参照。
+function linkComparison(id: Id) {
+  const other = LIST.find(m => m.id === partner)!;
+  const link = $<HTMLAnchorElement>('to-compare');
+  link.href = `./compare.html?ids=${partner},${id}&mode=split&pair=${partner},${id}`;
+  link.title = `与${other.name}同比例对比`;
+  link.setAttribute('aria-label', link.title);
+  link.innerHTML = `<span>与${esc(other.name)}对比</span><span>同比例对比</span> →`;
+}
+function trackChoice(id: Id, animate: boolean) {
+  const line = root.querySelector<HTMLElement>('.md-line')!;
+  const label = linkOf(id).querySelector<HTMLElement>('b')!;
+  const a = line.getBoundingClientRect(), b = label.getBoundingClientRect();
+  line.classList.toggle('slide', animate && !STILL);
+  line.style.setProperty('--active-x', (b.left - a.left) + 'px');
+  line.style.setProperty('--active-w', b.width + 'px');
+}
 
 /** 剪影从下面那一排升到台上 */
 function rise(id: Id) {
+  for (const a of ghost.getAnimations()) a.cancel();
   const from = linkOf(id).querySelector('.md-shape')!.getBoundingClientRect();
   const s = stage.getBoundingClientRect();
   const to = guess(id);
@@ -130,7 +197,14 @@ function rise(id: Id) {
 function show(id: Id) {
   if (id === current) return;
   const first = !current;
+  const prev = lastDisplayed ?? LIST.find(m => m.id === params.get('with'))?.id;
+  partner = prev && prev !== id ? prev : id === 'foguang' ? 'nanchan' : 'foguang';
   current = id;
+  ready = moved = false;
+  angleBar.hidden = false;
+  markAngle();
+  linkComparison(id);
+  if (!first) remember();
   const my = ++turn;
   const m = LIST.find((x) => x.id === id)!;
   const { w, h } = sizes[id];
@@ -149,6 +223,7 @@ function show(id: Id) {
     if (a.dataset.id === id) a.setAttribute('aria-current', 'true');
     else a.removeAttribute('aria-current');
   }
+  trackChoice(id, !first);
   linkOf(id).scrollIntoView({ block: 'nearest', inline: 'center', behavior: first || STILL ? 'auto' : 'smooth' });
   if (!STILL && !first) for (const el of [$('name'), $('era'), $('facts')]) el.animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'ease-out' });
 
@@ -164,7 +239,7 @@ function show(id: Id) {
   f.title = `${m.name}三维模型`;
   f.className = 'md-frame';
   f.src = `./${id}.html?bare&plinth&look=museum`;
-  setTimeout(() => my === turn && stage.prepend(f), old && !STILL ? 280 : 0);
+  setTimeout(() => my === turn && stage.prepend(f), old && !STILL ? 265 : 0);
   stage.classList.add('loading');
 
   const send = (msg: Record<string, unknown>) => f.contentWindow?.postMessage(msg, location.origin);
@@ -172,6 +247,8 @@ function show(id: Id) {
     if (my !== turn) return removeEventListener('message', ok);
     if (e.source !== f.contentWindow || e.origin !== location.origin) return;
     if (e.data?.type === 'model-failed') {
+      removeEventListener('message', ok);
+      angleBar.hidden = true;
       stage.classList.remove('loading');
       ghost.classList.add('gone');
       f.classList.add('on');
@@ -179,7 +256,7 @@ function show(id: Id) {
     if (e.data?.type !== 'model-ready') return;
     removeEventListener('message', ok);
     send({ cmd: 'inset', ...insets() });
-    send({ cmd: 'view', view: 'front', now: true });
+    send({ cmd: 'view', view: STILL ? angle : 'front', now: true });
     await Promise.all([up, wait(80)]);
     if (my !== turn) return;
     // 剪影对准模型正面，模型在同一处显出来，再慢慢转到斜角
@@ -194,8 +271,20 @@ function show(id: Id) {
     f.classList.add('on');
     ghost.classList.add('gone');
     giveWay();
-    await wait(STILL ? 0 : 520);
-    if (my === turn) send({ cmd: 'view', view: 'corner', now: STILL, ms: 1700 });
+    lastDisplayed = id;
+    // 读者在淡入时已拖动镜头，就交还给读者。
+    const canvas = f.contentDocument?.querySelector('canvas');
+    const takeOver = () => {
+      if (my !== turn || moved) return;
+      moved = true;
+      markAngle();
+    };
+    canvas?.addEventListener('pointermove', e => { if (e.buttons) takeOver(); });
+    canvas?.addEventListener('wheel', takeOver, {passive: true});
+    if (!STILL) await wait(340);
+    if (my !== turn) return;
+    ready = true;
+    if (!moved && (STILL || angle !== 'front')) aim(first ? 1250 : 780);
   });
 }
 
@@ -210,7 +299,6 @@ row.addEventListener('click', (e) => {
   const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[data-id]');
   if (!a || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
-  history.replaceState(history.state, '', `?m=${a.dataset.id}`);
   show(a.dataset.id as Id);
 });
 // 鼠标停在一座上：先把它的页面和脚本取来，点下去少等一会儿
@@ -232,10 +320,12 @@ row.addEventListener('keydown', (e) => {
 let settle = 0;
 addEventListener('resize', () => {
   headerHeight();
+  if (current) trackChoice(current, false);
   if (current && stage.classList.contains('loading')) place(guess(current));
   clearTimeout(settle);
   settle = window.setTimeout(() => frame?.contentWindow?.postMessage({ cmd: 'inset', ...insets() }, location.origin), 120);
 });
 
-const want = new URLSearchParams(location.search).get('m') ?? '';
+document.fonts.ready.then(() => current && trackChoice(current, false));
+const want = params.get('m') ?? '';
 show(LIST.find((m) => m.id === want)?.id ?? FIRST);

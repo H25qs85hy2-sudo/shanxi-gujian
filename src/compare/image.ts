@@ -35,9 +35,9 @@ function split(shapes: Shape[]) {
   return cuts.reduce((best, cut) => widest(cut) < widest(best) ? cut : best);
 }
 
-export async function drawComparison(items: ComparisonItem[], side: Side, mode: Mode, url: string): Promise<Blob> {
-  const overlay = mode === 'overlay';
-  const subtitle = `${side === 'front' ? '正面' : '侧面'} · ${overlay ? '叠在一起' : '并排'}`;
+export async function drawComparison(items: ComparisonItem[], side: Side, mode: Mode, url: string, cutAt = 0.5): Promise<Blob> {
+  const overlay = mode !== 'row';
+  const subtitle = `${side === 'front' ? '正面' : '侧面'} · ${mode === 'split' ? '拉线对照' : overlay ? '叠在一起' : '并排'}`;
   const credit = items.some((item) => item.name.includes('木塔')) ? '模型最宽处 × 总高，含台基。木塔含月台，伸出量为推测' : CREDIT;
   const note = items.some((item) => item.precision === '示意') ? ROUGH : '';
   const rows = items.map(({ name, era, precision, shape }) => ({
@@ -112,17 +112,28 @@ export async function drawComparison(items: ComparisonItem[], side: Side, mode: 
     const left = (WIDTH - spanW * scale) / 2;
     const order = list.map((_, n) => n);
     if (overlay) order.sort((a, b) => area(list[b]) - area(list[a]));
+    const divider = left + (PERSON_WIDTH + 3 + (spanW - PERSON_WIDTH - 3) * cutAt) * scale;
     order.forEach((n, depth) => {
       const { shape, precision } = list[n];
       const w = shape.w * scale;
       const h = shape.h * scale;
       ctx.save();
-      ctx.globalAlpha = opacityFor(overlay, precision, list.length > 1 ? depth / (list.length - 1) : 1);
+      if (mode === 'split') {
+        ctx.beginPath();
+        ctx.rect(n ? divider : 0, 0, n ? WIDTH - divider : divider, height);
+        ctx.clip();
+      } else ctx.globalAlpha = opacityFor(overlay, precision, list.length > 1 ? depth / (list.length - 1) : 1);
       ctx.drawImage(tinted(images[start + n], w, h, tints[start + n]), left + lefts[n] * scale, ground - h, w, h);
       ctx.restore();
     });
 
     ctx.save();
+    if (mode === 'split') {
+      ctx.fillStyle = paper;
+      ctx.fillRect(divider - 2, TOP, 4, ground - TOP);
+      ctx.fillStyle = accent;
+      ctx.fillRect(divider, TOP, 1, ground - TOP);
+    }
     ctx.translate(left, ground - PERSON * scale);
     ctx.scale(PERSON_WIDTH * scale / 30, PERSON * scale / 85);
     ctx.fillStyle = accent;

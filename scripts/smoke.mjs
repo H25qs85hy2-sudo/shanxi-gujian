@@ -599,6 +599,81 @@ try {
     }
   }
 
+  // npm run smoke -- learning。检查四页之间的状态交接，不靠模型或动画的固定耗时。
+  if (pick('learning')) {
+    const where = '古建入门、年代专题、模型和对比';
+    const page = await browser.newPage({ viewport: { width: 320, height: 568 }, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    const errors = [];
+    watch(page, errors);
+    page.setDefaultTimeout(30000);
+    try {
+      await page.goto(base + 'intro.html#count-box');
+      await page.click('.in-count-side .in-segments button:last-child');
+      const frame = page.frameLocator('#count-box iframe');
+      for (let k = 1; k <= 4; k++) {
+        await frame.locator(`[data-k="${k}"]`).click();
+        await frame.locator(`[data-k="${k}"][aria-pressed="true"]`).waitFor();
+        await frame.locator('.nc-jump-line').waitFor({ state: 'visible' });
+      }
+      await page.click('.in-walk [data-next]');
+      await page.waitForSelector('#in-explode:enabled', { state: 'attached' });
+      for (let i = 1; i <= 9; i++) {
+        await page.locator('.in-walk span').filter({ hasText: `${i} / 9` }).waitFor();
+        await page.click('.in-walk [data-next]');
+      }
+      await page.locator('.in-walk span').filter({ hasText: '整座' }).waitFor();
+      console.log('窄屏数四跳、九层步进及回到整座通过');
+
+      await page.setViewportSize({ width: 1119, height: 688 });
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      await page.goto(base + 'topic.html');
+      await page.waitForSelector('.tp-journey.tp-pinned');
+      for (const [at, name] of [[0.5, '宋'], [0.9, '清'], [0.1, '唐']]) {
+        await page.evaluate(fraction => {
+          const area = document.querySelector('.tp-journey');
+          const pic = area.querySelector('.tp-open');
+          const top = area.getBoundingClientRect().top - parseFloat(getComputedStyle(pic).top);
+          scrollBy({ top: top + fraction * (area.offsetHeight - pic.offsetHeight), behavior: 'instant' });
+        }, at);
+        await page.waitForFunction(era => document.querySelector('.tp-open [data-name]').textContent === era, name);
+      }
+      await page.click('.tp-vals [data-part=jumps]');
+      await page.click('.tp-open a[href="#era-table"]');
+      await page.waitForSelector('#era-table[open] .tp-track');
+      console.log('时代剖面正反向滚动与尺寸表联动通过');
+
+      await page.goto(base + 'models.html?m=foguang');
+      await page.waitForSelector('.md-frame.on');
+      await page.click('[data-angle=top]');
+      await page.click('.md-row [data-id=nanchan]');
+      await page.waitForSelector('.md-frame.on[src*="nanchan"]');
+      await page.waitForSelector('[data-angle=top][aria-pressed=true]');
+      await page.click('#to-compare');
+      const divider = page.locator('.cs-stack input');
+      await divider.press('ArrowRight');
+      await page.waitForURL(url => url.searchParams.get('cut') === '51');
+      await page.reload();
+      await divider.waitFor();
+      const pair = await page.locator('.cs-titles select').evaluateAll(items => items.map(el => el.value));
+      if (pair.join(',') !== 'foguang,nanchan' || await divider.inputValue() !== '51') fail(where, '对比对象或分界位置未恢复');
+      await page.click('[data-look="3d"]');
+      await page.waitForSelector('.cmp-3d-tag');
+      await page.click('[data-side=side]');
+      await page.click('[data-side=front]');
+      await page.click('[data-look=flat]');
+      await divider.waitFor();
+      if (await divider.inputValue() !== '51') fail(where, '切回剪影时丢失分界位置');
+      await page.click('#save-comparison');
+      await page.waitForFunction(() => document.querySelector('.share-dialog img')?.naturalWidth === 1080);
+      console.log('换座、拉线对照、刷新、三维切换与对比图生成检查完成');
+    } catch (e) {
+      fail(where, String(e).slice(0, 400));
+    } finally {
+      for (const e of errors) fail(where, e.slice(0, 200));
+      await page.close();
+    }
+  }
+
   // npm run smoke -- motion。快速跨两站并立即折返，验证实际相机和卡片一起回到原处。
   if (pick('motion')) {
     const guides = {
