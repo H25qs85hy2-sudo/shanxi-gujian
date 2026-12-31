@@ -19,8 +19,8 @@ import { createCutBar } from './cutbar';
 import { plantScenery } from '../scenery';
 import { weather, weatherStrength, woodSkyOcc } from './weathering';
 import { onPhotoArrive, sharpenPhotos, useSmallPhotos } from '../roof/textures';
-import { aoStrength, applyAo, exportForBake, loadAo, packAo, prepareSteps } from './ao';
-import { BASES, BASIS_COLOR, LAYERS, PART_BASES, paramText, runSteps, runStepsSliced, yieldToMain, type BuiltModel, type Layer, type ModelTable } from './kit';
+import { aoStrength, applyAo, exportForBake, guideAo, readAo, loadAo, packAo, prepareSteps } from './ao';
+import { BASES, BASIS_COLOR, LAYERS, PART_BASES, paramText, outerScrolling, runSteps, runStepsSliced, yieldToMain, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourParts, type TourStop } from './tour';
 import { createApart, extremes, extremesSteps, uprightRange } from './apart';
 import { convexHull, touches } from './hull';
@@ -140,18 +140,25 @@ export function startViewer(cfg: ViewerConfig) {
   const handle = { refreshCutBounds: () => {} };
   // 先用缩小的照片贴图，模型早几秒露出来；露出来以后再换成大的（下面 sharpen）
   useSmallPhotos();
+  const guide = museumGuide && cfg.name === 'shengmudian' && AO === 'on'
+    ? readAo('./ao/shengmudian-guide.ao').catch(() => null) : null;
   const built = cfg.build();
   if (built instanceof Promise) {
     // 建模型这段时间先铺读入中的占位
     document.querySelector('.stage-wrap')?.classList.add('stage-loading', 'skeleton');
     void built.then(async (m) => {
       // 细分也分段做：嵌在地图、建筑页里时，外面的画面不断
-      const hash = AO === 'none' ? 0 : await runStepsSliced(prepareSteps(m.meshes));
+      const data = await guide;
+      const prepared = data ? await guideAo(m.meshes, new Uint8Array(data)).catch(e => {
+        console.warn('导读包无效，按模型重新计算', e);
+        return null;
+      }) : null;
+      const hash = prepared || AO === 'none' ? 0 : await runStepsSliced(prepareSteps(m.meshes));
       // 建舞台要一口气做完，里面重的两样（种树、挑最靠外的顶点）先分段算好
       await runStepsSliced(extremesSteps(m.meshes));
       if (!museumGuide) await plantScenery();
       await yieldToMain();
-      Object.assign(handle, runViewer(cfg, m, hash));
+      Object.assign(handle, runViewer(cfg, m, hash, prepared));
     });
   } else {
     const hash = AO === 'none' ? 0 : runSteps(prepareSteps(built.meshes));
@@ -161,7 +168,7 @@ export function startViewer(cfg: ViewerConfig) {
 }
 
 /** aoHash 是细分后顶点的指纹（ao.ts） */
-function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
+function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepared?: Awaited<ReturnType<typeof loadAo>>) {
   const MODEL = cfg.table;
 
   const sources = sourcesJson as Record<string, { title: string; author?: string; publisher?: string; date?: string }>;
@@ -1169,7 +1176,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 读好、挂上以后才露出画面（下面 texturesReady 那里一起等），免得一打开先亮后暗
   let aoReady: Promise<unknown> = Promise.resolve();
   if (AO === 'on') {
-    aoReady = loadAo(`./ao/${cfg.name}.ao`, model.meshes, aoHash)
+    aoReady = (prepared ? Promise.resolve(prepared) : loadAo(`./ao/${cfg.name}.ao`, model.meshes, aoHash))
       .then((vals) => {
         if (!vals) return;
         applyAo(model.meshes, vals);
@@ -1599,13 +1606,20 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     autoTag = { part, since: performance.now(), done: false };
   }
   stage.beforeRender.push(() => {
-    if (!autoTag || autoTag.done || flight || ramp || photoOn || performance.now() - autoTag.since < 120) return;
+    if (!autoTag || autoTag.done) return;
+    // 快滚经过暗层时，卡片中央也可能有几帧没有 flight。此时还在滚，别急着读回标注小图。
+    if ((tower && outerScrolling()) || flight || ramp || photoOn || performance.now() - autoTag.since < 120) return;
     autoTag.done = true;
     // 镜头刚到位的这一帧，朝向要等轨道控制稍后更新，先摆正再找
     camera.lookAt(controls.target);
     camera.updateMatrixWorld();
-    const found = whereSeen(stage, model, autoTag.part, cut?.axis ? cut.contains : undefined);
-    if (found) addTag(autoTag.part, found.obj, found.obj.worldToLocal(found.point.clone()));
+    const request = autoTag;
+    const result = whereSeen(stage, model, request.part, cut?.axis ? cut.contains : undefined, !!tower);
+    const show = (found: Awaited<typeof result>) => {
+      if (request === autoTag && found) addTag(request.part, found.obj, found.obj.worldToLocal(found.point.clone()));
+    };
+    if (result instanceof Promise) void result.then(show);
+    else show(result);
   });
   /** 标签离构件多远：依次试上、更高、下、更低，再远一档 */
   const TAG_DY = [-44, -84, 44, 84, -124, 124, -164, 164];
@@ -2455,7 +2469,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     towerAway = !!view;
     if (towerBack) towerBack.hidden = !view;
     wrapEl.classList.toggle('mt-away', close);
-    const first = !cut?.axis;
+    const first = !towerStop || !cut?.axis;
     if (first) setCut('z', .5);
     const start = tower.shot(close ? {outside:'1'} : a);
     // 塔内、檐下沿用原来的实景机位。正面、斜看、俯瞰围绕当前剖面旋转。
@@ -2508,13 +2522,20 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 首次进入导读就快滚时，线稿读回和大贴图传入显卡都让当前镜头先走。
   // 用短期限，避免画布离开视口暂停渲染后，后台工作一直等不到结束。
   let guideBusyUntil = 0;
+  if (tower) {
+    stage.paceCutShadows(() => !!flight?.slices && outerScrolling());
+    // 滚轮事件早于父页的滚动位置变化，先给新镜头留出时间。
+    wrapEl.addEventListener('wheel', () => {
+      guideBusyUntil = Math.max(guideBusyUntil, performance.now() + 300);
+    }, { capture: true, passive: true });
+  }
   // ---------- 外面的页面发来的指令（古建入门用） ----------
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
     const guideMs = LAYERMAP && e.source === parent && typeof d.ms === 'number' && d.ms >= 50 && d.ms <= 600 ? d.ms : undefined;
-    if (guideMs) guideBusyUntil = performance.now() + guideMs + 100;
+    if (guideMs) guideBusyUntil = Math.max(guideBusyUntil, performance.now() + guideMs + 100);
     if (ncReading && !STILL && e.source === parent && d.cmd === 'nc-direct') {
       directSection = true;
       clearTimeout(lineReset);
@@ -2721,11 +2742,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   /** 后台把缩小的贴图换成大的：等出场动画放完，两份之间隔几帧。小窗用缩小的就够；开了省流量的读者也不换 */
   async function sharpen() {
     if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    // 刚露出整塔时先下载和解码，给第一次剖切留出显卡带宽。
+    if (tower) guideBusyUntil = Math.max(guideBusyUntil, performance.now() + 650);
     await sharpenPhotos(
       (t) => stage.renderer.initTexture(t),
       async () => {
         do await new Promise((r) => setTimeout(r, 60));
-        while ((entering && !entering.done) || performance.now() < guideBusyUntil);
+        while ((entering && !entering.done) || performance.now() < guideBusyUntil || (tower && outerScrolling()));
       },
     );
     // 给自动检查用：换完了
@@ -2734,7 +2757,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 藏着的时候不画：画了要先编译一遍着色器，挂上遮蔽又得重编一遍。等都齐了，请浏览器在后台编译好再画
   stage.hold(true);
   Promise.all([texturesReady, aoReady])
-    .then(() => stage.warmUp())
+    .then(() => {
+      // 木塔导读每一站都用同一组剖切面。贴图和遮蔽就绪后直接预热带剖切的材质，
+      // 面先放在整塔外侧，避免第一轮滚动时重编全部着色器。
+      if (tower) {
+        cut = makeCut();
+        cut.set('z', 1);
+      }
+      return stage.warmUp();
+    })
     .then(() => {
       stage.hold(false);
       if (MINI) kickMini(1200);

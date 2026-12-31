@@ -314,7 +314,7 @@ let frameStart = 0;
 let scrolledAt = -Infinity;
 let scrollY0: number | undefined;
 /** 外页这一阵有没有在滚动。每次让出时看一眼滚到哪了，不在外页上挂监听：嵌着的框撤掉以后，监听会把整座模型留在内存里 */
-function outerScrolling() {
+export function outerScrolling() {
   try {
     const y = window.top!.scrollY;
     if (scrollY0 !== undefined && y !== scrollY0) scrolledAt = performance.now();

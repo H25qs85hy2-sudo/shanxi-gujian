@@ -11,7 +11,7 @@ const W = 180;
  * 从现在的镜头看出去，这类构件露得最整、又靠近画面当中的那一点（世界坐标）；画面里看不到时返回 null。
  * keep：剖切时留下的那一侧
  */
-export function whereSeen({ renderer, camera, inset }: ReturnType<typeof createStage>, model: BuiltModel, part: string, keep?: (p: THREE.Vector3) => boolean) {
+export function whereSeen({ renderer, camera, inset }: ReturnType<typeof createStage>, model: BuiltModel, part: string, keep?: (p: THREE.Vector3) => boolean, deferred = false) {
   const { clientWidth: cw, clientHeight: ch } = renderer.domElement;
   const H = Math.max(40, Math.round((W * ch) / cw));
   // 没被卡片压着的那一块（-1 到 1）：在它里面找，离它的正中越近越好
@@ -28,20 +28,31 @@ export function whereSeen({ renderer, camera, inset }: ReturnType<typeof createS
   const alpha = renderer.getClearAlpha();
   const rt = new THREE.WebGLRenderTarget(W, H);
   const rgba = new Uint8Array(W * H * 4);
+  let pending: Promise<unknown> | undefined;
   try {
     renderer.setClearColor(0x000000, 0);
     renderer.setRenderTarget(rt);
     renderer.clear();
     renderer.render(model.group, camera);
-    renderer.readRenderTargetPixels(rt, 0, 0, W, H, rgba);
+    const read = () => renderer.readRenderTargetPixels(rt, 0, 0, W, H, rgba);
+    if (deferred) pending = renderer.readRenderTargetPixelsAsync(rt, 0, 0, W, H, rgba).catch(read);
+    else read();
   } finally {
     renderer.setRenderTarget(target);
     renderer.setClearColor(clear, alpha);
     model.meshes.forEach((m, i) => (m.material = own[i]));
-    rt.dispose();
+    if (!pending) rt.dispose();
     mark.dispose();
     rest.dispose();
   }
+  // 等显卡时已恢复主画面和材质。射线要用拍下小图时的机位。
+  const shot = pending ? camera.clone() : camera;
+  const locate = () => locatePart(rgba, H, free, shot, model, part, keep);
+  return pending ? pending.then(locate).finally(() => rt.dispose()) : locate();
+}
+
+function locatePart(rgba: Uint8Array, H: number, free: {x0: number; x1: number; y0: number; y1: number},
+  camera: THREE.Camera, model: BuiltModel, part: string, keep?: (p: THREE.Vector3) => boolean) {
   // 每个像素离这片的边有多远（两遍扫）：越大越在当中
   const d = new Uint8Array(W * H);
   const at = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : d[y * W + x]);

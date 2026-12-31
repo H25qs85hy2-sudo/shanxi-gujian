@@ -365,8 +365,12 @@ export function createStage(canvas: HTMLCanvasElement, { museumOnly = false } = 
   sun.shadow.autoUpdate = false;
   canvas.addEventListener('webglcontextrestored', () => (shadowKey.length = 0));
   let warming = false;
+  let lastShadow = -Infinity;
+  let trackingCut: (() => boolean) | undefined;
   scene.onBeforeRender = () => {
     if (warming) return;
+    // 追随滚动剖切时短暂复用投影，保留旧指纹，镜头停下的那一帧仍立即重算。
+    if (trackingCut?.() && shadowKey.length && sun.shadow.map && performance.now() - lastShadow < 32) return;
     let n = 0;
     let changed = !sun.shadow.map;
     const put = (v: number) => {
@@ -412,7 +416,10 @@ export function createStage(canvas: HTMLCanvasElement, { museumOnly = false } = 
       shadowKey.length = n;
       changed = true;
     }
-    if (changed) sun.shadow.needsUpdate = true;
+    if (changed) {
+      sun.shadow.needsUpdate = true;
+      lastShadow = performance.now();
+    }
   };
 
   let held = false;
@@ -432,6 +439,9 @@ export function createStage(canvas: HTMLCanvasElement, { museumOnly = false } = 
     renderer,
     controls,
     beforeRender,
+    paceCutShadows(tracking: () => boolean) {
+      trackingCut = tracking;
+    },
     /** 画布哪几边被压着（像素），取景让开它们 */
     inset: inset as Readonly<typeof inset>,
     setInset(next: Partial<typeof inset>) {

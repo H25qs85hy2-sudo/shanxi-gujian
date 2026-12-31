@@ -142,13 +142,14 @@ function earlyModelFiles(bundle: Out) {
   // 导读在同一文档里用 fetch 读烘焙数据，直接预加载供它复用。陈列模式不建室外地面。
   const get = `const g=(u,p)=>fetch(u,{priority:p}).then((r)=>r.arrayBuffer()).catch(()=>{});
     const late=(id)=>{
-      const q=new URLSearchParams(location.search), guide=q.has('bare')&&q.has('layermap'), ao='./ao/'+id+'.ao';
+      const q=new URLSearchParams(location.search), guide=q.has('bare')&&q.has('layermap');
+      const museum=guide&&q.get('look')==='museum';
+      const ao='./ao/'+id+(museum&&id==='shengmudian'&&!q.has('ao')?'-guide':'')+'.ao';
       if(guide){
         const link=document.createElement('link');
-        Object.assign(link,{rel:'preload',as:'fetch',crossOrigin:'anonymous',href:ao,fetchPriority:'low'});
+        Object.assign(link,{rel:'preload',as:'fetch',crossOrigin:'anonymous',href:ao,fetchPriority:ao.endsWith('-guide.ao')?'high':'low'});
         document.head.append(link);
       }else g(ao,'low');
-      const museum=guide&&q.get('look')==='museum';
       for(const u of ${JSON.stringify(small)})if(!museum||!u.includes('/dry_ground_01_'))g(u,'low');
     };`;
   const add = (name: string, script: string) => {
@@ -211,6 +212,7 @@ function offlineManifest(bundle: Out, version: string) {
     const models = b.models.length ? b.models.flatMap((m: string) => page(m + '.html')) : page('roof.html');
     // 模型的环境光遮蔽（src/model/ao.ts），烘过的才有
     const ao = b.models.map((m: string) => `ao/${m}.ao`).filter((f: string) => existsSync(new URL('./public/' + f, import.meta.url)));
+    if (b.models.includes('shengmudian')) ao.push('ao/shengmudian-guide.ao');
     // 模型读好前先立着的剪影
     const shapes = b.models.map((m: string) => `shapes/${m}.webp`);
     const pics = (photos[b.unitId] ?? []).flatMap((p) => [p.file, p.file.replace(/\.jpg$/, '-m.jpg'), p.file.replace(/\.jpg$/, '-s.jpg')].map((f) => 'photos/' + f));

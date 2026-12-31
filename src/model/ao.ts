@@ -69,7 +69,7 @@ class EdgeMap {
  * 每个中点的两头记在 userData.pairs 里，解遮蔽数据（unpackSteps）时要用，解完就删。
  * 一个网格里也分段（佛光寺的平闇一个网格就切出近百万个三角形，一口气切要占住主线程一百多毫秒）
  */
-function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number): Generator<void, THREE.BufferGeometry, void> {
+function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number, recipe?: { data: Uint8Array; at: number }): Generator<void, THREE.BufferGeometry, void> {
   const L2 = maxLen * maxLen;
   // 没有索引的（合并过的方块等）每个三角形自己三个顶点，照样切
   const position = geo.getAttribute('position');
@@ -81,7 +81,7 @@ function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number): Generator<
     return dx * dx + dy * dy + dz * dz;
   };
   // 多数小构件一刀都不用切：先看一遍，不用切的原样还回去
-  let need = false;
+  let need = !!recipe;
   for (let t = 0; t < length && !need; t += 3) {
     const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
     need = Math.max(len2(a, b), len2(b, c), len2(c, a)) > L2;
@@ -117,9 +117,17 @@ function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number): Generator<
     while (stack.length) {
       if (++work % CHUNK === 0) yield;
       const c = stack.pop()!, b = stack.pop()!, a = stack.pop()!;
-      const ab = len2(a, b), bc = len2(b, c), ca = len2(c, a);
-      const m = Math.max(ab, bc, ca);
-      if (m <= L2) {
+      // 导读包里已剔除烘焙后会并回去的中点，按深度优先顺序只切最后保留的边。
+      let edge: number;
+      if (recipe) {
+        edge = recipe.data[recipe.at++];
+        if (!(edge <= 3)) throw new Error('切边指令无效');
+      } else {
+        const ab = len2(a, b), bc = len2(b, c), ca = len2(c, a);
+        const m = Math.max(ab, bc, ca);
+        edge = m <= L2 ? 0 : m === ab ? 1 : m === bc ? 2 : 3;
+      }
+      if (!edge) {
         out.room(3);
         out.a[out.n++] = a;
         out.a[out.n++] = b;
@@ -127,10 +135,10 @@ function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number): Generator<
         continue;
       }
       // 切最长的边，保持朝向
-      if (m === ab) {
+      if (edge === 1) {
         const d = midOf(a, b);
         stack.push(a, d, c, d, b, c);
-      } else if (m === bc) {
+      } else if (edge === 2) {
         const d = midOf(b, c);
         stack.push(a, b, d, a, d, c);
       } else {
@@ -422,7 +430,17 @@ function* mergeSteps(g: THREE.BufferGeometry, r: Uint8Array<ArrayBuffer>, pairs:
     n = out;
     if (less < n * 0.03) break;
   }
-  // 扔掉没人用的中点
+  const keep = yield* compactSteps(g, tri, n);
+  const v = new Uint8Array(base + keep.length);
+  v.set(r.subarray(0, base));
+  for (let i = 0; i < keep.length; i++) v[base + i] = r[keep[i]];
+  return v;
+}
+
+// 烘焙和导读按相同顺序编号：原顶点不动，中点按第一次出现在三角形里的次序排。
+function* compactSteps(g: THREE.BufferGeometry, tri: Uint32Array, n: number) {
+  const base = g.userData.base as number;
+  const mids = g.attributes.position.count - base;
   const to = new Int32Array(mids).fill(-1);
   const keep: number[] = [];
   for (let i = 0; i < n; i++) {
@@ -446,10 +464,7 @@ function* mergeSteps(g: THREE.BufferGeometry, r: Uint8Array<ArrayBuffer>, pairs:
     yield;
   }
   g.setIndex(new THREE.BufferAttribute(count > 65535 ? tri.slice(0, n) : new Uint16Array(tri.subarray(0, n)), 1));
-  const v = new Uint8Array(count);
-  v.set(r.subarray(0, base));
-  for (let i = 0; i < keep.length; i++) v[base + i] = r[keep[i]];
-  return v;
+  return keep;
 }
 
 /** 解开，再把用不着的细分并回去 */
@@ -478,16 +493,67 @@ function* unpackSteps(data: Uint8Array, meshes: AnyMesh[]): Generator<void, Map<
   return res;
 }
 
-/** 读烘好的文件：gzip 压过（GitHub Pages 不压二进制文件，这里自己解）；里面头 16 字节（标记、版本、指纹、个数），
- *  后面是 packAo 写的（版本 3），或者每个数一字节、0–63 → 0–1（版本 2，scripts/ao-cycles.py 刚烘出来的）。
- *  hash 是 prepareSteps 算出的指纹。对不上返回 null */
-export async function loadAo(url: string, meshes: AnyMesh[], hash: number) {
+/** 导读包只包含切边指令和已有的遮蔽值，几何仍由原模型参数生成。 */
+function* guideSteps(data: Uint8Array, meshes: AnyMesh[]) {
+  const cursor = { data, at: 0 };
+  const uint = () => {
+    let value = 0;
+    for (let shift = 0; shift <= 28 && cursor.at < data.length; shift += 7) {
+      const byte = data[cursor.at++];
+      value |= (byte & 127) << shift;
+      if (byte < 128) return value >>> 0;
+    }
+    throw new Error('导读包数据不完整');
+  };
+  if (uint() !== 4 || uint() !== (yield* fingerprintSteps(meshes))) throw new Error('模型指纹不符');
+  const geometry = new Map<AnyMesh, THREE.BufferGeometry>();
+  const values = new Map<AnyMesh, Float32Array>();
+  for (const mesh of meshes) {
+    const n = uint();
+    if (n > data.length - cursor.at) throw new Error('导读包顶点数据不完整');
+    const a = new Float32Array(n);
+    let value = 0;
+    for (let i = 0; i < n; i++) {
+      value = (value + data[cursor.at++]) & 255;
+      a[i] = value / 63;
+    }
+    values.set(mesh, a);
+    const length = uint();
+    if (length) {
+      const g = yield* tessellateSteps(mesh.geometry, 0, cursor);
+      if (g.index?.count !== length) throw new Error('切边数不符');
+      yield* compactSteps(g, new Uint32Array(g.index.array), length);
+      if (g.attributes.position.count !== n) throw new Error('导读包顶点数不符');
+      delete g.userData.pairs;
+      geometry.set(mesh, g);
+    } else if (countOf(mesh) !== n) throw new Error('原始顶点数不符');
+    yield;
+  }
+  if (cursor.at !== data.length) throw new Error('网格数不符');
+  // 全部校验完成再换入。下载失败、旧缓存或参数变化时原网格仍可走常规路径。
+  for (const [mesh, g] of geometry) mesh.geometry = g;
+  return values;
+}
+
+export async function guideAo(meshes: AnyMesh[], data: Uint8Array) {
+  return runStepsSliced(guideSteps(data, meshes));
+}
+
+export async function readAo(url: string) {
   const r = await fetch(url);
   if (!r.ok || !r.body) return null;
   let buf = await r.arrayBuffer();
   const sig = new Uint8Array(buf, 0, 2);
-  // 有的服务器自己按 gzip 发、浏览器已经解开了：看开头两字节再决定解不解
   if (sig[0] === 0x1f && sig[1] === 0x8b) buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return buf;
+}
+
+/** 读烘好的文件：gzip 压过（GitHub Pages 不压二进制文件，这里自己解）；里面头 16 字节（标记、版本、指纹、个数），
+ *  后面是 packAo 写的（版本 3），或者每个数一字节、0–63 → 0–1（版本 2，scripts/ao-cycles.py 刚烘出来的）。
+ *  hash 是 prepareSteps 算出的指纹。对不上返回 null */
+export async function loadAo(url: string, meshes: AnyMesh[], hash: number) {
+  const buf = await readAo(url);
+  if (!buf) return null;
   const head = new DataView(buf, 0, 16);
   const version = head.getUint32(4, true);
   if (head.getUint32(0, true) !== MAGIC || (version !== 2 && version !== 3)) return null;

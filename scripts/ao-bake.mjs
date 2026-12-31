@@ -114,4 +114,5 @@ try {
   await browser.close();
   await server.close();
 }
+if (!failed && (!names.length || names.includes('shengmudian'))) await import('./ao-guide.mjs');
 process.exit(failed ? 1 : 0);

@@ -42,6 +42,34 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
   let k = 0.5;
   let restoreMaterials: (() => void) | undefined;
 
+  // 木塔按层分网格。整件都在剖面外的，颜色和投影两遍都不用送进显卡。
+  // 只在绘制期间排除，取景、标注和下一次反向剖切仍能看见完整的模型。
+  if (tower) {
+    const before = scene.onBeforeRender;
+    const after = scene.onAfterRender;
+    const skipped: THREE.Mesh[] = [];
+    const box = new THREE.Box3();
+    scene.onBeforeRender = function (...args) {
+      // Three 已更新世界矩阵，updateBounds 已为网格和成组的椽计算外框。
+      if (axis === 'z') for (const mesh of model.meshes) {
+        if (!mesh.visible || !mesh.parent?.visible) continue;
+        const local = mesh instanceof THREE.InstancedMesh ? mesh.boundingBox : mesh.geometry.boundingBox;
+        if (!local) continue;
+        box.copy(local).applyMatrix4(mesh.matrixWorld);
+        if (box.min.z > plane.constant + 0.001 || box.min.y > ceiling.constant + 0.001 || box.max.y < -floor.constant - 0.001) {
+          mesh.visible = false;
+          skipped.push(mesh);
+        }
+      }
+      before.apply(this, args);
+    };
+    scene.onAfterRender = function (...args) {
+      for (const mesh of skipped) mesh.visible = true;
+      skipped.length = 0;
+      after.apply(this, args);
+    };
+  }
+
   let guide: THREE.LineLoop<THREE.BufferGeometry, THREE.LineBasicMaterial> | undefined;
   let fadeTimer = 0;
   let fadeFrame = 0;

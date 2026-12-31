@@ -130,6 +130,8 @@ try {
           await tap(current.locator('.bp-guide button').filter({hasText:'暗层'}));
           await current.locator('.mt-braces [aria-pressed=true]').filter({hasText:'暗层 · 二'}).waitFor();
           await tap(current.locator('.mt-braces button').filter({hasText:'暗层 · 三'}));
+          const braceTag = model.locator('.nc-tag').filter({hasText:'暗层斜撑'});
+          await braceTag.waitFor({timeout: 8000});
           await tap(current.locator('.fg-share-btn'));
           const braceLink = new URL(await page.locator('.fg-link input').inputValue());
           if (braceLink.searchParams.get('guide') !== 'bracing' || braceLink.searchParams.get('level') !== '6') fail(where, '暗层分享没有定位所选斜撑');
@@ -142,6 +144,7 @@ try {
           const link = new URL(await page.locator('.fg-link input').inputValue());
           if (link.searchParams.get('guide') !== 'columns' || !link.searchParams.get('ring') || link.searchParams.has('level')) fail(where, '分享链接带了别的卡片的内容');
           await page.locator('.bp-step.on[data-tower="columns"]').waitFor();
+          await braceTag.waitFor({state: 'detached', timeout: 4000});
         } catch (e) {
           fail(where, '应县木塔导读：' + String(e).slice(0, 400));
         }
@@ -406,6 +409,9 @@ try {
           const card = page.locator('.bp-step.on');
           const model = page.frameLocator('.bp-stage-frame.open iframe');
           const home = model.locator('.jc-home');
+          const ao = await model.locator('body').evaluate(() => performance.getEntriesByType('resource')
+            .filter(entry => entry.name.endsWith('.ao')).map(entry => entry.name.split('/').pop()));
+          if (!ao.includes('shengmudian-guide.ao') || ao.includes('shengmudian.ao')) fail(where, '圣母殿没有使用预计算导读包');
           await tap(model.locator('button.jc-pin').filter({ hasText: '童柱' }));
           await model.locator('.jc-pin.selected').filter({ hasText: '童柱' }).waitFor();
           if (await home.isVisible()) fail(where, '默认视角不应显示恢复按钮');

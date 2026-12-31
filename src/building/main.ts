@@ -607,7 +607,8 @@ function render(p: Page) {
     wireTerms(root, unit.id, topics, reading);
   } else wireTerms(root, unit.id, topics, jump);
   wireGallery(root);
-  wire(unit, thumb?.state);
+  const direct = new URLSearchParams(location.search).get('guide');
+  wire(unit, thumb?.state, (p.id === 'shengmudian' || p.id === 'muta') && topics.some(t => t.guideId === direct));
 
   // 现场模式（2026-12-15，外部评估 10.2）：按钮在“到现场必看”开头；网址带 ?field=看点号 时直接打开
   if (os) {
@@ -677,7 +678,7 @@ async function printQr() {
   banner.insertAdjacentHTML('beforeend', `<div class="bp-print-qr" aria-hidden="true">${qr.createSvgTag({ cellSize: 1, margin: 0, scalable: true })}<span>扫码看这一页</span></div>`);
 }
 
-function wire(unit: Unit, thumbState: MorphState | undefined) {
+function wire(unit: Unit, thumbState: MorphState | undefined, directGuide: boolean) {
   const print = root.querySelector<HTMLButtonElement>('.bp-print-trigger');
   // 用浏览器菜单打印的不经过按钮，空下来先备好
   if (print) (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 3000)))(() => void printQr());
@@ -695,11 +696,24 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
   // 头图先放中图（几十 KB，很快出来），大图下载好再悄悄换上
   const bannerImg = root.querySelector<HTMLImageElement>('.bp-banner-img[data-big]');
   if (bannerImg) {
-    const big = new Image();
-    big.onload = () => {
-      if (bannerImg.isConnected) bannerImg.src = big.src;
+    const enlarge = () => {
+      const big = new Image();
+      big.onload = () => {
+        if (bannerImg.isConnected) bannerImg.src = big.src;
+      };
+      big.src = bannerImg.dataset.big!;
     };
-    big.src = bannerImg.dataset.big!;
+    // 直达导读时中图已在页首，等读者回到附近再换高清，先把带宽留给模型。
+    if (directGuide) {
+      void document.fonts.ready.then(() => requestAnimationFrame(() => {
+        const near = new IntersectionObserver(entries => {
+          if (!entries.some(e => e.isIntersecting)) return;
+          near.disconnect();
+          enlarge();
+        }, {rootMargin: '800px 0px'});
+        near.observe(bannerImg);
+      }));
+    } else enlarge();
   }
 
   // 头图：滚动时照片比文字走得慢一点（视差）；系统要求减少动效时不动
@@ -1011,17 +1025,19 @@ function wireMatch(unitId: string) {
   stage.querySelector('button')!.addEventListener('click', load);
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   if (!saveData && 'IntersectionObserver' in window) {
+    // 木塔“塔高”停稳时，对照区还在屏外，提前建第二座塔会阻塞反向运镜。
+    const margin = fig.dataset.model === 'muta' ? 0 : 400;
     const io = new IntersectionObserver((es) => {
       if (es.some((e) => e.isIntersecting)) {
         io.disconnect();
         whenStill(() => {
           // 快速反向滚动已经离开对照区时，留到真正回来再建第二个舞台。
           const rect = stage.getBoundingClientRect();
-          if (rect.top <= innerHeight + 400 && rect.bottom >= -400) load();
+          if (rect.top <= innerHeight + margin && rect.bottom >= -margin) load();
           else io.observe(stage);
         });
       }
-    }, { rootMargin: '400px 0px' });
+    }, { rootMargin: `${margin}px 0px` });
     io.observe(stage);
   }
   for (const b of fig.querySelectorAll<HTMLButtonElement>('.bp-match-tabs button')) {
