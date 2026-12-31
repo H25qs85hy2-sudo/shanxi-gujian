@@ -202,3 +202,25 @@
 
 .bp-scrolly:has([data-jc="porch"]) .bp-stage-links {transition:opacity .12s linear}
 .bp-stage-links.jc-covered {opacity:0;visibility:hidden}
+
+/* hidden 标识当前殿，后台殿保持真实画幅，暂停绘制时仍可淡出。 */
+.hy-reading .bp-scrolly:not(.no-model) .bp-stage-frame.open[hidden] {
+  display:block;
+  opacity:0;
+  pointer-events:none;
+}
+.hy-reading .bp-stage-frame iframe {animation:none}
+.hy-reading .bp-stage-frame {transition-timing-function:ease-in-out}
+.hy-reading .bp-stage-links {transition:opacity .12s linear}
+.hy-selection:has(button[hidden]) {display:none}
+.hy-reading .bp-step-n .hy-name {display:block;margin:0}
+.hy-reading .bp-step-n {line-height:1.35}
+.hy-reading .bp-guide-head {align-items:center}
+@media(max-width:900px) {
+  .hy-reading .bp-step-n .hy-name {display:inline;margin-left:6px}
+  .hy-reading .bp-step-n b {display:none}
+}
+@media(max-width:440px) {
+  .hy-reading .bp-step-n .hy-name {display:block;margin:0}
+}
+.hy-reading .bp-spots li:has(> b.n) {cursor:default}

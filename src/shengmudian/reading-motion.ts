@@ -1,3 +1,4 @@
+import { fadeGroup as fade } from '../model/reading-layers';
 import * as THREE from 'three';
 import { LAYERS, type BuiltModel } from '../model/kit';
 import { createCut } from '../model/cut';
@@ -18,34 +19,6 @@ export const porch = (s: string) => ['depth','langfu','tongzhu'].includes(s);
 export function origin(s: string) {
   return new V(s === 'pingang' ? bay : 0, 0, ZS.A);
 }
-function fade(group: THREE.Group, foreground = false) {
-  const mats = new Set<THREE.Material>();
-  group.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) mats.add(m); });
-  const original = [...mats].map(m => {
-    const { blending, blendAlpha, blendSrc, blendDst } = m;
-    return {m, restore: () => Object.assign(m,{blending,blendAlpha,blendSrc,blendDst})};
-  });
-  const order = group.renderOrder;
-  let last = -1;
-  return (alpha: number) => {
-    if (last === alpha) return;
-    const partial = alpha > 0 && alpha < 1;
-    group.visible = alpha > 0;
-    // 近景先写深度，防止正在淡出的梁架或同位置的整殿铺作把昂尾切碎。
-    group.renderOrder = foreground ? -10 : partial ? 20 : order;
-    if (partial || (last > 0 && last < 1)) for (const {m,restore} of original) {
-      if (!partial) restore();
-      else {
-        m.blending = THREE.CustomBlending;
-        m.blendSrc = THREE.ConstantAlphaFactor;
-        m.blendDst = THREE.OneMinusConstantAlphaFactor;
-        m.blendAlpha = alpha * alpha;
-      }
-    }
-    last = alpha;
-  };
-}
-
 export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createStage>, model: BuiltModel,
   place: (p: THREE.Vector3,t: THREE.Vector3,f: number) => void,
   detail: (kind:'col'|'bu') => THREE.Group) {

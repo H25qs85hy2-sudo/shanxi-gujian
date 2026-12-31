@@ -45,7 +45,7 @@ export type DetailGuide = (
   model: BuiltModel,
   spot: ReturnType<typeof createSpotlight>,
   place: (position: THREE.Vector3, target: THREE.Vector3, fov: number) => void,
-) => (mode: string, opts?: {seat?: string; now?: boolean; next?: string; weight?: number}) => void;
+) => (mode: string, opts?: {seat?: string; rows?: string; now?: boolean; next?: string; weight?: number}) => void;
 export interface ViewerConfig {
   /** 控制台里调试用的名字 */
   name: string;
@@ -2500,6 +2500,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       if (a && b && typeof weight === 'number' && weight >= 0 && weight <= 0.5) followReading(a, b, weight);
       return;
     }
+    if (d.cmd === 'hall-blend' && LAYERMAP && e.source === parent) {
+      wrapEl.classList.toggle('hy-crossing', !!d.on);
+      return;
+    }
     if (d.cmd === 'study-covered' && LAYERMAP && e.source === parent) {
       const wasPaused = guideCovered || parked;
       guideCovered = !!d.on;
@@ -2512,7 +2516,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       }
       return;
     }
-    if (cfg.name === 'shengmudian' && detailGuide && e.source === parent && d.cmd === 'jc-flow') {
+    if (detailGuide && cfg.name !== 'shanhuadian' && e.source === parent && d.cmd === 'jc-flow') {
       const {mode, next, weight} = e.data;
       if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= .5)
         detailGuide(mode, {next, weight});
@@ -2526,8 +2530,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         setTags([]);
         autoTag = null;
       }
-      if (cfg.name === 'shengmudian') lastView = null;
-      detailGuide(mode, {seat: e.data.seat, now: !!d.now});
+      if (cfg.name !== 'shanhuadian') lastView = null;
+      detailGuide(mode, {seat: e.data.seat, rows: e.data.rows, now: !!d.now});
       return;
     }
     if (tower && e.source === parent && d.cmd === 'tower-study') {

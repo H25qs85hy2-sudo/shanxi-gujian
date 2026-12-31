@@ -72,3 +72,32 @@ export function fadeReadingLayers(model: BuiltModel, scene: THREE.Scene) {
     });
   };
 }
+
+// 由导读取景进度控制的整组显隐，正向与反向使用同一透明度。
+export function fadeGroup(group: THREE.Group, foreground = false) {
+  const mats = new Set<THREE.Material>();
+  group.traverse(o => { if (o instanceof THREE.Mesh) for (const m of [o.material].flat()) mats.add(m); });
+  const original = [...mats].map(m => {
+    const { blending, blendAlpha, blendSrc, blendDst } = m;
+    return {m, restore: () => Object.assign(m,{blending,blendAlpha,blendSrc,blendDst})};
+  });
+  const order = group.renderOrder;
+  let last = -1;
+  return (alpha: number) => {
+    if (last === alpha) return;
+    const partial = alpha > 0 && alpha < 1;
+    group.visible = alpha > 0;
+    // 近景先写深度，防止正在淡出的梁架或同位置的整殿铺作把昂尾切碎。
+    group.renderOrder = foreground ? -10 : partial ? 20 : order;
+    if (partial || (last > 0 && last < 1)) for (const {m,restore} of original) {
+      if (!partial) restore();
+      else {
+        m.blending = THREE.CustomBlending;
+        m.blendSrc = THREE.ConstantAlphaFactor;
+        m.blendDst = THREE.OneMinusConstantAlphaFactor;
+        m.blendAlpha = alpha * alpha;
+      }
+    }
+    last = alpha;
+  };
+}

@@ -28,6 +28,7 @@ function shareStudy(page: PageInfo, card: HTMLElement, topic: StudyTopic, k: num
   const detail = topic.details?.find(m => m.id === card.dataset.focus);
   const part = detail?.id ?? focused?.part;
   if (part) url.searchParams.set('part', part);
+  if (card.dataset.rows) url.searchParams.set('rows', card.dataset.rows);
   if (card.dataset.seat) url.searchParams.set('seat', card.dataset.seat);
   const title = (page.id === 'muta' ? towerLink(url, card, topic.topic!) : detail?.label ?? focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
   const d = popup(

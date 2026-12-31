@@ -98,7 +98,7 @@ export function pinSpots(marks: Map<string, SVGGElement>, spots: Map<string, HTM
     back.textContent = '↑ 回方位图';
     back.onclick = () => {
       mark.focus({ preventScroll: true });
-      mark.closest('.bp-plan')?.scrollIntoView({ block: 'center', behavior: motion.matches ? 'instant' : 'smooth' });
+      (mark.closest('.bp-plan-sheet') ?? mark.closest('.bp-plan'))?.scrollIntoView({ block: 'center', behavior: motion.matches ? 'instant' : 'smooth' });
     };
     li.querySelector('h3')!.parentElement!.append(back);
     li.addEventListener('click', (e) => {

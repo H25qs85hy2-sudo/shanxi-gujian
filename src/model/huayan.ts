@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { DetailGuide } from './viewer';
 import './huayan.css';
+import { icon } from '../icons';
+import { hallMotion } from './huayan-motion';
 export type Guide = DetailGuide;
 export type XY = [number, number];
 export const V = THREE.Vector3;
@@ -20,7 +22,28 @@ export function board(...args: Parameters<Guide>) {
   home.className = 'hy-home';
   home.hidden = true;
   const labels = document.createElement('div');
-  art.append(svg, labels, home);
+  const lines = document.createElement('div');
+  lines.className = 'hy-lines';
+  lines.append(svg, labels);
+  const bar = document.createElement('div');
+  bar.className = 'hy-angles';
+  bar.setAttribute('role', 'group');
+  bar.ariaLabel = '切换当前讲解视角';
+  bar.innerHTML = icon('view') + '<button></button><button>斜看</button>';
+  const views = [...bar.querySelectorAll('button')];
+  const angles = new Set<string>();
+  const viewKey = (s: string) =>
+    ['pair', 'inside', 'total'].includes(s)
+      ? '俯视'
+      : ['first', 'second', 'both'].includes(s)
+        ? '侧看'
+        : s === 'locate'
+          ? '檐下'
+          : s === 'frontage'
+            ? '正面'
+            : '';
+  bar.hidden = true;
+  art.append(lines, bar, home);
   const select = (mode: string) => parent.postMessage({ type: 'jc-select', action: mode }, location.origin);
   const details = new THREE.Group();
   stage.scene.add(details);
@@ -28,8 +51,7 @@ export function board(...args: Parameters<Guide>) {
   let mode = '',
     last = '',
     size = '',
-    epsilon = 0;
-  const homePos = new V();
+    seat = '';
   const area = () => {
     const { left, right, top, bottom } = stage.inset;
     const w = wrap.clientWidth - left - right,
@@ -40,11 +62,25 @@ export function board(...args: Parameters<Guide>) {
     const v = p.clone().project(camera);
     return [((1 + v.x) * wrap.clientWidth) / 2, ((1 - v.y) * wrap.clientHeight) / 2];
   };
-  const frame = (target: THREE.Vector3, dir: THREE.Vector3, width: number, height: number, fov = 22) => {
+  const shotFrame = (
+    target: THREE.Vector3,
+    dir: THREE.Vector3,
+    width: number,
+    height: number,
+    fov = 22,
+    plan = 0,
+    detail = 0,
+    open = 0,
+    gap = 0,
+  ) => {
     const { w, h } = area();
     const radius = Math.max((width * h) / Math.max(w, 1), height) / (2 * Math.tan((fov * Math.PI) / 360));
     controls.maxDistance = Math.max(controls.maxDistance, radius * 1.03);
-    place(target.clone().addScaledVector(dir.normalize(), radius), target, fov);
+    return { p: target.clone().addScaledVector(dir.normalize(), radius), t: target, fov, plan, detail, open, gap };
+  };
+  const frame = (...args: Parameters<typeof shotFrame>) => {
+    const { p, t, fov } = shotFrame(...args);
+    place(p, t, fov);
   };
   let markup = '',
     index = 0;
@@ -60,6 +96,16 @@ export function board(...args: Parameters<Guide>) {
       }
     };
   };
+  const pick = (e: Event) => {
+    const pin = (e.target as SVGElement).dataset.pin;
+    if (!pin) return;
+    e.preventDefault();
+    parent.postMessage({ type: 'jc-select', action: mode, seat: pin === seat ? '' : pin }, location.origin);
+  };
+  svg.onclick = pick;
+  svg.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') pick(e);
+  };
   const tag = (txt: string, xy: XY, act = '', style = '', pin?: XY) => {
     const { l, t, w, h } = area();
     let el = labels.children[index++] as HTMLElement;
@@ -70,11 +116,16 @@ export function board(...args: Parameters<Guide>) {
     }
     if (el.textContent !== txt) el.textContent = txt;
     el.className = 'hy-tag ' + style;
+    if (el.hidden) el.hidden = false;
     const { offsetWidth: b, offsetHeight: a } = el;
     const x = Math.max(l + b / 2 + 4, Math.min(l + w - b / 2 - 4, xy[0]));
     const y = Math.max(t + a / 2 + 5, Math.min(t + h - a / 2 - 3, xy[1]));
     el.style.left = x + 'px';
     el.style.top = y + 'px';
+    if (pin && (pin[0] < l || pin[0] > l + w || pin[1] < t || pin[1] > t + h)) {
+      el.hidden = true;
+      return;
+    }
     if (pin) {
       const [u] = pin;
       const path = `M${x} ${y} H${x + (u - x) * 0.45} L${pin}`;
@@ -86,6 +137,9 @@ export function board(...args: Parameters<Guide>) {
     const { l, w, h, t } = area();
     tag(text, [l + w * fx, t + h * fy], act, style, project(p));
   };
+  // 善化寺图解在外层合成，机位仍由原来的静态导读控制。
+  let epsilon = 0;
+  const homePos = new V();
   const start = (pose: () => void, draw: () => void, change: () => void) => {
     const reset = () => {
       if (!mode) return;
@@ -136,5 +190,115 @@ export function board(...args: Parameters<Guide>) {
       reset();
     };
   };
-  return { onPick, pt, details, model, spot, area, frame, project, add, line, dot, tag, mark, start, mode: () => mode };
+  const startMotion = (
+    pose: (s: string, tilted: boolean) => ReturnType<typeof shotFrame>,
+    draw: () => void,
+    change: (rows?: string) => void,
+    arrange?: (gap: number) => void,
+  ): ReturnType<Guide> => {
+    const motion = hallMotion(args, details, arrange);
+    let fade = 1,
+      priorAlpha = -1;
+    const via = (a: string, b: string) => {
+      const pair = [a, b];
+      if (pair.some((s) => s === 'compare' || s === 'tops') && pair.some((s) => s === 'base' || viewKey(s) === '俯视'))
+        return shot('frontage');
+      if (pair.some((s) => viewKey(s) === '侧看') && pair.some((s) => s === 'lean' || s === 'ceiling'))
+        return shot('locate');
+    };
+    const shot = (s: string) => pose(s, angles.has(viewKey(s)));
+    function move(now = false, next?: string, weight = 0, previous = mode) {
+      const { w, h } = area();
+      if (!mode || w < 10 || h < 10) return;
+      size = w + ':' + h;
+      fade = 1 - THREE.MathUtils.smoothstep(weight, 0.055, 0.33);
+      motion.move(shot(mode), now, next ? shot(next) : undefined, weight, via(mode, next ?? previous));
+      const key = viewKey(mode);
+      bar.hidden = !key;
+      if (key && views[0].textContent !== key) views[0].textContent = key;
+      if (key) {
+        views.forEach((b, i) => b.setAttribute('aria-pressed', String(!!i === angles.has(key))));
+      }
+    }
+    home.onclick = () => move();
+    views.forEach(
+      (b, i) =>
+        (b.onclick = () => {
+          if (i) angles.add(viewKey(mode));
+          else angles.delete(viewKey(mode));
+          move();
+        }),
+    );
+    stage.beforeRender.push(() => {
+      if (!mode) return;
+      const { l, w, h, t, mini } = area();
+      if (w < 10 || h < 10) return;
+      if (size !== w + ':' + h) move(true);
+      const alpha = fade * motion.tick();
+      wrap.classList.toggle('jc-moving', motion.moving);
+      if (priorAlpha !== alpha) {
+        priorAlpha = alpha;
+        lines.style.opacity = String(alpha);
+        lines.inert = alpha < 0.1;
+        lines.style.visibility = lines.inert ? 'hidden' : '';
+      }
+      const hide = !motion.away || fade < 1;
+      if (home.hidden !== hide) home.hidden = hide;
+      if (lines.inert) return;
+      const key = [l, t, w, h, ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements]
+        .map((n) => n.toFixed(6))
+        .join();
+      if (key === last) return;
+      last = key;
+      art.classList.toggle('mini', mini);
+      markup = '';
+      index = 0;
+      draw();
+      const focused =
+        document.activeElement?.matches(':focus-visible') && (document.activeElement as SVGElement).dataset.pin;
+      svg.innerHTML = markup;
+      if (focused)
+        svg.querySelector<SVGElement>('[data-pin="' + CSS.escape(focused) + '"]')?.focus({ preventScroll: true });
+    });
+    return (next, opts = {}) => {
+      if (!next) return;
+      if (opts.next !== undefined && mode === next) {
+        move(false, opts.next, opts.weight);
+        return;
+      }
+      if (mode !== next) {
+        labels.replaceChildren();
+        svg.replaceChildren();
+      }
+      const previous = mode;
+      mode = next;
+      art.hidden = false;
+      wrap.classList.toggle('hy-active', !['overview', 'base', 'lean', 'ceiling'].includes(mode));
+      seat = opts.seat ?? '';
+      last = '';
+      change(opts.rows);
+      if (opts.now) spot.tick(true);
+      move(opts.now, opts.next, opts.weight, previous);
+    };
+  };
+  return {
+    onPick,
+    shotFrame,
+    startMotion,
+    seat: () => seat,
+    pt,
+    details,
+    model,
+    spot,
+    area,
+    frame,
+    project,
+    add,
+    line,
+    dot,
+    tag,
+    mark,
+    start,
+    mode: () => mode,
+  };
 }

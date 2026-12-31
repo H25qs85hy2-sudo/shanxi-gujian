@@ -2,18 +2,37 @@ import * as THREE from 'three';
 import { board, V, type Guide } from '../model/huayan';
 import { Collector } from '../model/kit';
 import { outerSet } from './model';
-import { col, Db, MODEL, F, PU_TOP, T } from './params';
+import { col, Db, MODEL, F, PU_TOP, T, Wb, PINGQI } from './params';
 
 export const lower: Guide = (...args) => {
-  const { pt, area, details, model, spot, mode, frame, project, tag, mark, line, start } = board(...args);
+  const {
+    pt,
+    area,
+    details,
+    model,
+    spot,
+    mode,
+    shotFrame: frame,
+    project,
+    tag,
+    mark,
+    line,
+    startMotion: start,
+  } = board(...args);
   const A = col('A4');
   const root = pt(0, PU_TOP);
+  // 与檐下定位的 A4 柱头重合，拉近时不用把斗拱移到模型中心。
+  details.position.set(A.x, 0, Db);
   const [j1, j2] = F.jumps.map((n) => n / 1000);
   const c: Parameters<typeof outerSet>[0] = new Collector(MODEL);
   outerSet(c, root, [0, 1], 'col');
   const plain = new THREE.MeshStandardMaterial({ color: 0xb6a890, roughness: 0.88, emissive: 0x443d33 });
-  const mats = Object.fromEntries([...c.buckets.values()].map((b) => [b.mat, plain])) as unknown as Parameters<typeof c.build>[0];
-  const wood = (model.meshes.find((m) => m.userData.part === 'huagong')!.userData.material as THREE.MeshStandardMaterial).clone();
+  const mats = Object.fromEntries([...c.buckets.values()].map((b) => [b.mat, plain])) as unknown as Parameters<
+    typeof c.build
+  >[0];
+  const wood = (
+    model.meshes.find((m) => m.userData.part === 'huagong')!.userData.material as THREE.MeshStandardMaterial
+  ).clone();
   wood.color.set(0xb36737).multiplyScalar(2);
   wood.emissive.set(0x582508);
   wood.clippingPlanes = null;
@@ -21,7 +40,8 @@ export const lower: Guide = (...args) => {
   red.color.set(0xa8391f).multiplyScalar(1.7);
   const base = wood.clone();
   base.color.set(0x876345);
-  const parts: THREE.Mesh[] = [];
+  // 每跳保留自己的材质，淡入淡出时不替换网格材质。
+  const arms: { jump: number; mat: THREE.MeshStandardMaterial }[] = [];
   for (const [k, b] of [...c.buckets])
     if (b.part === 'huagong') {
       c.buckets.delete(k);
@@ -31,36 +51,73 @@ export const lower: Guide = (...args) => {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     details.add(mesh);
-    parts.push(mesh);
+    const { jump, part } = mesh.userData;
+    if (jump) {
+      const mat = wood.clone();
+      mesh.material = mat;
+      arms.push({ jump, mat });
+    } else if (part === 'ludou') mesh.material = base;
   }
   function change() {
-    if (mode() === 'locate') {
+    if (mode() === 'lean' || mode() === 'ceiling') {
+      const part = mode() === 'lean' ? 'zhu' : 'pingqi';
+      spot.set((m) => (m.userData.part === part ? 1 : 0));
+    } else if (mode() === 'locate') {
       spot.set((m) =>
         m.userData.col === A.id || ['ludou', 'huagong', 'dou', 'henggong', 'shuatou', 'timu'].includes(m.userData.part)
           ? 1
           : 0.18,
       );
     } else {
-      details.visible = true;
       const step = mode() === 'first' ? 1 : mode() === 'second' ? 2 : 0;
-      for (const mesh of parts) {
-        const { jump, part } = mesh.userData;
-        mesh.material = jump ? (!step ? wood : step === jump ? red : plain) : part === 'ludou' ? base : plain;
+      for (const { jump, mat } of arms) {
+        const target = !step ? wood : step === jump ? red : plain;
+        mat.color.copy(target.color);
+        mat.emissive.copy(target.emissive);
+        if (mat.map !== target.map) {
+          mat.map = target.map;
+          mat.needsUpdate = true;
+        }
       }
     }
   }
-  function pose() {
-    if (mode() === 'locate') frame(pt(A.x - 0.6, PU_TOP + 0.48, Db), new V(-0.25, -0.31, 1), 5.8, 4, 31);
-    else frame(pt(0, PU_TOP + 0.69, 0.1), new V(1, 0.13, 0.27), 4.2, 2.83, 23);
+  function pose(s: string, tilted: boolean) {
+    if (s === 'lean') return frame(pt(0, 5.3, 0), new V(0, -0.045, 1), Wb * 3.05, 16.8, 32, 0, 0, 1);
+    if (s === 'ceiling') return frame(pt(0, PINGQI[1] - 0.65, -Db * 0.32), new V(0.09, -0.37, 1), 14, 11, 65);
+    if (s === 'locate')
+      return frame(
+        pt(A.x - 0.6, PU_TOP + 0.48, Db),
+        tilted ? new V(0.53, -0.3, 1) : new V(-0.25, -0.31, 1),
+        5.8,
+        4,
+        31,
+      );
+    return frame(
+      pt(A.x, PU_TOP + 0.69, Db + 0.1),
+      tilted ? new V(0.96, 0.32, 0.68) : new V(1, 0.13, 0.27),
+      4.2,
+      2.83,
+      23,
+      0,
+      1,
+    );
   }
   function draw() {
     const { w, h, t, mini } = area();
+    if (mode() === 'lean') {
+      mark('檐柱', 0.76, 0.74, pt(A.x, A.top * 0.53, Db));
+      return;
+    }
+    if (mode() === 'ceiling') {
+      mark('平棋', 0.28, 0.3, pt(0, PINGQI[1], 0));
+      return;
+    }
     if (mode() === 'locate') {
       mark('柱头铺作', 0.31, 0.22, pt(A.x, PU_TOP + T(1) / 1000, Db + j1), 'first', 'hot');
       mark('檐柱', 0.82, 0.79, pt(A.x, A.top - 0.67, Db));
       return;
     }
-    const O = (z: number, y: number) => pt(0, PU_TOP + y, z);
+    const O = (z: number, y: number) => pt(A.x, PU_TOP + y, Db + z);
     const first = mode() === 'first',
       both = mode() === 'both';
     const top1 = O(j1 * 0.76, (T(0) + F.zu * 0.43) / 1000),

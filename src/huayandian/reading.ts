@@ -5,20 +5,35 @@ import table from '../../data/models/huayandian.json';
 import type { ModelTable } from '../model/kit';
 
 export const upper: Guide = (...args) => {
-  const { onPick, model, spot, pt, details, mode, area, frame, project, add, mark, tag, line, dot, start } = board(...args);
+  const {
+    seat,
+    model,
+    spot,
+    pt,
+    details,
+    mode,
+    area,
+    shotFrame: frame,
+    project,
+    add,
+    mark,
+    tag,
+    line,
+    dot,
+    startMotion: start,
+  } = board(...args);
   const { XS, COLUMNS, Db, Wb, cejF, cejS, NI, NR } = derive(table as unknown as ModelTable);
   const a = COLUMNS.find((c) => c.id === 'A5')!,
     b = COLUMNS.find((c) => c.id === 'A1')!;
   const rise = Math.round((b.top - a.top) * 100);
-  const compare = () => ['compare', 'tops'].includes(mode());
-  const plan = () => ['pair', 'inside', 'total'].includes(mode());
+  const plan = (s = mode()) => ['pair', 'inside', 'total'].includes(s);
   let side = 2,
     middle = 5;
-  onPick((n) => {
-    if (n === 2 || n === 9) side = n;
-    else middle = n;
-  });
-  const gap = () => (mode() === 'tops' ? 1.05 : 1.62);
+  const rowsByX = XS.map((_, i) => COLUMNS.filter((c) => c.i === i + 1).sort((a, b) => b.z - a.z));
+  const pin = (c: typeof a) => c.i + '-' + (rowsByX[c.i - 1].indexOf(c) + 1);
+  const gap = (s = mode()) => (s === 'tops' ? 1.05 : 1.62);
+  const center = (a.x + b.x) / 2;
+  const aligned = (x: number, y: number) => pt(center + x, y, Db);
   const copies = [a, b].map((c) => {
     const src = model.meshes.find((m) => m.userData.col === c.id)!;
     const mat = (src.userData.material as THREE.MeshStandardMaterial).clone();
@@ -29,24 +44,42 @@ export const upper: Guide = (...args) => {
     details.add(mesh);
     return mesh;
   });
-  function change() {
-    details.visible = compare();
-    if (details.visible) {
-      copies.forEach((m, i) => m.position.copy(pt((i ? 1 : -1) * gap(), 0)));
-      return;
-    }
-    if (plan()) spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : 0.15));
+  function change(rows?: string) {
+    if (plan()) {
+      [side, middle] = (rows && /^[29]-[3-8]$/.test(rows) ? rows : '2-5').split('-').map(Number);
+      spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : 0.15));
+    } else if (mode() === 'overview') spot.set(null);
+    else if (mode() === 'base') spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : 0));
     else spot.set((m) => ([a.id, b.id].includes(m.userData.col) ? 1 : m.userData.part === 'zhu' ? 0.36 : 0.12));
   }
-  function pose() {
-    const { mini } = area();
-    if (plan()) frame(pt(0, 0, 0), new V(0, 1, 0.006), 2 * Wb + 12, 2 * Db + (mini ? 20 : 17), 28);
-    else if (mode() === 'frontage') frame(pt((a.x + b.x) / 2, 5, Db), new V(0, 0.012, 1), 34.5, 14, 21);
-    else if (mode() === 'compare') frame(pt(0, mini ? 4.18 : 3.9), new V(0, 0.01, 1), mini ? 8 : 9.8, 10.8, 14);
-    else frame(pt(0, (a.top + b.top) / 2 - 0.32), new V(0, 0.032, 1), 5.3, 3, 14);
+  function pose(s: string, tilted: boolean) {
+    const { w, h, mini } = area();
+    if (s === 'overview') return frame(pt(0, 7, 0), new V(-0.85, 0.27, 1), Wb * 3.2, Db * 3.4, 32);
+    if (s === 'base') return frame(pt(a.x, 0.58, Db), new V(0.48, 0.31, 1), 6.8, 4.1, 33);
+    if (plan(s)) {
+      // 上方留出视角条和两枚引线标签，下方只需留前檐文字。
+      // 先按可用像素算画幅，再把柱网向下平移，避免标签盖住后檐的柱点。
+      const width = 2 * Wb + (tilted ? 18 : 12);
+      const top = mini ? 102 : 133;
+      const bottom = mini ? 38 : 52;
+      const depth = 2 * Db + (tilted ? 7 : 1);
+      const span = Math.max(width * h / w, 2 * Db + 17, depth * h / Math.max(h * .48, h - top - bottom));
+      const shift = Math.max(0, top + (depth * h / span - h) / 2);
+      return frame(pt(0, 0, -shift * span / h), tilted ? new V(.14, 1, .62) : new V(0, 1, .006), width, span, 24, 1);
+    }
+    if (s === 'frontage')
+      return frame(aligned(0, 5), tilted ? new V(-0.48, 0.17, 1) : new V(0, 0.012, 1), 34.5, 14, 21);
+    if (s === 'compare')
+      return frame(aligned(0, mini ? 4.18 : 3.9), new V(0, 0.01, 1), mini ? 8 : 9.8, 10.8, 14, 0, 1, 0, gap(s));
+    return frame(aligned(0, (a.top + b.top) / 2 - 0.32), new V(0, 0.032, 1), 5.3, 3, 14, 0, 1, 0, gap(s));
   }
   function draw() {
     const { l, w, t, h, mini } = area();
+    if (mode() === 'overview') return;
+    if (mode() === 'base') {
+      mark('柱础', 0.75, 0.67, pt(a.x, 0.08, Db + cejF * a.top + a.dia * 0.76));
+      return;
+    }
     if (plan()) {
       const total = mode() === 'total',
         inside = mode() === 'inside';
@@ -81,14 +114,19 @@ export const upper: Guide = (...args) => {
         const main = rows.includes(c.i) && (!inside || c.inner);
         dot(foot(c), main ? radius : radius * 0.69, main ? (c.i === side ? 'ref' : '') : 'weak');
       }
-      if (!total)
-        for (const c of COLUMNS.filter((c) => c.i > 1 && c.i < 10)) {
-          const [x, y] = foot(c);
-          add(`<circle class="hy-hit" data-row="${c.i}" cx="${x}" cy="${y}" r="${Math.min(17, step * 0.4)}"/>`);
-        }
-      const [cx, y] = P(0, -Db),
+      for (const c of COLUMNS.filter((c) => c.i > 1 && c.i < NI)) {
+        const [x, y] = foot(c);
+        const id = pin(c);
+        const chosen = seat() === id;
+        if (chosen) add(`<circle class="hy-halo" cx="${x}" cy="${y}" r="${radius + 4}"/>`);
+        add(
+          `<circle class="hy-hit" role="button" tabindex="0" aria-label="第 ${c.i} 缝从前檐数第 ${id.split('-')[1]} 根柱" aria-pressed="${chosen}" data-pin="${id}" cx="${x}" cy="${y}" r="${Math.min(17, step * 0.4)}"/>`,
+        );
+      }
+      const [cx] = P(0, -Db),
+        y = Math.min(P(-Wb, -Db)[1], P(Wb, -Db)[1]),
         front = P(0, Db)[1];
-      const ytag = Math.max(t + (mini ? 56 : 46), y - (mini ? 30 : 40));
+      const ytag = Math.max(t + (mini ? 68 : 86), y - (mini ? 30 : 40));
       if (total) {
         const x0 = P(XS[2], -Db)[0],
           x1 = P(XS[7], -Db)[0];
@@ -101,8 +139,14 @@ export const upper: Guide = (...args) => {
         const align = p[0] < q[0] ? 1 : -1;
         const left = Math.min(l + w - (mini ? 46 : 62), Math.max(l + (mini ? 46 : 62), p[0]));
         const right = left + align * Math.max(Math.abs(q[0] - left), mini ? 88 : 132);
-        const a = P(XS[side - 1], inside ? Math.min(...COLUMNS.filter((c) => c.inner && c.i === side).map((c) => c.z)) : -Db);
-        const b = P(XS[middle - 1], inside ? Math.min(...COLUMNS.filter((c) => c.inner && c.i === middle).map((c) => c.z)) : -Db);
+        const a = P(
+          XS[side - 1],
+          inside ? Math.min(...COLUMNS.filter((c) => c.inner && c.i === side).map((c) => c.z)) : -Db,
+        );
+        const b = P(
+          XS[middle - 1],
+          inside ? Math.min(...COLUMNS.filter((c) => c.inner && c.i === middle).map((c) => c.z)) : -Db,
+        );
         line([left, ytag], a, 'dim');
         line([right, ytag], b);
         tag(inside ? '内柱 4 根' : '尽间 · 六柱', [left, ytag], inside ? 'pair' : 'inside');
@@ -115,19 +159,19 @@ export const upper: Guide = (...args) => {
     } else {
       const close = mode() === 'tops';
       const x = gap();
-      const u = project(pt(-x, a.top)),
-        v = project(pt(x, b.top)),
-        k = project(pt(x, a.top));
+      const u = project(aligned(-x, a.top)),
+        v = project(aligned(x, b.top)),
+        k = project(aligned(x, a.top));
       const end = close ? 'compare' : 'tops';
       if (!close) {
-        const foot = project(pt(-x, 0)),
-          foot2 = project(pt(x, 0));
+        const foot = project(aligned(-x, 0)),
+          foot2 = project(aligned(x, 0));
         line([foot[0] - w * 0.1, foot[1]], [foot2[0] + w * 0.1, foot2[1]], 'dim');
         tag('明间檐柱', [foot[0], foot[1] + 22], end, 'note');
         tag('角柱', [foot2[0], foot2[1] + 22], end, 'note');
       }
-      const top = project(pt(0, b.top)),
-        bot = project(pt(0, a.top));
+      const top = project(aligned(0, b.top)),
+        bot = project(aligned(0, a.top));
       line(u, k, 'dash');
       line(top, v, 'dim');
       line(top, bot);
@@ -152,5 +196,7 @@ export const upper: Guide = (...args) => {
       }
     }
   }
-  return start(pose, draw, change);
+  return start(pose, draw, change, (distance) => {
+    copies.forEach((m, i) => m.position.copy(aligned((i ? 1 : -1) * distance, 0)));
+  });
 };
