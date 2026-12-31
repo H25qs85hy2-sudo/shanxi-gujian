@@ -105,7 +105,7 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
     controls.update();
     camera.updateMatrixWorld();
   }
-  function move(s:string, oblique:boolean, now=false, next?:string, weight=0, nextAngle=false) {
+  function move(s:string, oblique:boolean, now=false, next?:string, weight=0, nextAngle=false, ms?:number) {
     const flow=next!==undefined;
     if (!cut.axis) cut.set('x',.5);
     const goal=shot(s,oblique);
@@ -130,7 +130,7 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
       present(target);
       return;
     }
-    flight={a:start,b:target,start:performance.now()-(flow?12:0),duration:flow?174:820,flow};
+    flight={a:start,b:target,start:performance.now()-(flow?12:0),duration:ms ?? (flow?174:820),flow};
   }
   controls.addEventListener('start',()=>{
     if (!flight) return;

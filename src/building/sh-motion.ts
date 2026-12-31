@@ -1,3 +1,5 @@
+import type { GuidePace } from './guide-pace';
+
 // 只在两张卡片间的空隙里混合。两侧各留一点稳定区，阅读线进入卡片时画面已经停稳。
 export type Blend = { neighbor: HTMLElement; weight: number };
 export function betweenCards(
@@ -35,7 +37,7 @@ export function fadeCards(cards: HTMLElement[], rects: DOMRect[], line: number, 
   });
 }
 
-export type ShCamera = { mode: string; away: number };
+export type ShCamera = { mode: string; away: number; ms?: number };
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -74,7 +76,7 @@ export function sceneLayers(
   let lastCamera: ShCamera | null = null;
   let frame = 0;
   let tracking = false;
-  function paint(prepare: (mode: string) => HTMLElement) {
+  function paint(prepare: (mode: string) => HTMLElement, ms?: number) {
     const amount = (s: string) => weights.get(s) ?? 0;
     const sum = (match: (s: string) => boolean) => {
       let total = 0;
@@ -103,7 +105,7 @@ export function sceneLayers(
     model.style.clipPath = crossing && alpha ? `inset(0 0 ${edge} 0)` : '';
     model.style.maskImage = crossing && alpha
       ? `linear-gradient(black calc(100% - ${edge} - 5%), transparent calc(100% - ${edge}))` : '';
-    const camera = alpha > 0 ? { mode: mode || 'overview', away: smooth(0, bridge ? 0.55 : 0.72, departure) } : null;
+    const camera = alpha > 0 ? { mode: mode || 'overview', ms, away: smooth(0, bridge ? 0.55 : 0.72, departure) } : null;
     if (camera?.mode !== lastCamera?.mode || camera?.away !== lastCamera?.away) {
       lastCamera = camera;
       stage.dispatchEvent(new CustomEvent('sh-camera', { detail: camera }));
@@ -163,6 +165,7 @@ export function sceneLayers(
     weight: number,
     immediate: boolean,
     prepare: (mode: string) => HTMLElement,
+    timing?: GuidePace,
   ) {
     cancelAnimationFrame(frame);
     const active = prepare(mode);
@@ -179,10 +182,8 @@ export function sceneLayers(
       immediate || reduced.matches || direct
         ? 0
         : scrub
-          ? 142
-          : changeTemple || pair(before) || pair(mode)
-            ? 1020
-            : 740;
+          ? timing?.track ?? 142
+          : timing?.move ?? (changeTemple || pair(before) || pair(mode) ? 1020 : 740);
     for (const el of mounted.values()) el.inert = el !== active;
     const start = performance.now();
     const from = weights;
@@ -197,7 +198,7 @@ export function sceneLayers(
         const w = (from.get(id) ?? 0) * (1 - u) + (goal.get(id) ?? 0) * u;
         if (w > 0) weights.set(id, w);
       }
-      paint(prepare);
+      paint(prepare, timing?.move);
       if (t < 1) frame = requestAnimationFrame(tick);
       else
         for (const [id, el] of mounted) {

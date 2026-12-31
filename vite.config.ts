@@ -139,7 +139,18 @@ function earlyModelFiles(bundle: Out) {
   const small = (readdirSync(new URL('./public/textures/small/', import.meta.url)) as string[]).filter((f) => f.endsWith('.webp')).map((f) => `./textures/small/${f}`);
   if (!worker || !small.length) throw new Error('没有找到贴图或给贴图调色的后台脚本，模型页没法提前下载');
   const files: Record<string, string[]> = {};
-  const get = `const g=(u,p)=>fetch(u,{priority:p}).then((r)=>r.arrayBuffer()).catch(()=>{});const late=(id)=>['./ao/'+id+'.ao',...${JSON.stringify(small)}].forEach((u)=>g(u,'low'));`;
+  // 导读在同一文档里用 fetch 读烘焙数据，直接预加载供它复用。陈列模式不建室外地面。
+  const get = `const g=(u,p)=>fetch(u,{priority:p}).then((r)=>r.arrayBuffer()).catch(()=>{});
+    const late=(id)=>{
+      const q=new URLSearchParams(location.search), guide=q.has('bare')&&q.has('layermap'), ao='./ao/'+id+'.ao';
+      if(guide){
+        const link=document.createElement('link');
+        Object.assign(link,{rel:'preload',as:'fetch',crossOrigin:'anonymous',href:ao,fetchPriority:'low'});
+        document.head.append(link);
+      }else g(ao,'low');
+      const museum=guide&&q.get('look')==='museum';
+      for(const u of ${JSON.stringify(small)})if(!museum||!u.includes('/dry_ground_01_'))g(u,'low');
+    };`;
   const add = (name: string, script: string) => {
     const page = html(name);
     if (typeof page?.source !== 'string') throw new Error(`没有找到构建好的 ${name}.html`);

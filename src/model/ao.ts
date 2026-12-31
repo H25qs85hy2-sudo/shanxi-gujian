@@ -72,51 +72,48 @@ class EdgeMap {
 function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number): Generator<void, THREE.BufferGeometry, void> {
   const L2 = maxLen * maxLen;
   // 没有索引的（合并过的方块等）每个三角形自己三个顶点，照样切
-  const idx: ArrayLike<number> = geo.index ? geo.index.array : Uint32Array.from({ length: geo.getAttribute('position').count }, (_, i) => i);
-  const data = Object.keys(geo.attributes).map((n) => {
-    const a = geo.getAttribute(n) as THREE.BufferAttribute;
-    return { n, size: a.itemSize, src: a, buf: null as unknown as Grow<Float64Array> };
-  });
-  const P = data.find((d) => d.n === 'position')!;
-  let pos: ArrayLike<number> = P.src.array;
+  const position = geo.getAttribute('position');
+  const idx = geo.index?.array;
+  const length = idx?.length ?? position.count;
+  let pos: ArrayLike<number> = position.array;
   const len2 = (a: number, b: number) => {
     const dx = pos[a * 3] - pos[b * 3], dy = pos[a * 3 + 1] - pos[b * 3 + 1], dz = pos[a * 3 + 2] - pos[b * 3 + 2];
     return dx * dx + dy * dy + dz * dz;
   };
   // 多数小构件一刀都不用切：先看一遍，不用切的原样还回去
   let need = false;
-  for (let t = 0; t < idx.length && !need; t += 3) need = !(Math.max(len2(idx[t], idx[t + 1]), len2(idx[t + 1], idx[t + 2]), len2(idx[t + 2], idx[t])) <= L2);
+  for (let t = 0; t < length && !need; t += 3) {
+    const a = idx ? idx[t] : t, b = idx ? idx[t + 1] : t + 1, c = idx ? idx[t + 2] : t + 2;
+    need = Math.max(len2(a, b), len2(b, c), len2(c, a)) > L2;
+  }
   if (!need) return geo;
 
-  for (const d of data) {
-    d.buf = new Grow(new Float64Array(d.src.array.length * 2));
-    d.buf.a.set(d.src.array);
-    d.buf.n = d.src.array.length;
-  }
-  pos = P.buf.a;
-  let count = P.buf.n / 3;
+  // 决定如何切分只需要位置。其余属性等点数确定再逐项插值，
+  // 避免在每条边上扩容和复制多组双精度数组。
+  const points = new Grow(new Float64Array(position.array.length * 2));
+  points.a.set(position.array);
+  points.n = position.array.length;
+  pos = points.a;
+  let count = position.count;
   const mid = new EdgeMap();
   const ends = new Grow(new Uint32Array(1024));
   const midOf = (a: number, b: number) => {
     const had = mid.take(a, b, count);
     if (had !== -1) return had;
-    for (const d of data) {
-      const { size, buf } = d;
-      buf.room(size);
-      const { a: arr } = buf;
-      for (let k = 0; k < size; k++) arr[buf.n++] = (arr[a * size + k] + arr[b * size + k]) / 2;
-    }
-    pos = P.buf.a;
+    points.room(3);
+    pos = points.a;
+    for (let k = 0; k < 3; k++) points.a[points.n++] = (pos[a * 3 + k] + pos[b * 3 + k]) / 2;
     ends.room(2);
     ends.a[ends.n++] = a;
     ends.a[ends.n++] = b;
     return count++;
   };
-  const out = new Grow(new Uint32Array(idx.length * 2));
+  const out = new Grow(new Uint32Array(length * 2));
   const stack: number[] = [];
   let work = 0;
-  for (let t = 0; t < idx.length; t += 3) {
-    stack.push(idx[t], idx[t + 1], idx[t + 2]);
+  for (let t = 0; t < length; t += 3) {
+    if (idx) stack.push(idx[t], idx[t + 1], idx[t + 2]);
+    else stack.push(t, t + 1, t + 2);
     while (stack.length) {
       if (++work % CHUNK === 0) yield;
       const c = stack.pop()!, b = stack.pop()!, a = stack.pop()!;
@@ -146,11 +143,24 @@ function* tessellateSteps(geo: THREE.BufferGeometry, maxLen: number): Generator<
   // 中点都在原来的面上，外接球不变，不用拿切细后的几百万个点再算
   if (!geo.boundingSphere) geo.computeBoundingSphere();
   g.boundingSphere = geo.boundingSphere!.clone();
-  g.userData.base = P.src.count; // 前这么多个是原来的顶点，后面的都是中点
+  g.userData.base = position.count; // 前这么多个是原来的顶点，后面的都是中点
   g.userData.pairs = ends.a.subarray(0, ends.n);
-  for (const { n, size, src, buf } of data) {
+  for (const [name, src] of Object.entries(geo.attributes)) {
+    const size = src.itemSize;
     const Type = (src.array as Float32Array).constructor as Float32ArrayConstructor;
-    g.setAttribute(n, new THREE.BufferAttribute(new Type(buf.a.subarray(0, buf.n)), size, src.normalized));
+    let values: Float64Array;
+    if (name === 'position') values = points.a.subarray(0, points.n);
+    else {
+      values = new Float64Array(count * size);
+      values.set(src.array);
+      let dst = src.array.length;
+      for (let j = 0; j < ends.n; j += 2) {
+        const a = ends.a[j] * size, b = ends.a[j + 1] * size;
+        for (let k = 0; k < size; k++) values[dst++] = (values[a + k] + values[b + k]) / 2;
+        if (j % (CHUNK * 2) === 0) yield;
+      }
+    }
+    g.setAttribute(name, new THREE.BufferAttribute(new Type(values), size, src.normalized));
     yield;
   }
   const last = out.a.subarray(0, out.n);
@@ -348,7 +358,7 @@ function* mergeSteps(g: THREE.BufferGeometry, r: Uint8Array<ArrayBuffer>, pairs:
   if (!g.index || g.groups.length) return r;
   const base = g.userData.base as number;
   const mids = pairs.length / 2;
-  const tri = Uint32Array.from(g.index.array);
+  const tri = new Uint32Array(g.index.array);
   let n = tri.length;
   const uses = new Uint32Array(mids);
   for (let i = 0; i < n; i++) if (tri[i] >= base) uses[tri[i] - base]++;

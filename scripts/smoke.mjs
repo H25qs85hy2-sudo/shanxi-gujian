@@ -593,6 +593,57 @@ try {
     }
   }
 
+  // npm run smoke -- motion。快速跨两站并立即折返，验证实际相机和卡片一起回到原处。
+  if (pick('motion')) {
+    const guides = {
+      foguang: 'bays', nanchan: 'bays', muta: 'levels', shengmudian: 'porch',
+      huayansi: 'columns', shanhuasi: 'columns', yonglegong: 'columns', jiwangmiao: 'frame',
+    };
+    for (const [id, guide] of Object.entries(guides)) {
+      const where = `building-${id}.html?guide=${guide}`;
+      console.log('快速折返', where);
+      const page = await browser.newPage({ viewport: {width: 1119, height: 688}, reducedMotion: 'no-preference' });
+      const errors = [];
+      watch(page, errors);
+      try {
+        await page.goto(base + where, { waitUntil: 'domcontentloaded' });
+        await page.waitForSelector('.bp-stage-frame.open:not(.loading):not([hidden]) iframe', {timeout: 45000});
+        await page.evaluate(() => document.fonts.ready);
+        await page.evaluate(async () => {
+          const frame = document.querySelector('.bp-stage-frame.open:not([hidden]) iframe');
+          const { camera, controls } = frame.contentWindow[frame.parentElement.dataset.model];
+          const pose = () => [...camera.position, ...controls.target, camera.fov].map(x => x.toFixed(3)).join();
+          const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+          await wait(900);
+          const home = pose();
+          const card = document.querySelector('.bp-step.on');
+          const part = card.dataset.focus;
+          const rail = card.closest('.sh-sequence');
+          const start = scrollY;
+          const move = top => scrollTo({top, behavior: 'instant'});
+          const next = rail ? start + rail.offsetHeight - card.offsetHeight
+            : start + card.nextElementSibling.nextElementSibling.getBoundingClientRect().top
+              + card.nextElementSibling.nextElementSibling.offsetHeight / 2 - innerHeight / 2;
+          move(next);
+          // 等真实镜头开始走，避免把机器编译着色器的时间算作响应延迟。
+          const until = performance.now() + 3000;
+          while (pose() === home && performance.now() < until) await new Promise(requestAnimationFrame);
+          if (pose() === home) throw new Error('相机没有离开起点');
+          move((start + next) / 2);
+          await wait(45);
+          move(start);
+          await wait(1200);
+          if (!card.classList.contains('on') || part !== card.dataset.focus || pose() !== home)
+            throw new Error('折返后卡片、子项或相机没有复位');
+        });
+      } catch (e) {
+        fail(where, String(e).slice(0, 250));
+      } finally {
+        for (const e of errors) fail(where, e.slice(0, 200));
+        await page.close();
+      }
+    }
+  }
   // ---------- 3：模型页读得出来 ----------
   for (const id of MODELS.filter(pick)) {
     const where = `${id}.html?bare`;

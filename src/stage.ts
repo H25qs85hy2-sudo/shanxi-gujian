@@ -42,7 +42,7 @@ export function scrollThrough(canvas: HTMLCanvasElement, camera: THREE.Perspecti
  * 基础三维舞台：渲染器、相机、灯光、地面、轨道控制。
  * 单位约定：1 = 1 米。
  */
-export function createStage(canvas: HTMLCanvasElement) {
+export function createStage(canvas: HTMLCanvasElement, { museumOnly = false } = {}) {
   let renderer: THREE.WebGLRenderer;
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
@@ -67,13 +67,13 @@ export function createStage(canvas: HTMLCanvasElement) {
   renderer.toneMappingExposure = exposure;
 
   const scene = new THREE.Scene();
-  const sky = skyTexture();
+  const sky = museumOnly ? null : skyTexture();
   scene.background = sky;
   scene.fog = new THREE.Fog(0xd5dcdc, 140, 420);
 
   // 用天空本身当环境光：背光面带一点天空的蓝，受光面由太阳照亮
   const pmrem = new THREE.PMREMGenerator(renderer);
-  scene.environment = pmrem.fromEquirectangular(sky).texture;
+  if (sky) scene.environment = pmrem.fromEquirectangular(sky).texture;
   scene.environmentIntensity = 1.0;
 
   const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 600);
@@ -110,8 +110,10 @@ export function createStage(canvas: HTMLCanvasElement) {
   sun.shadow.radius = 3;
   scene.add(sun);
 
-  const { group: scenery, trees, hills } = createScenery();
-  scene.add(scenery);
+  const outdoors = museumOnly ? null : createScenery();
+  const trees = outdoors?.trees ?? [];
+  const hills = outdoors?.hills ?? [];
+  if (outdoors) scene.add(outdoors.group);
 
   // ---------- 陈列模式的底（2026-12-13 样片）----------
   // 博物馆展台的样子：宣纸暖灰渐变的底、哑光的地、只留接触阴影，不要天、山、树、院子。默认藏着，切到“陈列”才换上
@@ -201,7 +203,8 @@ export function createStage(canvas: HTMLCanvasElement) {
     museum: preset([-30, 46, 40], 0xfff0de, 2.5, 0xf4eee4, 0xcdbfa8, 1.15, 0.9, 1.0, 0.55, 1.0, 0xebe3d6, 1.3, true),
   };
   // 每种光配一张天：背景和环境光都换，第一次用到时才画
-  const skies = new Map<string, { bg: THREE.Texture; env: THREE.Texture }>([['morning', { bg: sky, env: scene.environment! }]]);
+  const skies = new Map<string, { bg: THREE.Texture; env: THREE.Texture }>();
+  if (sky) skies.set('morning', { bg: sky, env: scene.environment! });
   const skyOf = (name: keyof typeof LIGHTS) => {
     if (!skies.has(name) && name === 'museum') skies.set(name, { bg: museumBg, env: pmrem.fromScene(new RoomEnvironment(), 0.04).texture });
     if (!skies.has(name)) {
@@ -213,7 +216,7 @@ export function createStage(canvas: HTMLCanvasElement) {
   const read = (): LightState => ({
     dir: sun.position.clone().normalize(), sun: sun.color.clone(), sunI: sun.intensity, sky: hemi.color.clone(), ground: hemi.groundColor.clone(), hemiI: hemi.intensity, bounceI: bounce.intensity,
     exposure, env: scene.environmentIntensity, bg: scene.backgroundIntensity, fog: (scene.fog as THREE.Fog).color.clone(),
-    rimI: rim.intensity, museum: museumFloor.visible, hill: hills[0].color.clone(),
+    rimI: rim.intensity, museum: museumFloor.visible, hill: hills[0]?.color.clone() ?? new THREE.Color(),
   });
   // 雾的远近按普通大殿定（镜头离看的中心几十米）；镜头退得更远时（木塔拆开、看全塔）雾跟着往后推同样的距离，
   // 不然整座塔落进雾里只剩淡影（2026-12-15）
@@ -248,7 +251,7 @@ export function createStage(canvas: HTMLCanvasElement) {
       scene.background = fade.sky.bg;
       scene.environment = fade.sky.env;
       // 陈列和自然场景之间：天、山、树、院子和展台的地在这一刻互换；陈列时雾收近一些，地的远处融进底色
-      scenery.visible = !b.museum;
+      if (outdoors) outdoors.group.visible = !b.museum;
       museumFloor.visible = b.museum;
       fogBase.near = b.museum ? 70 : 140;
       fogBase.far = b.museum ? 190 : 420;

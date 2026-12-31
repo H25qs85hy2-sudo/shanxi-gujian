@@ -164,7 +164,7 @@ export function board(...args: Parameters<Guide>) {
         return shot('locate');
     };
     const shot = (s: string) => pose(s, angles.has(viewKey(s)));
-    function move(now = false, next?: string, weight = 0, previous = mode) {
+    function move(now = false, next?: string, weight = 0, previous = mode, ms?: number) {
       const { w, h } = area();
       if (!mode || w < 10 || h < 10) return;
       const resized = size !== w + ':' + h;
@@ -190,7 +190,7 @@ export function board(...args: Parameters<Guide>) {
       }
       departure = undefined;
       fade = 1 - THREE.MathUtils.smoothstep(weight, 0.055, 0.33);
-      motion.move(shot(mode), now, next ? shot(next) : undefined, weight, via(mode, next ?? previous));
+      motion.move(shot(mode), now, next ? shot(next) : undefined, weight, via(mode, next ?? previous), ms);
       const key = retreat ? '' : viewKey(mode);
       bar.hidden = !key;
       if (key && views[0].textContent !== key) views[0].textContent = key;
@@ -242,7 +242,7 @@ export function board(...args: Parameters<Guide>) {
     return (next, opts = {}) => {
       if (!next) return;
       if (opts.next !== undefined && mode === next) {
-        move(!!opts.now, opts.next, opts.weight);
+        move(!!opts.now, opts.next, opts.weight, mode, opts.ms);
         return;
       }
       if (mode !== next) {
@@ -257,7 +257,7 @@ export function board(...args: Parameters<Guide>) {
       last = '';
       change(opts.rows);
       if (opts.now) spot.tick(true);
-      move(opts.now, opts.next, opts.weight, previous);
+      move(opts.now, opts.next, opts.weight, previous, opts.ms);
     };
   };
   return {

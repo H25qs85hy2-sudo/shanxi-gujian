@@ -47,7 +47,7 @@ export type DetailGuide = (
   spot: ReturnType<typeof createSpotlight>,
   place: (position: THREE.Vector3, target: THREE.Vector3, fov: number) => void,
   badge: Badge,
-) => (mode: string, opts?: {seat?: string; rows?: string; now?: boolean; next?: string; weight?: number}) => void;
+) => (mode: string, opts?: {seat?: string; rows?: string; now?: boolean; next?: string; weight?: number; ms?: number}) => void;
 export interface ViewerConfig {
   /** 控制台里调试用的名字 */
   name: string;
@@ -118,7 +118,10 @@ export interface GuideSet {
 
 // 环境光遮蔽（ao.ts）：Blender 烘好的，按顶点读进来。大块面先细分，和烘焙时同一套顶点。
 // ?ao=none 不用（对照），?ao=export 给 npm run ao 导出顶点
-const AO = new URLSearchParams(location.search).get('ao') ?? 'on';
+const params = new URLSearchParams(location.search);
+const AO = params.get('ao') ?? 'on';
+// 只有固定陈列光的导读不切换室外环境。独立模型页和自然光导读仍按原路径准备场景。
+const museumGuide = params.has('bare') && params.has('layermap') && params.get('look') === 'museum';
 
 // 贴图读完了没有。从建模型之前就记着：模型分段建，贴图常在舞台建好之前就全读完了，那时再去听“读完”就等不到了
 let reading = false;
@@ -146,7 +149,7 @@ export function startViewer(cfg: ViewerConfig) {
       const hash = AO === 'none' ? 0 : await runStepsSliced(prepareSteps(m.meshes));
       // 建舞台要一口气做完，里面重的两样（种树、挑最靠外的顶点）先分段算好
       await runStepsSliced(extremesSteps(m.meshes));
-      await plantScenery();
+      if (!museumGuide) await plantScenery();
       await yieldToMain();
       Object.assign(handle, runViewer(cfg, m, hash));
     });
@@ -201,7 +204,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const wrapEl = $('.stage-wrap');
   // 完整页面的右栏能拖宽窄、能收起（side.ts）；先摆好再建舞台，画布一开始就是对的尺寸
   const side = query.has('embed') || MINI || BARE ? null : setupSide(cfg.name, query.has('photo'));
-  const stage = createStage(canvas);
+  const stage = createStage(canvas, { museumOnly: museumGuide });
   const { camera, controls, scene } = stage;
   scene.add(model.group);
   // 讲到哪里，哪里留本色，其余褪成素坯（spotlight.ts）
@@ -1161,7 +1164,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   let light: Light = MUSEUM ? 'museum' : side && (['dawn', 'dusk'] as const).find((l) => l === query.get('look')) || 'morning';
   if (light !== 'morning') stage.setLight(light, true);
   // 屋面和木构质感（2026-12-16，外部评估 6.1，src/model/weathering.ts）：只在自然场景起作用
-  weather(model.group);
+  if (!museumGuide) weather(model.group);
   weatherStrength.value = MUSEUM ? 0 : 1;
   // 读好、挂上以后才露出画面（下面 texturesReady 那里一起等），免得一打开先亮后暗
   let aoReady: Promise<unknown> = Promise.resolve();
@@ -2389,7 +2392,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     stops.set(key, shot);
     return shot;
   }
-  function followReading(a: ReadingShot, b: ReadingShot, w: number) {
+  function followReading(a: ReadingShot, b: ReadingShot, w: number, ms = 168) {
     const start = stopFor(a),
       end = stopFor(b);
     if (!start || !end) return;
@@ -2411,7 +2414,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     // 滚轮连续发指令时每帧从当前相机继续，给离散的滚轮步进留一点缓冲。
     if (flight) {
       flight.tracking = true;
-      flight.ms = 168;
+      flight.ms = ms;
       flight.start -= 12;
     }
     wrapEl.style.setProperty('--fg-lines', String(Math.max(0, Math.min(1, (0.46 - w) * 3.6))));
@@ -2441,7 +2444,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   }
   let towerStop = '';
   let towerScrub = false;
-  function goTower(a: TowerState, b?: TowerState, weight = 0, now = false, view?: View) {
+  function goTower(a: TowerState, b?: TowerState, weight = 0, now = false, view?: View, ms?: number) {
     if (!tower) return;
     const close = view === 'inside' || view === 'eave';
     if (close) spot.set(null);
@@ -2493,20 +2496,25 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         flight.blendTower = blend;
         flight.section = true;
         flight.tracking = !!b;
-        flight.ms = b ? 174 : 850;
+        flight.ms = ms ?? (b ? 174 : 850);
         if (b) flight.start -= 12;
       }
     }
     const opacity = immediate ? 1 : b ? THREE.MathUtils.clamp((.33-weight)*4.4,0,1) : 0;
     wrapEl.classList.toggle('mt-muted', opacity === 0 && !!b);
     wrapEl.style.setProperty('--fg-lines',String(opacity));
-    if (!immediate && !b) lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines','1'), 600);
+    if (!immediate && !b) lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines','1'), ms ? ms * 0.75 : 600);
   }
+  // 首次进入导读就快滚时，线稿读回和大贴图传入显卡都让当前镜头先走。
+  // 用短期限，避免画布离开视口暂停渲染后，后台工作一直等不到结束。
+  let guideBusyUntil = 0;
   // ---------- 外面的页面发来的指令（古建入门用） ----------
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
+    const guideMs = LAYERMAP && e.source === parent && typeof d.ms === 'number' && d.ms >= 50 && d.ms <= 600 ? d.ms : undefined;
+    if (guideMs) guideBusyUntil = performance.now() + guideMs + 100;
     if (ncReading && !STILL && e.source === parent && d.cmd === 'nc-direct') {
       directSection = true;
       clearTimeout(lineReset);
@@ -2516,7 +2524,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     if (fgReader && e.source === parent && d.cmd === 'fg-flow') {
       const { a, b, weight } = e.data;
-      if (a && b && typeof weight === 'number' && weight >= 0 && weight <= 0.5) followReading(a, b, weight);
+      if (a && b && typeof weight === 'number' && weight >= 0 && weight <= 0.5) followReading(a, b, weight, guideMs);
       return;
     }
     if (d.cmd === 'hall-blend' && LAYERMAP && e.source === parent) {
@@ -2541,7 +2549,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       const {mode, next, weight} = e.data;
       const recede = cfg.name === 'shanhuadian' && next === 'recede';
       if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= (recede ? 1 : .5))
-        detailGuide(mode, {next, weight, now: recede && !!d.now});
+        detailGuide(mode, {next, weight, ms: guideMs, now: recede && !!d.now});
       return;
     }
     if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {
@@ -2553,7 +2561,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         autoTag = null;
       }
       if (cfg.name !== 'shanhuadian') lastView = null;
-      detailGuide(mode, {seat: e.data.seat, rows: e.data.rows, now: !!d.now});
+      detailGuide(mode, {seat: e.data.seat, rows: e.data.rows, ms: guideMs, now: !!d.now});
       if (Number.isInteger(e.data.handoff) && LAYERMAP && (cfg.name === 'huayandian' || cfg.name === 'bojia')) {
         stage.drawOnce();
         tell('hall-painted', { handoff: e.data.handoff });
@@ -2567,7 +2575,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       towerState = s;
       tower.select(s);
       if (stop !== towerStop || d.now || towerScrub || e.data.restore || towerAway) {
-        goTower(s,undefined,0,!!d.now);
+        goTower(s, undefined, 0, !!d.now, undefined, guideMs);
         if (s.topic === 'bracing') tagPart('xiecheng');
       }
       towerStop = stop;
@@ -2578,7 +2586,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       const {a,b,weight} = e.data;
       if (a && b && Number.isFinite(weight) && weight >= 0 && weight <= .5) {
         towerScrub = weight > 0;
-        goTower(a,b,weight);
+        goTower(a, b, weight, false, undefined, guideMs);
         if (a.topic === 'bracing' && autoTag?.done) tagPart('xiecheng');
       }
       return;
@@ -2678,6 +2686,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     else if (d.cmd === 'jumps') {
       setJumps(!!d.on, typeof d.near === 'number' && d.near > 0 ? d.near : 1);
+      // jumps 是这组指令的最后一项。此时剖面、视角和逐跳取景已共同确定最终机位。
+      if (guideMs && flight && fgReader) flight.ms = guideMs;
       if (directSection && flight?.orbit) {
         flight.section = true;
         flight.ms = 860;
@@ -2715,7 +2725,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       (t) => stage.renderer.initTexture(t),
       async () => {
         do await new Promise((r) => setTimeout(r, 60));
-        while (entering && !entering.done);
+        while ((entering && !entering.done) || performance.now() < guideBusyUntil);
       },
     );
     // 给自动检查用：换完了
@@ -2800,6 +2810,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         const layerOf = (m: THREE.Object3D) => MODEL.parts[m.userData.part]?.layer;
         let warming = false;
         const make = () => {
+          const wait = guideBusyUntil - performance.now();
+          if (wait > 0) {
+            setTimeout(make, wait);
+            return;
+          }
           warming = false;
           // 线稿要把模型全拆开照一次，等搭完再照
           if (entering && !entering.done) {

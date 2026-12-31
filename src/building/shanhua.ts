@@ -1,3 +1,4 @@
+import type { GuidePace } from './guide-pace';
 import { buildingUrl } from '../page-url';
 import { pairPath, pairView } from './sh-view';
 import { sceneLayers, type Blend } from './sh-motion';
@@ -408,6 +409,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     }
   }
   let blend: Blend | undefined;
+  let timing: GuidePace | undefined;
   let initial = true;
   let landing = query.get('guide');
   let lastBlend: Blend | undefined;
@@ -428,7 +430,8 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     const weight = blend?.weight ?? 0;
     const linked = !!landing && card?.dataset.jc === landing;
     if (linked) landing = null;
-    layers.show(m, blend ? (blend.neighbor.dataset.focus ?? '') : undefined, weight, initial || linked, prepare);
+    layers.show(m, blend ? (blend.neighbor.dataset.focus ?? '') : undefined, weight, initial || linked, prepare, timing);
+    timing = undefined;
     initial = false;
     if (scrolly.classList.contains('no-model')) modelFrame.inert = false;
     // 图注和操作只属于当前卡片，在两段交界处收起，避免两套文字叠在一起。
@@ -469,7 +472,9 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     }
   }
   stage.addEventListener('sh-progress', (e) => {
-    blend = (e as CustomEvent<Blend>).detail ?? undefined;
+    const progress = (e as CustomEvent<{ blend?: Blend; timing?: GuidePace }>).detail;
+    blend = progress?.blend;
+    timing = progress?.timing;
     // 与同一帧的卡片高亮共用一次更新。
     queueMicrotask(update);
   });

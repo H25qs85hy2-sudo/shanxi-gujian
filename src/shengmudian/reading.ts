@@ -103,14 +103,14 @@ export function jinciGuide(
       h = wrap.clientHeight - top - bottom;
     return { left, top, w, h };
   };
-  const fit = (now=false) => {
+  const fit = (now=false, ms?: number) => {
     const {w,h} = room();
     size = w+':'+h;
     const angle = tilted(mode);
     views[0].textContent = isPlan()?'俯视':detached()?'侧看':mode==='eave'?'檐下':'侧剖';
     views.forEach((b,i)=>b.ariaPressed=String(!!i===angle));
     fade = 1;
-    motion.move(mode,angle,now);
+    motion.move(mode,angle,now,undefined,0,false,ms);
     // 换主题的第一帧就收起引线，画面和标签到位前不可点。
     if (motion.moving) {
       lines.inert = true;
@@ -126,12 +126,12 @@ export function jinciGuide(
     fit();
   });
   home.onclick = () => fit();
-  function enter(next:string, opts: {seat?:string;now?:boolean;next?:string;weight?:number} = {}) {
+  function enter(next:string, opts: {seat?:string;now?:boolean;next?:string;weight?:number;ms?:number} = {}) {
     if (opts.next !== undefined) {
       if (next !== mode || !initialized) return;
       const w = opts.weight ?? 0;
       fade = 1-THREE.MathUtils.smoothstep(w,.045,.32);
-      motion.move(mode,tilted(mode),false,opts.next,w,tilted(opts.next));
+      motion.move(mode,tilted(mode),false,opts.next,w,tilted(opts.next),opts.ms);
       return;
     }
     mode = next;
@@ -146,7 +146,7 @@ export function jinciGuide(
     const tip = (k: number) => point(0, base + (T(k) + 0.27 * F.cai) / 1000, (F.low[k] + F.tip[2] * 0.58) / 1000);
     if (!mode) {
       spot.set(null);
-      fit(opts.now);
+      fit(opts.now, opts.ms);
       return;
     }
     if (detached()) {
@@ -204,7 +204,7 @@ export function jinciGuide(
       lines.append(tag);
       return tag;
     });
-    fit(opts.now);
+    fit(opts.now, opts.ms);
   }
   const v = new V();
   let priorAlpha = -1;

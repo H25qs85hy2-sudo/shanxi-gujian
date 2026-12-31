@@ -50,7 +50,7 @@ export function hallMotion(
   const layers = LAYERS.map((k) => fadeGroup(model.layers[k]));
   const close = fadeGroup(details, true);
   let active: Shot | undefined;
-  let flight: { a: Shot; b: Shot; start: number; flow: boolean; via?: Shot } | undefined;
+  let flight: { a: Shot; b: Shot; start: number; duration: number; flow: boolean; via?: Shot } | undefined;
   let home: Shot;
   function present(s: Shot) {
     active = s;
@@ -80,7 +80,7 @@ export function hallMotion(
       flight = undefined;
       present(between(from, to, weight));
     },
-    move(goal: Shot, now: boolean, next?: Shot, weight = 0, via?: Shot) {
+    move(goal: Shot, now: boolean, next?: Shot, weight = 0, via?: Shot, ms?: number) {
       home = goal;
       const target = next ? route(goal, next, weight, via) : goal;
       if (!flight) {
@@ -108,14 +108,16 @@ export function hallMotion(
           a,
           b: target,
           start: performance.now() - (next ? 12 : 0),
+          // 跨过定位机位的两段行程多留一点时间，快滚也要看清构件来自哪里。
+          duration: next ? ms ?? 172 : via ? (ms ? ms * 1.35 : 1050) : ms ?? 790,
           flow: !!next,
           via: next ? undefined : via,
         };
     },
     tick() {
       if (!flight) return 1;
-      const { a, b, start, flow, via } = flight;
-      const time = Math.min(1, (performance.now() - start) / (flow ? 172 : via ? 1050 : 790));
+      const { a, b, start, duration, flow, via } = flight;
+      const time = Math.min(1, (performance.now() - start) / duration);
       present(route(a, b, flow ? 1 - (1 - time) ** 3 : via ? time : smoothstep(time, 0, 1), via));
       if (time >= 1) flight = undefined;
       return flow ? 1 : smoothstep(time, 0.65, 0.96);
