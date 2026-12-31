@@ -312,6 +312,11 @@
   opacity: 0;
   transition: opacity var(--motion-fast) var(--ease);
 }
+/* 三个视角共用同一块 80 × 62 的相机画幅，前檐取景框只占其中 40。 */
+.bays .sh-facade canvas {
+  top: -27.5%;
+  height: 155%;
+}
 .sh-live .sh-facade canvas {
   opacity: 1;
 }
@@ -702,14 +707,16 @@
   visibility: hidden;
   pointer-events: none;
 }
-.sh-layer .sh-orbit canvas {
+.sh-layer .sh-orbit .sh-facade {
   will-change: transform;
 }
 
 /* 让页面自然滚动，触控板、触屏和键盘共享同一条阅读线。 */
-.sh-page .bp-scrolly:not(.no-model) .sh-sequence {
-  margin-bottom: 54vh;
+.sh-sequence {
   overflow-anchor: none;
+}
+.sh-page .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
+  margin-bottom: 54vh;
 }
 .sh-page .bp-scrolly:not(.no-model) .sh-sequence::after {
   content: '';
@@ -743,12 +750,12 @@
   display: none;
 }
 @media (max-width: 900px) {
-  .sh-page .bp-scrolly:not(.no-model) .sh-sequence {
+  .sh-page .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
     margin-bottom: 32svh;
   }
 }
 @media (--lying) {
-  .sh-page .bp-scrolly:not(.no-model) .sh-sequence {
+  .sh-page .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
     margin-bottom: 60vh;
   }
 }

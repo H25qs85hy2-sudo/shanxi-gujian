@@ -197,14 +197,28 @@ try {
           await duo.press('ArrowLeft');
           const reset = page.locator('.sh-layer:not([inert]) .sh-reset');
           await reset.waitFor();
-          await choose('比柱网');
+          const compareStep = async (index) => {
+            await card.evaluate((step, n) => {
+              const r = step.closest('.sh-sequence').getBoundingClientRect();
+              const h = step.offsetHeight;
+              scrollBy({top: r.top + h / 2 + (r.height - h) * n / 2 - innerHeight / 2, behavior: 'instant'});
+            }, index);
+            await page.locator(`.bp-stage[data-sh="${['bays', 'grids', 'roofs'][index]}"]`).waitFor();
+            await page.locator('.sh-duo.sh-orbit').waitFor({state: 'attached'});
+            await page.locator('.sh-duo.sh-orbit').waitFor({state: 'detached'});
+          };
+          await compareStep(1);
           await duo.locator('svg').first().waitFor();
-          await choose('看屋顶');
+          await compareStep(2);
           await page.locator('.sh-live.roofs').waitFor();
+          await compareStep(1);
+          await compareStep(0);
+          await reset.waitFor();
+          if (await duo.locator('[data-bay="-2"][aria-pressed="true"]').count() !== 2) fail(where, '滚动往返后丢失开间');
           // 停在实拍与两寺对照之间，两个图层均应保留且只有当前层可以交互。
           const move = (fraction) => page.evaluate((t) => {
             const a = document.querySelector('.bp-step[data-jc="diagonal"]').closest('.sh-sequence').getBoundingClientRect().bottom;
-            const b = document.querySelector('.bp-step[data-jc="compare"]').getBoundingClientRect().top;
+            const b = document.querySelector('.bp-step[data-jc="compare"]').closest('.sh-sequence').getBoundingClientRect().top;
             scrollBy({ top: a + (b - a) * t - innerHeight / 2, behavior: 'instant' });
           }, fraction);
           await move(0.5);
@@ -217,7 +231,9 @@ try {
             return mixed.length === 2 && mixed.filter(el => el.inert).length === 1;
           });
           await move(1);
-          await page.locator('.sh-layer:not([inert]) .sh-live.roofs').waitFor();
+          await page.locator('.sh-layer:not([inert]) .sh-live.bays').waitFor();
+          await choose('看屋顶');
+          await page.locator('.sh-live.roofs:not(.sh-orbit)').waitFor();
           // 先转动双殿，再往返三圣殿。保留斜看和开间，交界处隐藏构件引线。
           await choose('数开间');
           await duo.locator('canvas').first().waitFor();
@@ -265,7 +281,7 @@ try {
           // 不点子项，按正文顺序往返。卡片、按钮与舞台须同步，不能跳过中间一项。
           await choose('中轴线');
           await choose('天王殿');
-          const tour = ['gate', 'middle', 'main', 'rows', 'voids', 'inside', 'locate', 'fan', 'post'];
+          const tour = ['gate', 'middle', 'main', 'rows', 'voids', 'inside', 'locate', 'fan', 'post', 'bays', 'grids', 'roofs'];
           for (const mode of [...tour, ...tour.slice(0, -1).reverse()]) {
             const i = tour.indexOf(mode);
             await page.evaluate(index => {

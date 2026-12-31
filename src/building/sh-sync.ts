@@ -1,6 +1,6 @@
 // 两座殿共用一个后台渲染器。首次进入时只移交画布一次，
 // 之后页面只传机位，不接收、复制两张整幅的位图。
-export type PairView = { roof: boolean; yaw: number; density: number; pitch?: number };
+export type PairView = { roof: boolean; yaw: number; density: number; pitch?: number; plan?: number };
 export type PairRequest = PairView & { targets?: OffscreenCanvas[]; base?: string };
 type Draw = (targets: HTMLCanvasElement[], view: PairView) => Promise<boolean>;
 type Job = { targets: HTMLCanvasElement[]; view: PairView; finish: (ok: boolean) => void };
@@ -68,10 +68,10 @@ export function getPair(): Draw {
       // 不允许启动后台线程时使用页面内绘制。
     }
   }
-  return (cached = async (targets, { roof, yaw, density, pitch }) => {
+  return (cached = async (targets, { roof, yaw, density, pitch, plan }) => {
     const render = await (await import('./sh-pair')).pairRenderer();
     if (!targets[0].isConnected) return false;
-    render(targets, roof, yaw, density, pitch);
+    render(targets, roof, yaw, density, pitch, plan);
     return true;
   });
 }

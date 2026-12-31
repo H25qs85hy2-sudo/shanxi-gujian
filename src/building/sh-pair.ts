@@ -112,9 +112,10 @@ async function prepare() {
     roof: boolean,
     yaw: number,
     density: number,
-    pitch?: number,
+    pitch = Number(roof),
+    plan = 0,
   ) => {
-    const { width, top, bottom, tilt } = pitch === undefined ? pairView(roof) : orbitView(pitch);
+    const { width, top, bottom, tilt } = orbitView(pitch, plan);
     const camera = new T.OrthographicCamera(-width / 2, width / 2, top, bottom, 0.1, 300);
     camera.position.setFromSphericalCoords(100, Math.PI / 2 - tilt, yaw);
     camera.lookAt(0, 0, 0);

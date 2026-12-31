@@ -45,7 +45,10 @@ const photo = (s: string) => s === 'locate' || s === 'post';
 const axisMode = (s: string) => ['gate', 'middle', 'main'].includes(s);
 
 // 同一进度控制模型机位、图解构图和标注。点击从当下画面续走，滚动可在任意位置掉头。
-export function sceneLayers(stage: HTMLElement, model: HTMLElement, axis: HTMLElement) {
+export function sceneLayers(
+  stage: HTMLElement, model: HTMLElement, axis: HTMLElement,
+  movePair: (front: number, roof: number, grid: number, plans?: HTMLElement) => void,
+) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const mounted = new Map<string, HTMLElement>([
     ['hall', model],
@@ -107,6 +110,10 @@ export function sceneLayers(stage: HTMLElement, model: HTMLElement, axis: HTMLEl
       axis.style.setProperty('--sh-axis-y', 2.5 * toward + 44 * push + '%');
       axis.style.setProperty('--sh-axis-k', String(1 + 0.024 * toward + 0.59 * push));
     }
+    // 两寺之间的切换共用同一条曲线。先抬镜头，临近俯视时才让柱网接住殿身。
+    const grid = amount('grids');
+    const planMix = grid > 0 && grid < duo && !crossing;
+    const ink = smooth(0.55, 0.88, grid);
     for (const [id, el] of mounted) {
       if (el === model || el === axis) continue;
       const part =
@@ -120,7 +127,7 @@ export function sceneLayers(stage: HTMLElement, model: HTMLElement, axis: HTMLEl
       const compare = pair(id);
       const alpha = crossing && compare ? smooth(0.31, 0.65, part) : smooth(0.22, 0.78, part);
       const reveal = smooth(0.69, 0.97, amount(id) + (id === 'bays' ? amount('roofs') : 0));
-      el.style.opacity = String(alpha);
+      el.style.opacity = String(planMix && compare ? (id === 'grids' ? ink : 1 - ink) * smooth(0.22, 0.78, duo) : alpha);
       el.style.setProperty('--sh-detail', String(reveal));
       el.classList.toggle('sh-dim', reveal < 0.25);
       if (compare) {
@@ -132,6 +139,7 @@ export function sceneLayers(stage: HTMLElement, model: HTMLElement, axis: HTMLEl
         el.style.setProperty('--sh-photo-k', String(1 + 0.14 * (1 - part)));
       }
     }
+    if (mounted.has('bays')) movePair(amount('bays'), amount('roofs'), grid, mounted.get('grids'));
     stage.style.setProperty('--sh-caption', String(smooth(0.62, 0.96, amount(activeMode))));
   }
   function show(
@@ -151,13 +159,13 @@ export function sceneLayers(stage: HTMLElement, model: HTMLElement, axis: HTMLEl
     const same = key(before) === key(mode);
     const changeTemple = (before === 'fan') !== (mode === 'fan');
     // 同一画布内的柱网和佛坛、斜栱的两种角度交给三维相机插值。
-    const direct = same && (active === model || pair(mode)) && !changeTemple && !scrub && weights.size === 1;
+    const direct = same && active === model && !changeTemple && !scrub && weights.size === 1;
     const duration =
       immediate || reduced.matches || direct
         ? 0
         : scrub
           ? 142
-          : changeTemple || pair(before) !== pair(mode)
+          : changeTemple || pair(before) || pair(mode)
             ? 1020
             : 740;
     for (const el of mounted.values()) el.inert = el !== active;

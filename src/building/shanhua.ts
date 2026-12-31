@@ -1,5 +1,5 @@
 import { buildingUrl } from '../page-url';
-import { pairView } from './sh-view';
+import { pairPath, pairView } from './sh-view';
 import { sceneLayers, type Blend } from './sh-motion';
 import { axis } from './sh-axis';
 import { icon } from '../icons';
@@ -90,7 +90,8 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
   const modelFrame = stage.querySelector<HTMLElement>('.bp-stage-frame')!;
   const scrolly = stage.closest('.bp-scrolly')!;
   stage.append(axisLayer, bar, caption);
-  const layers = sceneLayers(stage, modelFrame, axisLayer);
+  let movePair: ((front: number, roof: number, grid: number, plans?: HTMLElement) => void) | undefined;
+  const layers = sceneLayers(stage, modelFrame, axisLayer, (...args) => movePair?.(...args));
   const compare = cards.find((c) => c.dataset.jc === 'compare')!;
   const query = new URLSearchParams(location.search);
   const bay = query.get('guide') === 'compare' && compare.dataset.focus === 'bays' ? query.get('bay') : null;
@@ -132,14 +133,16 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
   // 滚动期间保留同机位首帧。切换主题或离开舞台时撤销尚未执行的建模和绘制。
   let pending: (() => void) | undefined;
   let wait = 0;
+  const background = typeof Worker !== 'undefined' && !!HTMLCanvasElement.prototype.transferControlToOffscreen;
   const defer = (work: () => void) => {
     pending = work;
     schedule();
   };
   function schedule() {
-    if (!pending) return;
+    if (!pending || (wait && background)) return;
     clearTimeout(wait);
     wait = window.setTimeout(() => {
+      wait = 0;
       const rect = stage.getBoundingClientRect();
       if (rect.bottom < Math.min(innerHeight * 0.3, 150) || rect.top >= innerHeight || document.hidden) return;
       const run = pending;
@@ -147,6 +150,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       run?.();
     }, 360);
   }
+  // 后台线程可在本节停留期间建模。仅在只能用主线程时等滚动结束。
   addEventListener('scroll', schedule, { passive: true });
   document.addEventListener('visibilitychange', schedule);
   function linkViews(layer: HTMLElement, roof: boolean) {
@@ -263,43 +267,25 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         draw = undefined;
       }
     };
-    // 两种机位复用同一对画布。只在换布局时量取两幅取景框，机位在后台连续抬升。
+    // 两张画布常驻。布局只在换视角时测量，转场中途掉头沿用当前的三种取景权重。
     const savedYaw = [pairView(false).yaw, pairView(true).yaw];
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const facades = targets.map((c) => c.parentElement!);
-    const rects = () => facades.map((el) => el.getBoundingClientRect());
-    let travel = 0;
+    const rects = () => facades.map((el) => {
+      el.style.removeProperty('transform');
+      return el.getBoundingClientRect();
+    });
+    let travel = false;
     let version = 0;
-    const align = (before: DOMRect[], after: DOMRect[], u: number, wide: boolean) => {
-      targets.forEach((c, i) => {
-        const a = before[i],
-          b = after[i];
-        const dx = (a.left - b.left + (a.width - b.width) / 2) * (1 - u);
-        const dy = (a.top - b.top + (a.height - b.height) / 2) * (1 - u);
-        // 上下排列转为左右排列时，中途收一点景，避免两殿的屋檐相碰。
-        const arc = Math.abs(a.top - b.top) > b.height * 0.3 ? 0.28 * Math.sin(Math.PI * u) : 0;
-        const k = (1 + (a.width / Math.max(1, b.width) - 1) * (1 - u)) * (1 - arc);
-        const span = pairView(wide);
-        const ky = (span.top - span.bottom) / (view.top - view.bottom);
-        c.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ',' + k * ky + ')';
-      });
-    };
+    let boxes: DOMRect[][] = [];
+    let grids: SVGSVGElement[] = [];
     const switchView = (toRoof: boolean) => {
-      const fromRoof = roof;
-      const before = rects();
-      const fromYaw = yaw;
       savedYaw[Number(roof)] = yaw;
+      boxes[Number(roof)] = rects();
       roof = toRoof;
       view = pairView(roof);
       yaw = savedYaw[Number(roof)];
-      const token = ++version;
-      const animate = ready && !travel && !reduced.matches && before[0].width > 0;
-      cancelAnimationFrame(frame);
-      cancelAnimationFrame(travel);
-      travel = 0;
       wrap.classList.toggle('roofs', roof);
       wrap.classList.toggle('bays', !roof);
-      wrap.classList.toggle('sh-orbit', animate);
       facades.forEach((el, i) => {
         const img = el.querySelector('img')!;
         img.height = roof ? 62 : 40;
@@ -307,42 +293,74 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         img.alt = (i ? '华严寺' : '善化寺') + '大雄宝殿' + (roof ? '斜俯视' : '前檐') + '示意';
         el.previousElementSibling!.querySelector('span')!.textContent = roof ? '单檐庑殿' : i ? '九间' : '七间';
       });
-      if (!ready) return;
-      const finish = async () => {
-        await present(false);
-        if (token !== version) return;
-        for (const c of targets) c.style.removeProperty('transform');
-        wrap.classList.remove('sh-orbit');
-        travel = 0;
-      };
-      if (!animate) {
-        void finish();
+      boxes[Number(roof)] = rects();
+      place();
+      reset.hidden = !ready || Math.abs(yaw - view.yaw) < 0.001;
+    };
+    const finish = () => {
+      travel = false;
+      boxes = [];
+      for (const svg of grids) svg.style.removeProperty('transform');
+      grids = [];
+      wrap.classList.remove('sh-orbit');
+      for (const el of facades) el.style.removeProperty('transform');
+    };
+    movePair = (front, top, grid, plans) => {
+      const total = front + top;
+      if (!total) {
+        if (travel) {
+          ++version;
+          finish();
+        }
         return;
       }
-      const after = rects();
-      align(before, after, 0, fromRoof);
-      const start = performance.now();
-      let wide = fromRoof;
-      const fly = (now: number) => {
-        if (token !== version) return;
-        if (layer.inert || now - start >= 960) {
-          align(before, after, 1, wide);
-          void finish();
-          return;
-        }
-        const t = Math.max(0, Math.min(1, (now - start) / 960));
-        const u = t * t * (3 - 2 * t);
-        const pitch = roof ? u : 1 - u;
-        align(before, after, u, wide);
-        void draw!(targets, { roof, pitch, yaw: fromYaw + (yaw - fromYaw) * u, density: 7 }).then((shown) => {
-          if (shown && token === version && !wide) wide = true;
+      // 直接进入柱网无需载入模型。回到模型时沿用两个视角各自最后一次拖动的方位。
+      const toRoof = current === 'roofs' || (current !== 'bays' && top > front);
+      const changed = roof !== toRoof;
+      if (changed) {
+        ++version;
+        switchView(toRoof);
+      }
+      const atRest = !grid && (roof ? !front : !top);
+      if (atRest) {
+        if (!travel && !changed) return;
+        if (!draw) return finish();
+        const token = ++version;
+        travel = false;
+        void present(false).then(() => {
+          if (token === version) finish();
         });
-        travel = requestAnimationFrame(fly);
-      };
-      travel = requestAnimationFrame(fly);
+        return;
+      }
+      if (!travel) {
+        ++version;
+        cancelAnimationFrame(frame);
+        travel = true;
+        wrap.classList.add('sh-orbit');
+      }
+      const index = Number(roof);
+      savedYaw[index] = yaw;
+      boxes[index] ??= rects();
+      if (grid && plans && !boxes[2]) {
+        boxes[2] = Array.from(plans.querySelectorAll('.sh-facade'), el => el.getBoundingClientRect());
+        grids = Array.from(plans.querySelectorAll('svg'));
+      }
+      const pitch = top / total;
+      const plan = Math.min(1, grid / (grid + total) / 0.9);
+      const angle = (savedYaw[0] * (1 - pitch) + savedYaw[1] * pitch) * (1 - plan);
+      const t = Math.max(0, (grid - 0.7) / 0.3);
+      pairPath(boxes, index, pitch, plan, t * t * (3 - 2 * t)).forEach((transform, i) => {
+        facades[i].style.transform = transform.model;
+        if (transform.grid) grids[i].style.transform = transform.grid;
+      });
+      if (draw && ready) void draw(targets, { roof, pitch, plan, yaw: angle, density: 7 });
     };
     layer.addEventListener('sh-activate', () => {
-      if (roof !== (current === 'roofs')) switchView(current === 'roofs');
+      if (roof !== (current === 'roofs')) {
+        // 从柱网起步时两殿的初始权重都是零，首帧先切好布局。
+        switchView(current === 'roofs');
+        if (ready) void present(false);
+      }
       if (!draw) defer(start);
       else if (!ready) defer(() => void present(false));
     });
@@ -418,6 +436,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     if (!changed) return;
     pending = undefined;
     clearTimeout(wait);
+    wait = 0;
     stage.dataset.sh = m;
     stage.classList.toggle('sh-illustrated', axisMode || comparison || angle);
     caption.hidden = !m || angle;
