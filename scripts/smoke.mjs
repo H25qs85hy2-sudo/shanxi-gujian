@@ -52,6 +52,22 @@ async function tap(locator) {
   }
   throw new Error(`30 秒没有停稳：${locator}`);
 }
+async function scrollTour(page, tour, shanhua = false) {
+  for (const mode of [...tour, ...tour.slice(0, -1).reverse()]) {
+    const i = tour.indexOf(mode);
+    await page.evaluate(index => {
+      const rail = document.querySelectorAll('.sh-sequence')[Math.floor(index / 3)];
+      const r = rail.getBoundingClientRect();
+      const h = rail.querySelector('.bp-step').offsetHeight;
+      scrollBy({top: r.top + h / 2 + (r.height - h) * (index % 3) / 2 - innerHeight / 2, behavior: 'instant'});
+    }, i);
+    await page.waitForFunction(({mode, index, shanhua}) => {
+      const step = document.querySelector('.bp-step.on');
+      return step.dataset.focus === mode && (!shanhua || document.querySelector('.bp-stage').dataset.sh === mode) &&
+        step.querySelectorAll('.jc-bar button')[index]?.ariaPressed === 'true';
+    }, {mode, index: i % 3, shanhua}, {timeout: 4000});
+  }
+}
 const failures = [];
 const fail = (where, what) => {
   failures.push(`${where}：${what}`);
@@ -184,6 +200,37 @@ try {
           fail(where, '华严寺导读：' + String(e).slice(0, 400));
         }
       }
+      if (path === 'building-yonglegong.html' && width === 1280) {
+        try {
+          await page.goto(base + path + '?guide=columns&part=plan');
+          const card = page.locator('.bp-step.on');
+          const model = page.frameLocator('.bp-stage-frame iframe');
+          const choose = (label) => tap(card.getByRole('button', { name: label, exact: true }));
+          await model.locator('.hy-tag').filter({ hasText: '八根金柱' }).waitFor({ timeout: 60000 });
+          await scrollTour(page, ['plan', 'posts', 'aisle', 'eaves', 'corner', 'gold', 'between', 'arm', 'ang', 'shrine', 'forms', 'tiers']);
+          await choose('数金柱');
+          const pin = model.locator('[data-post="4"]');
+          await tap(pin);
+          await tap(model.getByRole('button', { name: '斜看', exact: true }));
+          await model.locator('.jc-moving').waitFor({ state: 'detached' });
+          await model.locator('[data-post="4"][aria-pressed="true"]').waitFor();
+          await choose('柱径');
+          await tap(model.locator('.sq-sizes button').last());
+          await page.locator('.bp-step.on[data-focus="gold"]').waitFor();
+          await choose('斗拱');
+          await choose('双下昂');
+          const ang = model.locator('.hy-tag').filter({ hasText: '下昂 · 三跳' });
+          await ang.waitFor();
+          await choose('藻井');
+          await choose('数五层');
+          await tap(model.getByRole('button', { name: '第三层', exact: true }));
+          await model.locator('.sq-tiers button[aria-pressed="true"]').waitFor();
+          await choose('斗拱');
+          await ang.waitFor();
+        } catch (e) {
+          fail(where, '三清殿导读：' + String(e).slice(0, 400));
+        }
+      }
       if (path === 'building-shanhuasi.html' && width === 1280) {
         try {
           await page.goto(base + path + '?guide=compare');
@@ -282,20 +329,7 @@ try {
           await choose('中轴线');
           await choose('天王殿');
           const tour = ['gate', 'middle', 'main', 'rows', 'voids', 'inside', 'locate', 'fan', 'post', 'bays', 'grids', 'roofs'];
-          for (const mode of [...tour, ...tour.slice(0, -1).reverse()]) {
-            const i = tour.indexOf(mode);
-            await page.evaluate(index => {
-              const rail = document.querySelectorAll('.sh-sequence')[Math.floor(index / 3)];
-              const r = rail.getBoundingClientRect();
-              const h = rail.querySelector('.bp-step').offsetHeight;
-              scrollBy({top: r.top + h / 2 + (r.height - h) * (index % 3) / 2 - innerHeight / 2, behavior: 'instant'});
-            }, i);
-            await page.waitForFunction(({mode, index}) => {
-              const step = document.querySelector('.bp-step.on');
-              return step.dataset.focus === mode && document.querySelector('.bp-stage').dataset.sh === mode &&
-                step.querySelectorAll('.jc-bar button')[index]?.ariaPressed === 'true';
-            }, {mode, index: i % 3}, {timeout: 4000});
-          }
+          await scrollTour(page, tour, true);
         } catch (e) {
           fail(where, '善化寺导读：' + String(e).slice(0, 400));
         }
@@ -563,6 +597,7 @@ try {
         ['models.html', '.md-frame.on', '.no3d'],
         ['index.html?map', '#map-hint', '平面示意图'],
         ['building.html?id=foguang', '.bp-scrolly iframe', '.no3d'],
+        ['building-yonglegong.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building-shanhuasi.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building-huayansi.html?guide=columns', '.bp-stage-frame:not([hidden]) iframe', '.no3d'],
         ['building-shengmudian.html?guide=columns', '.bp-scrolly iframe', '.no3d'],

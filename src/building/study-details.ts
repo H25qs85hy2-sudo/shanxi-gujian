@@ -65,7 +65,8 @@ export function wireDetails(
   page: string,
 ) {
   const query = new URLSearchParams(location.search);
-  const term = page === 'shanhuasi' ? shanhuaTerms : page === 'huayansi' ? huayanTerms : jinciTerms;
+  const sanqing = page === 'yonglegong';
+  const term: Record<string, string> = sanqing ? { '六铺作': 'ang', '斗拱': 'between' } : page === 'shanhuasi' ? shanhuaTerms : page === 'huayansi' ? huayanTerms : jinciTerms;
   if (page === 'huayansi') groupHalls(cards);
   cards.forEach((card, i) => {
     const id = topics[i - 1]?.guideId;
@@ -149,14 +150,14 @@ export function wireDetails(
       note.textContent = modes[k].text;
       card.dispatchEvent(new Event('jc-update'));
       if (send && card.classList.contains('on')) {
-        if (page === 'shanhuasi' || page === 'huayansi') {
+        if (sanqing || page === 'shanhuasi' || page === 'huayansi') {
           // 等图解层同步可见性，再一起通知模型，避免发两套相反的指令。
           queueMicrotask(() => card.dispatchEvent(new Event('guide-part', { bubbles: true })));
         } else frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id, seat: card.dataset.seat }, location.origin);
       }
     }
     select(query.get('guide') === id ? query.get('part') || '' : '', false, query.get('guide') === id ? query.get('seat') || '' : '');
-    if (page === 'shanhuasi' && modes.length > 1)
+    if ((sanqing || page === 'shanhuasi') && modes.length > 1)
       mountSequence(card, modes, key => select(key, false));
     card.addEventListener('jc-return', (e) => select((e as CustomEvent).detail, false));
     card.addEventListener('jc-word', (e) => select(term[(e as CustomEvent).detail] || ''));

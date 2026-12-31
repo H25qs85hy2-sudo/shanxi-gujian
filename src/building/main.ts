@@ -599,7 +599,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
-  if (['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi', 'shanhuasi'].includes(p.id)) readPosition(root);
+  if (['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi', 'shanhuasi', 'yonglegong'].includes(p.id)) readPosition(root);
   const jump = wireScrolly();
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -1060,6 +1060,8 @@ function wireScrolly() {
   let current: Scene & { model?: string } = first;
   let shown = first.model ?? [...frames.keys()][0];
   const huayan = shown === 'huayandian';
+  const sanqing = shown === 'sanqing';
+  const hasSequence = sanqing || shown === 'shanhuadian';
   const hallModeOf = (el: HTMLElement) => el.dataset.focus || el.dataset.station || 'overview';
   // 从对照链接直达时，两殿在自己的画布上渲染。等读者回到单殿讲解再读 iframe。
   const pairOnly = (card?: HTMLElement) => shown === 'shanhuadian' && card?.dataset.jc === 'compare';
@@ -1204,6 +1206,10 @@ function wireScrolly() {
     const sr = stage.getBoundingClientRect();
     const lowBadge = (id === 'nanchan' || id === 'muta') && tr.top > sr.top + sr.height / 3;
     send(id, { cmd: 'inset', ...inset, badge: lowBadge ? [0, 0] : [sr.right - tr.left, tr.bottom - sr.top] });
+    if (sanqing && card) {
+      send(id, { cmd: 'study-detail', mode: hallModeOf(card), now: now || still });
+      return;
+    }
     if (huayan && card) {
       send(id, { cmd: 'study-covered', on: false });
       send(id, { cmd: 'study-detail', mode: hallModeOf(card), seat: card.dataset.seat, rows: card.dataset.rows, now: now || still });
@@ -1236,7 +1242,7 @@ function wireScrolly() {
     const card = e.target as HTMLElement;
     if (!card.classList.contains('on') || !card.dataset.scene) return;
     current = JSON.parse(card.dataset.scene) as Scene;
-    if (shown === 'shanhuadian' && card.closest('.sh-sequence')) jumpTo(steps.indexOf(card));
+    if (hasSequence && card.closest('.sh-sequence')) jumpTo(steps.indexOf(card));
     apply(current);
   });
   const activate = (el: HTMLElement) => {
@@ -1269,7 +1275,7 @@ function wireScrolly() {
     current = Object.keys(sc).length ? sc : { model: shown };
     // 一口气滚过好几条时只摆最后停下的那条，镜头不跟着乱跳
     clearTimeout(settle);
-    if (huayan || shown === 'shanhuadian' || follow) apply(current);
+    if (huayan || hasSequence || follow) apply(current);
     else settle = window.setTimeout(() => apply(current), ready.has(shown) ? 90 : 0);
   };
 
@@ -1332,15 +1338,19 @@ function wireScrolly() {
     let best = steps[0];
     let least = Infinity;
     const rects: DOMRect[] = [];
-    const sequential = shown === 'shanhuadian' && !box.classList.contains('no-model');
+    const sequential = hasSequence && !box.classList.contains('no-model');
     for (const s of steps) {
       const r = sequential ? sequenceBounds(s) : s.getBoundingClientRect();
-      if (follow || shown === 'shanhuadian') rects.push(r);
+      if (follow || hasSequence) rects.push(r);
       const away = Math.max(r.top - line, line - r.bottom, 0);
       if (away < least) [least, best] = [away, s];
     }
-    if (sequential && best) readSequence(best, line);
-    if (sequential && best && !still) {
+    if (sequential && best) {
+      const previous = best.dataset.focus;
+      readSequence(best, line);
+      if (sanqing && previous !== best.dataset.focus && best.classList.contains('on')) apply(current);
+    }
+    if (sequential && !sanqing && best && !still) {
       fadeCards(steps, steps.map(s => s.getBoundingClientRect()), line, !!inset.bottom);
       const last = blend;
       blend = betweenCards(steps, rects, best, line);
@@ -1351,13 +1361,15 @@ function wireScrolly() {
     }
     if (best) activate(best);
     if (follow && best && !box.classList.contains('no-model')) {
-      if (huayan || shown === 'shengmudian') {
+      const visibleRects = sanqing ? steps.map(s => s.getBoundingClientRect()) : rects;
+      if (huayan || sanqing || shown === 'shengmudian') {
         const rect = links.getBoundingClientRect();
-        const covering = inset.bottom && rects.some(r => r.top < rect.bottom + 6 && r.bottom > rect.top && r.right > rect.left);
+        const covering = inset.bottom && visibleRects.some(r => r.top < rect.bottom + 6 && r.bottom > rect.top && r.right > rect.left);
         links.classList.toggle('jc-covered', !!covering);
       }
-      fadeCards(steps, rects, line, !!inset.bottom);
+      fadeCards(steps, visibleRects, line, !!inset.bottom);
       const adjacent = betweenCards(steps, rects, best, line);
+      if (sanqing && adjacent) readSequence(adjacent.neighbor, line);
       const i = steps.indexOf(best);
       if ((adjacent || seeking) && ready.has(shown)) {
         const j = adjacent ? steps.indexOf(adjacent.neighbor) : i;
@@ -1366,13 +1378,14 @@ function wireScrolly() {
           if (across && !saveData) load(scenes[j].model!);
           if (across || crossing || seeking) mixHalls(across && ready.has(scenes[j].model!) ? adjacent!.weight : 0, true);
           if (!across) send(shown, {cmd:'jc-flow', mode: hallModeOf(best), next: hallModeOf(steps[j]), weight: adjacent?.weight ?? 0});
-        } else if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(steps[i]), b: towerShot(steps[j]), weight: adjacent?.weight ?? 0 });
+        } else if (sanqing) send(shown, { cmd: 'jc-flow', mode: hallModeOf(best), next: hallModeOf(steps[j]), weight: adjacent?.weight ?? 0 });
+        else if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(steps[i]), b: towerShot(steps[j]), weight: adjacent?.weight ?? 0 });
         else if (shown === 'shengmudian') send(shown, {cmd:'jc-flow', mode: steps[i].dataset.focus ?? '', next: steps[j].dataset.focus ?? '', weight: adjacent?.weight ?? 0});
         else send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], weight: adjacent?.weight ?? 0 });
         seeking = !!adjacent;
       }
     }
-    if ((follow || huayan || shown === 'shanhuadian') && view.top <= 45 && view.bottom >= innerHeight - 1 && !box.classList.contains('no-model')) {
+    if ((follow || huayan || hasSequence) && view.top <= 45 && view.bottom >= innerHeight - 1 && !box.classList.contains('no-model')) {
       pinnedStep = best;
     }
   };
@@ -1408,7 +1421,7 @@ function wireScrolly() {
     if (follow && seeking) {
       seeking = false;
       if (huayan) mixHalls();
-      else if (shown !== 'muta' && shown !== 'shengmudian') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
+      else if (!sanqing && shown !== 'muta' && shown !== 'shengmudian') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
     }
     if (shown === 'shanhuadian' && blend) {
       blend = undefined;
@@ -1423,7 +1436,7 @@ function wireScrolly() {
     } else {
       const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
       scrollBy({ top: sequenceCenter(dest) - line, behavior: 'instant' });
-      if (follow || shown === 'shanhuadian') {
+      if (follow || hasSequence) {
         dest.style.removeProperty('--leaving');
         dest.classList.remove('sh-passed');
       }

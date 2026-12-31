@@ -281,6 +281,11 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
       if (['height', 'brackets'].includes(x.guideId) && (x.comparison?.items?.map(m => m.model).join() !== modes[x.guideId] || !x.comparison.items[0].at || x.comparison.items.some(m => !m.part)))
         err(w, '华严寺实拍必须有定位标注，各子项须能返回对应模型');
     }
+    if (b.id === 'yonglegong') {
+      const modes = { columns: 'plan,posts,aisle', diameter: 'eaves,corner,gold', brackets: 'between,arm,ang', ceiling: 'shrine,forms,tiers' };
+      if (x.guideId !== Object.keys(modes)[i] || !x.details?.length || x.details.map(d => d.id).join() !== modes[x.guideId] || x.details.some(d => !d.label || !d.text))
+        err(w, '三清殿导读顺序或子项与模型视角不符');
+    }
     if (b.id === 'shengmudian') {
       const modes = { porch: 'depth,langfu,tongzhu', ang: 'eave,pingang,ang', columns: 'voids,short,inner' };
       if (!x.details?.length || x.details.map(d => d.id).join() !== modes[x.guideId] || x.details.some(d => !d.label || !d.text)) err(w, '圣母殿导读子项与模型视角不符');
@@ -303,6 +308,7 @@ for (const f of existsSync(buildingsDir) ? readdirSync(buildingsDir).filter((n) 
     const z = x.photoZoom;
     if (z && !(x.photo && z.length === 3 && z[0] >= 0 && z[0] <= 1 && z[1] >= 0 && z[1] <= 1 && z[2] >= 1 && z[2] <= 2)) err(`${w} 拆结构 ${i + 1}`, 'photoZoom 写成 [x, y, 倍数]，x、y 是 0–1，倍数 1–2，要有 photo');
   }
+  if (b.id === 'yonglegong' && guideIds.size !== 4) err(w, '三清殿需有四条导读');
   if (b.id === 'huayansi' && guideIds.size !== 6) err(w, '华严寺上下寺需各有三条导读');
   if (b.id === 'muta') {
     for (const id of ['levels', 'columns', 'stack', 'bracing', 'height']) if (!guideIds.has(id)) err(w, '木塔导读缺 ' + id);

@@ -513,14 +513,14 @@ class Frame {
       .multiply(new THREE.Matrix4().makeBasis(this.t, UP, this.n))
       .multiply(new THREE.Matrix4().makeScale(MM, MM, MM));
   }
-  put(c: C, part: string, mat: MatKey, geo: THREE.BufferGeometry, t: number, y: number, n: number, alongT = false) {
+  put(c: C, part: string, mat: MatKey, geo: THREE.BufferGeometry, t: number, y: number, n: number, alongT = false, jump?: number) {
     const m4 = new THREE.Matrix4().makeTranslation(t, y, n);
     if (alongT) m4.multiply(new THREE.Matrix4().makeBasis(v3(0, 0, -1), UP, v3(1, 0, 0)));
-    c.add(part, mat, geo, this.base.clone().multiply(m4));
+    c.add(part, mat, geo, this.base.clone().multiply(m4), undefined, jump);
   }
 }
 
-function brackets(h: Hall) {
+function brackets(h: Hall, splitAng = false) {
   const F = h.F;
   const U = F.fen;
   const HALF = F.sandou[0] / 2;
@@ -611,7 +611,8 @@ function brackets(h: Hall) {
       const jout = J[k];
       const jin = k < 2 ? J[k] : 0;
       if (kinds[k] === '昂') {
-        f.put(c, 'ang', 'bracket', angGeo(-(J[0] + 400), jout, T(k) - h.drop(k, kinds)), 0, 0, 0);
+        const ang = angGeo(-(J[0] + 400), jout, T(k) - h.drop(k, kinds));
+        f.put(c, 'ang', 'bracket', ang, 0, 0, 0, false, splitAng ? k + 1 : undefined);
         sandou(c, f, 0, T(k) + F.cai - 6 * U - h.drop(k, kinds), jout);
       } else hua(c, f, T(k), jin, jout);
       // 跳头横栱：计心造每跳都有，偷心造只在最外一跳
@@ -673,6 +674,18 @@ function brackets(h: Hall) {
 // ======================================================================
 // 组装
 // ======================================================================
+/** 在原柱头位置单独生成一朵。与整殿共用铺作算法，不把相邻的补间铺作带入侧视图。 */
+export function frontBracket(h: Hall, column: Column, model: BuiltModel) {
+  const c = new Collector<MatKey>(h.table);
+  // 细看时两道昂需要独立的深度偏移。整殿保持原来的合批方式。
+  brackets(h, true).outerSet(c, v3(column.x, column.top + h.PUPAI[1], column.z), [0, 1], 'col');
+  const materials = {} as Record<MatKey, THREE.Material>;
+  for (const { mat, part } of c.buckets.values()) {
+    materials[mat] = model.meshes.find(m => m.userData.part === part)!.userData.material;
+  }
+  return c.build(materials);
+}
+
 /** 一口气建完（同比例对比页用） */
 export function buildHall(h: Hall): BuiltModel {
   return runSteps(hallSteps(h));

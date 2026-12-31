@@ -6,7 +6,7 @@ import { hallMotion } from './huayan-motion';
 export type Guide = DetailGuide;
 export type XY = [number, number];
 export const V = THREE.Vector3;
-/** 两殿共用的细看舞台。引线随相机投影，切换子项后按可用画幅重新取景。 */
+/** 庑殿共用的细看舞台。引线随相机投影，切换子项后按可用画幅重新取景。 */
 export function board(...args: Parameters<Guide>) {
   const [wrap, stage, model, spot] = args;
   const { camera, controls } = stage;
@@ -32,7 +32,8 @@ export function board(...args: Parameters<Guide>) {
   bar.innerHTML = icon('view') + '<button></button><button>斜看</button>';
   const views = [...bar.querySelectorAll('button')];
   const angles = new Set<string>();
-  const viewKey = (s: string) =>
+  let customView: ((mode: string) => string) | undefined;
+  const viewKey = (s: string): string => customView ? customView(s) :
     ['pair', 'inside', 'total'].includes(s)
       ? '俯视'
       : ['first', 'second', 'both'].includes(s)
@@ -140,12 +141,22 @@ export function board(...args: Parameters<Guide>) {
     arrange?: (gap: number) => void,
     // 善化寺的独立图解与大殿不共用坐标。离场沿自己的轨迹退远，反向滚动回到手动机位。
     retreat?: (mode: string) => ReturnType<typeof shotFrame>,
+    options?: {
+      view: (mode: string) => string;
+      via: (a: string, b: string) => string | undefined;
+      openRoof?: boolean;
+    },
   ): ReturnType<Guide> => {
-    const motion = hallMotion(args, details, arrange, !!retreat);
+    customView = options?.view;
+    const motion = hallMotion(args, details, arrange, !!retreat || options?.openRoof);
     let departure: ReturnType<typeof shotFrame> | undefined;
     let fade = 1,
       priorAlpha = -1;
     const via = (a: string, b: string) => {
+      if (options) {
+        const stop = options.via(a, b);
+        return stop ? shot(stop) : undefined;
+      }
       const pair = [a, b];
       if (pair.some((s) => s === 'compare' || s === 'tops') && pair.some((s) => s === 'base' || viewKey(s) === '俯视'))
         return shot('frontage');
@@ -249,6 +260,7 @@ export function board(...args: Parameters<Guide>) {
     };
   };
   return {
+    invalidate: () => { last = ''; },
     onPick,
     shotFrame,
     startMotion,

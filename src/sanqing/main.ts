@@ -1,10 +1,12 @@
 // 永乐宫三清殿：按杜仙洲 1963 年文章里的尺寸生成的示意模型（四座单檐庑殿殿共用 src/wudian/）。
+import { sanqing } from './reading';
 import model from '../../data/models/sanqing.json';
 import type { ModelTable } from '../model/kit';
 import { basisDesc, startWudian } from '../wudian/page';
 
 startWudian({
   name: 'sanqing',
+  detailGuide: sanqing,
   table: model as unknown as ModelTable,
   indoors: 1.9,
   order: '自西向东',

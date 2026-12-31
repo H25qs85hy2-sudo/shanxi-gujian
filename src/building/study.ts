@@ -72,6 +72,7 @@ export function wireReading(
   const cards = [...root.querySelectorAll<HTMLElement>('.bp-scrolly .bp-step')];
   const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame:not([hidden]) iframe')?.contentWindow;
   if (page.id === 'huayansi') root.classList.add('hy-reading');
+  if (page.id === 'yonglegong') root.classList.add('sq-page');
   if (topics.some(t => t.details)) wireDetails(cards, topics, frame, page.id);
   if (page.id === 'shanhuasi') wireShanhua(root, cards, photos, unitId);
   if (page.id === 'muta') wireTower(cards, topics, photos, unitId, jump);
