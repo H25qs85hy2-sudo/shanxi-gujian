@@ -75,7 +75,9 @@ export function wireReading(
   const control = (v: number | boolean) =>
     frame()?.postMessage({ cmd: 'jump-control', ...(typeof v === 'number' ? { k: v } : { on: v }) }, location.origin);
   const query = new URLSearchParams(location.search);
-  const total = page.id === 'nanchan' ? 2 : 4;
+  const nanchan = page.id === 'nanchan';
+  if (nanchan && query.get('guide') === 'beams') query.set('guide', 'braces');
+  const total = nanchan ? 2 : 4;
   let k = matchMedia('(prefers-reduced-motion: reduce)').matches ? total : 1;
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let pending: number | undefined;
@@ -108,6 +110,8 @@ export function wireReading(
       back.dataset.brief = '← ' + (origin?.textContent || '返回');
       back.textContent = origin ? '← 返回' + chapter + '中的「' + origin.textContent + '」' : '';
     }
+    if (nanchan && origin && topics[i - 1]?.guideId === 'braces')
+      cards[i]?.dispatchEvent(new CustomEvent('nc-term', { detail: origin.textContent }));
     if (topics[i - 1]?.details && origin) cards[i]?.dispatchEvent(new CustomEvent('jc-word', { detail: origin.textContent }));
     if (page.id === 'muta' && origin) cards[i]?.dispatchEvent(new CustomEvent('tower-term', { detail: origin.textContent }));
     jump(i, focus);
@@ -125,7 +129,7 @@ export function wireReading(
     returnTop = undefined;
     el.focus({ preventScroll: true });
     if (floating) el.click();
-    if (page.id === 'foguang') {
+    if (root.classList.contains('fg-page')) {
       const word = floating ? document.querySelector<HTMLElement>('.bp-term-dialog[open] .bp-term-top b') ?? el : el;
       word.classList.add('fg-returned');
       window.setTimeout(() => word.classList.remove('fg-returned'), 1800);
@@ -163,14 +167,44 @@ export function wireReading(
     };
     let focused: Mark | undefined;
     const initialScene = JSON.parse(c.dataset.scene!);
+    const buttons = new Map<string, HTMLButtonElement>();
     const focusPart = (part?: string | null) => {
       if (!part) return;
       const mark = topic.comparison?.items.find((entry) => entry.part === part);
       if (!mark) return;
       focused = mark;
+      buttons.forEach((b, key) => b.setAttribute('aria-pressed', String(key === part)));
       const tags = part === initialScene.part ? initialScene.tags : [{ part }];
       c.dataset.scene = JSON.stringify({ ...initialScene, part, tags });
     };
+    if (nanchan && topic.guideId === 'braces') {
+      c.classList.add('nc-beams');
+      const choices = document.createElement('div');
+      choices.className = 'jc-bar nc-parts';
+      choices.setAttribute('role', 'group');
+      choices.setAttribute('aria-label', '在梁架中定位构件');
+      for (const mark of [...(topic.comparison?.items ?? [])].reverse()) {
+        const part = mark.part;
+        if (!part) continue;
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = mark.name;
+        b.onclick = () => {
+          if (!c.classList.contains('on')) jump(i);
+          focusPart(part);
+          c.dispatchEvent(new CustomEvent('guide-part', { bubbles: true }));
+        };
+        choices.append(b);
+        buttons.set(part, b);
+      }
+      c.querySelector('.bp-guide')!.before(choices);
+      focusPart(initialScene.part);
+      c.addEventListener('nc-term', e => {
+        const mark = topic.comparison?.items.find(m => m.name === (e as CustomEvent).detail);
+        focusPart(mark?.part);
+        c.dispatchEvent(new CustomEvent('guide-part', { bubbles: true }));
+      });
+    }
     if (topic.details) {
       const sync = () => { focused = topic.comparison?.items.find(t => t.model === c.dataset.focus); };
       sync();
@@ -195,7 +229,7 @@ export function wireReading(
           c.dispatchEvent(new CustomEvent('guide-part', { bubbles: true }));
         }
         if (large) openPhoto(unitId, ph.file);
-      }, page.id === 'foguang' ? restore => openPhoto(unitId, ph.file, restore) : undefined);
+      }, root.classList.contains('fg-page') ? restore => openPhoto(unitId, ph.file, restore) : undefined);
     };
   });
   const selected = topics.findIndex((t) => t.guideId === query.get('guide'));

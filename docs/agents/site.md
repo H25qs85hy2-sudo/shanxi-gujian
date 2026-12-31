@@ -36,7 +36,7 @@
 
 应县木塔可用 `building-muta.html?guide=levels&level=4` 分享第二道暗层。楼层按自下而上的结构顺序编号 1–9，奇数为明层，偶数为暗层。默认纵剖，`view=outside` 看外观。`guide=columns` 可配 `ring=neizhu`、`zhu`、`fjz` 选择里圈、外圈、副阶。其余导读用 `stack`、`bracing`、`height`。
 
-南禅寺导读分享用 `building-nanchan.html?guide=jumps&jump=2`。`guide` 取 `bays`、`braces`、`brackets`、`jumps`。`jumps` 可选第 1、2 跳，`braces` 可用 `part=chashou`、`pingliang`、`sichuanfu` 定位到叉手、平梁、四椽栿。
+南禅寺导读分享用 `building-nanchan.html?guide=jumps&jump=2`。`guide` 取 `bays`、`brackets`、`jumps`、`braces`。梁架也接受 `beams`，生成分享链接统一用 `braces`。`jumps` 可选第 1、2 跳，`braces` 可用 `part=chashou`、`pingliang`、`sichuanfu` 定位到叉手、平梁、四椽栿。
 
 **网址参数（页面被别的页面嵌入时用）**
 

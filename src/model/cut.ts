@@ -209,6 +209,9 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
   }
 
   return {
+    prepareBounds() {
+      if (bounds.isEmpty()) bounds.setFromObject(model.group);
+    },
     coordinate,
     get axis() { return axis; },
     /** 剖切面在哪（沿剖切方向的世界坐标） */

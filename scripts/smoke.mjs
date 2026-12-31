@@ -255,9 +255,22 @@ try {
           if (await model.locator('.fg-player [aria-pressed]').count() !== 2) fail(where, '南禅寺应有两跳');
           await tap(current.getByRole('button', { name: '对照实拍' }));
           await page.locator('.fg-tabs [aria-pressed="true"]').filter({ hasText: '第二跳' }).waitFor();
+          await tap(page.locator('.fg-zoom'));
+          await page.locator('.lightbox').waitFor();
+          await page.keyboard.press('Escape');
+          await page.locator('.fg-study[open] .fg-tabs [aria-pressed="true"]').filter({ hasText: '第二跳' }).waitFor();
           await tap(page.locator('.fg-print [data-mark="1"]'));
           await tap(page.locator('.fg-read'));
           await model.locator('.nc-jump-note').filter({ hasText: '第一跳' }).waitFor();
+          // 从实拍回到第一跳，再主动选第二跳，确认往返梁架不会重置到第一跳。
+          await tap(model.locator('.fg-player [data-k="2"]'));
+          await model.locator('.fg-player [data-k="2"][aria-pressed="true"]').waitFor();
+          await tap(current.getByRole('button', { name: '梁架', exact: true }));
+          await tap(current.getByRole('button', { name: '四椽栿', exact: true }));
+          await current.locator('.nc-parts [aria-pressed="true"]').filter({ hasText: '四椽栿' }).waitFor();
+          await tap(current.getByRole('button', { name: '数两跳', exact: true }));
+          await model.locator('.fg-player [data-k="2"][aria-pressed="true"]').waitFor();
+          await tap(current.getByRole('button', { name: '梁架', exact: true }));
           await tap(current.getByRole('button', { name: '叉手', exact: true }));
           await model.locator('.nc-jump-line').waitFor({ state: 'hidden' });
           await tap(current.getByRole('button', { name: '对照实拍' }));

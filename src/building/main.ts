@@ -379,7 +379,12 @@ function render(p: Page) {
     : '';
   const structFacts = (k.structure?.facts ?? []).map((x) => `<p>${cite.text(x)}</p>`).join('');
   // 每张卡片都有同一排快捷入口，各条仍由原有滚动阅读线驱动，避免维护两套镜头状态。
-  const topics = k.structure?.facts ?? [];
+  // 同一剖面由斗拱特写拉回梁架。保留原有 guideId、出处与照片对应。
+  const facts = k.structure?.facts ?? [];
+  const topics = p.id === 'nanchan'
+    ? [...facts.filter(x => x.guideId !== 'braces'), ...facts.filter(x => x.guideId === 'braces')]
+        .map(x => x.guideId === 'braces' ? { ...x, topic: '梁架' } : x)
+    : facts;
   const guide = (at: number) => `<div class="bp-guide" role="group" aria-label="跳到讲解">
     ${topics.map((x, i) => `<button type="button" data-step="${i + 1}" aria-pressed="${i === at}">${esc(x.topic!)}</button>`).join('')}
   </div>`;
@@ -388,7 +393,7 @@ function render(p: Page) {
       <div class="bp-scrolly">
         <div class="bp-steps">
           <div class="bp-step" ${sceneAttr(k.structure.scene)}><p class="bp-lead">${esc(k.structure.text)}</p><p class="bp-step-hint">往下滚动，模型跟着文字换视角、亮出说到的构件；也可以直接拖动模型。</p>${guide(-1)}</div>
-          ${(k.structure.facts ?? [])
+          ${topics
             .map((x, i) => `<div class="bp-step" ${x.scene ? sceneAttr(x.scene) : 'data-scene="{}"'}${x.photo ? ` data-shot="${esc(x.photo)}"${x.photoZoom ? ` data-zoom="${x.photoZoom.join()}"` : ''}` : ''} tabindex="0"><div class="bp-guide-head"><span class="bp-step-n">${i + 1}</span>${x.comparePhoto ? `<button type="button" data-open-photo="${esc(x.comparePhoto)}">对照实拍 ↗</button>` : ''}</div><p>${cite.text(x)}</p>${x.scene ? '' : `<p class="bp-step-none">${x.photo ? '模型里没有做这座殿，画面是实拍照片' : '这一条模型里看不到'}</p>`}${guide(i)}</div>`)
             .join('')}
           ${k.structure.pending ? `<p class="todo">${esc(k.structure.pending)}</p>` : ''}
@@ -588,7 +593,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
-  if (p.id === 'foguang') readPosition(root);
+  if (p.id === 'foguang' || p.id === 'nanchan') readPosition(root);
   const jump = wireScrolly();
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -1166,7 +1171,8 @@ function wireScrolly() {
     // 右上角的名字签、精度签也压着画面，构件标签别摆到它们底下
     const tr = topBox.getBoundingClientRect();
     const sr = stage.getBoundingClientRect();
-    send(id, { cmd: 'inset', ...inset, badge: [sr.right - tr.left, tr.bottom - sr.top] });
+    const lowBadge = id === 'nanchan' && tr.top > sr.top + sr.height / 3;
+    send(id, { cmd: 'inset', ...inset, badge: lowBadge ? [0, 0] : [sr.right - tr.left, tr.bottom - sr.top] });
     send(id, { cmd: 'hide', layers: sc.hide ?? [] });
     send(id, { cmd: 'explode', k: sc.explode ?? 0 });
     // 剖开看时镜头由剖切自己摆到正对剖面处，不另换视角
@@ -1374,6 +1380,12 @@ function wireScrolly() {
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
+    if (shown === 'nanchan' && !still && !dest.classList.contains('on')) {
+      const old = steps.find(s => s.classList.contains('on'));
+      if ((old?.matches('.fg-jumps') && dest.matches('.nc-beams')) || (old?.matches('.nc-beams') && dest.matches('.fg-jumps'))) {
+        send(shown, { cmd: 'nc-direct' });
+      }
+    }
     if (follow && seeking) {
       seeking = false;
       send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });

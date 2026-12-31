@@ -236,14 +236,41 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   // ---------- 视角 ----------
   const pose = cfg.pose;
-  const fgReader = cfg.name === 'foguang' && LAYERMAP && !STILL;
-  type Flight = { tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
+  const ncReading = cfg.name === 'nanchan' && LAYERMAP;
+  const fgReader = (cfg.name === 'foguang' || ncReading) && LAYERMAP && !STILL;
+  let directSection = false;
+  // 近景与整榀剖面共用同一个剖切面。按画面覆盖范围的比例平移，
+  // 用等比变焦让华栱先留在视野里，退开后再看到梁架全貌。正反向共用轨迹。
+  function sectionPose(a: THREE.Spherical, b: THREE.Spherical, t0: THREE.Vector3, t1: THREE.Vector3, f0: number, f1: number, k: number) {
+    const { lerp, degToRad, radToDeg } = THREE.MathUtils;
+    const h0 = a.radius * Math.tan(degToRad(f0) * 0.5);
+    const h1 = b.radius * Math.tan(degToRad(f1) * 0.5);
+    const h = h0 * Math.pow(h1 / h0, k);
+    const u = Math.abs(h1 - h0) < 0.0001 ? k : (h - h0) / (h1 - h0);
+    const r = lerp(a.radius, b.radius, k);
+    const delta = b.theta - a.theta;
+    const theta = a.theta + k * Math.atan2(Math.sin(delta), Math.cos(delta));
+    const t = t0.clone().lerp(t1, u);
+    const p = new THREE.Vector3().setFromSphericalCoords(r, lerp(a.phi, b.phi, k), theta).add(t);
+    return { p, t, fov: radToDeg(2 * Math.atan(h / r)) };
+  }
+  type Flight = { section?: boolean; tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
   let flight: Flight | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
     // 视角切换 0.8 秒（2026-12-13 按外部评估 7.1：600–900 毫秒看得出方向，又不拖）；中途拖动立即接管
     const k = Math.min(1, (performance.now() - flight.start) / (flight.ms ?? 800));
     const e = flight.tracking ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
+    if (flight.section && flight.orbit) {
+      const [a, b] = flight.orbit;
+      const shot = sectionPose(a, b, flight.t0, flight.t1, flight.f0, flight.f1, e);
+      camera.position.copy(shot.p);
+      controls.target.copy(shot.t);
+      camera.fov = shot.fov;
+      camera.updateProjectionMatrix();
+      if (k >= 1) flight = null;
+      return;
+    }
     controls.target.lerpVectors(flight.t0, flight.t1, e);
     if (flight.orbit) {
       const [a, b] = flight.orbit;
@@ -1698,6 +1725,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const NS = 'http://www.w3.org/2000/svg';
   // ---------- 逐跳点亮，说明与构件同步 ----------
   const jumpLabel = cfg.jumps?.length ? createJumpLabel(wrapEl, stage, () => !!photoOn, cfg.jumps.length) : null;
+  let lastJump: { k: number; playing: boolean } | undefined;
   let jumpTimer = 0, index = 1, playing = !STILL;
   function showJump() {
     clearTimeout(jumpTimer);
@@ -1706,7 +1734,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const full = index === seq.length;
     lightJumps(index);
     jumpLabel.show(seq[index-1], index, playing);
-    tell('jump-state', {k:index, playing});
+    tell('jump-state', { k: index, playing });
     if (playing) jumpTimer = window.setTimeout(() => {
       index = full ? 1 : index + 1;
       showJump();
@@ -1742,6 +1770,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (!jumpLabel) return;
     if (!on || !seq.length) {
       if (!jumpLabel.active()) return;
+      if (ncReading) lastJump = { k: index, playing };
       jumpLabel.hide();
       lightJumps(0);
       // 逐跳的镜头凑在一朵斗拱跟前；关掉时还剖着（佛光寺讲解下一条接着横剖看梁架），剖切方向没变不会自己挪镜头，
@@ -1760,8 +1789,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? (fgReader ? pose('corner').fov ?? 32 : camera.fov), true);
     }
     if (fresh) {
-      index = STILL ? seq.length : 1;
-      playing = !STILL;
+      index = lastJump?.k ?? (STILL ? seq.length : 1);
+      playing = lastJump?.playing ?? !STILL;
     }
     showJump();
   }
@@ -2305,6 +2334,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   if (fgReader) {
     window.addEventListener('resize', () => stops.clear());
     wrapEl.classList.add('fg-continuous');
+    if (ncReading) wrapEl.classList.add('nc-continuous');
   }
   function stopFor(sc: ReadingShot): Stop | undefined {
     const key = JSON.stringify([sc.view, sc.hide, sc.jumps, sc.cut, camera.aspect, stage.inset.left, stage.inset.bottom]);
@@ -2314,12 +2344,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (sc.jumps && cfg.jumpsPose) {
       const j = cfg.jumpsPose();
       shot = { ...j, fov: j.fov ?? pose('corner').fov ?? 32 };
-    } else if (sc.cut && cut?.axis === 'x') {
+    } else if (sc.cut && (cut?.axis === 'x' || ncReading)) {
+      cut ??= makeCut();
+      cut.prepareBounds();
       shot = cut.pose('x', cutRoom());
       const r = shot.p.x - shot.t.x;
       shot.t.x = cut.coordinate('x', sc.cut.k);
       shot.p.x = shot.t.x + r;
-    } else if (sc.view === 'top' || sc.view === 'corner') {
+    } else if (sc.view === 'top' || sc.view === 'corner' || (ncReading && sc.view === 'front')) {
       const { p, t, fov = 32 } = pose(sc.view);
       const visible = LAYERS.map((l) => model.layers[l].visible);
       try {
@@ -2341,13 +2373,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (!start || !end) return;
     const from = new THREE.Spherical().setFromVector3(start.p.clone().sub(start.t));
     const to = new THREE.Spherical().setFromVector3(end.p.clone().sub(end.t));
-    const turn = to.theta - from.theta;
-    const theta = from.theta + w * Math.atan2(Math.sin(turn), Math.cos(turn));
-    const mix = (a: number, b: number) => THREE.MathUtils.lerp(a, b, w);
-    const t = start.t.clone().lerp(end.t, w);
-    const p = new THREE.Vector3().setFromSphericalCoords(mix(from.radius, to.radius), mix(from.phi, to.phi), theta).add(t);
     controls.maxDistance = Math.max(controls.maxDistance, from.radius * 1.02, to.radius * 1.02);
-    flyTo(p, t, mix(start.fov, end.fov), true);
+    const section = ncReading && a.cut && b.cut && !!a.jumps !== !!b.jumps;
+    if (section) {
+      const shot = sectionPose(from, to, start.t, end.t, start.fov, end.fov, w);
+      flyTo(shot.p, shot.t, shot.fov, true);
+    } else {
+      const turn = to.theta - from.theta;
+      const theta = from.theta + w * Math.atan2(Math.sin(turn), Math.cos(turn));
+      const mix = (a: number, b: number) => THREE.MathUtils.lerp(a, b, w);
+      const t = start.t.clone().lerp(end.t, w);
+      const p = new THREE.Vector3().setFromSphericalCoords(mix(from.radius, to.radius), mix(from.phi, to.phi), theta).add(t);
+      flyTo(p, t, mix(start.fov, end.fov), true);
+    }
     // 滚轮连续发指令时每帧从当前相机继续，给离散的滚轮步进留一点缓冲。
     if (flight) {
       flight.tracking = true;
@@ -2356,7 +2394,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     }
     wrapEl.style.setProperty('--fg-lines', String(Math.max(0, Math.min(1, (0.46 - w) * 3.6))));
     clearTimeout(lineReset);
-    if (w)
+    // 停在剖面过渡正中时，避免尚未入画的构件冒出标注。
+    if (w && !(section && w > 0.3))
       lineReset = window.setTimeout(() => {
         wrapEl.style.setProperty('--fg-lines', '1');
       }, 300);
@@ -2366,6 +2405,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
+    if (ncReading && !STILL && e.source === parent && d.cmd === 'nc-direct') {
+      directSection = true;
+      clearTimeout(lineReset);
+      wrapEl.style.setProperty('--fg-lines', '0');
+      lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines', '1'), 610);
+      return;
+    }
     if (fgReader && e.source === parent && d.cmd === 'fg-flow') {
       const { a, b, weight } = e.data;
       if (a && b && typeof weight === 'number' && weight >= 0 && weight <= 0.5) followReading(a, b, weight);
@@ -2485,7 +2531,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       const list = Array.isArray(d.tags) ? d.tags : [];
       if (list.length || !autoTag) setTags(list);
     }
-    else if (d.cmd === 'jumps') setJumps(!!d.on, typeof d.near === 'number' && d.near > 0 ? d.near : 1);
+    else if (d.cmd === 'jumps') {
+      setJumps(!!d.on, typeof d.near === 'number' && d.near > 0 ? d.near : 1);
+      if (directSection && flight?.orbit) {
+        flight.section = true;
+        flight.ms = 860;
+      }
+      directSection = false;
+    }
     else if (d.cmd === 'guides') setGuides(Array.isArray(d.names) ? d.names.filter((n): n is string => typeof n === 'string') : []);
   });
   // 陈列台：模型在画面上的外轮廓变了就告诉外面，外面好让被压着的字让开（一秒最多十次）

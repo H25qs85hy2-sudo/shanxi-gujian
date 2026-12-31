@@ -149,3 +149,14 @@
     r: 0.68;
   }
 }
+
+/* 梁架二级选择沿用原有的朱砂字和纸色底，给剖面留出高度。 */
+.fg-page .nc-parts {margin-top:9px}
+.fg-page .nc-parts button {padding-block:4px}
+.fg-page .nc-parts + .bp-guide {margin-top:8px;padding-top:7px}
+@media (max-width:900px) {
+  .fg-page .bp-step:has(.nc-parts) {line-height:1.65}
+  .fg-page .nc-parts {margin-top:6px}
+  .fg-page .nc-parts button {padding-block:3px}
+  .fg-page .nc-parts + .bp-guide {margin-top:6px;padding-top:5px}
+}
