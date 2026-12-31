@@ -42,6 +42,42 @@ try {
   assert.equal(await p.locator('.cover-preview').count(), 0);
   await p.unroute('**/*.js');
   console.log('首屏入口、静态预览与地形图复用通过');
+
+  // 用键盘从封面进入，后退后再次选中同一座，普通进入时不能带着上一张名片。
+  const temple = p.locator('.cover-pin:not([inert]) .pin-art[aria-label*="佛光寺"]');
+  for (const key of ['Enter', 'Space']) {
+    await temple.press(key);
+    await p.locator('#card h2').filter({ hasText: '佛光寺' }).waitFor();
+    await p.goBack();
+    await p.waitForSelector('.cover-on .cover.settled');
+    await p.waitForSelector('#card', { state: 'hidden' });
+  }
+  await p.locator('.cover-enter').press('Enter');
+  await p.waitForSelector('.map-main:not(.cover-on) .map-tools');
+  assert.equal(await p.isVisible('#card'), false);
+
+  await goto('building-foguang.html#timeline');
+  const event = p.locator('.bp-tl > li').filter({ has: p.locator('time', { hasText: /^857\s*年$/ }) });
+  const story = event.locator('.history-link');
+  await story.press('Enter');
+  const back = p.locator('.bp-story-text .history-link:focus');
+  assert.equal(await back.getAttribute('href'), '#' + await event.getAttribute('id'));
+  assert.equal(new URL(p.url()).hash, await story.getAttribute('href'));
+  await p.keyboard.press('Enter');
+  await event.locator('.history-link:focus').waitFor();
+  assert.equal(new URL(p.url()).hash, '#' + await event.getAttribute('id'));
+
+  await p.locator('.bp-plan .mk[data-n="4"]').press('Enter');
+  await p.locator('.os-bar button:last-child').click();
+  await p.waitForSelector('.fd-body');
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('#spot-5.on .n[aria-pressed="true"]');
+  assert.equal(await p.getAttribute('.bp-plan .mk[data-n="5"]', 'aria-pressed'), 'true');
+  assert.equal(new URL(p.url()).searchParams.has('field'), false);
+  assert.deepEqual(errors, []);
+  console.log('封面往返、时间轴与故事互跳、现场看点接续通过');
+
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;

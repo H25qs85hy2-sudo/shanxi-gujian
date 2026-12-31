@@ -14,7 +14,7 @@ export interface MapView {
   readonly el: HTMLElement | SVGElement;
   show(on: boolean): void;
   setPoints(states: Map<string, PointState>): void;
-  setSelected(id: string | null): void;
+  setSelected(id: string | null, fromCover?: boolean): void;
   /** 有片区筛选时，其余片区变淡 */
   setRegions(picked: Set<Region>): void;
   /** 画建议路线：每条是按到访先后排的 [经度, 纬度]；空数组就不画 */
@@ -30,7 +30,7 @@ export interface MapView {
   /** 飞回存下的镜头（关掉名片时用）；平面图上只上下挪过的滑回去，别的直接摆 */
   flyBack?(s: number[]): void;
   /** 回到看全省；now 为真时不飞，直接到 */
-  reset(now?: boolean): void;
+  reset(now?: boolean, duration?: number): void;
   /** 首页开场：从全省正上方高处一路落到斜看全省，用时 dur 毫秒；平面图没有 */
   intro?(dur: number): void;
   zoom(factor: number): void;

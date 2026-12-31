@@ -591,6 +591,13 @@ const cover = wantCover()
   ? createCover({
       main: $<HTMLElement>('#map-main'), wrap, setYear, maxYear: MAX, eraOfYear, onLayout: (ms) => fitInsets(ms),
       onPick: select,
+      onReturn() {
+        // 回到首页时销掉旧名片；再次点同一座也能重新定位，普通进入不会残留上次的选中。
+        if (!selected) return;
+        cardBack = null;
+        cardFrom = null;
+        select(null);
+      },
       landing: (id) => stand.landing(id),
       onLand: (id) => stand.land(id),
       featured: located.filter((u) => rankOf(u) !== 'B').map((u) => u.id),
@@ -1005,7 +1012,7 @@ function select(id: string | null, requestedHall?: string) {
   syncHash(id, overview ? 'unit' : specific ? target.id : undefined);
   stand.pick(secondary ? null : id);
   stopPrefetch();
-  if (last !== id) view.setSelected(id);
+  if (last !== id) view.setSelected(id, !!cover?.picking);
   hover(null, 0, 0);
   labelsVersion = -1;
   if (!id) {
@@ -1928,8 +1935,8 @@ function fitInsets(animate = 0) {
     return;
   }
   if (!stackedNow()) {
-    // 点图时分隔线还在滑，用右栏最终占的宽度，避免飞到仍会被盖住的位置。
-    const right = cover?.picking ? panelEl.offsetWidth + $<HTMLElement>('#splitter').offsetWidth : rightCover();
+    // 进地图时分隔线还在屏外，选建筑、直接进入和地形晚到都按面板最终宽度瞄准。
+    const right = $<HTMLElement>('#map-main').classList.contains('cover-leaving') ? panelEl.offsetWidth + $<HTMLElement>('#splitter').offsetWidth : rightCover();
     // 封面上（2026-12-19 作者指出）：最南边永乐宫的名字签挂在点下面，原来全省上下撑满，名字签贴着底边署名。
     // 底下让出署名的高度再加一个名字签，全省缩一点、往上收；顶上不动（上面的建筑图离页头本来就近）
     let low = onCover() ? credit.offsetHeight + 34 : 0;

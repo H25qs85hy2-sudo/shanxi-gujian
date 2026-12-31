@@ -922,7 +922,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   // 电脑上右栏浮在地图右边盖住的宽度（像素）：insetR 是要让到的，offR 是眼下让了多少（进地图时跟着右栏慢慢让）
   let insetR = 0;
   let offR = 0;
-  let slide: { t0: number; dur: number; from: number } | null = null;
+  let offY = 0;
+  let slide: { t0: number; dur: number; from: number; fromY: number } | null = null;
   const fullDistance = () => {
     // 让全省（约 350 × 620 单位）装进画面；上下右有东西盖着时，装进露出来的那一块
     const vfov = (camera.fov * Math.PI) / 180;
@@ -941,7 +942,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const w = wrap.clientWidth;
     const h = wrap.clientHeight;
     if (!w || !h) return;
-    if (insetT || insetB || offR) camera.setViewOffset(w, h, offR / 2, (insetB - insetT) / 2, w, h);
+    if (offY || offR) camera.setViewOffset(w, h, offR / 2, offY, w, h);
     else camera.clearViewOffset();
     camera.updateProjectionMatrix();
   }
@@ -967,7 +968,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   let pendingRelief: ImageBitmap | null = null;
   let tourEndedAt = 0;
   /** out：开场落下来；lift：路上抬多高；pick：点选一座飞过去 */
-  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean; lift?: number; pick?: boolean } | null = null;
+  let fly: { t0: number; dur: number; fromT: THREE.Vector3; toT: THREE.Vector3; fromP: THREE.Vector3; toP: THREE.Vector3; out?: boolean; lift?: number; pick?: boolean; cover?: boolean } | null = null;
   function flyTo(target: THREE.Vector3, dist: number, dir?: THREE.Vector3, dur = 900) {
     const d = dir ?? camera.position.clone().sub(controls.target).normalize();
     fly = { t0: performance.now(), dur, fromT: controls.target.clone(), toT: target.clone(), fromP: camera.position.clone(), toP: target.clone().addScaledVector(d, dist) };
@@ -991,7 +992,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     const w = wrap.clientWidth;
     const h = wrap.clientHeight;
     if (!bleed || !w || !h) return renderer.render(scene, camera);
-    camera.setViewOffset(w, h, offR / 2, (insetB - insetT) / 2 - bleed, w, h + bleed);
+    camera.setViewOffset(w, h, offR / 2, offY - bleed, w, h + bleed);
     renderer.render(scene, camera);
     applyOffset();
   }
@@ -1042,8 +1043,10 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     last = now;
     if (!visible) return;
     if (slide) {
-      const k = Math.min(1, (now - slide.t0) / slide.dur);
-      const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      const k = Math.max(0, Math.min(1, (now - slide.t0) / slide.dur));
+      // 右栏与镜头共享平滑曲线。上下署名、标题让出的空间也一起走，避免点击那一帧跳高。
+      const e = k * k * (3 - 2 * k);
+      offY = slide.fromY + ((insetB - insetT) / 2 - slide.fromY) * e;
       offR = slide.from + (insetR - slide.from) * e;
       if (k >= 1) slide = null;
       applyOffset();
@@ -1153,11 +1156,23 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       dirty = true;
     }
     if (fly) {
-      const k = Math.min(1, (now - fly.t0) / fly.dur);
+      const k = Math.max(0, Math.min(1, (now - fly.t0) / fly.dur));
       // 开场是一路减速落下来（out），平常的飞行两头慢中间快
-      const e = fly.out ? 1 - Math.pow(1 - k, 2.4) : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-      controls.target.lerpVectors(fly.fromT, fly.toT, e);
-      camera.position.lerpVectors(fly.fromP, fly.toP, e);
+      const e = fly.cover ? k * k * (3 - 2 * k) : fly.out ? 1 - Math.pow(1 - k, 2.4) : k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+      if (fly.cover) {
+        // Motion Prompt #027 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#027
+        // 保持焦距不变，按相同的距离比例逐步推近。目标随距离收拢，建筑在屏幕上匀顺移向落点。
+        const start = fly.fromP.distanceTo(fly.fromT);
+        const end = fly.toP.distanceTo(fly.toT);
+        const radius = start * Math.pow(end / start, e);
+        const travel = end < start ? 1 - (1 - e) * radius / start : e;
+        controls.target.lerpVectors(fly.fromT, fly.toT, travel);
+        v.subVectors(fly.toP, fly.toT).normalize();
+        camera.position.subVectors(fly.fromP, fly.fromT).normalize().lerp(v, e).setLength(radius).add(controls.target);
+      } else {
+        controls.target.lerpVectors(fly.fromT, fly.toT, e);
+        camera.position.lerpVectors(fly.fromP, fly.toP, e);
+      }
       // 飞到这座：路上先抬高一点再落下去，像越过山头（lift 是中途最多抬多高）
       if (fly.lift) camera.position.y += fly.lift * Math.sin(Math.PI * e);
       if (k >= 1) {
@@ -1439,7 +1454,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   };
 
   /** 飞到选中的那一点 */
-  function flyToPick() {
+  function flyToPick(fromCover = false) {
     if (selected >= 0 && !STILL && (rank[selected] === 'S' || rank[selected] === 'S?' || rank[selected] === 'A')) {
       // 飞到这座（2026-12-09）：S、A 级的点，镜头划一道弧飞过去，压低视角斜着贴近，看得出四周的山势
       const to = base[selected].clone().setY(0);
@@ -1455,8 +1470,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const back = insetB > 60 ? 0.08 : 0.22;
       const look = to.clone().addScaledVector(new THREE.Vector3(dir.x, 0, dir.z).normalize(), -d * back);
       topDown = false;
-      flyTo(look, d, dir, Math.min(2200, 1300 + travel * 4));
-      fly!.lift = Math.min(fullDist * 0.25, travel * 0.35);
+      flyTo(look, d, dir, fromCover ? 800 : Math.min(2200, 1300 + travel * 4));
+      if (fromCover) fly!.cover = true;
+      else fly!.lift = Math.min(fullDist * 0.25, travel * 0.35);
     } else if (selected >= 0) {
       // 从远处选中时推近一些，飞得慢一点；本来就近的只平移过去
       const cur = camera.position.distanceTo(controls.target);
@@ -1527,10 +1543,11 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       // 一下子亮起太多（直接把滑块拖到头）只留最后的，免得满屏都是圈
       if (ripples.length > RING_MAX - 40) ripples.splice(0, ripples.length - (RING_MAX - 40));
     },
-    setSelected(id) {
+    setSelected(id, fromCover) {
       selected = id ? (idx.get(id) ?? -1) : -1;
       dirty = true;
-      flyToPick();
+      if (!id && fly?.cover && fly.pick) fly = null;
+      flyToPick(fromCover);
     },
     standAt(id) {
       const i = idx.get(id);
@@ -1597,10 +1614,14 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       const off = new THREE.Vector3(s[3], s[4], s[5]).sub(target);
       flyTo(target, off.length(), off.clone().normalize(), STILL ? 1 : 1100);
     },
-    reset(now) {
+    reset(now, duration) {
       topDown = false;
       stopTour();
-      if (!now) return flyTo(FULL_TARGET, fullDist, FULL_DIR);
+      if (!now) {
+        flyTo(FULL_TARGET, fullDist, FULL_DIR, duration);
+        fly!.cover = duration !== undefined;
+        return;
+      }
       fly = null;
       controls.target.copy(FULL_TARGET);
       camera.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
@@ -1682,16 +1703,17 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       insetB = bottom;
       insetR = right;
       // 右边让开的过程跟着右栏滑进滑出（animate 毫秒）；拖分隔线、改窗口大小时立刻让
-      if (animate > 0 && !STILL) slide = { t0: performance.now(), dur: animate, from: offR };
+      if (animate > 0 && !STILL) slide = { t0: performance.now(), dur: animate, from: offR, fromY: offY };
       else {
         slide = null;
         offR = right;
+        offY = (bottom - top) / 2;
       }
       resize();
       // 正飞往选中的一座：别当成“看着全省”把镜头拽回去。手机上名片刚升起、盖住下半截地图时按新的取景重新瞄一次，
       // 不然第一次点选镜头不动；飞到半路的不再改道
       if (fly?.pick) {
-        if (performance.now() - fly.t0 < 250) flyToPick();
+        if (performance.now() - fly.t0 < 250) flyToPick(fly.cover);
         return;
       }
       // 正看着全省时跟着退远或拉近；已经放大看某处就不动

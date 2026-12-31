@@ -35,7 +35,8 @@ import { readSequence, sequenceBounds, sequenceCenter } from './sh-sequence';
 import { guidePace } from './guide-pace';
 import { betweenCards, fadeCards, type ShCamera, type Blend } from './sh-motion';
 import { wireReading, type StudyTopic } from './study';
-import { readPosition, pinSpots } from './foguang-reading';
+import { readPosition } from './foguang-reading';
+import { wireOnsite } from './onsite';
 import { mountOffline } from './offline';
 import { fitEmbedHeights } from '../embed-height';
 
@@ -645,9 +646,13 @@ function render(p: Page) {
           const { next } = await routeStops(p.id, p.unitId);
           return next && { href: `./building.html?id=${next.b.id}`, name: next.b.name, place: next.b.place };
         },
-        onClose: label,
+        onClose: (n) => {
+          label();
+          guide.restore(n);
+        },
       });
-    fieldBtn.addEventListener('click', () => open());
+    const guide = wireOnsite(root, open);
+    fieldBtn.addEventListener('click', () => open(guide.selected()));
     const q = new URLSearchParams(location.search).get('field');
     if (q !== null) open(Number(q) || undefined);
   }
@@ -852,34 +857,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined, directGuide: boole
   // 看点照片
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.addEventListener('click', () => openPhoto(unit.id, b.dataset.photo!));
 
-  // 方位图标记和看点列表互相指
-  const marks = new Map([...root.querySelectorAll<SVGGElement>('.mk')].map((m) => [m.dataset.n!, m]));
-  const spots = new Map([...root.querySelectorAll<HTMLLIElement>('.bp-spots li')].map((li) => [li.dataset.n!, li]));
-  const light = (n: string | null) => {
-    for (const [k, m] of marks) m.classList.toggle('on', k === n);
-    for (const [k, li] of spots) li.classList.toggle('on', k === n);
-  };
-  if (root.classList.contains('fg-page')) return pinSpots(marks, spots, light);
-  for (const [n, li] of spots) {
-    li.addEventListener('mouseenter', () => light(n));
-    li.addEventListener('mouseleave', () => light(null));
-  }
-  for (const [n, m] of marks) {
-    const go = () => {
-      light(n);
-      spots.get(n)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    };
-    m.addEventListener('mouseenter', () => light(n));
-    m.addEventListener('mouseleave', () => light(null));
-    m.addEventListener('click', go);
-    m.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        go();
-      }
-    });
-  }
-
+  if (root.classList.contains('fg-page')) return;
   // 目录跟着滚动高亮
   const links = new Map([...root.querySelectorAll<HTMLAnchorElement>('.bp-toc a')].map((a) => [a.hash.slice(1), a]));
   const io = new IntersectionObserver(

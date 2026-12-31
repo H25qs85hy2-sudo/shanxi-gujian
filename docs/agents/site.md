@@ -216,6 +216,8 @@ src/
     gradeshape.ts、scalefig.ts    读等级的同比例剪影：照剪影、框和快滚到才读入的接法（古建入门也用）
     poster.ts                     模型读出来之前先摆的实拍照片，带署名（古建入门也用）
     timeline.ts                   时间轴：朝代长卷、年份解析、竖线列表
+    history.ts、history.css       时间轴跟读、年份与故事段落互跳
+    onsite.ts、onsite.css         看点和方位图跟读、固定编号、现场模式接续
     plan.ts                       到现场必看的方位图（按 JSON 里的 plan / plans 画；MODEL_PLAN_IDS 列出按模型画的几座）
     field.ts                      现场模式“我在现场”：一次一个看点，方位图亮这一处，记看过哪些
     offline.ts                    离线资料包：按构建时的 offline.json 存下这一座的页面、模型、照片

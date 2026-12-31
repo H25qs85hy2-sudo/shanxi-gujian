@@ -43,18 +43,23 @@ interface CoverOptions {
   featured?: string[];
   /** 点建筑图和点地图针共用选中入口，名片和镜头才会一致 */
   onPick?: (id: string) => void;
+  onReturn?: () => void;
   /** 点中的那张图飞下来落到哪儿、多大（相对地图容器），到了以后由地图接着立住（stand.ts） */
   landing?: (id: string) => { x: number; y: number; h: number } | null;
   onLand?: (id: string) => void;
 }
 
-export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured, onPick, landing, onLand }: CoverOptions) {
+export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured, onPick, onReturn, landing, onLand }: CoverOptions) {
   const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FROM = 618; // 唐开国
   const FALL = 5600; // 镜头落下来
   const SWEEP_AT = 1100; // 年份开始走
   const SWEEP = 4800;
-  const LEAVE = 900; // 进地图的过渡
+  const LEAVE = STILL ? 0 : 800; // 与 --motion-scene 同步
+  const panel = main.querySelector<HTMLElement>('#panel')!;
+  panel.inert = true;
+  let keyboard = false;
+  let cancelPick: (() => void) | undefined;
 
   const seal = wrap.querySelector<SVGElement>('.cover-seal svg')
     ?? document.querySelector('.site-header .seal')?.cloneNode(true) as SVGElement | undefined;
@@ -345,7 +350,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         lastPicked = entry;
       });
       artEl.addEventListener('blur', () => (entry.focus = false));
-      artEl.addEventListener('click', () => enter(true, id));
+      artEl.addEventListener('click', (event) => enter(true, id, event.detail === 0));
       artEl.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter' && e.key !== ' ') return;
         e.preventDefault();
@@ -1110,7 +1115,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       if (now) final = false; // 跳过：镜头一口气飞到最后的位置，按它重排
       restAll(true);
     }
-    if (now) view?.reset(STILL); // 跳过时镜头一口气飞到最后的位置；减少动效时直接到
+    if (now) view?.reset(STILL, LEAVE); // 跳过时镜头一口气飞到最后的位置；减少动效时直接到
     // 先不漂，等静止 2.5 秒后由 placePins 打开
     view?.drift?.(false);
     calmDrift = false;
@@ -1176,39 +1181,65 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     entry.leader.classList.add('flown');
     const x0 = r.left + r.width / 2;
     const y0 = r.bottom;
-    const T = 1300;
+    // 地图已经在移动，先收掉建筑与落点之间的引线距离，再贴地跟随镜头。
+    const T = LEAVE * 0.8;
+    let frame = 0;
+    cancelPick = () => {
+      cancelAnimationFrame(frame);
+      fly.remove();
+      cancelPick = undefined;
+    };
+    fly.style.transform = `translate(${r.left}px, ${r.top}px)`;
     const t0 = performance.now();
     let last = { x: x0, y: y0, s: 1 };
     const step = (now: number) => {
-      const t = Math.min(1, (now - t0) / T);
+      const t = Math.max(0, Math.min(1, (now - t0) / T));
       // 前一段先沿引线落到地上那一点，后一段跟着镜头追到落点，大小也变成地图上立着的大小
       const to = landing?.(id);
       const pos = to ?? view?.screenPos(id);
       if (pos) last = { x: box.left + pos.x, y: box.top + pos.y, s: to ? to.h / r.height : 0.14 };
-      const e = t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+      const e = t * t * (3 - 2 * t);
       const x = x0 + (last.x - x0) * e;
       const y = y0 + (last.y - y0) * e;
       const s = 1 + (last.s - 1) * e;
       fly.style.transform = `translate(${x - r.width / 2}px, ${y - r.height}px) scale(${s})`;
       // 图没备好、立不住时照旧淡掉
-      if (!to) fly.style.opacity = String(t < 0.7 ? 1 : 1 - (t - 0.7) / 0.3);
-      if (t < 1) return requestAnimationFrame(step);
+      fly.style.opacity = to || t < 0.7 ? '1' : String(1 - (t - 0.7) / 0.3);
+      if (t < 1) {
+        frame = requestAnimationFrame(step);
+        return;
+      }
       if (to) onLand?.(id);
       // 等地图上那张画出来一帧再撤，中间不闪
-      requestAnimationFrame(() => requestAnimationFrame(() => fly.remove()));
+      frame = requestAnimationFrame(() => cancelPick?.());
     };
-    requestAnimationFrame(step);
+    frame = requestAnimationFrame(step);
   }
 
+  // 切换到别的名片、拖动或滚轮操作时，交还控制权，上一张抠图不可再落地。
+  const interrupt = () => cancelPick?.();
+  main.addEventListener('pointerdown', interrupt, true);
+  main.addEventListener('wheel', interrupt, { passive: true, capture: true });
+  document.addEventListener('keydown', interrupt, true);
+
   /** 进地图：封面淡出，右栏滑进来，镜头落到平常的位置 */
-  function enter(push = true, id?: string) {
+  function enter(push = true, id?: string, byKey = false) {
     if (!shown) return;
+    keyboard = byKey;
     if (id) flyPick(id);
     flySeal();
+    panel.inert = false;
     shown = false;
     el.inert = true;
     picking = !!id && !!onPick;
-    if (playing) settle(false);
+    // 已决定离开时无需为不可见的定格画面临时创建所有建筑、量字、排图。
+    if (playing) {
+      playing = false;
+      cancelAnimationFrame(raf);
+      setYear(maxYear);
+      skipBtn.hidden = true;
+      el.classList.remove('playing');
+    }
     {
       enteredMap = true;
       cancelAnimationFrame(pinRaf);
@@ -1223,20 +1254,25 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       }
     }
     view?.drift?.(false);
-    view?.spotlight?.(false, STILL ? 0 : LEAVE * 1.4);
+    view?.spotlight?.(false, LEAVE);
     el.classList.add('out');
     main.classList.remove('cover-on', 'cover-wait');
     document.documentElement.classList.remove('cover-mode');
     main.classList.add('cover-leaving');
     onLayout(STILL ? 0 : LEAVE);
-    if (!picking) view?.reset(STILL);
+    if (!picking) view?.reset(STILL, LEAVE);
     if (push) history.pushState(null, '', './?map');
     // 先让开右栏再选中；点图只走选中飞行，回全省会把它盖掉。
     if (id && onPick) onPick(id);
+    if (keyboard && id) main.querySelector<HTMLElement>('#card .close')?.focus({ preventScroll: true });
+    // 工具条在封面上还不可见。等面板就位后再接住回车焦点，期间已按 Tab 或后退则不抢焦点。
     unbleed(LEAVE);
     leaveTimer = window.setTimeout(() => {
       picking = false;
       main.classList.remove('cover-leaving');
+      if (keyboard && !id && document.activeElement === document.body) {
+        main.querySelector<HTMLElement>('.map-tools [aria-pressed="true"]:enabled')?.focus({ preventScroll: true });
+      }
     }, LEAVE);
   }
 
@@ -1244,6 +1280,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function back() {
     if (shown) return;
     shown = true;
+    interrupt();
+    panel.inert = true;
+    onReturn?.();
+    wheelSum = swallowAt = 0;
     quietUntil = performance.now() + 600; // “后退”回来时手上可能还在滚，先别又进地图
     el.inert = false;
     sealFlight?.cancel();
@@ -1263,15 +1303,16 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     view?.spotlight?.(true, STILL ? 0 : LEAVE);
     onLayout(STILL ? 0 : LEAVE);
     if (view) settle(false);
-    view?.reset(STILL);
+    view?.reset(STILL, LEAVE);
+    if (keyboard) enterBtn.focus({ preventScroll: true });
   }
 
-  enterBtn.addEventListener('click', () => enter());
+  enterBtn.addEventListener('click', (event) => enter(true, undefined, event.detail === 0));
   skipBtn.addEventListener('click', () => settle(true));
   addEventListener('keydown', (e) => {
-    if (!shown) return;
+    if (!shown || e.defaultPrevented || e.repeat) return;
     if (e.key === 'Escape' && playing) settle(true);
-    else if (e.key === 'Enter' && document.activeElement === document.body) enter();
+    else if (e.key === 'Enter' && document.activeElement === document.body) enter(true, undefined, true);
   });
   // 在封面上往下滚，就当是要进地图。触控板轻轻一碰、惯性余波、横滑、捏合都不算：
   // 同一次手势（相邻两下不超过 250 毫秒）里纵向往下累计够 200 像素才进；

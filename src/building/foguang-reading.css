@@ -116,19 +116,7 @@
     transition: none !important;
   }
 }
-.fg-locate {
-  display: none;
-}
 @media screen and (max-width: 1000px) {
-  .fg-fixed .fg-locate {
-    display: inline-block;
-    padding: 6px 0 0;
-    border: 0;
-    background: none;
-    color: var(--accent);
-    font: var(--fs-sm)/1.65 var(--font-ui);
-    cursor: pointer;
-  }
   .fg-page .bp-plan {
     scroll-margin-top: 46px;
   }

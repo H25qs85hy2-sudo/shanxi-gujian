@@ -44,7 +44,7 @@ export interface FieldOptions {
   start?: number;
   /** 建议路线上的下一站，全部看过时给出 */
   next?: () => Promise<{ href: string; name: string; place: string } | undefined>;
-  onClose?: () => void;
+  onClose?: (n: number) => void;
 }
 
 const KEY = 'guanjin-field';
@@ -97,8 +97,7 @@ export function openField(o: FieldOptions) {
   let i = Math.max(0, items.findIndex((it) => it.n === (o.start ?? saved.at ?? items[0].n)));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  const trigger = document.querySelector('.bp-field-trigger');
-  const wasAt = trigger?.getBoundingClientRect().top ?? -1;
+
 
   const el = document.createElement('div');
   el.className = 'bp-field';
@@ -198,7 +197,9 @@ export function openField(o: FieldOptions) {
             ? `这一处没有能放进来的照片，照片在外站：${it.links.map((l) => `<a href="${esc(l.url)}" target="_blank" rel="noopener noreferrer">${esc(l.label)} ↗</a>`).join('、')}`
             : '这一处没有照片'
         }</p>`;
-    if (ph && !reduce && step) photoBox.animate([{ opacity: 0, translate: `${step * 24}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 280, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' });
+    photoBox.getAnimations().forEach((a) => a.cancel());
+    if (ph && !reduce && step && i !== was)
+      photoBox.animate([{ opacity: 0.72, translate: `${step * 8}px 0` }, { opacity: 1, translate: '0 0' }], { duration: 220, easing: 'cubic-bezier(0.22,0.61,0.36,1)' });
     if (!ph && map) photoBox.prepend(map);
     photoBox.querySelector('.fd-photo-open')?.addEventListener('click', () => openPhoto(o.unitId, ph!.file));
     const match = ph && o.matchHref?.(ph.file);
@@ -242,11 +243,7 @@ export function openField(o: FieldOptions) {
     history.replaceState(history.state, '', url);
     requestAnimationFrame(() => {
       history.scrollRestoration = 'auto';
-      if (!trigger) return;
-      // 刷新过、从别的页退回来的，底下的页面停在最上面：带回打开现场模式的那个按钮；
-      // 其余的对回打开时的位置（铺着全屏时页面锁住滚动，上方变高了浏览器不会自己补）
-      if (again) trigger.scrollIntoView({ block: 'center', behavior: 'instant' });
-      else if (wasAt > 0 && wasAt < innerHeight) scrollBy({ top: trigger.getBoundingClientRect().top - wasAt, behavior: 'instant' });
+      o.onClose?.(items[i].n);
     });
   };
   const close = (fromPop = false) => {
@@ -260,7 +257,6 @@ export function openField(o: FieldOptions) {
       window.addEventListener('popstate', clean, { once: true });
       history.back();
     }
-    o.onClose?.();
     release();
   };
   const onKey = (e: KeyboardEvent) => {

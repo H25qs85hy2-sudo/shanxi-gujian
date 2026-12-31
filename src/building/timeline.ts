@@ -1,3 +1,4 @@
+import { wireHistory } from './history';
 import type { Citation } from '../cite';
 import { icon, type IconName } from '../icons';
 import { parseEra } from '../map/era';
@@ -211,6 +212,7 @@ function fitDateColumn(root: HTMLElement) {
 }
 
 export function wireTimeline(root: HTMLElement) {
+  wireHistory(root);
   fitDateColumn(root);
   const reading = root.querySelector<HTMLElement>('.bp-tl-reading');
   if (!reading) return;
@@ -225,7 +227,7 @@ export function wireTimeline(root: HTMLElement) {
   const ticks = new Map<string, HTMLButtonElement>();
   const still = matchMedia('(prefers-reduced-motion: reduce)');
   const easing = getComputedStyle(reading).getPropertyValue('--ease').trim();
-  const timing = { duration: 90, easing };
+  const timing = { duration: 190, easing };
   let animation: Animation | undefined;
   let active: HTMLLIElement | undefined;
 
@@ -256,24 +258,19 @@ export function wireTimeline(root: HTMLElement) {
       active.classList.remove('on');
       ticks.get(active.id)?.removeAttribute('aria-current');
     }
+    const index = rows.indexOf(row);
+    const direction = active && index < rows.indexOf(active) ? -1 : 1;
+    active?.style.removeProperty('--history-fill');
+    rows.forEach((item, i) => item.classList.toggle('past', i < index));
     active = row;
     row.classList.add('on');
     ticks.get(row.id)?.setAttribute('aria-current', 'true');
-    if (!animate) {
-      showDate(row);
-      return;
-    }
-    const outgoing = readingText.animate([
-      { opacity: 1, transform: 'translateY(0)' }, { opacity: 0, transform: 'translateY(-6px)' },
+    // 快速反向滚动时年份立即更新，不再排队等待上一年淡出。
+    showDate(row);
+    if (animate) animation = readingText.animate([
+      { opacity: 0.76, transform: 'translateY(' + direction * 5 + 'px)' },
+      { opacity: 1, transform: 'translateY(0)' },
     ], timing);
-    animation = outgoing;
-    outgoing.onfinish = () => {
-      if (animation !== outgoing) return;
-      showDate(row);
-      animation = readingText.animate([
-        { opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'translateY(0)' },
-      ], timing);
-    };
   }
 
   still.addEventListener('change', () => {
@@ -380,19 +377,32 @@ export function wireTimeline(root: HTMLElement) {
     fitDate();
   }).observe(tickBox);
 
-  setCurrent(rows[0]);
-  if (!('IntersectionObserver' in window)) return;
-  let observer: IntersectionObserver | undefined;
-  function watchReadingLine() {
-    observer?.disconnect();
-    // 观察贴字下方的一像素，点刻度时条目也滚到同一条线上。
-    const line = Math.round(parseFloat(getComputedStyle(rows[0]).scrollMarginTop)) + 2;
-    observer = new IntersectionObserver((entries) => {
-      const here = entries.find(({ isIntersecting, boundingClientRect }) => isIntersecting && boundingClientRect.bottom > line);
-      if (here) setCurrent(here.target as HTMLLIElement);
-    }, { rootMargin: `${-line}px 0px ${line + 1 - innerHeight}px 0px` });
-    for (const row of rows) observer.observe(row);
+  // 与长卷跳转共用同一条阅读线。只在时间轴可见时跟随滚动，顺序与逆序都按实际位置计算。
+  const list = rows[0].parentElement!;
+  let line = 0;
+  let frame = 0;
+  function update() {
+    frame = 0;
+    const row = rows.find((r) => r.getBoundingClientRect().bottom > line) ?? rows[rows.length - 1];
+    const rect = row.getBoundingClientRect();
+    const amount = Math.max(0, Math.min(1, (line - rect.top) / rect.height));
+    setCurrent(row);
+    row.style.setProperty('--history-fill', still.matches ? '0%' : amount * 100 + '%');
   }
-  watchReadingLine();
-  window.addEventListener('resize', watchReadingLine);
+  function request() {
+    if (!frame) frame = requestAnimationFrame(update);
+  }
+  function measure() {
+    line = Math.round(parseFloat(getComputedStyle(rows[0]).scrollMarginTop)) + 2;
+    request();
+  }
+  measure();
+  new ResizeObserver(measure).observe(list);
+  window.addEventListener('resize', measure);
+  still.addEventListener('change', request);
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) addEventListener('scroll', request, { passive: true });
+    else removeEventListener('scroll', request);
+    request();
+  }).observe(list);
 }
