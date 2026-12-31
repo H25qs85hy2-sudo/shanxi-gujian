@@ -137,10 +137,8 @@ export const shanhua: Guide = (...args) => {
   }
   function retreat(s: string) {
     if (s === 'fan') {
-      // 给第一座殿让出上半幅（并排时为左半幅）。移动观察中心，保持真实透视。
-      const { w, h } = area();
-      const across = w / h >= 1.83 && h <= 480;
-      return frame(pt(across ? -4.6 : 0, across ? 2.2 : 5.4), new V(0.32, 0.54, 1), 12.6, 9.6, 24, 0, 1);
+      // 回拉时降低观察中心，让斜栱退到上方，给下方入画的善化寺大雄宝殿留出空间。
+      return frame(pt(0, -2.6, 2.4), new V(0.32, 0.54, 1), 12.6, 9.6, 24, 0, 1);
     }
     if (s === 'inside') return frame(pt(0, 3.8), new V(0.15, 0.36, 1), 2.7 * Wb, 2 * Db, 34, 0, 0, 1);
     return frame(pt(0, 5.5), new V(0.32, 0.94, 1), 3.4 * Wb, 3.7 * Db, 29);

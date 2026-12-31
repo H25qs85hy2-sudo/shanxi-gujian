@@ -2526,6 +2526,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     if (d.cmd === 'study-covered' && LAYERMAP && e.source === parent) {
       const wasPaused = guideCovered || parked;
       guideCovered = !!d.on;
+      // 跨殿交接期间保留旧画布，先收起它的引线和控件。
+      if (cfg.name === 'huayandian' || cfg.name === 'bojia') wrapEl.classList.toggle('hy-covered', guideCovered || !!e.data.hideLabels);
       parked = !guideCovered && e.data.park === true;
       const paused = guideCovered || parked;
       if (wasPaused !== paused) stage.setRunning(frameInView && !paused);
@@ -2552,6 +2554,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       }
       if (cfg.name !== 'shanhuadian') lastView = null;
       detailGuide(mode, {seat: e.data.seat, rows: e.data.rows, now: !!d.now});
+      if (Number.isInteger(e.data.handoff) && LAYERMAP && (cfg.name === 'huayandian' || cfg.name === 'bojia')) {
+        stage.drawOnce();
+        tell('hall-painted', { handoff: e.data.handoff });
+      }
       return;
     }
     if (tower && e.source === parent && d.cmd === 'tower-study') {

@@ -202,3 +202,7 @@
   filter: opacity(0);
   pointer-events: none;
 }
+
+.hy-covered :is(.hy-art, .nc-views, .nc-gos, .nc-draw-inset) {
+  visibility: hidden;
+}

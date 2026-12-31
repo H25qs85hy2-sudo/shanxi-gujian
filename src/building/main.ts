@@ -1070,6 +1070,7 @@ function wireScrolly() {
   const load = (id: string) => {
     const f = frames.get(id);
     if (!f || iframes.has(id)) return;
+    if (huayan) f.inert = id !== shown;
     f.classList.add('open', 'loading', 'skeleton');
     // layermap：模型画面左上角一张小线稿，标出讲到哪一层（2026-12-14，外部评估 6.3）
     f.innerHTML = `<iframe src="./${id}.html?bare&nohint&layermap${LOOK}" title="${esc(f.dataset.title!)}三维模型"></iframe><div class="shape-wait"><i aria-hidden="true" style="-webkit-mask-image:url(./shapes/${id}.webp);mask-image:url(./shapes/${id}.webp)"></i><p>正在读入 3D 模型……</p></div>`;
@@ -1094,25 +1095,9 @@ function wireScrolly() {
     send(id, { cmd: 'study-covered', on: true, prepare: true });
   };
   const boundary = (id: string) => steps.find(s => s.dataset.station === (id === 'bojia' ? 'lean' : 'base'))!;
-  let prepared = '';
-  let crossing=false;
-  const mixHalls = (weight = 0, scrub = false) => {
-    const other = shown === 'bojia' ? 'huayandian' : 'bojia';
-    if (weight && ready.has(other) && prepared !== other) {
-      prepareHall(other, boundary(other));
-      prepared = other;
-    }
-    if (crossing !== (weight > .1)) {
-      crossing=weight > .1;
-      for (const id of ready) send(id,{cmd:'hall-blend',on:crossing});
-    }
-    for (const [key, el] of frames) {
-      const alpha = key === shown ? 1 - weight : weight;
-      el.style.transitionDuration = still ? '0s' : scrub ? '110ms' : '460ms';
-      el.style.opacity = String(alpha ** 2);
-      el.inert = key !== shown;
-    }
-  };
+  // shown 跟随讲解，data-hall 记录已经画好的殿。慢加载时保留上一帧，
+  // 只在新机位绘制完成后交接，快速折返时忽略已经过期的回执。
+  let handoff = 0;
   // 铺满窗口宽：正文左边还有目录一栏，往左挪多少要量；宽度不含滚动条
   const stage = box.querySelector<HTMLElement>('.bp-stage')!;
   const lane = box.querySelector<HTMLElement>('.bp-stage-lane')!;
@@ -1181,16 +1166,19 @@ function wireScrolly() {
     const id = sc.model ?? shown;
     if (id !== shown) {
       if (huayan) {
-        send(shown, {cmd:'study-covered', on:true});
-        prepared = '';
+        send(shown, { cmd: 'study-covered', on: true });
+        ++handoff;
       }
       shown = id;
-      for (const [k, f] of frames) f.hidden = k !== id;
+      for (const [k, f] of frames) {
+        f.hidden = k !== id;
+        if (huayan) f.inert = k !== id;
+      }
       load(id);
-      if (huayan) mixHalls();
       now = true;
     }
-    title.textContent = frames.get(id)?.dataset.title ?? '';
+    title.textContent = (frames.get(id)?.dataset.title ?? '') +
+      (huayan && stage.dataset.hall && !ready.has(id) ? ' · 正在读入' : '');
     prec.hidden = !precision.has(id);
     prec.textContent = precision.get(id) ?? '';
     full.href = `./${id}.html`;
@@ -1211,8 +1199,13 @@ function wireScrolly() {
       return;
     }
     if (huayan && card) {
-      send(id, { cmd: 'study-covered', on: false });
-      send(id, { cmd: 'study-detail', mode: hallModeOf(card), seat: card.dataset.seat, rows: card.dataset.rows, now: now || still });
+      const switching = !!stage.dataset.hall && stage.dataset.hall !== id;
+      send(id, { cmd: 'study-covered', on: false, hideLabels: switching });
+      send(id, {
+        cmd: 'study-detail', mode: hallModeOf(card), seat: card.dataset.seat, rows: card.dataset.rows,
+        now: now || still || switching, handoff: switching ? ++handoff : undefined,
+      });
+      if (!stage.dataset.hall) stage.dataset.hall = id;
       return;
     }
     if (id === 'shengmudian') {
@@ -1284,7 +1277,16 @@ function wireScrolly() {
     const id = [...iframes].find(([, f]) => f.contentWindow === e.source)?.[0];
     if (!id) return;
     const d = e.data as { type: string; precision?: string; name?: string | null; layer?: string | null };
-    if (d.type === 'model-ready') {
+    if (huayan && d.type === 'hall-painted') {
+      const ticket = e.data.handoff;
+      if (id !== shown || ticket !== handoff) return;
+      stage.dataset.hall = id;
+      // 等遮罩完全经过构件，才显示新标注。反向切换会取消上一次过渡。
+      const wipe = frames.get('bojia')!.getAnimations();
+      void Promise.allSettled(wipe.map(a => a.finished)).then(() => {
+        if (id === shown && ticket === handoff) send(id, { cmd: 'study-covered', on: false });
+      });
+    } else if (d.type === 'model-ready') {
       ready.add(id);
       shownUp(id);
       if (d.precision) precision.set(id, `精度：${d.precision}`);
@@ -1297,12 +1299,12 @@ function wireScrolly() {
         if (follow) onScroll();
       } else if (huayan) {
         prepareHall(id, boundary(id));
-        prepared = id;
         if (follow) onScroll();
       }
     } else if (d.type === 'model-failed') {
       shownUp(id);
       // 一开始就打不开 3D：不留一整屏空的，收回成一条条文字，上面一块说明。画到一半断掉的不收，还能重新读入
+      if (huayan && id === shown) delete stage.dataset.hall;
       if (!ready.size) {
         box.classList.add('no-model');
         if (id === 'shanhuadian') frames.get(id)!.inert = false;
@@ -1377,7 +1379,6 @@ function wireScrolly() {
         if (huayan) {
           const across = scenes[i].model !== scenes[j].model;
           if (across && !saveData) load(scenes[j].model!);
-          if (across || crossing || seeking) mixHalls(across && ready.has(scenes[j].model!) ? adjacent!.weight : 0, true);
           if (!across) send(shown, {cmd:'jc-flow', mode: hallModeOf(best), next: hallModeOf(steps[j]), weight: adjacent?.weight ?? 0});
         } else if (hallSequence) send(shown, { cmd: 'jc-flow', mode: hallModeOf(best), next: hallModeOf(steps[j]), weight: adjacent?.weight ?? 0 });
         else if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(steps[i]), b: towerShot(steps[j]), weight: adjacent?.weight ?? 0 });
@@ -1394,7 +1395,6 @@ function wireScrolly() {
   const onScroll = () => (frame ||= requestAnimationFrame(() => ((frame = 0), pick())));
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', () => {
-    prepared = '';
     const changed = layout();
     // 侧栏宽度和短屏高度都会影响卡片排版。用舞台高度，忽略手机地址栏的伸缩。
     if ((innerWidth !== measuredWidth || stage.clientHeight !== measuredHeight) && pinnedStep?.classList.contains('on')) {
@@ -1422,8 +1422,7 @@ function wireScrolly() {
     }
     if (follow && seeking) {
       seeking = false;
-      if (huayan) mixHalls();
-      else if (!hallSequence && shown !== 'muta' && shown !== 'shengmudian') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
+      if (!huayan && !hallSequence && shown !== 'muta' && shown !== 'shengmudian') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
     }
     if (shown === 'shanhuadian' && blend) {
       blend = undefined;

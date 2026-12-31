@@ -91,8 +91,18 @@ export function sceneLayers(
     const mode = fan > plan ? 'fan' : ([...weights].find(([s]) => s !== 'fan' && isHall(s))?.[0] ?? '');
     const focus = Math.max(fan, plan);
     const departure = 1 - focus;
+    // 三圣殿和两座大雄宝殿没有共用坐标。收起上方的实拍或斜栱，
+    // 下方同一位置接入双殿，停在任意进度都不让两幅影像相互透叠。
     const crossing = duo > 0 && (fan > 0 || sum(photo) > 0);
-    const alpha = (bridge ? 1 - bridge : 1) * (crossing ? 1 - smooth(0.26, 0.61, departure) : smooth(0.22, 0.78, hall));
+    const exit = crossing ? duo : 0;
+    const source = Math.max(1e-6, 1 - exit);
+    const fadeOut = 1 - smooth(0.44, 0.72, exit);
+    const alpha = (1 - bridge) * smooth(0.22, 0.78, hall / source) * fadeOut;
+    // iframe 还包括下方的卡片区，裁切线须和图层在同一高度。
+    const edge = `calc(${100 * exit}% + var(--in-bottom) * ${source})`;
+    model.style.clipPath = crossing && alpha ? `inset(0 0 ${edge} 0)` : '';
+    model.style.maskImage = crossing && alpha
+      ? `linear-gradient(black calc(100% - ${edge} - 5%), transparent calc(100% - ${edge}))` : '';
     const camera = alpha > 0 ? { mode: mode || 'overview', away: smooth(0, bridge ? 0.55 : 0.72, departure) } : null;
     if (camera?.mode !== lastCamera?.mode || camera?.away !== lastCamera?.away) {
       lastCamera = camera;
@@ -112,35 +122,40 @@ export function sceneLayers(
     }
     // 两寺之间的切换共用同一条曲线。先抬镜头，临近俯视时才让柱网接住殿身。
     const grid = amount('grids');
-    const planMix = grid > 0 && grid < duo && !crossing;
+    const planMix = grid > 0 && grid < duo;
     const ink = smooth(0.55, 0.88, grid);
     for (const [id, el] of mounted) {
       if (el === model || el === axis) continue;
       const part =
         id === 'bays' ? amount('bays') + amount('roofs') : Math.max(amount(id), id === 'locate' ? bridge : 0);
       el.hidden = !part && el.inert;
+      const compare = pair(id);
+      const clip = compare ? `inset(${100 * source}% 0 0)` : `inset(0 0 ${100 * exit}% 0)`;
+      // 上一画面退尽就释放整块对照区，左上角的复位按钮也能随标注一起生效。
+      el.style.clipPath = crossing && part && fadeOut ? clip : '';
       if (!part) {
         el.style.opacity = '0';
         el.classList.add('sh-dim');
         continue;
       }
-      const compare = pair(id);
-      const alpha = crossing && compare ? smooth(0.31, 0.65, part) : smooth(0.22, 0.78, part);
-      const reveal = smooth(0.69, 0.97, amount(id) + (id === 'bays' ? amount('roofs') : 0));
-      el.style.opacity = String(planMix && compare ? (id === 'grids' ? ink : 1 - ink) * smooth(0.22, 0.78, duo) : alpha);
+      const reveal = smooth(crossing && compare ? 0.8 : 0.69, 0.97, amount(id) + (id === 'bays' ? amount('roofs') : 0));
+      const opacity = compare
+        ? (planMix ? (id === 'grids' ? ink : 1 - ink) : 1) * (crossing ? smooth(0.12, 0.45, duo) : smooth(0.22, 0.78, duo))
+        : smooth(0.22, 0.78, part / source) * fadeOut;
+      el.style.opacity = String(opacity);
       el.style.setProperty('--sh-detail', String(reveal));
       el.classList.toggle('sh-dim', reveal < 0.25);
       if (compare) {
         // 善化寺先占据视线，再让出半幅给华严寺。两殿使用相同的缩放率。
-        const enter = crossing ? 1 - smooth(0.34, 1, part) : 0;
-        el.style.setProperty('--sh-approach', String(enter));
-        el.style.setProperty('--sh-second', String(crossing ? smooth(0.52, 0.9, part) : 1));
+        el.style.setProperty('--sh-approach', String(crossing ? source : 0));
+        el.style.setProperty('--sh-second', String(crossing ? smooth(0.54, 0.94, duo) : 1));
       } else {
-        el.style.setProperty('--sh-photo-k', String(1 + 0.14 * (1 - part)));
+        el.style.setProperty('--sh-lift', String(exit));
+        el.style.setProperty('--sh-photo-k', String(crossing ? 1 - 0.95 * exit : 1 + 0.14 * (1 - part)));
       }
     }
     if (mounted.has('bays')) movePair(amount('bays'), amount('roofs'), grid, mounted.get('grids'));
-    stage.style.setProperty('--sh-caption', String(smooth(0.62, 0.96, amount(activeMode))));
+    stage.style.setProperty('--sh-caption', String(smooth(crossing && pair(activeMode) ? 0.82 : 0.62, 0.96, amount(activeMode))));
   }
   function show(
     mode: string,

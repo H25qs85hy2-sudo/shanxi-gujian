@@ -203,14 +203,31 @@
 .bp-scrolly:has([data-jc="porch"]) .bp-stage-links {transition:opacity .12s linear}
 .bp-stage-links.jc-covered {opacity:0;visibility:hidden}
 
-/* hidden 标识当前殿，后台殿保持真实画幅，暂停绘制时仍可淡出。 */
+/* hidden 标识可操作的殿。后台殿保持真实画幅，暂停绘制。 */
 .hy-reading .bp-scrolly:not(.no-model) .bp-stage-frame.open[hidden] {
   display:block;
-  opacity:0;
   pointer-events:none;
 }
 .hy-reading .bp-stage-frame iframe {animation:none}
-.hy-reading .bp-stage-frame {transition-timing-function:ease-in-out}
+/* 上寺始终铺底，下寺从下方接入。只让交界处一条窄带柔化，
+   切换自行走完，读者停在卡片正中间也不会留下两座半透明的殿。 */
+.hy-reading .bp-stage-frame {transition:none}
+.hy-reading .bp-stage:not([data-hall]) .bp-stage-frame[hidden] {opacity:0}
+.hy-reading .bp-stage:not([data-hall]) [data-model="bojia"]:not([hidden]) {mask-position:0 100%}
+.hy-reading .bp-stage[data-hall] .bp-stage-frame iframe,
+.hy-reading .bp-stage[data-hall] .shape-wait.gone {transition:none}
+.hy-reading .bp-stage[data-hall] [data-model="bojia"] {
+  mask-image:linear-gradient(transparent 47%, black 53%);
+  mask-size:100% 214%;
+  mask-position:0 0;
+  mask-repeat:no-repeat;
+}
+.hy-reading .bp-stage[data-hall="bojia"] [data-model="bojia"] {mask-position:0 100%}
+@media (prefers-reduced-motion:no-preference) {
+  .hy-reading .bp-stage[data-hall] [data-model="bojia"] {
+    transition:mask-position .48s ease-in-out;
+  }
+}
 .hy-reading .bp-stage-links {transition:opacity .12s linear}
 .hy-selection:has(button[hidden]) {display:none}
 .hy-reading .bp-step-n .hy-name {display:block;margin:0}

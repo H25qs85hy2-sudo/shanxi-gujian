@@ -154,6 +154,32 @@ try {
           const label = text => model.locator('.hy-tag').filter({ hasText: text });
           const choose = name => tap(card.getByRole('button', { name, exact: true }));
           await label('尽间 · 六柱').waitFor({ timeout: 60000 });
+          // 停在上下寺分界两侧再折返。每一帧都有完整底图，换殿无需继续滚动才能结束。
+          await page.locator('[data-model="bojia"].open:not(.loading)').waitFor({ state: 'attached', timeout: 60000 });
+          for (const [fraction, expected] of [[.47, 'huayandian'], [.51, 'bojia'], [.49, 'huayandian']]) {
+            const valid = await page.evaluate(async ([k, hall]) => {
+              const a = document.querySelector('[data-station="base"]').getBoundingClientRect().bottom;
+              const b = document.querySelector('[data-station="lean"]').getBoundingClientRect().top;
+              const stage = document.querySelector('.bp-stage');
+              const frames = [...stage.querySelectorAll('.bp-stage-frame')];
+              const lower = stage.querySelector('[data-model="bojia"]');
+              scrollBy({top: a + (b - a) * k - innerHeight / 2, behavior: 'instant'});
+              const start = performance.now();
+              while (performance.now() - start < 3000) {
+                await new Promise(requestAnimationFrame);
+                if (frames.some(f => getComputedStyle(f).opacity !== '1')) return false;
+                const station = hall === 'bojia' ? 'lean' : 'base';
+                if (document.querySelector('.bp-step.on')?.dataset.station !== station ||
+                    stage.dataset.hall !== hall || lower.getAnimations().length) continue;
+                if (frames.every(f => f.inert === (f.dataset.model !== hall)) &&
+                    parseFloat(getComputedStyle(lower).maskPosition.split(' ')[1]) === (hall === 'bojia' ? 100 : 0)) return true;
+              }
+              return false;
+            }, [fraction, expected]);
+            if (!valid) fail(where, '两殿交接时画布变淡或停在错误机位 ' + expected);
+          }
+          await page.locator('[data-station="columns"]').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await label('尽间 · 六柱').waitFor();
           await tap(model.locator('[data-pin="9-3"]'));
           await tap(model.locator('[data-pin="7-2"]'));
           const picked = model.locator('[data-pin="7-2"][aria-pressed="true"]');
@@ -299,7 +325,7 @@ try {
           await compareStep(0);
           await reset.waitFor();
           if (await duo.locator('[data-bay="-2"][aria-pressed="true"]').count() !== 2) fail(where, '滚动往返后丢失开间');
-          // 停在实拍与两寺对照之间，两个图层均应保留且只有当前层可以交互。
+          // 停在实拍与两寺对照之间，上下分区不透叠，只有当前层可以交互。
           const move = (fraction) => page.evaluate((t) => {
             const a = document.querySelector('.bp-step[data-jc="diagonal"]').closest('.sh-sequence').getBoundingClientRect().bottom;
             const b = document.querySelector('.bp-step[data-jc="compare"]').closest('.sh-sequence').getBoundingClientRect().top;
@@ -307,12 +333,13 @@ try {
           }, fraction);
           await move(0.5);
           await page.waitForFunction(() => {
-            const layers = [...document.querySelectorAll('.sh-layer:not([hidden])')];
-            const mixed = layers.filter(el => {
-              const opacity = Number(getComputedStyle(el).opacity);
-              return opacity > 0.15 && opacity < 0.9;
-            });
-            return mixed.length === 2 && mixed.filter(el => el.inert).length === 1;
+            const photo = document.querySelector('.sh-layer:not([hidden]):has(.sh-photo)');
+            const pair = document.querySelector('.sh-comparison:not([hidden])');
+            if (!photo || !pair || photo.inert === pair.inert) return false;
+            const a = getComputedStyle(photo), b = getComputedStyle(pair);
+            const cut = css => Number(css.clipPath.match(/([.\d]+)%/)?.[1]);
+            return Number(a.opacity) > .7 && Number(b.opacity) > .99 &&
+              Math.abs(cut(a) - 50) < 1 && Math.abs(cut(a) + cut(b) - 100) < .1;
           });
           await move(1);
           await page.locator('.sh-layer:not([inert]) .sh-live.bays').waitFor();

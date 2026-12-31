@@ -33,22 +33,23 @@
   opacity: var(--sh-context, 1);
 }
 .sh-photo {
+  translate: 0 calc(-42cqh * var(--sh-lift, 0));
   scale: var(--sh-photo-k, 1);
 }
 /* 用三维相机定姿态，用两幅画面的实际排列方向控制入画和让位。 */
 .sh-comparison .sh-hall {
-  --sh-dx: 0%;
-  --sh-dy: 16%;
-  translate: calc(var(--sh-dx) * var(--sh-approach)) calc(var(--sh-dy) * var(--sh-approach));
+  --sh-dy: 90cqh;
+  translate: 0 calc(var(--sh-dy) * var(--sh-approach));
   scale: calc(1 + 0.16 * var(--sh-approach));
 }
 .sh-comparison .sh-hall + .sh-hall {
-  --sh-dy: 24%;
+  --sh-dy: 78cqh;
   opacity: var(--sh-second, 1);
 }
-.sh-comparison .roofs .sh-hall {
-  --sh-dx: 15%;
-  --sh-dy: 0%;
+@container (min-aspect-ratio: 1/1) {
+  .sh-comparison .roofs .sh-hall {
+    --sh-dy: 48cqh;
+  }
 }
 .sh-page .bp-scrolly:not(.no-model) .bp-step.on {
   opacity: var(--leaving, 1);
@@ -686,8 +687,7 @@
     margin-top: 5cqh;
   }
   .sh-comparison .bays .sh-hall {
-    --sh-dx: 15%;
-    --sh-dy: 0%;
+    --sh-dy: 48cqh;
   }
   .sh-duo.bays .sh-duo-title {
     top: -6%;
