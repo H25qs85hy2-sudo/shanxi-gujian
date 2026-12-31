@@ -1,0 +1,106 @@
+.route-preview {
+  position: sticky;
+  top: var(--rt-top, 118px);
+  z-index: 1;
+  padding: 10px 0 8px;
+  border-block: 1px solid var(--line);
+  background: var(--surface);
+  margin-bottom: 6px;
+}
+.rt-info {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 72px;
+}
+.rt-info img {
+  width: min(26%, 80px);
+  height: 70px;
+  object-fit: cover;
+  border-radius: var(--r-sm, 5px);
+}
+.rt-info strong { display: block; font-size: var(--fs-read); line-height: 1.5 }
+.rt-info small { display:block; font: var(--fs-xs)/1.55 var(--font-ui); color: var(--muted) }
+.rt-info small:first-child { color: var(--accent) }
+.rt-links { flex: none; display: grid; margin-left: auto; align-self: center; justify-items:end }
+.route-preview nav {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  margin-top: 9px;
+  padding: 3px;
+  background: var(--panel);
+  border-radius: 6px;
+}
+.route-preview :is(button,a) {
+  padding: 6px 5px;
+  font: var(--fs-sm)/1.35 var(--font-ui);
+  color: var(--accent);
+  cursor: pointer;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease);
+}
+.route-preview nav button { flex:1; white-space: nowrap }
+.route-preview .rt-all { color: var(--muted) }
+.route-preview button:disabled { color: var(--muted); opacity: .5; cursor: default }
+.route-preview nav button:enabled:hover { background: var(--surface) }
+.rt-links :is(a,button):hover, .rt-links a.rt-open { background: var(--accent-tint) }
+.rt-links a.rt-open:hover { color: var(--accent-deep) }
+.route-stops { position: relative; isolation: isolate }
+.route-stops::before {
+  content: '';
+  position:absolute;
+  inset: 14px auto 14px 9px;
+  width: 2px;
+  z-index:-1;
+  background: var(--accent);
+  transform-origin: center top;
+  transform: scaleY(var(--rt-fraction,0));
+  transition: transform 300ms cubic-bezier(.65,0,.35,1);
+}
+.route-stops .stop { position:relative; padding-right: 5px }
+.route-stops button { flex: 1; min-height: 30px }
+.route-stops .stop:has(:is([aria-current],.pointed))::before {
+  content:'';
+  position:absolute;
+  z-index:-1;
+  inset: 0 -6px;
+  border-radius: 5px;
+  background: var(--accent-tint);
+}
+.route-stops [aria-current], .route-stops .pointed { color: var(--accent); font-weight: 600 }
+.route-preview:not([hidden]) + .route-stops .leg { border-color: transparent }
+.route-preview:not([hidden]) + .route-stops { background: linear-gradient(var(--line),var(--line)) 9px 14px / 2px calc(100% - 28px) no-repeat }
+.route-preview:not([hidden]) + .route-stops button:not(.rt-before,[aria-current]) b {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+  color: var(--muted);
+}
+@media (max-height:450px) {
+  .route-preview { position: static }
+}
+@media (max-width:360px) {
+  .rt-info { gap:6px }
+  .rt-info img { width: 21%; height:60px }
+  .route-preview nav button { padding-inline: 1px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .route-stops::before { transition: none }
+}
+@media (min-height: 560px) {
+  .rt-heading:has(.route-preview:not([hidden])) {
+    position: sticky;
+    top: var(--rt-top, 118px);
+    z-index: 1;
+    padding-top: 12px;
+    margin-top: -12px;
+    background: var(--surface);
+  }
+  .route-preview { position: static }
+}
+@media (max-height:559px) {
+  .rt-heading:has(.route-preview:not([hidden])) { display: contents }
+}

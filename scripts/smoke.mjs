@@ -599,6 +599,50 @@ try {
     }
   }
 
+  // npm run smoke -- journey。路线中的阅读位置要能回到地图，独立页的构件选择要能跨视角。
+  if (pick('journey')) {
+    const where = '路线、接着读和逐层拆看';
+    const page = await browser.newPage({ viewport: { width: 1280, height: 720 }, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    const errors = [];
+    watch(page, errors);
+    try {
+      const station = (id) => page.locator(`#routes [aria-current="step"][data-goto="${id}"]`);
+      const nanchan = '1-0079-3-032', foguang = '1-0080-3-033';
+      await page.goto(base + '?region=晋北&stop=' + nanchan);
+      await station(nanchan).press('ArrowRight');
+      await station(foguang).press('ArrowLeft');
+      await station(nanchan).waitFor();
+      await page.click('.rt-open');
+      await page.click('.bp-toc > a[href="#stories"]');
+      await page.click('.rc-card:visible[href*="building-foguang.html"][href$="#stories"]');
+      await page.waitForURL(url => url.pathname.endsWith('/building-foguang.html') && url.hash === '#stories');
+      await page.click('.rc-map');
+      await station(foguang).waitFor();
+      if (new URL(page.url()).searchParams.get('stop') !== foguang) fail(where, '回到地图时网址未同步当前站');
+      await page.click('.rt-all');
+      if (new URL(page.url()).searchParams.has('stop')) fail(where, '看全线后仍有站点参数');
+
+      await page.goto(base + 'foguang.html?look=museum&layers=铺作');
+      const part = page.locator('.lg-parts [data-part-key="huagong"]');
+      await part.click();
+      await page.click('[data-view="front"]');
+      if (await part.getAttribute('aria-pressed') !== 'true') fail(where, '切换正面后华栱未选中');
+      await page.click('.nc-apart button');
+      await page.waitForFunction(() => document.querySelector('.lg-guide').hidden && +document.querySelector('#explode').value === 0);
+      await page.click('.lg-toggle');
+      await page.locator('.lg-track [aria-current]').press('ArrowRight');
+      await page.locator('.lg-track button:nth-of-type(2)[aria-current="step"]').waitFor();
+      await page.click('.lg-toggle');
+      await page.locator('.lg-guide').waitFor({ state: 'hidden' });
+      console.log('路线往返、同章节阅读和逐层拆看检查完成');
+    } catch (e) {
+      fail(where, String(e).slice(0, 400));
+    } finally {
+      for (const e of errors) fail(where, e.slice(0, 200));
+      await page.close();
+    }
+  }
+
   // npm run smoke -- learning。检查四页之间的状态交接，不靠模型或动画的固定耗时。
   if (pick('learning')) {
     const where = '古建入门、年代专题、模型和对比';

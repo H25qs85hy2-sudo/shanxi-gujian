@@ -6,6 +6,7 @@ import { holdFocus } from '../modal';
 import '../style.css';
 import '../map/map.css';
 import './building.css';
+import { wireContinuation } from './continuation';
 import './reading.css';
 import { units, type Unit } from '../map/data';
 import { sources } from '../sources';
@@ -1493,11 +1494,11 @@ async function routeStops(pageId: string, unitId: string) {
   const ring = routes.routes.flatMap((r) => r.stops.map((u) => ({ b: byUnit.get(u), region: r.region }))).filter((x): x is { b: (typeof list)[number]; region: string } => !!x.b);
   const i = ring.findIndex((x) => x.b.id === pageId || x.b.unitId === unitId);
   const at = (k: number) => (i < 0 ? undefined : ring[(k + ring.length) % ring.length]);
-  return { byUnit, prev: at(i - 1), next: at(i + 1) };
+  return { byUnit, prev: at(i - 1), next: at(i + 1), route: routes.routes.find(r => r.stops.includes(unitId)) };
 }
 
 async function pageEnd(pageId: string, unitId: string) {
-  const { byUnit, prev, next } = await routeStops(pageId, unitId);
+  const { byUnit, prev, next, route } = await routeStops(pageId, unitId);
   // “附近的国保”里有建筑页的，补一个直接打开的链接
   for (const li of root.querySelectorAll<HTMLElement>('.bp-near li')) {
     const b = byUnit.get(li.dataset.unit!);
@@ -1515,4 +1516,5 @@ async function pageEnd(pageId: string, unitId: string) {
   }<a class="bp-go" href="./buildings.html">全部建筑页&nbsp;→</a>`;
   if (seal) box.prepend(seal);
   main.append(box);
+  if (route && prev && next) wireContinuation(root, box, unitId, route, [prev, next]);
 }

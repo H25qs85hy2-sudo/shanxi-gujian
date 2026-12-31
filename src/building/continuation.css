@@ -1,0 +1,81 @@
+/* Motion Prompt #057 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057 */
+/* Motion Prompt #082 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#082 */
+.rc-rail { margin-top: 22px; font: var(--fs-sm)/1.5 var(--font-ui); }
+.rc-rail button, .rc-chapters button {
+  cursor: pointer;
+  color: var(--muted);
+  background: none;
+  padding: 6px 4px;
+  font: inherit;
+  border: 0;
+}
+.rc-rail .rc-open, .bp-end-nav em:empty { display: none; }
+@media (min-width:761px) and (min-height:541px) {
+  .rc-rail { transition: opacity .2s var(--ease), visibility .2s; }
+  .rc-rail.rc-at-end:not(:focus-within) { opacity: 0; visibility: hidden; }
+}
+.bp-toc .rc-rail a { padding: 0; color: var(--ink); border: none; }
+.bp-toc .rc-rail .rc-map { font-size: var(--fs-sm); color: var(--muted); }
+.rc-tabs { position: relative; margin: 5px 0 10px; display: flex; border-bottom: 1px solid var(--line); }
+.rc-tabs button { flex: 1; }
+.rc-tabs::after {
+  content: '';
+  position: absolute;
+  width: 50%;
+  height: 2px;
+  bottom: -1px;
+  background: var(--accent);
+  transform: translateX(100%);
+  transition: transform 250ms cubic-bezier(.65,0,.35,1);
+}
+.rc-tabs.rc-prev::after { transform: translateX(0); }
+.rc-tabs button[aria-pressed=true], .rc-tabs button:hover, .bp-toc .rc-rail a:hover { color: var(--accent); }
+.rc-tabs button[aria-pressed=true] { font-weight: 600; }
+.rc-card:not([hidden]) { display: grid; gap: 4px; }
+.rc-card b { font: 600 var(--fs-body)/1.5 var(--font-serif); }
+.rc-card span:last-child { font-size: var(--fs-sm); color: var(--accent); }
+.rc-picture { display: block; width: 100%; aspect-ratio: 2.1; overflow: hidden; border-radius: var(--r-sm); margin-bottom: 4px; background: var(--panel); }
+.rc-picture img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 500ms cubic-bezier(.215,.61,.355,1); }
+.rc-picture.rc-sketch img { object-fit: contain; padding: 6px; }
+.rc-sketch { position: relative; }
+.rc-sketch::after { content: '示意'; position: absolute; bottom: 2px; left: 4px; color: var(--muted); background: var(--panel); font-size: var(--fs-2xs); }
+@media (hover:hover) {
+  .rc-card:is(:hover,:focus-visible) img,.bp-end-nav a:is(:hover,:focus-visible) img { transform: scale(1.15); }
+}
+.rc-chapters { display: flex; justify-content: center; flex-wrap: wrap; gap: 4px; font: var(--fs-ui)/1.6 var(--font-ui); margin-top: 12px; }
+.rc-chapters button { padding: 5px 10px; border-radius: var(--r-sm); }
+.rc-chapters button:is(:hover,[aria-pressed=true]) { color: var(--accent); background: var(--accent-tint); }
+.rc-chapters button[aria-pressed=true] { font-weight: 600; }
+.rc-chapters + .bp-end-nav { margin-top: 0; align-items: start; }
+.bp-end-nav .rc-picture { aspect-ratio: 2.7; }
+.bp-end-nav em { color: var(--accent); font: var(--fs-sm)/1.6 var(--font-ui); }
+.rc-back-map { font-size: var(--fs-ui); color: var(--accent); }
+@media (min-width:761px) {
+  .bp-toc .rc-rail { padding-left: 12px; }
+  .bp-toc:has(.rc-rail) .fg-meter { bottom: auto; }
+  .bp-toc:has(.rc-rail) .fg-meter { height: calc(100% - 36px - var(--rc-height, 0px)); }
+}
+@media (max-height:619px) and (min-width:761px) {
+  .rc-rail { margin-top: 8px; }
+  .rc-card .rc-picture { display: none; }
+}
+@media (max-width:760px), (max-height:540px) {
+  .rc-rail { margin: 0; flex: none; position: sticky; right: -8px; display: flex; }
+  .rc-rail .rc-open { display: block; padding: 5px 10px; background: var(--panel); color: var(--accent); box-shadow: -4px 0 6px var(--paper); }
+  #rc-panel { position: fixed; width: 190px; right: 12px; top: 48px; padding: 12px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-md); box-shadow: var(--shadow-2); }
+  .rc-open[aria-expanded=false] + #rc-panel { display: none; }
+}
+@media (min-width:761px) and (max-height:540px) {
+  .bp-toc:has(.rc-rail) { padding-top: 8px; z-index: 5; }
+  .bp-toc:has(.rc-rail) > a { padding-block: 3px; }
+  #rc-panel { left: 170px; right: auto; }
+}
+@media (max-width:520px) {
+  .rc-chapters { font-size: var(--fs-xs); gap: 0; }
+  .rc-chapters button { padding: 6px 3px; }
+  .bp-end-nav .rc-picture { aspect-ratio: 1.6; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .rc-tabs::after,.rc-picture img,.rc-rail { transition: none; }
+  .rc-picture img { transform: none !important; }
+}

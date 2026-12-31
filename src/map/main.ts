@@ -1,6 +1,7 @@
 import catalog from 'virtual:catalog';
 import '../style.css';
 import './map.css';
+import './route-guide.css';
 import { LYING, SMALL_COVER, STACK } from '../mq';
 import { ERA_GROUPS, parseEra } from './era';
 import { coverOf, focusPos, galleryBlock, galleryPhotos, wireGallery } from './photos';
@@ -97,7 +98,7 @@ for (const b of modeButtons) b.addEventListener('click', () => {
 function wireView(v: MapView) {
   // 点立着的建筑进它的建筑页（浏览器“后退”回到这里，镜头和名片都摆回来）
   v.onPick((id) => {
-    if (id && id === selected && stand.up && BUILDING_PAGES[id]) location.href = BUILDING_PAGES[id];
+    if (id && id === (selected ?? routeStop) && stand.up && BUILDING_PAGES[id]) location.href = routePage(id);
     else select(id);
   });
   v.setMask?.((x, y) => stand.hit(x, y));
@@ -109,6 +110,7 @@ function syncView() {
   view.setSelected(selected);
   syncRegions();
   view.setRoutes(routeLines());
+  aimRoute();
   labelsVersion = -1;
 }
 
@@ -279,6 +281,7 @@ let activeRoutes: Route[] = [];
 const routeLines = () => activeRoutes.map((r) => r.stops.map((id) => [byId.get(id)!.location!.lng, byId.get(id)!.location!.lat] as [number, number]));
 /** 选中的路线上每一站的序号，写在地图的名字前面，和右栏列表、名片里的一致 */
 const routeNo = new Map<string, number>();
+let routeStop = query0.get('stop');
 /** 这处在眼下选中的哪条路线上，第几站 */
 function routeAt(id: string) {
   const route = activeRoutes.find((r) => r.stops.includes(id));
@@ -299,8 +302,13 @@ function renderRoutes() {
   const requested = ROUTES.filter((r) => state.region.has(r.region));
   const list = requested.filter((r) => r.stops.every((id) => results.has(id)));
   $<HTMLElement>('#routes-note').hidden = requested.length === list.length;
+  if (!list.length && !activeRoutes.length) routeStop = null;
   if (routesEl.hidden === !list.length && list.length === activeRoutes.length && list.every((r, i) => activeRoutes[i] === r)) return;
   activeRoutes = list;
+  if (routeStop && !routeAt(routeStop)) {
+    routeStop = null;
+    if (!selected) { stand.pick(null); view.setSelected(null); syncRegions(); }
+  }
   if (selected) {
     card.querySelector('.route-step')?.remove();
     (card.querySelector('.card-sub') ?? card.querySelector('h2'))?.insertAdjacentHTML('afterend', routeStepper(selected));
@@ -314,9 +322,19 @@ function renderRoutes() {
       const stops = r.stops.map((id) => byId.get(id)!);
       const legs = stops.slice(1).map((u, i) => kmBetween(stops[i], u));
       const total = legs.reduce((a, b) => a + b, 0);
-      return `<article class="route">
+      return `<article class="route" data-region="${esc(r.region)}">
+        <div class="rt-heading">
         <h4>${esc(r.region)}路线 · ${esc(r.title)}<span class="tag">本项目建议</span></h4>
         <p class="route-sum">${stops.length} 处，直线距离合计约 ${Math.round(total)} 公里</p>
+        <div class="route-preview" hidden>
+          <div class="rt-info" aria-live="polite" aria-atomic="true"></div>
+          <nav aria-label="${esc(r.region)}路线浏览">
+            <button type="button" class="rt-prev">‹ 上一站</button>
+            <button type="button" class="rt-all">看全线</button>
+            <button type="button" class="rt-next">下一站 ›</button>
+          </nav>
+        </div>
+        </div>
         <ol class="route-stops">${stops
           .map(
             (u, i) =>
@@ -332,8 +350,125 @@ function renderRoutes() {
       'beforeend',
       '<p class="how">距离按点位坐标算（Wikidata，未逐一核实），是直线距离，不是开车的里程。开放时间、门票、交通没有可靠出处，这里不写，出发前请向景区或当地文旅部门确认。</p>',
     );
-  for (const b of routesEl.querySelectorAll<HTMLButtonElement>('[data-goto]')) b.addEventListener('click', () => select(b.dataset.goto!));
+  paintRoute();
 }
+
+// Motion Prompt #068 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#068
+// 朱砂线只标站序，浏览不等于“去过”。预览沿用地图镜头和落点，不加载名片里的模型。
+function routePage(id: string) {
+  const page = BUILDING_PAGES[id];
+  const at = routeAt(id);
+  return page && at ? page + '&route=' + encodeURIComponent(at.route.region) : page;
+}
+
+function paintRoute() {
+  const at = routeStop && routeAt(routeStop);
+  for (const article of routesEl.querySelectorAll<HTMLElement>('article')) {
+    const preview = article.querySelector<HTMLElement>('.route-preview')!;
+    const buttons = [...article.querySelectorAll<HTMLButtonElement>('[data-goto]')];
+    const current = at && at.route.region === article.dataset.region ? at.i : -1;
+    preview.hidden = current < 0;
+    const list = article.querySelector<HTMLElement>('.route-stops')!;
+    list.style.setProperty('--rt-fraction', String(Math.max(current, 0) / Math.max(1, buttons.length - 1)));
+    buttons.forEach((b, i) => {
+      if (i === current) b.setAttribute('aria-current', 'step');
+      else b.removeAttribute('aria-current');
+      b.classList.toggle('rt-before', i < current);
+    });
+    if (current < 0 || !routeStop) continue;
+    const unit = byId.get(routeStop)!;
+    const info = preview.querySelector<HTMLElement>('.rt-info')!;
+    const photo = coverOf(routeStop);
+    const page = routePage(routeStop);
+    const name = pageName.get(routeStop) ?? shortName(unit.name);
+    const pic = photo ? `<img alt="" src="${esc(photo.small)}" style="object-position:${focusPos(photo.photo.focus?.banner)}">` : '';
+    info.innerHTML = `${pic}<div><small>${esc(unit.region)} · 第 ${current + 1} / ${buttons.length} 站</small>
+      <strong>${esc(name)}</strong><small>${esc(eraText(unit))} · ${esc(unit.record.county)}</small></div>
+      <div class="rt-links"><button type="button" class="rt-card">看名片</button>
+      ${page ? `<a class="rt-open" href="${esc(page)}">读建筑 →</a>` : ''}</div>`;
+    if (!STILL_MOTION) info.animate([{ opacity: .66, translate: '0 4px' }, { opacity: 1, translate: 'none' }], { duration: 210, easing: 'ease-out' });
+    preview.querySelector<HTMLButtonElement>('.rt-prev')!.disabled = current === 0;
+    preview.querySelector<HTMLButtonElement>('.rt-next')!.disabled = current === buttons.length - 1;
+  }
+}
+
+function aimRoute() {
+  if (!routeStop || selected || !routeAt(routeStop)) return;
+  stand.pick(routeStop);
+  view.setSelected(routeStop, true);
+  view.focusUnit?.(byId.get(routeStop)!);
+  labelsVersion = -1;
+}
+
+function revealRoute(instant = false) {
+  const row = routesEl.querySelector<HTMLElement>('[aria-current="step"]');
+  if (!row || !row.offsetWidth) return;
+  const article = row.closest('article')!;
+  const bar = $<HTMLElement>('.side-tabs');
+  const phone = SHEET_MQ.matches;
+  const box = panelEl.getBoundingClientRect();
+  const top = (phone ? 0 : box.top) + parseFloat(getComputedStyle(bar).top) + bar.offsetHeight + (phone ? 8 : 28);
+  const bottom = (phone ? innerHeight : box.bottom) - 20;
+  const start = article.getBoundingClientRect().top;
+  const end = row.getBoundingClientRect().bottom;
+  // 导览条贴住页签下方，连续点下一站时只移动站点，不移动按钮。
+  const adjust = instant || start < top || end > bottom ? Math.max(start - top, end - bottom) : 0;
+  if (adjust) (phone ? window : panelEl).scrollBy({ top: adjust, behavior: instant || STILL_MOTION ? 'instant' : 'smooth' });
+}
+
+function visitStop(id: string | null, keyboard = false) {
+  const previous = routeStop;
+  routeStop = id;
+  stopPlay();
+  peek.show();
+  paintRoute();
+  writeUrl();
+  if (!id) {
+    stand.pick(null);
+    view.setSelected(null);
+    syncRegions();
+    const from = routesEl.querySelector<HTMLButtonElement>(`[data-goto="${previous}"]`);
+    from?.focus({ preventScroll: true });
+    toRoutes(!STILL_MOTION);
+    return;
+  }
+  aimRoute();
+  if (keyboard || (document.activeElement === document.body && matchMedia('(hover: hover)').matches))
+    routesEl.querySelector<HTMLElement>('[aria-current="step"]')?.focus({preventScroll:true});
+  revealRoute();
+}
+routesEl.addEventListener('click', (e) => {
+  const b = (e.target as Element).closest('button');
+  if (!b) return;
+  if (b.dataset.goto) { visitStop(b.dataset.goto); return; }
+  if (!routeStop) return;
+  const at = routeAt(routeStop);
+  if (!at) return;
+  if (b.matches('.rt-card')) select(routeStop);
+  else if (b.matches('.rt-all')) visitStop(null);
+  else if (b.matches('.rt-prev,.rt-next')) visitStop(at.route.stops[at.i + (b.matches('.rt-prev') ? -1 : 1)]);
+});
+routesEl.addEventListener('keydown', (e) => {
+  if (e.altKey || e.metaKey || e.ctrlKey) return;
+  if (e.key === 'Escape' && routeStop) { e.preventDefault(); visitStop(null); return; }
+  const b = (e.target as Element).closest<HTMLButtonElement>('[data-goto]');
+  const at = routeAt(b?.dataset.goto ?? routeStop ?? '');
+  if (!at) return;
+  const key = e.key;
+  const next = key === 'ArrowLeft' || key === 'ArrowUp' ? at.i - 1
+    : key === 'ArrowRight' || key === 'ArrowDown' ? at.i + 1
+    : key === 'Home' ? 0 : key === 'End' ? at.route.stops.length - 1 : undefined;
+  if (next === undefined) return;
+  e.preventDefault();
+  if (at.route.stops[next]) visitStop(at.route.stops[next], true);
+});
+routesEl.addEventListener('pointermove', (e) => {
+  if (e.pointerType !== 'mouse' || selected || routeStop) return;
+  const row = (e.target as Element).closest<HTMLElement>('[data-goto]');
+  if (row) peek.show(byId.get(row.dataset.goto!), undefined, false, row);
+  else peek.leave(routesEl);
+});
+routesEl.addEventListener('pointerleave', () => peek.leave(routesEl));
 chips('#f-rank', 'rank', RANK_GROUPS);
 const eraChips = chips('#f-era', 'era', ERA_GROUPS);
 chips('#f-cat', 'cat', CATEGORIES);
@@ -880,6 +1015,8 @@ function writeUrl() {
   if (cover?.shown) return;
   const q = new URLSearchParams(location.search);
   writeFilters(q, state, activeQuery);
+  if (routeStop && routeAt(routeStop)) q.set('stop', routeStop);
+  else q.delete('stop');
   if (state.year < MAX) q.set('year', String(state.year));
   else q.delete('year');
   linkDirectory(q);
@@ -1021,13 +1158,22 @@ function select(id: string | null, requestedHall?: string) {
     refreshCardMarks = undefined;
     unmountTurntable();
     if (last) leaveCard(last);
+    if (routeStop) {
+      if (last && routeAt(last) && last !== routeStop) {
+        routeStop = last;
+        paintRoute();
+        writeUrl();
+        requestAnimationFrame(() => revealRoute(true));
+      }
+      aimRoute();
+    }
     return;
   }
   const u = byId.get(id)!;
   const c = u.curated;
   const r = u.record;
   const cite = citer();
-  const page = BUILDING_PAGES[u.id];
+  const page = routePage(u.id);
   const detail = pageEntry?.halls.find((h) => h.id === target?.id);
   const model = secondary ? detail?.model : MODEL_PAGES[u.id];
   const hallId = target?.id ?? pageEntry?.buildingId;
@@ -1663,7 +1809,7 @@ function hover(id: string | null, x: number, y: number) {
 const labelsEl = $<HTMLElement>('#labels');
 const labelEls = new Map<string, HTMLElement>();
 const RANK_PRIORITY = { S: 2, 'S?': 2.5, A: 3, B: 4 } as const;
-const priority = (u: Unit) => (u.id === selected ? 0 : u.id === hovered ? 1 : RANK_PRIORITY[rankOf(u)]);
+const priority = (u: Unit) => (u.id === (selected ?? routeStop) ? 0 : u.id === hovered ? 1 : RANK_PRIORITY[rankOf(u)]);
 const ordered = [...located].sort((a, b) => priority(a) - priority(b));
 /** 名字排布（2026-12-14 按外部评估 4.2，作者看过样片采用）：每个名字上一帧放在点的哪一边（spots 的序号），这一帧先试它，碰到了才换；
  *  换方位时滑过去（.hop），按着鼠标、手指拖动时不滑，免得字跟不上点 */
@@ -1729,8 +1875,8 @@ function layoutLabels() {
       el.textContent = shortName(u.name);
       // 平时名字不接鼠标，只有脚下的题签、被图盖住落点的名字能点（map.css 的 .plinth、.aside）
       el.addEventListener('click', () => {
-        if (u.id !== selected) select(u.id);
-        else if (BUILDING_PAGES[u.id]) location.href = BUILDING_PAGES[u.id];
+        if (u.id !== (selected ?? routeStop)) select(u.id);
+        else if (BUILDING_PAGES[u.id]) location.href = routePage(u.id);
       });
       labelEls.set(u.id, el);
       labelsEl.append(el);
@@ -2015,8 +2161,14 @@ function setupTabs() {
   // 标签条贴在搜索框下面（搜索框自己也吸顶，电脑上 top 是负的）
   const search = $<HTMLElement>('.map-search');
   const stick = () => (bar.style.top = `${search.offsetHeight + (parseFloat(getComputedStyle(search).top) || 0)}px`);
-  new ResizeObserver(stick).observe(search);
-  stick();
+  const alignRoute = () => {
+    stick();
+    routesEl.style.setProperty('--rt-top', (parseFloat(bar.style.top) + bar.offsetHeight) + 'px');
+  };
+  const headerSize = new ResizeObserver(alignRoute);
+  headerSize.observe(search);
+  headerSize.observe(bar);
+  alignRoute();
 
   function show(mode: Mode, remember = false) {
     for (const m of MODES) {
@@ -2130,7 +2282,10 @@ function toRoutes(smooth = true) {
   (phone ? window : panelEl).scrollBy({ top: top - stuck, behavior: smooth && !STILL_MOTION ? 'smooth' : 'auto' });
 }
 // 网址里带了片区（别人发来的）：右栏直接露出路线
-if (!activeQuery && state.region.size && !$<HTMLElement>('#pane-explore').hidden && !savedMap?.scroll && !cover?.shown && !location.hash && !SHEET_MQ.matches) requestAnimationFrame(() => toRoutes(false));
+if (routeStop && routeAt(routeStop) && !location.hash) {
+  aimRoute();
+  requestAnimationFrame(() => revealRoute(true));
+} else if (!activeQuery && state.region.size && !$<HTMLElement>('#pane-explore').hidden && !savedMap?.scroll && !cover?.shown && !location.hash && !SHEET_MQ.matches) requestAnimationFrame(() => toRoutes(false));
 
 openFromHash();
 if (query0.has('search')) {

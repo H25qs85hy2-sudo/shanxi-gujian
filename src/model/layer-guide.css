@@ -1,0 +1,28 @@
+.nc-panel .lg-toggle,.lg-guide button {
+  background:none;border:0;border-radius:5px;cursor:pointer;font:var(--fs-sm)/1.55 var(--font-ui);color:var(--accent);padding:4px 7px;
+}
+.nc-panel .lg-toggle {margin-left:auto;background:var(--accent-tint);font-weight:600;padding-inline:10px}
+.nc-panel .lg-toggle:hover,.lg-guide button:hover:not(:disabled),.lg-guide button[aria-pressed=true]{background:var(--accent-tint);color:var(--accent-deep)}
+.nc-panel .lg-toggle:hover {box-shadow:inset 0 0 0 1px var(--line)}
+.lg-guide {margin:12px 0;border-bottom:1px solid var(--line-soft);padding-bottom:10px}
+.lg-track {display:flex;justify-content:space-between;position:relative;isolation:isolate;margin:0 3px}
+.lg-track::before,.lg-track i {content:'';position:absolute;top:calc(50% - 1px);height:2px;inset-inline:12px;background:var(--line);z-index:-1}
+.lg-track i {background:var(--accent);transform:scaleX(0);transform-origin:left;transition:transform .3s cubic-bezier(.65,0,.35,1)}
+.lg-track button {font-size:12px;border-radius:100%;width:24px;height:24px;border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:0;transition:background-color .2s}
+.lg-track button.past,.lg-track button[aria-current]{background:var(--accent);color:var(--panel);border-color:var(--accent)}
+.lg-track button[aria-current]{box-shadow:0 0 0 4px var(--accent-tint)}
+.lg-controls,.lg-parts {display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap}
+.lg-controls {margin:9px 0 4px}
+.lg-controls strong {color:var(--ink);font-size:var(--fs-body,16px)}
+.lg-controls button:disabled {color:var(--muted);opacity:.55;cursor:default}
+.lg-parts {justify-content:center}
+.lg-parts button {color:var(--ink-2);padding:3px 6px;background:var(--bg);border:1px solid var(--line-soft)}
+.nc-names span.lg-on.can {color:white;background:var(--accent)}
+@media (prefers-reduced-motion:reduce){.lg-track i,.lg-track button{transition:none}}
+
+@media (--stack) {
+  .nc-panel > .lg-guide {margin-block:8px}
+  .nc-panel > .lg-guide > .lg-toggle {display:block;float:right;margin-left:8px}
+  .nc-panel > .lg-guide .lg-track {clear:both;padding-top:8px}
+  .nc-panel > .lg-guide .lg-track::before,.nc-panel > .lg-guide .lg-track i {top:calc(50% + 3px)}
+}

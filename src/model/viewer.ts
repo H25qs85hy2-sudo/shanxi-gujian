@@ -22,6 +22,7 @@ import { onPhotoArrive, sharpenPhotos, useSmallPhotos } from '../roof/textures';
 import { aoStrength, applyAo, exportForBake, guideAo, readAo, loadAo, packAo, prepareSteps } from './ao';
 import { BASES, BASIS_COLOR, LAYERS, PART_BASES, paramText, outerScrolling, runSteps, runStepsSliced, yieldToMain, type BuiltModel, type Layer, type ModelTable } from './kit';
 import { createTour, type TourParts, type TourStop } from './tour';
+import { layerGuide } from './layer-guide';
 import { createApart, extremes, extremesSteps, uprightRange } from './apart';
 import { convexHull, touches } from './hull';
 import { createAssemble } from './assemble';
@@ -357,7 +358,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   let exNow = 0;
   let exTo = 0;
   // 按“拆开 / 合拢”按钮时，目标值自己从头走到尾（滑块跟着走），两秒左右看完一层层分开
-  let ramp: { from: number; to: number; start: number } | null = null;
+  let reader: ReturnType<typeof layerGuide> | undefined;
+  let ramp: { from: number; to: number; start: number; duration?: number } | null = null;
   // 模型还在拆、镜头已经按拆到位后的大小飞过去了：拆完之前镜头等着，不再跟
   let apartHold = false;
 
@@ -699,7 +701,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
           model,
           wrap: wrapEl,
           baseMax: cfg.maxDistance,
-          pick: (layer) => pinLayer(layer),
+          pick: (layer) => reader?.active ? reader.open(layer) : pinLayer(layer),
           edges: apartEdges,
           span: () =>
             PLINTH
@@ -869,7 +871,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (k === exTo && !ramp) apartHold = false;
   };
   function showState() {
-    const state = exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中';
+    const state = reader?.layer ?? (exTo < 0.02 ? '合拢' : exTo > 0.98 ? '全部拆开' : '拆开中');
     explode.setAttribute('aria-valuetext', state);
     // 滑轨竖着时字在它上头：合拢时写怎么用
     explodeOut.textContent = (PLINTH || upright) && exTo < 0.02 ? '往上推' : state;
@@ -887,7 +889,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       const free = views ? canvas.getBoundingClientRect().bottom - views.getBoundingClientRect().bottom - 48 - 104 : Infinity;
       wrapEl.classList.toggle('apart-short', open && free < 190);
     }
-    if (apartGo) apartGo.querySelector('span')!.textContent = (ramp?.to ?? exTo) > 0.5 ? '合拢' : '拆开';
+    if (apartGo) apartGo.querySelector('span')!.textContent = reader?.active || (ramp?.to ?? exTo) > 0.5 ? '合拢' : '拆开';
   }
   function setExplodeTarget(k: number, instant = STILL) {
     ramp = null;
@@ -907,6 +909,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (!BARE && cut?.axis) leaveCut();
   };
   explode.addEventListener('input', () => {
+    endReader();
     const k = Number(explode.value);
     tour.stop();
     leaveCutFirst();
@@ -916,6 +919,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     reaim();
   });
   apartGo?.addEventListener('click', () => {
+    if (reader?.active) return guideStep(null, 0);
     tour.stop();
     leaveCutFirst();
     armApart();
@@ -932,7 +936,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     const dt = Math.min(0.1, (now - exLast) / 1000);
     exLast = now;
     if (ramp) {
-      const k = Math.min(1, (now - ramp.start) / 1800);
+      const k = Math.min(1, (now - ramp.start) / (ramp.duration ?? 1800));
       const to = ramp.from + (ramp.to - ramp.from) * k * k * (3 - 2 * k);
       const done = k >= 1;
       aimExplode(done ? ramp.to : to, false);
@@ -971,7 +975,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   function setLayerVisible(layer: Layer, visible: boolean) {
     layerButtons.get(layer)!.setAttribute('aria-pressed', String(visible));
     model.layers[layer].visible = visible;
-    if (!visible && pinnedLayer === layer) pinnedLayer = null;
+    if (!visible && pinnedLayer === layer) {
+      endReader();
+      pinnedLayer = null;
+    }
     if (!visible && previewedLayer === layer) previewLayer(null);
     syncDraw();
   }
@@ -1038,6 +1045,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   /** 平剖斜着看的度数（讲解指令给的）；读者自己剖切一律正对着 */
   let cutTilt = 0;
   function setCut(axis: CutAxis | null, k: number, tilt = 0) {
+    if (axis) endReader();
     if (axis) rememberView();
     if (axis && photoOn) setPhoto(null);
     const changed = axis !== (cut?.axis ?? null) || (!!axis && tilt !== cutTilt);
@@ -1343,6 +1351,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   }
   function showPart(part: string | null, colId: string | null) {
     previewedLayer = null;
+    if (!part && !pinnedLayer && reader?.layer) pinnedLayer = reader.layer;
     if (part && pinnedLayer) (pinnedLayer = null), syncDraw();
     lightPart(part, colId);
     current = part;
@@ -1352,6 +1361,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (!part) pin = null;
     if (focus && !part) endFocus(true);
     else if (focus && part && MODEL.parts[part].layer !== focus.layer) endFocus(false);
+    if (reader?.active) {
+      const layer = part ? MODEL.parts[part].layer : pinnedLayer;
+      if (autoTag) setTags([]);
+      reader.sync(layer, part);
+      if (layer) markName(layer);
+      if (pinnedLayer) previewLayer(null);
+      showState();
+    }
     renderPart(part, colId);
   }
   function renderPart(part: string | null, colId: string | null, touring = false) {
@@ -2003,6 +2020,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (document.body.classList.contains('by-basis')) document.querySelector<HTMLButtonElement>('[data-color="material"]')?.click();
   }
   function setPhoto(id: string | null) {
+    if (id) endReader();
     if (id) rememberView();
     if (id && !BARE) clearForPhoto();
     if (id && !photoOn) freeTouch = canvas.style.touchAction;
@@ -2243,6 +2261,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     names: apart?.stack.map((u) => u.name),
     showButton: !MINI && !BARE,
     onStart() {
+      endReader();
       touring = true;
       previewedLayer = null;
       rememberView();
@@ -2328,6 +2347,59 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     stage.beforeRender.push(() => {
       const on = !cut?.axis && !photoOn && !focus ? fade(exNow, 0.12, 0.4) : 0;
       apart.placeNames((i) => (entering && !entering.done ? entering.nameAlpha(apart.stack[i]) : on));
+    });
+  }
+  // 完整殿堂页按模型自身的层序拆读。塔身的分段和普通殿堂的构件层并不一一对应。
+  const readLayers = apart?.stack.flatMap(u => u.layer ? [u.layer] : []).reverse() ?? [];
+  function markName(layer: Layer | null) {
+    for (const n of wrapEl.querySelectorAll('.nc-names span')) n.classList.toggle('lg-on', n.textContent === layer);
+  }
+  function endReader() {
+    if (!reader?.active) return;
+    reader.sync(null);
+    markName(null);
+    if (autoTag) setTags([]);
+    if (pinnedLayer) pinLayer(null);
+    showState();
+  }
+  function guideStep(layer: Layer | null, goal: number) {
+    tour.stop();
+    entering?.finish();
+    if (photoOn) leavePhoto();
+    leaveCutFirst();
+    const wasFocused = !!focus;
+    if (focus) endFocus(false);
+    if (!layer) endReader();
+    if (current) {
+      pinnedLayer = layer;
+      showPart(null, null);
+    }
+    if (layer) {
+      if (pinnedLayer === layer) pinnedLayer = null;
+      pinLayer(layer);
+    }
+    markName(layer);
+    syncDraw();
+    armApart();
+    if (STILL) setExplodeTarget(goal);
+    else {
+      ramp = { from: exNow, to: goal, start: performance.now(), duration: layer ? 520 : 720 };
+      aimExplode(exNow, false);
+    }
+    if (!layer || wasFocused || !lastView || !OUTDOOR.includes(lastView) || userMoved) goTo('corner');
+    else reaim();
+  }
+  if (side && apart && !MINI && !BARE && !query.has('embed') && readLayers.length > 1) {
+    reader = layerGuide(layerSection, readLayers, MODEL, new Set(model.meshes.map(m => m.userData.part)), guideStep, part => {
+      if (focus) endFocus(true);
+      pin = null;
+      pickX = null;
+      const key = current === part ? null : part;
+      if (!key) pinnedLayer = MODEL.parts[part].layer;
+      showPart(key, null);
+      if (key) tagPart(key);
+      else previewLayer(null);
+      syncDraw();
     });
   }
   stage.beforeRender.push(tour.tick);
@@ -2772,7 +2844,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       return new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     })
     .then(() => {
-      if (ENTER && apart) {
+      const initialLayer = readLayers.find(l => l === query.get('layers'));
+      if (reader && initialLayer && !query.has('photo')) reader.open(initialLayer);
+      else if (ENTER && apart) {
         sessionStorage.setItem(ENTERED, '1');
         enter(apart.stack);
       }
@@ -2862,7 +2936,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
             const old = drawing?.el;
             drawing = drawLayers(stage.renderer, model, layerOf, exNow, width, {
               hover: (l) => previewLayer(l),
-              pick: (l) => pinLayer(l),
+              pick: (l) => reader?.active && l ? reader.open(l) : pinLayer(l),
             });
             drawnAt = width;
             if (old && drawState) {
