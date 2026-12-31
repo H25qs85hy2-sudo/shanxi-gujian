@@ -213,6 +213,12 @@ export function wireGallery(root: HTMLElement) {
 }
 
 // ---------- 全屏看图 ----------
+// 建筑页只为有读图依据的实拍注册交互。其他页面仍只加载相册本身。
+type PhotoLayer = (el: HTMLElement, img: HTMLImageElement, photo: Photo) => () => void;
+const layers = new Map<string, PhotoLayer>();
+export function registerPhotoLayer(file: string, install: PhotoLayer) {
+  layers.set(file, install);
+}
 let box: HTMLElement | null = null;
 function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void, after?: () => void) {
   if (box) return; // 已经开着
@@ -234,10 +240,13 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
   let i = start;
   let token = 0;
   let resize = () => {};
+  let clearLayer: (() => void) | undefined;
   const wait = waiting(img, img, () => resize());
   function show(n: number) {
     i = (n + list.length) % list.length;
     const p = list[i];
+    clearLayer?.();
+    clearLayer = undefined;
     const mine = ++token;
     const next = list[(i + 1) % list.length];
     const frame = () => {
@@ -250,6 +259,8 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     progressive(img, [small, mid, String].map((f) => BASE + f(p.file)), () => mine === token, () => {
       wait.end();
       frame();
+      // 小图 → 大图不重复挂载，放大和选中位置不会被重置。
+      clearLayer ??= layers.get(p.file)?.(el, img, p);
     }).then((shown) => {
       if (mine !== token) return;
       if (!shown) {
@@ -267,6 +278,8 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     onIndex(i);
   }
   function hide() {
+    token++;
+    clearLayer?.();
     el.remove();
     window.removeEventListener('keydown', key, true);
     if (box === el) box = null;

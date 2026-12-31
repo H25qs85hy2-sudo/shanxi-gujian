@@ -16,9 +16,10 @@ import { prefetchModel, stopPrefetch } from './prefetch';
 import { setupSplitter } from './splitter';
 import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
 import { buildPlan, planAt, planLength, planSeek, type PlayStep } from './play';
+import { searchPreview } from './search-preview';
 import { createStand } from './stand';
 import { createSvgView } from './svgview';
-import { EXAGGERATION, createTerrainView } from './terrain3d';
+import { EXAGGERATION, createTerrainView, TerrainResourceError } from './terrain3d';
 import { morphHref, thumbFor } from './thumbs';
 import { SPIN_VIEWS, mountTurntable, unmountTurntable } from './turntable';
 import { REGION_COLOR, rankLabel, rankOf, shortName, type MapView, type PointState } from './view';
@@ -55,6 +56,7 @@ $<HTMLElement>('#exag').textContent = String(EXAGGERATION);
 let lastStates = new Map<string, PointState>();
 let labelsVersion = -1;
 let hovered: string | null = null;
+const peek = searchPreview($<HTMLElement>('#labels'), () => (labelsVersion = -1));
 
 // 点一座旗舰、标准，镜头飞到时它的抠图从落点上立起来（stand.ts）
 const stand = createStand({
@@ -80,7 +82,17 @@ function setMode(mode: '3d' | '2d') {
   fitInsets();
   syncView();
 }
-for (const b of modeButtons) b.addEventListener('click', () => setMode(b.dataset.mode as '3d' | '2d'));
+const terrainButton = modeButtons.find(b => b.dataset.mode === '3d')!;
+let requestedMode: '2d' | '3d' | undefined;
+let retryTerrain = false;
+for (const b of modeButtons) b.addEventListener('click', () => {
+  requestedMode = b === terrainButton ? '3d' : '2d';
+  if (requestedMode === '3d' && !terrainView) {
+    if (retryTerrain) void loadTerrain();
+  } else setMode(requestedMode);
+  // 立即刷新时 pagehide 写入可能太晚，手选模式当场记入当前浏览记录。
+  saveMap();
+});
 
 function wireView(v: MapView) {
   // 点立着的建筑进它的建筑页（浏览器“后退”回到这里，镜头和名片都摆回来）
@@ -93,7 +105,7 @@ function wireView(v: MapView) {
 }
 /** 换画法后把筛选、选中、片区都同步过去 */
 function syncView() {
-  view.setPoints(pointStates());
+  view.setPoints(previewing ? lastStates : pointStates());
   view.setSelected(selected);
   syncRegions();
   view.setRoutes(routeLines());
@@ -629,6 +641,7 @@ function updateYear() {
 
 // 仅条件或标记变化时重算结果。播放和拖动共用缓存，不重建列表、路线和筛选按钮。
 function update() {
+  peek.show();
   revision++;
   focused.clear();
   matched.clear();
@@ -670,7 +683,8 @@ function update() {
       const evidence = matchText(u, matched.get(u.id), activeQuery);
       b.innerHTML = `<span class="nm">${mark(name, activeQuery)}${evidence ? `<small>${mark(evidence, activeQuery)}</small>` : ''}</span><span class="meta">${mark(desc, activeQuery)} · ${mark(activeQuery.includes(u.record.prefecture.slice(0, 2)) ? u.record.prefecture + u.record.county : u.record.county, activeQuery)}${u.curated?.locationNote ? ' · 点位待核' : u.location ? '' : ' · 暂无坐标'}</span>`;
       if (!u.location) b.title = '暂无坐标，图上没有这一处';
-      b.addEventListener('click', () => select(u.id));
+      b.dataset.unit = u.id;
+      b.addEventListener('click', () => openResult(u));
       li.append(b);
       return li;
     }),
@@ -891,7 +905,10 @@ const savedMap = (history.state as { map?: SavedMap } | null)?.map;
 function saveMap() {
   if (cover?.shown) return;
   writeUrl();
-  const map: SavedMap = { mode: view === svgView ? '2d' : '3d', cam: view.camState?.(), scroll: panelEl.scrollTop, listScroll: listEl.scrollTop };
+  // 首屏等待和暂时降级时，不能把占位的平面图写成读者主动选择的模式。
+  const mode = terrainView ? (view === svgView ? '2d' : '3d') : requestedMode ?? savedMap?.mode ?? '3d';
+  const cam = !terrainView && mode === '3d' ? (savedMap?.mode === '3d' ? savedMap.cam : undefined) : view.camState?.();
+  const map: SavedMap = { mode, cam, scroll: panelEl.scrollTop, listScroll: listEl.scrollTop };
   history.replaceState({ ...(history.state ?? {}), map }, '');
 }
 addEventListener('pagehide', saveMap);
@@ -953,6 +970,7 @@ function leaveCard(last: string) {
   else if (routeAt(last)) syncRegions();
 }
 function select(id: string | null, requestedHall?: string) {
+  peek.show();
   const last = selected;
   // 名片开着时地图上不写年代，关掉再写回来（等下面把 selected 换好）
   queueMicrotask(() => updateTime());
@@ -970,9 +988,13 @@ function select(id: string | null, requestedHall?: string) {
     stopPlay();
     finale = false;
   }
-  if (id && !card.contains(at)) cardFrom = at === qInput ? null : at;
-  const back = !id && selected && (at === document.body || card.contains(at)) ? cardFrom : null;
-  if (back instanceof HTMLElement) queueMicrotask(() => back.isConnected && back.focus({ preventScroll: true }));
+  if (id && !selected && !card.contains(at)) cardFrom = at === qInput ? null : at;
+  const back = !id && selected && (at === document.body || card.contains(at) || at === cardFrom) ? cardFrom : null;
+  if (back instanceof HTMLElement) queueMicrotask(() => {
+    if (!back.isConnected || selected) return;
+    back.focus({ preventScroll: true });
+    if (back.dataset.unit && !SHEET_MQ.matches) previewRow(back);
+  });
   selected = id;
   const pageEntry = id ? catalog.find((b) => b.unitId === id) : undefined;
   const halls = id ? allHalls.get(id) ?? [] : [];
@@ -1273,18 +1295,27 @@ function previewHits(hits?: Hit[]) {
   labelsVersion = -1;
 }
 function qOpen(on: boolean) {
-  if (!on) previewHits();
+  if (!on && !qPop.hidden) {
+    previewHits();
+    qSetActive(-1);
+  }
   qPop.hidden = !on;
   qInput.setAttribute('aria-expanded', String(on));
   if (!on) qInput.removeAttribute('aria-activedescendant');
 }
-function qSetActive(i: number) {
+function qSetActive(i: number, pointer = false) {
   qActive = i;
+  const hit = qItems[i];
+  if (hit && 'u' in hit) {
+    const hall = hit.halls?.length === 1 ? hit.hall : undefined;
+    const secondary = hall && hall.id !== catalog.find(page => page.unitId === hit.u.id)?.buildingId;
+    peek.show(hit.u, secondary ? shortName(hit.u.name) + '·' + hall.name : undefined, !!secondary);
+  } else peek.show();
   const items = qList.querySelectorAll<HTMLElement>('[role=option]');
   items.forEach((el, j) => el.setAttribute('aria-selected', String(j === i)));
   if (i >= 0 && items[i]) {
     qInput.setAttribute('aria-activedescendant', items[i].id);
-    items[i].scrollIntoView({ block: 'nearest' });
+    if (!pointer) items[i].scrollIntoView({ block: 'nearest' });
   } else qInput.removeAttribute('aria-activedescendant');
 }
 function qRender() {
@@ -1380,11 +1411,30 @@ function qPick(i: number) {
     fitResults();
     return;
   }
-  select(item.u.id, item.hall?.id);
-  // 立体地图选中时自己会飞过去；平面图要另外取景
-  if (view === svgView && item.u.location) {
-    view.fitTo([item.u]);
-    view.zoom(2); // 只框一个点放得太大，退一些，看得见周围
+  // 从下拉直接打开名片，返回时回到同一条完整结果。
+  $<HTMLButtonElement>('#tab-explore').click();
+  const row = listEl.querySelector<HTMLButtonElement>(`button[data-unit="${CSS.escape(item.u.id)}"]`);
+  if (row) {
+    if (SHEET_MQ.matches) $<HTMLElement>('.map-search').scrollIntoView({ block: 'start' });
+    else panelEl.scrollTop = 0;
+    listEl.scrollTop = row.getBoundingClientRect().top - listEl.getBoundingClientRect().top - listEl.clientHeight / 2;
+    row.focus({ preventScroll: true });
+  }
+  openResult(item.u, item.hall?.id);
+}
+function previewRow(row: HTMLElement) {
+  const u = byId.get(row.dataset.unit!);
+  if (!u) return;
+  const hall = focused.get(u.id);
+  const secondary = !!hall && hall.id !== catalog.find(page => page.unitId === u.id)?.buildingId;
+  const name = row.classList.contains('feat') ? row.textContent ?? undefined
+    : secondary ? shortName(u.name) + '·' + hall.name : undefined;
+  peek.show(u, name, secondary, row);
+}
+function openResult(u: Unit, hall?: string) {
+  select(u.id, hall);
+  if (view === svgView && u.location) {
+    svgView.focusUnit?.(u);
     keepPickClear();
   }
 }
@@ -1435,6 +1485,20 @@ qInput.addEventListener('keydown', (e) => {
     }
   }
 });
+// 手指滑动不切换结果。方向键移动时，即使鼠标停在另一行也只亮一个点。
+let qPointer = false;
+qList.addEventListener('pointermove', (e) => {
+  if (e.pointerType === 'touch') return;
+  const row = (e.target as Element).closest<HTMLElement>('[data-i]');
+  const i = row ? Number(row.dataset.i) : -1;
+  qPointer = true;
+  if (qActive !== i) qSetActive(i, true);
+});
+qList.addEventListener('pointerleave', () => {
+  if (qPointer && !qPop.hidden) qSetActive(-1);
+  qPointer = false;
+});
+qInput.addEventListener('keydown', () => (qPointer = false), true);
 // 按下时留住输入框的焦点，松开时再选中这一行。
 qList.addEventListener('pointerdown', (e) => {
   if ((e.target as Element).closest('[data-i]')) e.preventDefault();
@@ -1445,7 +1509,7 @@ qList.addEventListener('click', (e) => {
 });
 qInput.addEventListener('blur', () => {
   setTimeout(() => {
-    if (document.activeElement !== qInput) { qOpen(false); qInput.value = activeQuery; }
+    if (document.activeElement !== qInput && !qPop.hidden) { qOpen(false); qInput.value = activeQuery; }
   }, 120);
   if (qFrom !== null) window.scrollTo(0, qFrom);
   qFrom = null;
@@ -1484,30 +1548,46 @@ window.addEventListener('pageshow', (e) => {
 });
 requestAnimationFrame(layoutLabels);
 
-// 立体地形要先读高程图；显卡不支持 WebGL 或读取失败时留在平面图
-createTerrainView(wrap)
-  .then((v) => {
-    terrainView = v;
-    v.show(false);
-    svgView.show(true);
-    setMode('3d');
-    cover?.ready(v);
-    if (savedMap?.mode === '2d') restoreCam('2d');
-    else restoreCam('3d');
-    if (activeQuery && !selected && !savedMap?.cam) fitResults();
-  })
-  .catch((e) => {
-    console.warn('立体地形没有加载成功，用平面示意图', e);
-    for (const b of modeButtons) b.disabled = b.dataset.mode === '3d';
-    firstGesture.abort();
-    hint.textContent = '立体地形没有加载成功，现在是平面示意图';
+// 数据暂时不可用时平面图仍能操作，重试只换画法，不重置查询、名片或读者选定的模式。
+async function loadTerrain() {
+  if (terrainView || terrainButton.hasAttribute('aria-busy')) return;
+  if (retryTerrain) {
+    hint.textContent = '正在重新读取立体地形…';
     showHint(true);
-    helpBtn.disabled = true;
-    helpBtn.dataset.tip = '地形加载提示';
+  }
+  retryTerrain = false;
+  terrainButton.setAttribute('aria-busy', 'true');
+  let v: MapView;
+  try {
+    v = await createTerrainView(wrap);
+  } catch (error) {
+    console.warn('立体地形没有加载成功，用平面示意图', error);
+    retryTerrain = error instanceof TerrainResourceError;
+    terrainButton.disabled = !retryTerrain;
+    if (retryTerrain) terrainButton.dataset.tip = '重新加载立体地图';
+    setMode('2d');
+    hint.textContent = retryTerrain ? '现在是平面示意图，点“立体”重试' : '立体地形没有加载成功，现在是平面示意图';
+    showHint(true);
     cover?.ready(svgView);
     restoreCam('2d');
     if (activeQuery && !selected && !savedMap?.cam) fitResults();
-  });
+    return;
+  } finally {
+    terrainButton.removeAttribute('aria-busy');
+  }
+  terrainView = v;
+  terrainButton.dataset.tip = '立体地图';
+  v.show(false);
+  const mode = requestedMode ?? savedMap?.mode ?? '3d';
+  setMode(mode);
+  cover?.ready(view);
+  restoreCam(mode);
+  if (activeQuery && !selected && !savedMap?.cam) fitResults();
+}
+window.addEventListener('online', () => {
+  if (retryTerrain && requestedMode !== '2d' && !cover?.shown) void loadTerrain();
+});
+void loadTerrain();
 
 // ---------- 悬浮卡的封面照片 ----------
 /** 有实拍照片的单位，悬浮卡顶上放一张封面：先放小图，大图下载好再换上，免得在高分屏上发虚 */
@@ -1532,7 +1612,14 @@ const hoverEl = $<HTMLElement>('#hover');
 function hover(id: string | null, x: number, y: number) {
   if (id === selected) id = null;
   if (id !== hovered) {
+    if (id && qPop.hidden) peek.show();
+    const origin = hovered;
     hovered = id;
+    for (const key of [origin, id]) {
+      if (!key) continue;
+      for (const row of document.querySelectorAll<HTMLElement>(`#filters [data-unit="${CSS.escape(key)}"]`))
+        row.classList.toggle('map-pointed', key === id);
+    }
     labelsVersion = -1;
     if (!id) {
       hoverEl.hidden = true;
@@ -1607,6 +1694,7 @@ function layoutLabels() {
   const W = wrap.clientWidth - rightCover(true);
   // 手机上名片贴在底下，盖住的那截不放名字
   const H = Math.min(wrap.clientHeight, (sheet.coverTop() ?? Infinity) - frame.top);
+  peek.layout(view, W, Math.min(H, creditBox[1] + 12));
   // S、A 级的点本身也尽量不压：名字先找不盖住别的大点、也不碰别的名字的位置，找不到再退一步只避开名字（2026-12-09 加）
   const dots: [number, number, number, number][] = [];
   for (const u of ordered) {
@@ -1616,6 +1704,7 @@ function layoutLabels() {
     if (p) dots.push([p.x - p.r, p.y - p.r, p.x + p.r, p.y + p.r]);
   }
   for (const u of ordered) {
+    if (peek.id === u.id) continue;
     const pr = priority(u);
     // 名录的名字等拉近到城市一级再出（片区一级先看路线和主要建筑；原来 0.35）
     if (pr === 4 && detail < 0.9) continue;
@@ -1623,6 +1712,8 @@ function layoutLabels() {
     if (!st?.shown || (!st.lit && pr > 1)) continue;
     const p = view.screenPos(u.id);
     if (!p || p.x < 0 || p.y < 0 || p.x > W || p.y > H) continue;
+    // 密集点位上，华严寺和善化寺等会共享数个像素。预览时不在旁边保留混淆的名字。
+    if (peek.near(p.x, p.y)) continue;
     let el = labelEls.get(u.id);
     if (!el) {
       el = document.createElement('span');
@@ -1942,7 +2033,29 @@ function setupTabs() {
           : 'explore',
   );
 
-  for (const b of explore.querySelectorAll<HTMLButtonElement>('.feat')) b.addEventListener('click', () => select(b.dataset.unit!));
+  for (const b of explore.querySelectorAll<HTMLButtonElement>('.feat')) b.addEventListener('click', () => openResult(byId.get(b.dataset.unit!)!));
+  // 精选建筑和完整搜索列表共用预览，方向键逐行读，Esc 只结束预览。
+  for (const group of [listEl, $<HTMLElement>('#side-featured')]) {
+    const pointAt = (e: Event) => {
+      if (selected || !qPop.hidden) return;
+      const b = (e.target as Element).closest<HTMLElement>('[data-unit]');
+      if (b) previewRow(b);
+      else peek.leave(group);
+    };
+    group.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') pointAt(e); });
+    group.addEventListener('pointerleave', () => peek.leave(group));
+    group.addEventListener('focusin', pointAt);
+    group.addEventListener('focusout', () => peek.leave(group));
+    group.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') return peek.show();
+      if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+      const rows = [...group.querySelectorAll<HTMLButtonElement>('button[data-unit]')];
+      const i = rows.indexOf(e.target as HTMLButtonElement);
+      if (i < 0) return;
+      e.preventDefault();
+      rows[i + (e.key === 'ArrowDown' ? 1 : -1)]?.focus();
+    });
+  }
   // 搜索框里“按某某筛选”替读者按下的按钮可能在别的页里：跳到那一页，让读者看见按下了什么
   filters.addEventListener('click', (e) => {
     const pane = (e.target as Element).closest<HTMLElement>('.side-pane');

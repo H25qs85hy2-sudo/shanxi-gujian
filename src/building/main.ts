@@ -30,6 +30,7 @@ import { dots } from '../dots';
 import { keepWords } from '../phrase';
 import { fieldProgress, openField, type FieldItem } from './field';
 import { wireTerms } from './terms';
+import { wirePhotoReading } from './photo-reading';
 import { readSequence, sequenceBounds, sequenceCenter } from './sh-sequence';
 import { guidePace } from './guide-pace';
 import { betweenCards, fadeCards, type ShCamera, type Blend } from './sh-motion';
@@ -323,7 +324,7 @@ function render(p: Page) {
               .map((m) => `<span class="bp-mark" style="left:${(m.x * 100).toFixed(1)}%;top:${(m.y * 100).toFixed(1)}%"><i></i><b>${esc(m.label)}</b></span>`)
               .join('')}
           </button>
-          <figcaption><span class="tag real">实拍</span>${esc(fph.caption)}${fph.date ? `（${esc(fph.date)}）` : ''}。标注是本项目读图加的。<button type="button" class="bp-marks-toggle" aria-pressed="false">隐藏标注</button></figcaption>
+          <figcaption><span class="tag real">实拍</span>${esc(fph.caption)}${fph.date ? `（${esc(fph.date)}）` : ''}。标注是本项目读图加的。<button type="button" class="bp-read-photo" data-open-photo="${esc(fph.file)}">放大识读 ↗</button> <button type="button" class="bp-marks-toggle" aria-pressed="false">隐藏标注</button></figcaption>
         </figure>`
       : '';
   const thumbFig = thumb ? `<figure class="bp-thumb"><div class="bp-thumb-box skeleton${sketch3d ? ' bp-model' : ''}"${sketch3d ? ` data-src="${esc(morphHref(thumb.state, true))}" data-title="${esc(p.name)}示意"` : ''}><img data-thumb alt="${esc(thumb.caption)}" />${sketch3d ? `<button type="button" class="bp-thumb-3d" aria-label="在这里打开示意 3D">${icon('explode')}打开示意 3D</button>` : ''}</div><figcaption><span class="tag">示意</span>${esc(thumb.caption)}${sketch3d ? '。按形制和年代摆的通用殿堂，不是这座殿的复原' : ''}</figcaption></figure>` : '';
@@ -606,6 +607,7 @@ function render(p: Page) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
     wireTerms(root, unit.id, topics, reading);
   } else wireTerms(root, unit.id, topics, jump);
+  if (fp?.marks.length && fph && k.form) wirePhotoReading(root, fp, k.form.text);
   wireGallery(root);
   const direct = new URLSearchParams(location.search).get('guide');
   wire(unit, thumb?.state, (p.id === 'shengmudian' || p.id === 'muta') && topics.some(t => t.guideId === direct));

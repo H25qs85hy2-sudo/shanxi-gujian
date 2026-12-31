@@ -1,0 +1,200 @@
+/* Motion Prompt #163 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#163 */
+/* Motion Prompt #145-168 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#145 */
+.bp-read-photo {
+  padding: 0 4px;
+  color: var(--accent);
+  font: var(--fs-sm)/1.8 var(--font-ui);
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.bp-read-photo:hover { text-decoration: underline; }
+.bp-mark :is(i,b) { pointer-events: auto; cursor: pointer; }
+html:has(.pr-open) { overflow: hidden; }
+.lightbox.pr-open {
+  --side: clamp(250px, 23vw, 308px);
+  gap: 22px;
+  padding: 20px 64px 76px;
+  font-family: var(--font-serif);
+}
+.lightbox.pr-clean { --side: 0px; gap: 0; }
+.pr-stage {
+  position: relative;
+  flex: none;
+  width: min(var(--natural), 100vw - 150px - var(--side), (100dvh - 100px) * var(--ratio));
+  aspect-ratio: var(--ratio);
+  overflow: hidden;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-2);
+}
+.pr-stage img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+  transform-origin: top left;
+  transition: transform 540ms var(--ease), filter var(--motion-normal) var(--ease);
+}
+.pr-stage .pr-pin,
+.pr-stage .pr-pin:hover {
+  width: 36px;
+  height: 36px;
+  margin: -18px;
+  background: radial-gradient(circle, var(--accent) 4px, var(--surface) 4.5px 8px, transparent 8.5px);
+  border-radius: 50%;
+  filter: drop-shadow(0 2px 3px rgb(43 33 22 / .35));
+  transition: left 540ms var(--ease), top 540ms var(--ease), opacity var(--motion-fast);
+}
+.pr-stage .pr-pin[inert] { opacity: 0; }
+.pr-pin::before, .pr-pin::after {
+  content: '';
+  position: absolute;
+  inset: 9px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  animation: pr-pulse 1.567s linear 3;
+}
+.pr-pin::after { animation-delay: -.783s; }
+@keyframes pr-pulse {
+  from { inset: 9px; opacity: .75; }
+  to { inset: -3px; opacity: 0; }
+}
+.pr-pin:not(:hover, :focus-visible, [aria-pressed=true])::before,
+.pr-pin:not(:hover, :focus-visible, [aria-pressed=true])::after { animation-fill-mode: forwards; }
+.pr-pin:is(:hover, :focus-visible, [aria-pressed=true])::before { inset: 5px; border-width: 1px; animation: none; }
+.pr-pin:is(:hover, :focus-visible, [aria-pressed=true])::after { display: none; }
+.pr-pin span {
+  position: absolute;
+  left: calc(50% + var(--nudge));
+  bottom: calc(100% + 4px);
+  min-width: max-content;
+  transform: translate(-50%, 6px);
+  color: var(--ink);
+  background: var(--surface);
+  border-radius: var(--r-md);
+  font: 500 var(--fs-ui)/1.5 var(--font-ui);
+  padding: 6px 11px;
+  pointer-events: none;
+  opacity: 0;
+  transition: transform 250ms cubic-bezier(.33,1,.68,1), opacity 250ms;
+}
+.pr-pin span::after {
+  content: '';
+  position: absolute;
+  background: inherit;
+  width: 9px;
+  height: 9px;
+  left: calc(50% - var(--nudge));
+  bottom: 0;
+  transform: translate(-50%,50%) rotate(45deg);
+}
+.pr-pin.pr-below span { top: calc(100% + 4px); bottom: auto; }
+.pr-pin.pr-below span::after { top: -9px; bottom: auto; }
+.pr-pin[aria-pressed=true] span { background: var(--accent); color: var(--surface); }
+.pr-pin:is([aria-pressed=true],:hover,:focus-visible) span {
+  opacity: 1;
+  transform: translate(-50%,0);
+}
+.pr-stage:has(.pr-pin:is(:hover,:focus-visible)) .pr-pin:not(:hover,:focus-visible) span { opacity: 0; }
+.pr-panel {
+  width: var(--side);
+  flex: none;
+  color: var(--ink);
+  padding: 18px 20px;
+  border-radius: var(--r);
+  background: var(--paper-grain), var(--panel);
+  max-height: calc(100dvh - 116px);
+  overflow: auto;
+  box-shadow: var(--shadow-2);
+}
+.pr-panel header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.pr-panel b { font: 600 var(--fs-md)/1.5 var(--font-serif); letter-spacing: .06em; }
+.pr-panel button, .pr-open .pr-restore {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  color: var(--muted);
+  font: var(--fs-sm)/1.5 var(--font-ui);
+}
+.pr-panel button { position: static; background: transparent; }
+.pr-panel button:hover { color: var(--accent); background: transparent; }
+.pr-open .pr-restore { left: 14px; top: 14px; padding: 8px 12px; color: var(--on-dark); background: var(--ink-2); }
+.pr-open .pr-restore[hidden] { display: none; }
+.pr-list { display: grid; gap: 4px; margin-block: 12px; }
+.pr-list button { color: var(--ink); font-size: var(--fs-body); gap: 14px; padding: 8px 11px; text-align: left; }
+.pr-list small { color: var(--muted); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
+.pr-list button[aria-pressed=true], .pr-list button:hover { background: var(--accent-tint); color: var(--accent); }
+.pr-list button[aria-pressed=true] { font-weight: 600; }
+.pr-list button[aria-pressed=true] small { color: inherit; }
+.pr-panel p {
+  margin: 0;
+  color: var(--ink-2);
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font: var(--fs-body)/1.85 var(--font-serif);
+  min-height: 8.4em;
+}
+.pr-panel .pr-zoom {
+  margin-top: 13px;
+  padding: 8px 10px;
+  border: 1px solid var(--line-strong);
+  color: var(--accent);
+  width: 100%;
+  justify-content: center;
+  font-size: var(--fs-ui);
+}
+.pr-panel .pr-zoom:hover { border-color: var(--accent); }
+.pr-panel .pr-zoom:disabled { color: var(--muted); cursor: default; border-color: transparent; }
+/* 竖屏按高度分配图文，点选短句或长释义时，照片和按钮都留在原位。 */
+@media (max-width: 760px) and (orientation:portrait), (max-width: 520px) {
+  .lightbox.pr-open { --notes: clamp(184px, 37dvh, 240px); flex-direction: column; padding: 55px 10px 78px; gap: 12px; }
+  .pr-stage { width: min(100vw - 20px, max(80px, 100dvh - 146px - var(--notes)) * var(--ratio)); }
+  .pr-clean .pr-stage { width: min(100vw - 20px,(100dvh - 150px) * var(--ratio)); }
+  .pr-panel { width: min(100%, 490px); height: var(--notes); padding: 10px 14px; }
+  .pr-panel:not([hidden]) { display: flex; flex-direction: column; }
+  .pr-panel :is(header, .pr-list, .pr-zoom) { flex: none; }
+  .pr-panel p { flex: 1; overflow: auto; overscroll-behavior: contain; }
+  .pr-panel header { padding-bottom: 6px; }
+  .pr-panel b { font-size: var(--fs-body); }
+  .pr-list { display: flex; flex-wrap: wrap; gap: 2px; margin-block: 6px; }
+  .pr-list button { padding: 6px; font-size: var(--fs-sm); }
+  .pr-list small { display: none; }
+  .pr-panel p { min-height: 0; font-size: var(--fs-ui); line-height: 1.6; padding-top: 6px; }
+  .pr-panel .pr-zoom { margin-top: 6px; padding: 5px; }
+  .pr-pin span { font-size: var(--fs-sm); padding: 4px 8px; }
+  .pr-open .lb-cap { padding: 0 14px; }
+  .pr-open :is(.lb-next,.lb-prev) { top: 26px; width: 36px; height: 38px; margin-top: -19px; font-size: var(--fs-xl); }
+  .pr-open .lb-prev { left: calc(50% - 44px); }
+  .pr-open .lb-next { right: calc(50% - 44px); }
+  .pr-open .lb-close { top: 6px; }
+  .pr-open .pr-restore { left: 6px; top: 7px; padding: 8px; gap: 3px; }
+}
+@media (max-height: 530px) and (min-width: 521px) and (orientation:landscape) {
+  .lightbox.pr-open { padding-inline: 46px; gap: 10px; }
+  .pr-stage { width: min(100vw - 102px - var(--side), (100dvh - 105px) * var(--ratio)); }
+  .pr-open :is(.lb-prev,.lb-next) { width: 32px; }
+  .pr-open .lb-close { right: 4px; }
+  .pr-panel { padding: 10px; }
+  .pr-list { display: flex; flex-wrap: wrap; gap: 2px; margin-block: 6px; }
+  .pr-list button { padding: 6px; font-size: var(--fs-sm); }
+  .pr-list small { display: none; }
+  .pr-panel p { min-height: 0; font-size: var(--fs-ui); line-height: 1.6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pr-stage img, .pr-stage .pr-pin, .pr-pin span { transition: none; }
+  .pr-pin::before, .pr-pin::after { animation: none; }
+}
+/* 近景让出构件本身，只留小定位点，名称仍在旁边的选中行。 */
+.pr-closeup .pr-pin[aria-pressed=true] span,
+.pr-closeup .pr-pin[aria-pressed=true]::before { display: none; }
+.pr-closeup .pr-pin[aria-pressed=true] {
+  background: radial-gradient(circle, var(--accent) 3px, var(--surface) 3.5px 5px, transparent 5.5px);
+}
+.pr-stage:has(.pr-pin:hover) .pr-pin:not(:hover) span { opacity: 0; }

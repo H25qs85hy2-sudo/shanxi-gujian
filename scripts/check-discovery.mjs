@@ -46,6 +46,10 @@ try {
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;
   assert.equal(await p.locator(cards).count(), n);
+  for (const [rank, tier] of [['旗舰', 'S'], ['标准', 'A'], ['', '']]) {
+    await p.click(`.bl-rank [data-tier="${rank}"]`);
+    assert.equal(await p.locator(cards).count(), catalog().filter(b => !tier || b.tier === tier).length);
+  }
   await search('唐代 悬山');
   assert.equal(await p.locator(cards).count(), 0);
   await search('佛光寺 金 悬山');
@@ -135,7 +139,7 @@ try {
   await p.waitForSelector('.spin-box:not(.loading) canvas');
   assert.deepEqual(errors, []);
   await p.locator('#card-src a[href*="tsinghua.edu.cn"]').waitFor({ state: 'attached' });
-  await p.locator('#card-src a[href*="xafa.edu.cn"]').waitFor({ state: 'attached' });
+  await p.locator('#card-src a[href*="wwj.shanxi.gov.cn"]').waitFor({ state: 'attached' });
   await p.click('[data-hall="dongdadian"]');
   assert.equal(await text('#card h2'), '东大殿');
   assert.match(await text('.hall-switch small'), /当前单体不在结果/);
@@ -218,6 +222,50 @@ try {
   assert.ok(await p.isVisible('.q-common'));
   assert.deepEqual(errors, []);
   console.log('全站搜索、最近搜索、混合筛选、目录往返、单体切换、署名来源及模型通过');
+  await goto('building-foguang.html?readphoto=2#key-form');
+  await p.click('.pr-zoom');
+  await p.locator('.pr-list button').last().click();
+  const part = p.locator('.pr-pin[aria-pressed=true]');
+  const selectedPart = await part.getAttribute('aria-label');
+  assert.ok(selectedPart && await text('.lb-credit'));
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('ArrowLeft');
+  assert.equal(await part.getAttribute('aria-label'), selectedPart);
+  await p.keyboard.press('Escape');
+  await p.waitForSelector('.bp-real-img:focus');
+  console.log('实拍识读、翻页和焦点返回通过');
+
+  // 先中断一次预加载，再模拟持续断网。重试须保留原查询和已选模式。
+  let misses = 1;
+  await p.route('**/terrain/height.png', r => misses-- > 0 ? r.abort() : r.continue());
+  await goto('?map');
+  await p.waitForSelector('#map-wrap.mode-3d');
+  assert.ok(misses < 0);
+  await p.fill('#q', '大同');
+  await p.waitForSelector('#q-list li');
+  for (const name of ['华严寺', '善化寺']) {
+    await p.press('#q', 'ArrowDown');
+    await p.waitForSelector(`.search-pin .pin-caption strong:has-text("${name}")`);
+  }
+  await p.press('#q', 'Escape');
+  await p.waitForSelector('.search-pin .pin-caption', { state: 'hidden' });
+  misses = Infinity;
+  await goto('?map&q=大同');
+  await p.waitForSelector('#map-hint:has-text("重试")');
+  assert.ok(await p.isEnabled('[data-mode="3d"]'));
+  misses = 0;
+  await p.click('[data-mode="3d"]');
+  await p.waitForSelector('#map-wrap.mode-3d');
+  assert.equal(await p.inputValue('#q'), '大同');
+  assert.equal(await p.locator('#map-wrap canvas.terrain').count(), 1);
+  await p.unroute('**/terrain/height.png');
+  await p.click('[data-mode="2d"]');
+  await p.reload();
+  await p.waitForSelector('#map-wrap canvas.terrain', { state: 'attached' });
+  assert.equal(await p.getAttribute('[data-mode="2d"]', 'aria-pressed'), 'true');
+  assert.deepEqual(errors, []);
+  console.log('立体地形自动恢复、手动重试和搜索定位通过');
+
   // 单测新增加的单体名片，站内完整模型与屋顶页的降级由 smoke.mjs 另测。
   const plain = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-3d-apis'] });
   try {

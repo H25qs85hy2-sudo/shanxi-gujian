@@ -98,9 +98,18 @@ self.addEventListener('fetch', (event) => {
   const pageId = /(^|\/)building-([\w-]+?)(\.html)?$/.exec(path)?.[2];
   const key = kind === 'pages' ? url.origin + (pageId ? `${SCOPE_PATH}building.html` : url.pathname) : request;
   const cache = caches.open(cacheName(kind));
+  // 地形解码失败后明确要求重读，不能把同一份异常缓存再次返回。成功后仍覆盖原缓存。
+  const terrain = path.startsWith('terrain/');
+  if (terrain && request.headers.has('x-guanjin-terrain-retry')) {
+    const fresh = fetch(request);
+    saveInBackground(event, cache, key, fresh, kind);
+    event.respondWith(fresh);
+    return;
+  }
   // 页面：存了这一座资料包的，先用资料包里那一版（和它的脚本配套），再用普通缓存；其余先普通缓存、再资料包
   const id = kind !== 'pages' ? null : pageId ?? (/(^|\/)building\.html$/.test(path) ? url.searchParams.get('id') : null);
-  const own = () => cache.then((store) => store.match(key)).catch(() => undefined);
+  // 同源静态地形没有按来源区分的版本。预加载和重试的 Origin 可能不同，离线时仍须读到同一张图。
+  const own = () => cache.then((store) => store.match(key, { ignoreVary: terrain })).catch(() => undefined);
   const bundled = () => matchBundle(key, id).catch(() => undefined);
   const cached = id ? bundled().then((hit) => hit ?? own()) : own().then((hit) => hit ?? bundled());
   const network = kind === 'assets' || kind === 'ao'

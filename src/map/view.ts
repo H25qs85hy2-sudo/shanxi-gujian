@@ -20,6 +20,8 @@ export interface MapView {
   /** 画建议路线：每条是按到访先后排的 [经度, 纬度]；空数组就不画 */
   setRoutes(lines: [number, number][][]): void;
   fitTo(list: Unit[]): void;
+  /** 平面图从探索列表或搜索结果进入名片 */
+  focusUnit?(u: Unit): void;
   /** 眼下的镜头（立体图是看的中心、相机位置、是否俯视；平面图是框），存进浏览记录，后退时摆回来 */
   camState?(): number[];
   setCamState?(s: number[]): void;

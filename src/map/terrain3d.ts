@@ -61,26 +61,50 @@ const FLAT_KM: [number, number] = [2, 36];
 const WASH_KM: [number, number] = [0, 45];
 const WOBBLE_KM = 16;
 
-async function loadImage(file: string, raw: boolean) {
+export class TerrainResourceError extends Error {}
+
+// 只重读失败的资源，避免重建画布、重复注册手势。第二次起绕过失败的预加载和缓存。
+async function required<T>(file: string, read: (reload: boolean) => Promise<T>) {
+  let failure: unknown;
+  for (const delay of [0, 180, 650]) {
+    if (delay) await new Promise(resolve => setTimeout(resolve, delay));
+    try {
+      return await read(delay !== 0);
+    } catch (cause) {
+      failure = cause;
+    }
+  }
+  throw new TerrainResourceError(`${file} 读取失败`, { cause: failure });
+}
+
+async function loadImage(file: string, raw: boolean, reload = false) {
   // 首页首屏和立体地形用同一张小图，复用解码结果，避免再发一次请求。
-  const preview = file === meta.reliefSmall && document.querySelector<HTMLImageElement>('.cover-preview img[src]');
+  const preview = !reload && file === meta.reliefSmall && document.querySelector<HTMLImageElement>('.cover-preview img[src]');
   if (preview) {
     await preview.decode();
     return createImageBitmap(preview);
   }
-  const res = await fetch(`${import.meta.env.BASE_URL}${file}`);
+  const res = await fetch(`${import.meta.env.BASE_URL}${file}`, reload ? {
+    cache: 'reload', headers: { 'X-Guanjin-Terrain-Retry': '1' },
+  } : undefined);
   if (!res.ok) throw new Error(`${file} 读取失败：${res.status}`);
   // 高程写在颜色里，不能让浏览器做色彩空间转换
   return createImageBitmap(await res.blob(), raw ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : {});
 }
 
-async function loadDem(): Promise<Float32Array> {
-  const bmp = await loadImage(meta.dem, true);
+async function loadDem(reload: boolean): Promise<Float32Array> {
+  const bmp = await loadImage(meta.dem, true, reload);
+  // pack-dem 把三个色道拼在一起，高低字节各占半幅。不能把误返回的其他图片当作高程。
+  if (bmp.width !== meta.demWidth || bmp.height !== 2 * Math.ceil(meta.demHeight / 3)) {
+    bmp.close();
+    throw new Error('高程图尺寸不符');
+  }
   const c = document.createElement('canvas');
   c.width = bmp.width;
   c.height = bmp.height;
   const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(bmp, 0, 0);
+  bmp.close();
   const px = ctx.getImageData(0, 0, c.width, c.height).data;
   // 上半张是低 8 位，下半张是高 8 位；每层从上到下切成三段，依次放在 R、G、B 里（scripts/pack-dem.mjs）
   const elev = new Float32Array(meta.demWidth * meta.demHeight);
@@ -432,8 +456,11 @@ function fadeTexture(w: number, h: number, fade: (k: number) => number) {
 
 // ---------- 视图 ----------
 export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
-  const [elev, smallRelief] = await Promise.all([loadDem(), loadImage(meta.reliefSmall, false).catch(() => null)]);
-  let relief = smallRelief ?? await loadImage(meta.relief, false);
+  const [elev, smallRelief] = await Promise.all([
+    required(meta.dem, loadDem),
+    loadImage(meta.reliefSmall, false).catch(() => null),
+  ]);
+  let relief = smallRelief ?? await required(meta.relief, reload => loadImage(meta.relief, false, reload));
   const DW = meta.demWidth;
   const DH = meta.demHeight;
   const mask = provinceMask(DW, DH, 5);
@@ -447,8 +474,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   canvas.className = 'terrain';
   canvas.setAttribute('role', 'img');
   canvas.setAttribute('aria-label', '山西国保立体地图。图上的点在右栏的搜索和精选建筑里都能打开');
-  wrap.prepend(canvas);
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  wrap.prepend(canvas);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   renderer.toneMapping = THREE.NoToneMapping;
 
@@ -555,7 +582,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     };
     // 颜色都不透明：半透明的线每个拐点两段相叠，会露出一串深点
     const add = (lines: [number, number][][], order: number, opts: { color: string; linewidth: number; dash?: [number, number] }) => {
-      const m = new LineMaterial({ color: opts.color, linewidth: opts.linewidth, dashed: !!opts.dash, dashSize: opts.dash?.[0], gapSize: opts.dash?.[1], depthWrite: false });
+      const m = new LineMaterial({ color: opts.color, linewidth: opts.linewidth, dashed: !!opts.dash,
+        ...(opts.dash && { dashSize: opts.dash[0], gapSize: opts.dash[1] }), depthWrite: false });
       m.transparent = true; // 地面算半透明的，先画；线跟在它后面画
       // 往镜头让 1.5 个单位（屏幕上的位置不变），不和自己脚下的山坡抢；再多就压到针头上了
       m.onBeforeCompile = (sh) => {

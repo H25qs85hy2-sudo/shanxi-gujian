@@ -162,6 +162,22 @@ export function createSvgView(map: SVGSVGElement): MapView {
     ver++;
   }
 
+  // 搜索聚焦与原位置之间平滑往返，缩放与平移共用一次取景，手势可接管。
+  function glideView(to: typeof view) {
+    stopGlide();
+    const from = view;
+    const start = performance.now();
+    const step = (now: number) => {
+      const t = STILL ? 1 : Math.max(0, Math.min(1, (now - start) / 650));
+      const k = t * t * (3 - 2 * t);
+      const mix = (a: number, b: number) => a + (b - a) * k;
+      view = {x: mix(from.x, to.x), y: mix(from.y, to.y), w: mix(from.w, to.w), h: mix(from.h, to.h)};
+      apply();
+      if (t < 1) glide = requestAnimationFrame(step);
+    };
+    step(start);
+  }
+
   function zoomAt(factor: number, cx = view.x + view.w / 2, cy = view.y + view.h / 2) {
     stopGlide();
     const w = Math.min(FULL.w * 1.2, Math.max(FULL.w / 12, view.w * factor));
@@ -253,6 +269,17 @@ export function createSvgView(map: SVGSVGElement): MapView {
         }),
       );
     },
+    focusUnit(u) {
+      if (!u.location) return;
+      const [x, y] = project(u.location.lng, u.location.lat);
+      const w = Math.min(view.w, FULL.w * .25), h = w * FULL.h / FULL.w;
+      const to = { x: x-w/2, y: y-h/2, w, h };
+      if (insetB > 60) {
+        stopGlide();
+        view = to;
+        apply();
+      } else glideView(to);
+    },
     fitTo(list: Unit[]) {
       const pts = list.filter((u) => u.location).map((u) => project(u.location!.lng, u.location!.lat));
       if (!pts.length) return;
@@ -304,7 +331,7 @@ export function createSvgView(map: SVGSVGElement): MapView {
       // 只上下挪过的（名片升起时让开的那一段）慢慢挪回去，别的直接摆
       const [x, , w, h] = this.camState!();
       if (s.length === 4 && s[0] === x && s[2] === w && s[3] === h) slideY(s[1], STILL ? 0 : 320);
-      else this.setCamState!(s);
+      else if (s.length === 4) glideView({ x: s[0], y: s[1], w: s[2], h: s[3] });
     },
     zoom(f) {
       zoomAt(f);

@@ -961,3 +961,106 @@ main.bl {
   }
 
 }
+
+/* 沿用现有筛选栏。级别切换不挤动搜索框，片区和地图计数与当前选项同步。 */
+.bl-rank {
+  display: flex;
+  margin-inline-start: auto;
+  padding: 2px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: var(--r-btn);
+}
+
+.bl-rank button {
+  padding: 4px 11px;
+  border: 0;
+  border-radius: var(--r-xs);
+  font: var(--fs-sm)/1.5 var(--font-ui);
+  color: var(--ink);
+  background: transparent;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.bl-rank span {
+  display: inline-block;
+  min-width: 2ch;
+  opacity: .76;
+}
+
+.bl-rank button:hover:not(:disabled),
+.bl-rank button[aria-pressed=true] {
+  color: var(--accent);
+  background: var(--accent-tint);
+}
+
+.bl-rank button[aria-pressed=true] {
+  font-weight: 600;
+}
+
+.bl-rank button:disabled {
+  opacity: .48;
+  cursor: default;
+}
+
+.bl-selection {
+  flex: 0 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  min-height: 28px;
+}
+
+.bl-filters, .bl-active:not([hidden]) {
+  margin-top: 0;
+}
+
+.bl-filters[open] { flex-basis: 100%; }
+.bl-found { margin-inline-start: auto; }
+.bl-found b { color: var(--accent); font-variant-numeric: tabular-nums; }
+.bl-photo { position: relative; isolation: isolate; }
+.bl-reflow { position: absolute; inset: 0; pointer-events: none; }
+.bl-reflow > * { position: absolute; }
+.bl-reflow i { border: 1px dashed var(--ochre-line); border-radius: var(--r-sm); z-index: -1; }
+
+@media (max-width: 760px) {
+  .bl-tools { gap: 8px 10px; margin-top: 16px; padding-top: 12px; }
+  .bl-jump { flex-basis: 100%; }
+  .bl-selection { display: contents; }
+  .bl-rank { margin-inline-start: 0; }
+  .bl-rank button { padding-inline: 9px; }
+  .bl-filters:not([open]) { margin-inline-start: auto; }
+  .bl-found { font-size: var(--fs-sm); }
+  .bl-found button { padding-inline: 2px; }
+  .bl-active:not([hidden]) { flex-basis: 100%; }
+  .bl-active:has(> .bl-rank-chip:only-child) { display: none; }
+  .bl-lead { font-size: var(--fs-ui); line-height: 1.65; }
+  .bl-region { margin-top: 24px; }
+  .bl-region-head { margin-bottom: 14px; padding-bottom: 8px; }
+  .bl-views { margin-top: 10px; }
+}
+@media (max-height: 660px) and (max-width: 760px) {
+  main.bl { padding-top: 18px; }
+  .bl-head h1 { margin-bottom: 8px; }
+  .bl-tools { margin-top: 10px; padding-top: 8px; }
+  .bl-region { margin-top: 16px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .bl-rank button, .bl-filters button {
+    transition: background-color var(--motion-fast) var(--ease), color var(--motion-fast) var(--ease);
+  }
+  .bl-found b, .bl-active button {
+    display: inline-block;
+    animation: bl-update var(--motion-normal) var(--ease);
+  }
+}
+@keyframes bl-update {
+  from { opacity: .4; translate: 0 3px; }
+}
+
+/* 筛掉片区时快捷层级不在两行间跳动。 */
+@media (min-width: 761px) and (max-width: 940px) {
+  .bl-jump { min-width: 300px; }
+}

@@ -768,7 +768,8 @@ try {
         ['building-shengmudian.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building.html?id=foguang', '.bp-scale-stage', '打不开 3D'],
       ];
-      await Promise.all(cases.map(async ([path, sel, want]) => {
+      // 每页都会启动独立渲染进程，避免同时打开所有模型页挤占资源，误报降级超时。
+      const checkFallback = async ([path, sel, want]) => {
         const where = `${path} 没有 3D`;
         const page = await plain.newPage({ viewport: { width: 1280, height: 900 } });
         await page.goto(base + path, { waitUntil: 'load', timeout: 60000 });
@@ -788,7 +789,8 @@ try {
           fail(where, `没有看到说明（${sel}）：${String(e).split('\n')[0]}`);
         }
         await page.close();
-      }));
+      };
+      for (let i = 0; i < cases.length; i += 2) await Promise.all(cases.slice(i, i + 2).map(checkFallback));
     } finally {
       await plain.close();
     }

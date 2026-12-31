@@ -11,6 +11,7 @@ import list from 'virtual:catalog';
 import routesJson from '../../data/routes.json';
 import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, type Mark } from '../marks';
 import { reveal } from '../reveal';
+import { createReflow } from './reflow';
 
 const filters = readFilters(new URLSearchParams(location.search));
 const precision = new Map(models.map((m) => [m.id, m.precision]));
@@ -57,12 +58,17 @@ root.innerHTML = `
       <input list="bl-options" class="bl-q" id="bl-q" type="search" placeholder="名称、县市、朝代、看点，如 壁画" autocomplete="off" enterkeyhint="search" aria-label="筛选建筑" />
       <datalist id="bl-options"></datalist>
       <button type="button" id="bl-clear-recent" hidden>清空最近搜索</button>
-      <p class="bl-found" id="bl-found" role="status" hidden></p>
       <nav class="bl-jump" aria-label="片区">${REGIONS.map((r) => `<a href="#${r}">${r}<span>${list.filter((b) => b.region === r).length}</span></a>`).join('')}</nav>
       <div class="bl-marks" role="group" aria-label="按参观标记筛选" hidden>${markOptions.map((m) => `<button type="button" data-mark="${m}" aria-pressed="false">${MARK_LABELS[m]} 0</button>`).join('')}</div>
+      <div class="bl-rank" role="group" aria-label="快速切换层级">
+        ${['', ...RANK_GROUPS.slice(0, 2)].map(t => `<button type="button" data-tier="${t}" aria-label="${t ? '仅看' + t : '全部层级'}">${t || '全部'} <span></span></button>`).join('')}
+      </div>
+      <div class="bl-selection">
+        <details class="bl-filters"><summary>更多筛选</summary></details>
+        <div class="bl-active" hidden></div>
+        <p class="bl-found" id="bl-found" role="status" hidden></p>
+      </div>
     </div>
-    <div class="bl-active" hidden></div>
-    <details class="bl-filters"><summary>更多筛选</summary></details>
     <div class="bl-views" role="group" aria-label="怎么看这一组">${VIEWS.map(([v, label, sub]) => `<button type="button" data-view="${v}" aria-pressed="false"><b>${label}</b><small>${sub}</small></button>`).join('')}</div>
   </header>
   <div class="bl-photo" id="bl-photo">${REGIONS.map((r, i) => {
@@ -130,12 +136,23 @@ let marked: ReturnType<typeof allMarks> = {};
 let view: View = 'photo';
 const atlasBox = document.getElementById('bl-atlas')!;
 const photoBox = document.getElementById('bl-photo')!;
+const reflow = createReflow(photoBox);
+const quick = [...root.querySelectorAll<HTMLButtonElement>('.bl-rank button')];
+for (const button of quick) {
+  button.onclick = () => {
+    const rank = RANK_GROUPS.find(t => t === button.dataset.tier);
+    filters.rank.clear();
+    if (rank) filters.rank.add(rank);
+    filterCards();
+  };
+}
 const jumpNav = root.querySelector<HTMLElement>('.bl-jump')!;
 /** 筛出来的这一组（搜索词、想去 / 去过），几种看法共用 */
 const group = new Map<string, Item>();
 let atlasKey = '';
 function renderView() {
   for (const b of root.querySelectorAll<HTMLButtonElement>('.bl-views [data-view]')) b.setAttribute('aria-pressed', String(b.dataset.view === view));
+  if (view !== 'photo') reflow.stop();
   photoBox.hidden = view !== 'photo';
   atlasBox.hidden = view === 'photo';
   jumpNav.hidden = view !== 'photo';
@@ -206,7 +223,10 @@ const byUnit = new Map(list.map((b) => [b.unitId, b]));
 const pages = units.filter((u) => byUnit.has(u.id));
 const byId = new Map(list.map((b) => [b.id, b]));
 const found = document.getElementById('bl-found')!;
+let ready = false;
 function filterCards() {
+  const arrange = ready && view === 'photo' ? reflow.capture() : undefined;
+  ready = true;
   const hits = hitsFor(q.value);
   group.clear();
   const counts = { want: 0, been: 0 };
@@ -223,19 +243,30 @@ function filterCards() {
     if (b) group.set(b.id, matchedItem(b, halls));
   }
   const chips: HTMLButtonElement[] = [];
+  const ranks = new Map<string, number>();
   for (const { set, value, button, single } of buttons) {
     const n = pages.filter((u) => matchingHalls(u, single, marked[u.id], hits)).length;
+    if (set === filters.rank) ranks.set(value, n);
     button.textContent = `${value} ${n}`;
     button.disabled = !n && !set.has(value);
     button.setAttribute('aria-pressed', String(set.has(value)));
     if (set.has(value)) {
       const chip = document.createElement('button');
       chip.type = 'button';
+      if (set === filters.rank && filters.rank.size === 1) chip.className = 'bl-rank-chip';
       chip.textContent = value + ' ×';
       chip.setAttribute('aria-label', '取消筛选 ' + value);
       chip.onclick = () => { button.click(); (active.querySelector('button') ?? q).focus({ preventScroll: true }); };
       chips.push(chip);
     }
+  }
+  for (const button of quick) {
+    const rank = RANK_GROUPS.find(t => t === button.dataset.tier);
+    const n = rank ? ranks.get(rank)! : [...ranks.values()].reduce((sum, count) => sum + count, 0);
+    button.querySelector('span')!.textContent = String(n);
+    button.disabled = !!rank && !n;
+    button.setAttribute('aria-label', (rank ? '仅看' + rank : '全部层级') + '，' + n + ' 处');
+    button.setAttribute('aria-pressed', String(rank ? filters.rank.size === 1 && filters.rank.has(rank) : !filters.rank.size));
   }
   active.hidden = !chips.length;
   active.replaceChildren(...chips);
@@ -281,7 +312,7 @@ function filterCards() {
     jump.querySelector('span')!.textContent = String(n);
   }
   found.hidden = !q.value.trim() && !pickedMarks.size && !chips.length;
-  found.innerHTML = found.hidden ? '' : `${total ? `找到 ${total} 处建筑页` : '没有符合的建筑页'} · ${all ? `<a href="./?map">地图名录 ${all} 条 →</a>` : '名录也无匹配'} <button type="button">清除全部条件</button>`;
+  found.innerHTML = found.hidden ? '' : `${total ? `找到 <b>${total}</b> 处建筑页` : '没有符合的建筑页'} · ${all ? `<a href="./?map">地图名录 ${all} 条&nbsp;→</a>` : '名录也无匹配'} <button type="button">清除全部条件</button>`;
   const clear = found.querySelector('button');
   if (clear) clear.onclick = () => {
     for (const set of Object.values(filters)) set.clear();
@@ -290,6 +321,7 @@ function filterCards() {
     q.focus();
   };
   renderView();
+  arrange?.();
 }
 
 function refreshMarks() {
