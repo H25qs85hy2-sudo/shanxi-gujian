@@ -1,3 +1,4 @@
+import { labelSpace, type Badge } from '../model/guide-layout';
 import { icon } from '../icons';
 import { jinciMotion, plan, close, origin, porch } from './reading-motion';
 import * as THREE from 'three';
@@ -21,6 +22,7 @@ export function jinciGuide(
   model: BuiltModel,
   spot: ReturnType<typeof createSpotlight>,
   place: (p: THREE.Vector3, t: THREE.Vector3, f: number) => void,
+  badge: Badge,
 ) {
   const art = document.createElement('div');
   art.className = 'jc-art';
@@ -209,6 +211,8 @@ export function jinciGuide(
   stage.beforeRender.push(() => {
     if (!initialized) return;
     const { w, h, left, top } = room();
+    // 从宽窗切到手机时，父页的新占位可能晚一帧到，不能拿负的可用宽度算柱圈。
+    if (w < 10 || h < 10) return;
     if (size !== w + ':' + h) fit(true);
     const alpha = fade * motion.tick();
     wrap.classList.toggle('jc-moving', motion.moving);
@@ -221,7 +225,7 @@ export function jinciGuide(
     const hide = !motion.away || fade < 1;
     if (home.hidden !== hide) home.hidden = hide;
     if (!mode) return;
-    const sig = [w, h, left, top, ...stage.camera.matrixWorld.elements, ...stage.camera.projectionMatrix.elements].join();
+    const sig = [w, h, left, top, hide, ...badge, ...stage.camera.matrixWorld.elements, ...stage.camera.projectionMatrix.elements].join();
     if (last === sig) return;
     last = sig;
 
@@ -235,13 +239,13 @@ export function jinciGuide(
     const txt = (x: number, y: number, t: string, s = 0) =>
       `<g transform="translate(${x} ${y})"><rect width="${s}" x="${-s / 2}" y="-13" height="26" rx="4"/><text y="5">${t}</text></g>`;
     let paths = '';
+    const placeLabel = labelSpace(wrap, stage.inset, badge, [bar, home]);
     labels.forEach(([, p, fx, fy], i) => {
       const [x, y] = proj(p);
       const el = buttons[i];
       el.hidden = x < left || x > left + w || y < top || y > top + h || v.z > 1;
       if (el.hidden) return;
-      const a = left + Math.max(44, Math.min(w - 44, w * fx)),
-        b = top + Math.max(54, h * fy);
+      const [a, b] = placeLabel(el, left + Math.max(44, Math.min(w - 44, w * fx)), top + Math.max(54, h * fy))!;
       el.style.left = a + 'px';
       el.style.top = b + 'px';
       const d = `M${a} ${b} H${(a + x) / 2} L${x} ${y}`;

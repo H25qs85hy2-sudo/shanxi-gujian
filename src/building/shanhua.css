@@ -679,10 +679,11 @@
 /* 右侧分栏高度有限，两殿并排共用同一比例，给开间数字留出点按空间。 */
 @container (min-aspect-ratio: 1.83/1) and (max-height: 480px) {
   .sh-duo.bays {
-    width: min(97cqw, 285cqh);
+    /* 给上沿的操作说明和殿名各留一行。 */
+    width: min(97cqw, 255cqh);
     grid-template-columns: 1fr 1fr;
     gap: 0;
-    margin-top: 0;
+    margin-top: 5cqh;
   }
   .sh-comparison .bays .sh-hall {
     --sh-dx: 15%;
@@ -709,4 +710,12 @@
 }
 .sh-layer .sh-orbit .sh-facade {
   will-change: transform;
+}
+
+/* 短屏中轴图右上角是大雄宝殿，比例说明换到另一侧。 */
+@media (max-height: 700px) and (max-width: 900px) {
+  .sh-page .bp-stage:is([data-sh='gate'], [data-sh='middle'], [data-sh='main']) .sh-caption {
+    right: auto;
+    left: calc(var(--in-left, 0px) + 12px);
+  }
 }

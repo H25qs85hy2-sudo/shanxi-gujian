@@ -518,6 +518,49 @@ try {
           fail(where, `释义与模型导读：${String(e).slice(0, 400)}`);
         }
       }
+      // 320 × 568 的阅读区最紧。用真实模型和标注边界检查，不能只看页面有没有横向溢出。
+      const shortGuide = {
+        'building-foguang.html': 'bays',
+        'building-nanchan.html': 'bays',
+        'building-muta.html': 'height',
+        'building-huayansi.html': 'brackets&part=second',
+        'building-jiwangmiao.html': 'ends&part=head',
+      }[path];
+      if (width === 320 && shortGuide) {
+        try {
+          await page.setViewportSize({ width, height: 568 });
+          await page.emulateMedia({ reducedMotion: 'reduce' });
+          await page.goto(base + path + '?guide=' + shortGuide);
+          const frame = page.frameLocator('.bp-stage-frame.open:not([hidden]) iframe');
+          const selector = shortGuide === 'height' || shortGuide === 'bays' ? '.g-dim-label' : '.hy-tag.hot';
+          await frame.locator(selector).first().waitFor({ timeout: 45000 });
+          await page.evaluate(() => document.fonts.ready);
+          const issue = await page.evaluate(async (selector) => {
+            const card = document.querySelector('.bp-step.on');
+            const iframe = document.querySelector('.bp-stage-frame.open:not([hidden]) iframe');
+            const doc = iframe.contentDocument;
+            await doc.fonts.ready;
+            const offset = iframe.getBoundingClientRect();
+            const prec = document.querySelector('.bp-stage-prec').getBoundingClientRect();
+            const bar = doc.querySelector('.hy-angles')?.getBoundingClientRect();
+            const overlaps = (r, s) => r.left < s.right && r.right > s.left && r.top < s.bottom && r.bottom > s.top;
+            for (let i = 0; i < 12; i++) {
+              await new Promise(requestAnimationFrame);
+              if (card.getBoundingClientRect().bottom > innerHeight + 1) return '讲解卡片底部出画';
+              for (const el of doc.querySelectorAll(selector)) {
+                const r = el.getBoundingClientRect();
+                if (!r.width || getComputedStyle(el).visibility === 'hidden') return '标注消失：' + el.textContent;
+                if (bar && overlaps(r, bar)) return '标注与视角条重叠：' + el.textContent;
+                if (overlaps(new DOMRect(r.x + offset.x, r.y + offset.y, r.width, r.height), prec))
+                  return '标注与精度签重叠：' + el.textContent;
+              }
+            }
+          }, selector);
+          if (issue) fail(where, issue);
+        } catch (e) {
+          fail(where, '短屏导读：' + String(e).slice(0, 300));
+        }
+      }
       for (const e of errors) fail(where, `控制台报错 ${e.slice(0, 200)}`);
       await ctx.close();
     }

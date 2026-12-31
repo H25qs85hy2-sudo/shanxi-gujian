@@ -1318,7 +1318,7 @@ function wireScrolly() {
   // 快甩时维持当前舞台，到达阅读位置或减速时再切，避免逐一唤醒略过的模型。
   let priorY = scrollY;
   let coast = 0;
-  let measuredWidth = innerWidth;
+  let measuredWidth = innerWidth, measuredHeight = stage.clientHeight;
   let pinnedStep: HTMLElement | undefined;
   const pick = (settled = false) => {
     if (shown === 'shanhuadian') {
@@ -1341,7 +1341,7 @@ function wireScrolly() {
     const sequential = hasSequence && !box.classList.contains('no-model');
     for (const s of steps) {
       const r = sequential ? sequenceBounds(s) : s.getBoundingClientRect();
-      if (follow || hasSequence) rects.push(r);
+      rects.push(r);
       const away = Math.max(r.top - line, line - r.bottom, 0);
       if (away < least) [least, best] = [away, s];
     }
@@ -1360,13 +1360,14 @@ function wireScrolly() {
       }
     }
     if (best) activate(best);
+    // 避让属于布局。开启减少动效时也要避开进入画面的卡片。
+    const visibleRects = hasSequence ? steps.map(s => s.getBoundingClientRect()) : rects;
+    if (inset.bottom && !box.classList.contains('no-model')) {
+      const rect = links.getBoundingClientRect();
+      const covering = visibleRects.some(r => r.top < rect.bottom + 6 && r.bottom > rect.top && r.right > rect.left);
+      links.classList.toggle('jc-covered', covering);
+    } else links.classList.remove('jc-covered');
     if (follow && best && !box.classList.contains('no-model')) {
-      const visibleRects = hallSequence ? steps.map(s => s.getBoundingClientRect()) : rects;
-      if (huayan || hallSequence || shown === 'shengmudian') {
-        const rect = links.getBoundingClientRect();
-        const covering = inset.bottom && visibleRects.some(r => r.top < rect.bottom + 6 && r.bottom > rect.top && r.right > rect.left);
-        links.classList.toggle('jc-covered', !!covering);
-      }
       fadeCards(steps, visibleRects, line, !!inset.bottom);
       const adjacent = betweenCards(steps, rects, best, line);
       if (hallSequence && adjacent) readSequence(adjacent.neighbor, line);
@@ -1385,7 +1386,7 @@ function wireScrolly() {
         seeking = !!adjacent;
       }
     }
-    if ((follow || huayan || hasSequence) && view.top <= 45 && view.bottom >= innerHeight - 1 && !box.classList.contains('no-model')) {
+    if (view.top <= 45 && view.bottom >= innerHeight - 1 && !box.classList.contains('no-model')) {
       pinnedStep = best;
     }
   };
@@ -1395,12 +1396,13 @@ function wireScrolly() {
   addEventListener('resize', () => {
     prepared = '';
     const changed = layout();
-    // 侧栏拖宽时，上方正文会大幅换行。只在舞台吸顶时保持当前讲解，不干预正常上下滚动。
-    if (innerWidth !== measuredWidth && pinnedStep?.classList.contains('on')) {
+    // 侧栏宽度和短屏高度都会影响卡片排版。用舞台高度，忽略手机地址栏的伸缩。
+    if ((innerWidth !== measuredWidth || stage.clientHeight !== measuredHeight) && pinnedStep?.classList.contains('on')) {
       const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
       scrollBy({ top: sequenceCenter(pinnedStep) - line, behavior: 'instant' });
     }
     measuredWidth = innerWidth;
+    measuredHeight = stage.clientHeight;
     if (changed || shown === 'muta') apply(current, true);
     onScroll();
   });

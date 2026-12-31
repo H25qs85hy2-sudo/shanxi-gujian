@@ -1,3 +1,4 @@
+import { dimensionPosition, labelSpace, type Badge } from './guide-layout';
 import { sectionPose } from './section-pose';
 // 按实测尺寸生成的模型页共用的查看器（南禅寺大殿、佛光寺东大殿）：
 // 可以分层拆开，点构件看尺寸和出处，按依据着色，叠实拍照片校验。
@@ -45,6 +46,7 @@ export type DetailGuide = (
   model: BuiltModel,
   spot: ReturnType<typeof createSpotlight>,
   place: (position: THREE.Vector3, target: THREE.Vector3, fov: number) => void,
+  badge: Badge,
 ) => (mode: string, opts?: {seat?: string; rows?: string; now?: boolean; next?: string; weight?: number}) => void;
 export interface ViewerConfig {
   /** 控制台里调试用的名字 */
@@ -205,7 +207,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 讲到哪里，哪里留本色，其余褪成素坯（spotlight.ts）
   const spot = createSpotlight(model, STILL, (part) => MODEL.parts[part]?.layer === '屋面');
   stage.beforeRender.push(spot.tick);
-  const detailGuide = LAYERMAP ? cfg.detailGuide?.(wrapEl, stage, model, spot, placeCamera) : undefined;
+  // 父页测量的右上角名字签和精度签，各套标注共享同一份占位。
+  const badge: Badge = [0, 0];
+  const detailGuide = LAYERMAP ? cfg.detailGuide?.(wrapEl, stage, model, spot, placeCamera, badge) : undefined;
   const tower = LAYERMAP ? cfg.towerGuide?.(wrapEl, stage, spot, model) : undefined;
   /** 点亮一类构件（写了 colId 就只亮那一根柱） */
   const lightPart = (part: string | null, colId: string | null) =>
@@ -1528,8 +1532,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // 讲内柱、檐柱时两类各标一根，读者看得出哪几根是内柱。标签往画面外侧放，免得两个挤在一起
   type Tag = { el: HTMLElement; line: SVGLineElement; dot: SVGCircleElement; text: HTMLElement; obj: THREE.Mesh; local: THREE.Vector3; /** 标签摆在构件的哪边、多高 */ at?: [number, number] };
   let tags: Tag[] = [];
-  /** 外面的页面压在右上角的名字签有多宽多高 */
-  let badge: [number, number] = [0, 0];
   function setTags(list: { part?: unknown; col?: unknown }[]) {
     for (const t of tags) t.el.remove();
     tags = [];
@@ -1723,7 +1725,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   wrapEl.append(guideEl);
   const guideSvg = guideEl.querySelector('svg')!;
   const guideNote = guideEl.querySelector('p')!;
-  type Drawn = { item: GuideItem; path?: SVGPathElement; tick?: SVGPathElement; text?: HTMLElement };
+  type Drawn = { item: GuideItem; path?: SVGPathElement; tick?: SVGPathElement; text?: HTMLElement; short?: boolean };
   let drawn: Drawn[] = [];
   const NS = 'http://www.w3.org/2000/svg';
   // ---------- 逐跳点亮，说明与构件同步 ----------
@@ -1839,8 +1841,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       gp.set(p[0], p[1], p[2]).project(camera);
       return [(gp.x * 0.5 + 0.5) * w, (-gp.y * 0.5 + 0.5) * h] as const;
     };
+    const space = LAYERMAP ? labelSpace(wrapEl, stage.inset, badge, [views, drawing?.el ?? null, guideNote]) : null;
+    const moveLabel = (el: HTMLElement, x: number, y: number) => {
+      el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+    };
     const put = (el: HTMLElement | undefined, x: number, y: number) => {
-      if (el) el.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -50%)`;
+      if (!el) return;
+      if (space && x >= 0 && x <= w && y >= 0 && y <= h) [x, y] = space(el, x, y)!;
+      moveLabel(el, x, y);
     };
     for (const d of drawn) {
       const it = d.item;
@@ -1862,15 +1870,26 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       } else if (it.t === 'dim') {
         const [ax, ay] = scr(it.a);
         const [bx, by] = scr(it.b);
-        d.path!.setAttribute('d', `M${ax.toFixed(1)},${ay.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}`);
+        let path = `M${ax.toFixed(1)},${ay.toFixed(1)}L${bx.toFixed(1)},${by.toFixed(1)}`;
         // 两头的短竖垂直于画面上的线
         const len = Math.hypot(bx - ax, by - ay) || 1;
         const nx = (-(by - ay) / len) * 6;
         const ny = ((bx - ax) / len) * 6;
         d.tick!.setAttribute('d', `M${(ax - nx).toFixed(1)},${(ay - ny).toFixed(1)}l${(2 * nx).toFixed(1)},${(2 * ny).toFixed(1)}M${(bx - nx).toFixed(1)},${(by - ny).toFixed(1)}l${(2 * nx).toFixed(1)},${(2 * ny).toFixed(1)}`);
-        put(d.text, (ax + bx) / 2, (ay + by) / 2);
-        // 线在画面上太短，字放不下就藏起来
-        if (d.text) d.text.hidden = len < d.text.offsetWidth * 0.8;
+        // visibility 保留实际字宽，避免 hidden 后量到 0 而逐帧反转。恢复显示多留 3px 余量。
+        if (d.text) {
+          d.short = len < d.text.offsetWidth * 0.8 + (d.short ? 3 : 0);
+          const x = (ax + bx) / 2, y = (ay + by) / 2;
+          const height = it.a[0] === it.b[0] && it.a[2] === it.b[2];
+          const at = dimensionPosition(space, d.text, d.short, height, x, y, len, nx, ny,
+            (w + stage.inset.left) / 2, (h - stage.inset.bottom) / 2);
+          d.text.style.visibility = at ? '' : 'hidden';
+          if (at) {
+            moveLabel(d.text, ...at);
+            if (!height && (at[0] !== x || at[1] !== y)) path += `M${x},${y}L${at[0]},${at[1]}`;
+          }
+        }
+        d.path!.setAttribute('d', path);
       } else {
         const [x, y] = scr(it.at);
         put(d.text, x, y);
@@ -2637,7 +2656,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // 手机横过来的滚动讲解：底下的图注和链接占去四分之一屏，取景整个往上挪，不然上面白空一截、模型很小
       stage.setInset(LAYERMAP && !next.bottom && matchMedia(LYING).matches ? { ...next, bottom: 84 } : next);
       for (const [k, v] of Object.entries(next)) wrapEl.style.setProperty(`--in-${k}`, `${v}px`);
-      if (Array.isArray(d.badge)) badge = [n(d.badge[0]), n(d.badge[1])];
+      if (Array.isArray(d.badge)) {
+        badge[0] = n(d.badge[0]);
+        badge[1] = n(d.badge[1]);
+      }
       if (PLINTH) {
         corner = Array.isArray(d.corner) ? [n(d.corner[0]), n(d.corner[1])] : null;
         // 外面改了大小：读者没自己转过的，按新的空处重新取景
@@ -2767,15 +2789,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // 分层线稿：贴图读好、画面露出来以后，空闲时照一次
       // ?bare&layermap（建筑页滚动讲解）：小图压在画面左上角，标出讲到哪一层，不能点（2026-12-14，外部评估 6.3）
       // 画面太小（手机上讲解的模型框只有半屏）时不放，免得挡住模型
-      if (!MINI && (!BARE || (LAYERMAP && !tower && !detailGuide && wrapEl.clientWidth >= 480 && wrapEl.clientHeight >= 420 && !matchMedia(LYING).matches))) {
+      if (!MINI && (!BARE || (LAYERMAP && !tower && !detailGuide))) {
+        const compact = matchMedia(`(max-width: 479px), (max-height: 419px), ${LYING}`);
         const layerOf = (m: THREE.Object3D) => MODEL.parts[m.userData.part]?.layer;
+        let warming = false;
         const make = () => {
+          warming = false;
           // 线稿要把模型全拆开照一次，等搭完再照
           if (entering && !entering.done) {
             setTimeout(make, 400);
             return;
           }
           if (BARE) {
+            if (compact.matches) return;
             drawing = drawLayers(stage.renderer, model, layerOf, exNow, 164, { hover() {}, pick() {} }, true);
             drawing.el.classList.add('nc-draw-inset');
             wrapEl.append(drawing.el);
@@ -2808,8 +2834,18 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
           if (Math.abs(want - drawnAt) >= 4) redraw = window.setTimeout(make, 350);
         });
         const soon = () => ('requestIdleCallback' in window ? requestIdleCallback(make, { timeout: 1500 }) : setTimeout(make, 300));
-        // 线稿另用三种着色器，先在后台编译好，照的时候不用停下来等
-        void warmDrawing(stage.renderer).then(soon, soon);
+        // 窄窗先让出标注位置。首次放大时预热三种着色器，再次缩放只切换可见性。
+        const fitDrawing = () => {
+          if (BARE && drawing) {
+            drawing.el.hidden = compact.matches;
+            return;
+          }
+          if (warming || (BARE && compact.matches)) return;
+          warming = true;
+          void warmDrawing(stage.renderer).then(soon, soon);
+        };
+        if (BARE) compact.addEventListener('change', fitDrawing);
+        fitDrawing();
       }
     });
 

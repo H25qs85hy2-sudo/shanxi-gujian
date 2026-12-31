@@ -1,3 +1,4 @@
+import { labelSpace } from './guide-layout';
 import * as THREE from 'three';
 import type { DetailGuide } from './viewer';
 import './huayan.css';
@@ -8,7 +9,7 @@ export type XY = [number, number];
 export const V = THREE.Vector3;
 /** 庑殿共用的细看舞台。引线随相机投影，切换子项后按可用画幅重新取景。 */
 export function board(...args: Parameters<Guide>) {
-  const [wrap, stage, model, spot] = args;
+  const [wrap, stage, model, spot, , badge] = args;
   const { camera, controls } = stage;
   const H = model.group.position.y;
   const pt = (x: number, y: number, z = 0) => new V(x, H + y, z);
@@ -103,6 +104,7 @@ export function board(...args: Parameters<Guide>) {
   svg.onkeydown = (e) => {
     if (e.key === 'Enter' || e.key === ' ') pick(e);
   };
+  let placeLabel: ReturnType<typeof labelSpace>;
   const tag = (txt: string, xy: XY, act = '', style = '', pin?: XY) => {
     const { l, t, w, h } = area();
     let el = labels.children[index++] as HTMLElement;
@@ -114,15 +116,13 @@ export function board(...args: Parameters<Guide>) {
     if (el.textContent !== txt) el.textContent = txt;
     el.className = 'hy-tag ' + style;
     if (el.hidden) el.hidden = false;
-    const { offsetWidth: b, offsetHeight: a } = el;
-    const x = Math.max(l + b / 2 + 4, Math.min(l + w - b / 2 - 4, xy[0]));
-    const y = Math.max(t + a / 2 + 5, Math.min(t + h - a / 2 - 3, xy[1]));
-    el.style.left = x + 'px';
-    el.style.top = y + 'px';
     if (pin && (pin[0] < l || pin[0] > l + w || pin[1] < t || pin[1] > t + h)) {
       el.hidden = true;
       return;
     }
+    const [x, y] = placeLabel(el, ...xy)!;
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
     if (pin) {
       const [u] = pin;
       const path = `M${x} ${y} H${x + (u - x) * 0.45} L${pin}`;
@@ -223,7 +223,7 @@ export function board(...args: Parameters<Guide>) {
       const hide = !motion.away || fade < 1;
       if (home.hidden !== hide) home.hidden = hide;
       if (lines.inert) return;
-      const key = [l, t, w, h, ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements]
+      const key = [l, t, w, h, +hide, ...badge, ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements]
         .map((n) => n.toFixed(6))
         .join();
       if (key === last) return;
@@ -231,6 +231,7 @@ export function board(...args: Parameters<Guide>) {
       art.classList.toggle('mini', mini);
       markup = '';
       index = 0;
+      placeLabel = labelSpace(wrap, stage.inset, badge, [bar, home]);
       draw();
       const focused =
         document.activeElement?.matches(':focus-visible') && (document.activeElement as SVGElement).dataset.pin;
