@@ -189,3 +189,16 @@
     padding: 4px 2px;
   }
 }
+.jc-legend .jc-seat {
+  font: 600 12px/1.5 var(--font-ui);
+  color:var(--accent); background:var(--accent-tint);
+  padding:2px 5px; border:0; border-radius:4px;cursor:pointer;
+}
+.jc-legend:has(.jc-seat:not([hidden])) {gap:6px;flex-wrap:wrap}
+.jc-legend:has(.jc-seat) {min-height:23px}
+@media(max-width:380px) {
+  .jc-legend:has(.jc-seat) {font-size:11px}
+}
+
+.bp-scrolly:has([data-jc="porch"]) .bp-stage-links {transition:opacity .12s linear}
+.bp-stage-links.jc-covered {opacity:0;visibility:hidden}

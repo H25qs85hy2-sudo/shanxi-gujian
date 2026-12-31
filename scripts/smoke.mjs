@@ -238,14 +238,29 @@ try {
           await tap(card.getByRole('button', { name: '对照实拍' }));
           await page.locator('.fg-tabs [aria-pressed="true"]').filter({ hasText: '补间下昂' }).waitFor();
           await page.locator('.fg-diagram img').evaluate(img => img.decode());
+          await tap(page.locator('.fg-zoom'));
+          await page.locator('.lightbox').waitFor();
+          await page.keyboard.press('Escape');
+          await page.locator('.fg-tabs [aria-pressed="true"]').filter({ hasText: '补间下昂' }).waitFor();
           await tap(page.locator('.fg-read'));
           await tap(card.getByRole('button', { name: '减柱', exact: true }));
-          await tap(model.locator('circle[data-area="inner"]').first());
+          const seat = model.locator('circle[data-area="inner"][data-pin="D4"]');
+          await tap(seat);
           await card.locator('.jc-bar [aria-pressed="true"]').filter({ hasText: '殿内' }).waitFor();
           if (await model.locator('circle.vacant').count() !== 12) fail(where, '圣母殿柱网应标 12 处空位');
+          await tap(model.getByRole('button', { name: '斜看', exact: true }));
+          await model.locator('.jc-angles [aria-pressed="true"]').filter({ hasText: '斜看' }).waitFor();
+          await seat.waitFor();
+          if (await seat.getAttribute('aria-pressed') !== 'true') fail(where, '斜看时丢失所选柱位');
           await tap(card.locator('.fg-share-btn'));
           const url = new URL(await page.locator('.fg-link input').inputValue());
           if (url.searchParams.get('guide') !== 'columns' || url.searchParams.get('part') !== 'inner') fail(where, '分享链接丢失减柱分组');
+          if (url.searchParams.get('seat') !== 'D4') fail(where, '分享链接丢失具体柱位');
+          await page.keyboard.press('Escape');
+          await tap(card.getByRole('button', { name: '前廊', exact: true }));
+          await model.locator('.jc-pin.selected').filter({ hasText: '童柱' }).waitFor();
+          await tap(card.getByRole('button', { name: '减柱', exact: true }));
+          await model.locator('circle[data-pin="D4"][aria-pressed="true"]').waitFor();
         } catch (e) {
           fail(where, '晋祠圣母殿导读：' + String(e).slice(0, 400));
         }

@@ -2,6 +2,7 @@ import type { StudyTopic } from './study';
 import './study-details.css';
 
 const jinciTerms: Record<string, string> = {
+  内柱: 'inner',
   童柱: 'tongzhu',
   四椽栿: 'langfu',
   下昂: 'pingang',
@@ -96,10 +97,26 @@ export function wireDetails(
       bar.after(legend);
       legend.innerHTML = '<span>● 落地柱</span><span><i></i> 空位</span><small>空位为本站推测</small>';
     }
-    function select(key: string, send = true) {
+    const plan = page === 'shengmudian' && id === 'columns';
+    const seat = document.createElement('button');
+    if (plan) {
+      seat.className = 'jc-seat';
+      seat.onclick = () => select(card.dataset.focus!);
+      legend.querySelector('small')!.before(seat);
+    }
+    function select(key: string, send = true, pin = '') {
       const index = modes.findIndex((m) => m.id === key);
       const k = Math.max(0, index);
       card.dataset.focus = modes[k].id;
+      if (plan) {
+        const valid = key === 'short' ? /^B[3-6]$/ : key === 'inner' ? /^[DE][3-6]$/ : null;
+        const value = valid?.test(pin) ? pin : '';
+        if (value) card.dataset.seat = value;
+        else delete card.dataset.seat;
+        seat.hidden = !value;
+        seat.textContent = value + ' ×';
+        seat.title = seat.ariaLabel = '取消选中柱位 ' + value;
+      }
       buttons.forEach((b, j) => b.setAttribute('aria-pressed', String(j === k)));
       note.textContent = modes[k].text;
       card.dispatchEvent(new Event('jc-update'));
@@ -107,10 +124,10 @@ export function wireDetails(
         if (page === 'shanhuasi') {
           // 等图解层同步可见性，再一起通知模型，避免发两套相反的指令。
           queueMicrotask(() => card.dispatchEvent(new Event('guide-part', { bubbles: true })));
-        } else frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id }, location.origin);
+        } else frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id, seat: card.dataset.seat }, location.origin);
       }
     }
-    select(query.get('guide') === id ? query.get('part') || '' : '', false);
+    select(query.get('guide') === id ? query.get('part') || '' : '', false, query.get('seat') || '');
     card.addEventListener('jc-return', (e) => select((e as CustomEvent).detail, false));
     card.addEventListener('jc-word', (e) => select(term[(e as CustomEvent).detail] || ''));
     window.addEventListener('message', (e) => {
@@ -121,7 +138,7 @@ export function wireDetails(
         !card.classList.contains('on')
       )
         return;
-      if (modes.some((m) => m.id === e.data.action)) select(e.data.action);
+      if (modes.some((m) => m.id === e.data.action)) select(e.data.action, true, e.data.seat);
     });
   });
 }

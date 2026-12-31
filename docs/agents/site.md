@@ -32,7 +32,7 @@
 
 华严寺可用 `building-huayansi.html?guide=brackets&part=second` 定位到下寺第二跳。上寺 `columns` 对应 `pair/inside/total`，`height` 对应 `frontage/compare/tops`。下寺 `brackets` 对应 `locate/first/second/both`。柱础、檐柱、平棋分别用 `base`、`lean`、`ceiling`，无子项。
 
-晋祠圣母殿可用 `building-shengmudian.html?guide=porch&part=tongzhu` 定位到童柱。`guide=porch` 对应 `depth/langfu/tongzhu`，`ang` 对应 `eave/pingang/ang`，`columns` 对应 `voids/short/inner`。不传 `part` 或与主题不匹配时显示首项。
+晋祠圣母殿可用 `building-shengmudian.html?guide=porch&part=tongzhu` 定位到童柱。`guide=porch` 对应 `depth/langfu/tongzhu`，`ang` 对应 `eave/pingang/ang`，`columns` 对应 `voids/short/inner`。不传 `part` 或与主题不匹配时显示首项。减柱可分享推测空位，例如 `building-shengmudian.html?guide=columns&part=inner&seat=D4`。前廊 `short` 对应 B3–B6，殿内 `inner` 对应 D3–D6、E3–E6。与分组不符的柱号会被忽略。
 
 应县木塔可用 `building-muta.html?guide=levels&level=4` 分享第二道暗层。楼层按自下而上的结构顺序编号 1–9，奇数为明层，偶数为暗层。默认纵剖，`view=outside` 看外观。`guide=columns` 可配 `ring=neizhu`、`zhu`、`fjz` 选择里圈、外圈、副阶。`guide=bracing` 配 `level=2`、`4`、`6`、`8` 定位到对应暗层的斜撑示意。其余导读用 `stack`、`height`。
 

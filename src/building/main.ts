@@ -598,7 +598,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
-  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta') readPosition(root);
+  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta' || p.id === 'shengmudian') readPosition(root);
   const jump = wireScrolly();
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -1184,6 +1184,11 @@ function wireScrolly() {
     const sr = stage.getBoundingClientRect();
     const lowBadge = (id === 'nanchan' || id === 'muta') && tr.top > sr.top + sr.height / 3;
     send(id, { cmd: 'inset', ...inset, badge: lowBadge ? [0, 0] : [sr.right - tr.left, tr.bottom - sr.top] });
+    if (id === 'shengmudian') {
+      send(id, { cmd: 'guides', names: sc.guides ?? [] });
+      send(id, { cmd: 'study-detail', mode: focus, seat: card?.dataset.seat, now: now || still });
+      return;
+    }
     if (id !== 'muta') send(id, { cmd: 'hide', layers: sc.hide ?? [] });
     send(id, { cmd: 'explode', k: sc.explode ?? 0 });
     // 剖开看时镜头由剖切自己摆到正对剖面处，不另换视角
@@ -1196,7 +1201,7 @@ function wireScrolly() {
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
     send(id, { cmd: 'jumps', on: !!sc.jumps });
-    if (['shengmudian', 'huayandian', 'bojia', 'shanhuadian'].includes(id)) {
+    if (['huayandian', 'bojia', 'shanhuadian'].includes(id)) {
       send(id, { cmd: 'study-detail', mode: focus });
     }
     if (id === 'muta') {
@@ -1353,12 +1358,18 @@ function wireScrolly() {
     }
     if (best) activate(best);
     if (follow && best && !box.classList.contains('no-model')) {
+      if (shown === 'shengmudian') {
+        const rect = links.getBoundingClientRect();
+        const covering = inset.bottom && rects.some(r => r.top < rect.bottom + 6 && r.bottom > rect.top && r.right > rect.left);
+        links.classList.toggle('jc-covered', !!covering);
+      }
       fadeCards(steps, rects, line, !!inset.bottom);
       const adjacent = betweenCards(steps, rects, best, line);
       const i = steps.indexOf(best);
       if ((adjacent || seeking) && ready.has(shown)) {
         const j = adjacent ? steps.indexOf(adjacent.neighbor) : i;
         if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(steps[i]), b: towerShot(steps[j]), weight: adjacent?.weight ?? 0 });
+        else if (shown === 'shengmudian') send(shown, {cmd:'jc-flow', mode: steps[i].dataset.focus ?? '', next: steps[j].dataset.focus ?? '', weight: adjacent?.weight ?? 0});
         else send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], weight: adjacent?.weight ?? 0 });
         seeking = !!adjacent;
       }
@@ -1401,7 +1412,7 @@ function wireScrolly() {
     }
     if (follow && seeking) {
       seeking = false;
-      if (shown !== 'muta') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
+      if (shown !== 'muta' && shown !== 'shengmudian') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
     }
     if (shown === 'shanhuadian' && blend) {
       blend = undefined;

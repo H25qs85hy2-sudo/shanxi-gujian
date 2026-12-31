@@ -28,13 +28,14 @@ function shareStudy(page: PageInfo, card: HTMLElement, topic: StudyTopic, k: num
   const detail = topic.details?.find(m => m.id === card.dataset.focus);
   const part = detail?.id ?? focused?.part;
   if (part) url.searchParams.set('part', part);
+  if (card.dataset.seat) url.searchParams.set('seat', card.dataset.seat);
   const title = (page.id === 'muta' ? towerLink(url, card, topic.topic!) : detail?.label ?? focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
   const d = popup(
     '分享讲解',
     'fg-share',
     `<section>
     <header><h2>分享讲解</h2><button type="button" class="fg-close" aria-label="关闭">${icon('close')}</button></header>
-    <p>${page.name} · <b>${title}</b></p>
+    <p>${page.name} · <b>${title}${card.dataset.seat ? ' · ' + card.dataset.seat : ''}</b></p>
     <div class="fg-link"><input readonly aria-label="讲解链接"><button>复制链接</button></div>
     <footer><small role="status">打开链接会直接定位到这段讲解</small><a target="_blank" rel="noopener">打开链接 ↗</a></footer>
   </section>`,

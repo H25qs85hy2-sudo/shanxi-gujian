@@ -1,3 +1,4 @@
+import { sectionPose } from './section-pose';
 // 按实测尺寸生成的模型页共用的查看器（南禅寺大殿、佛光寺东大殿）：
 // 可以分层拆开，点构件看尺寸和出处，按依据着色，叠实拍照片校验。
 import '../style.css';
@@ -44,7 +45,7 @@ export type DetailGuide = (
   model: BuiltModel,
   spot: ReturnType<typeof createSpotlight>,
   place: (position: THREE.Vector3, target: THREE.Vector3, fov: number) => void,
-) => (mode: string) => void;
+) => (mode: string, opts?: {seat?: string; now?: boolean; next?: string; weight?: number}) => void;
 export interface ViewerConfig {
   /** 控制台里调试用的名字 */
   name: string;
@@ -239,21 +240,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const ncReading = cfg.name === 'nanchan' && LAYERMAP;
   const fgReader = (cfg.name === 'foguang' || ncReading || !!tower) && LAYERMAP && !STILL;
   let directSection = false;
-  // 近景与整榀剖面共用同一个剖切面。按画面覆盖范围的比例平移，
-  // 用等比变焦让华栱先留在视野里，退开后再看到梁架全貌。正反向共用轨迹。
-  function sectionPose(a: THREE.Spherical, b: THREE.Spherical, t0: THREE.Vector3, t1: THREE.Vector3, f0: number, f1: number, k: number) {
-    const { lerp, degToRad, radToDeg } = THREE.MathUtils;
-    const h0 = a.radius * Math.tan(degToRad(f0) * 0.5);
-    const h1 = b.radius * Math.tan(degToRad(f1) * 0.5);
-    const h = h0 * Math.pow(h1 / h0, k);
-    const u = Math.abs(h1 - h0) < 0.0001 ? k : (h - h0) / (h1 - h0);
-    const r = lerp(a.radius, b.radius, k);
-    const delta = b.theta - a.theta;
-    const theta = a.theta + k * Math.atan2(Math.sin(delta), Math.cos(delta));
-    const t = t0.clone().lerp(t1, u);
-    const p = new THREE.Vector3().setFromSphericalCoords(r, lerp(a.phi, b.phi, k), theta).add(t);
-    return { p, t, fov: radToDeg(2 * Math.atan(h / r)) };
-  }
   type Flight = { blendTower?: (k:number) => void; slices?: [THREE.Vector3,THREE.Vector3]; section?: boolean; tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
   let flight: Flight | null = null;
   stage.beforeRender.push(() => {
@@ -2526,6 +2512,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       }
       return;
     }
+    if (cfg.name === 'shengmudian' && detailGuide && e.source === parent && d.cmd === 'jc-flow') {
+      const {mode, next, weight} = e.data;
+      if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= .5)
+        detailGuide(mode, {next, weight});
+      return;
+    }
     if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {
       const mode = typeof e.data.mode === 'string' ? e.data.mode : '';
       if (mode) {
@@ -2534,7 +2526,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         setTags([]);
         autoTag = null;
       }
-      detailGuide(mode);
+      if (cfg.name === 'shengmudian') lastView = null;
+      detailGuide(mode, {seat: e.data.seat, now: !!d.now});
       return;
     }
     if (tower && e.source === parent && d.cmd === 'tower-study') {
@@ -2762,7 +2755,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         const barBottom = bar && bar.height && !barTop && bar.top < r.bottom && bar.bottom > r.bottom - r.height / 3 ? (r.bottom - bar.top) / r.height : 0;
         const barLeft = bar && bar.width ? (bar.left - r.left) / r.width : 0;
         const barRight = bar && bar.width ? (bar.right - r.left) / r.width : 0;
-        return { x0, x1, y0, y1, who, n, dist: camera.position.distanceTo(controls.target), maxDist: controls.maxDistance, w: r.width, h: r.height, barTop, barBottom, barLeft, barRight, moving: !!flight };
+        return { x0, x1, y0, y1, who, n, dist: camera.position.distanceTo(controls.target), maxDist: controls.maxDistance, w: r.width, h: r.height, barTop, barBottom, barLeft, barRight, moving: !!flight || wrapEl.classList.contains('jc-moving') };
       };
       // 自动画质：模型露出来以后量一阵帧率，偏低就降一档（src/quality.ts）
       stage.startAdaptive(() => refreshQuality?.());

@@ -4,7 +4,7 @@
   display: none !important;
 }
 .jc-art,
-.jc-art svg {
+.jc-lines svg {
   position: absolute;
   inset: 0;
   width: 100%;
@@ -17,7 +17,7 @@
   color: var(--accent);
   font: 15px/1.4 var(--font-serif);
 }
-.jc-art path {
+.jc-lines path {
   stroke: #8c482c;
   stroke-width: 1.3;
   fill: none;
@@ -31,7 +31,7 @@
   stroke: var(--accent);
   stroke-width: 1.7;
 }
-.jc-art circle {
+.jc-lines circle {
   fill: var(--accent);
   stroke: #fffaf1;
   stroke-width: 1.5;
@@ -116,3 +116,30 @@
   fill: #d98a68;
   opacity: 1;
 }
+.jc-lines,.stage-wrap:has(.jc-art) .nc-guides {opacity:var(--jc-label,1)}
+.jc-lines[inert] {pointer-events:none}
+.jc-angles {
+  position:absolute;
+  left:calc(16px + var(--in-left,0px));
+  top:14px;display:flex;align-items:center;gap:3px;
+  border:1px solid var(--line-soft);border-radius:var(--r-lg);
+  padding:4px;background:color-mix(in srgb,var(--surface) 94%, transparent);
+  color:var(--ink-2); box-shadow:var(--shadow-2);
+  font:600 var(--fs-sm)/1.5 var(--font-ui);
+  pointer-events:auto;
+}
+.jc-angles .icon{margin:0 6px}
+.jc-angles button {
+  min-height:32px; padding:4px 10px;background:none;
+  color:inherit;font:inherit;border:0;border-radius:var(--r-btn);
+}
+.jc-angles button:hover,.jc-angles button[aria-pressed=true] {background:var(--accent-tint);color:var(--accent)}
+.jc-art .jc-home {top:65px;}
+.jc-art.mini .jc-angles {top:9px;left:calc(10px + var(--in-left,0px));padding:3px;font-size:13px}
+.jc-art.mini .jc-angles button {padding:3px 8px;min-height:27px}
+.jc-art.mini .jc-home {top:51px}
+.jc-art circle.halo {stroke:var(--accent);stroke-width:1.3;fill:#fcf3e9;pointer-events:none}
+.jc-art circle.vacant.picked {fill:var(--accent);stroke:#fffaf1;stroke-dasharray:none}
+.jc-art .vacant:focus-visible {outline:2px solid var(--accent);outline-offset:4px}
+
+.jc-lines circle.hit {pointer-events:all;cursor:pointer;fill:transparent;stroke:none}

@@ -1,3 +1,5 @@
+import { icon } from '../icons';
+import { jinciMotion, plan, close, origin, porch } from './reading-motion';
 import * as THREE from 'three';
 import { Collector, type BuiltModel } from '../model/kit';
 import type { createStage } from '../stage';
@@ -22,14 +24,26 @@ export function jinciGuide(
 ) {
   const art = document.createElement('div');
   art.className = 'jc-art';
+  art.hidden = true;
   wrap.append(art);
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const home = document.createElement('button');
   home.className = 'jc-home';
   home.textContent = '↺ 恢复视角';
   home.hidden = true;
-  const homePosition = new V();
-  let toleranceSq = 0;
+  const bar = document.createElement('div');
+  bar.className = 'jc-angles';
+  bar.setAttribute('role','group');
+  bar.ariaLabel = '切换当前讲解视角';
+  bar.innerHTML = icon('view') + '<button></button><button>斜看</button>';
+  const views = [...bar.querySelectorAll('button')];
+  const angles = new Set<string>();
+  const key = (s:string) => plan(s)?'columns':close(s)?'part':porch(s)?'porch':s;
+  const tilted = (s: string) => angles.has(key(s));
+  let seat = '', fade = 1, initialized = false;
+  const lines = document.createElement('div');
+  lines.className = 'jc-lines';
+  art.append(lines,bar,home);
   let mode = '',
     labels: Label[] = [],
     buttons: HTMLElement[] = [],
@@ -66,66 +80,75 @@ export function jinciGuide(
     sets.set(kind, group);
     return group;
   }
-  svg.onclick = (e) => {
-    const target = e.target as SVGElement;
-    if (target.dataset.area)
-      parent.postMessage(
-        { type: 'jc-select', action: target.dataset.area === mode ? 'voids' : target.dataset.area },
-        location.origin,
-      );
+  const motion = jinciMotion(wrap,stage,model,place,detail);
+  const pick = (target: SVGElement) => {
+    const area = target.dataset.area ?? target.dataset.hit;
+    const pin = target.dataset.pin ?? target.dataset.target;
+    if (!area || !pin) return;
+    parent.postMessage({type:'jc-select',action:area,seat:pin===seat?'':pin}, location.origin);
   };
-  const isPlan = () => ['voids', 'short', 'inner'].includes(mode);
-  const detached = () => mode === 'pingang' || mode === 'ang';
+  svg.onclick = e => pick(e.target as SVGElement);
+  svg.onkeydown = e => {
+    if (e.key!=='Enter' && e.key!==' ') return;
+    e.preventDefault();
+    pick(e.target as SVGElement);
+  };
+  const isPlan = () => plan(mode);
+  const detached = () => close(mode);
   const room = () => {
     const { left, right, top, bottom } = stage.inset,
       w = wrap.clientWidth - left - right,
       h = wrap.clientHeight - top - bottom;
     return { left, top, w, h };
   };
-  const fit = () => {
-    if (!mode) return;
-    const { w, h } = room();
-    size = w + ':' + h;
-    // 拖动刚结束时仍有惯性。先消掉剩余转动，再放置镜头，避免恢复后继续偏移。
-    const { controls, camera } = stage;
-    const damping = controls.enableDamping;
-    controls.enableDamping = false;
-    controls.update();
-    controls.enableDamping = damping;
-    const look = (t: THREE.Vector3, dir: THREE.Vector3, width: number, height: number, fov = 28) => {
-      const span = Math.max((width * h) / w, height);
-      const distance = span / (2 * Math.tan((fov * Math.PI) / 360));
-      controls.maxDistance = Math.max(controls.maxDistance, distance * 1.02);
-      place(t.clone().addScaledVector(dir.normalize(), distance), t, fov);
-    };
-    if (isPlan()) look(point(0, 0, 0), new V(0, 1, 0.045), 34, 32, 16);
-    else if (detached()) look(point(0, base + 0.74, 0), new V(1, 0.24, 0.33), 4.55, 3.05, 23);
-    else if (mode === 'eave') look(point(bay * 0.5, base + 0.45, ZS.A), new V(0.25, -0.35, 1), 6.65, 4.5, 36);
-    else {
-      const full = mode === 'depth';
-      const target = full ? point(bay, 4.3, (ZS.A + ZS.C) / 2) : point(bay, 6.12, ZS.B);
-      look(target, new V(1, full ? 0.06 : 0.025, 0.15), full ? 15.6 : 11.85, full ? 13.7 : 8.35);
+  const fit = (now=false) => {
+    const {w,h} = room();
+    size = w+':'+h;
+    const angle = tilted(mode);
+    views[0].textContent = isPlan()?'俯视':detached()?'侧看':mode==='eave'?'檐下':'侧剖';
+    views.forEach((b,i)=>b.ariaPressed=String(!!i===angle));
+    fade = 1;
+    motion.move(mode,angle,now);
+    // 换主题的第一帧就收起引线，画面和标签到位前不可点。
+    if (motion.moving) {
+      lines.inert = true;
+      lines.style.visibility = 'hidden';
+      priorAlpha = -1;
     }
-    controls.update();
-    homePosition.copy(camera.position);
-    toleranceSq = homePosition.distanceToSquared(controls.target) * 1e-8;
     home.hidden = true;
     last = '';
   };
-  home.onclick = fit;
-  function enter(next: string) {
-    mode = next || '';
+  views.forEach((b,i)=>b.onclick=()=>{
+    if (i) angles.add(key(mode));
+    else angles.delete(key(mode));
+    fit();
+  });
+  home.onclick = () => fit();
+  function enter(next:string, opts: {seat?:string;now?:boolean;next?:string;weight?:number} = {}) {
+    if (opts.next !== undefined) {
+      if (next !== mode || !initialized) return;
+      const w = opts.weight ?? 0;
+      fade = 1-THREE.MathUtils.smoothstep(w,.045,.32);
+      motion.move(mode,tilted(mode),false,opts.next,w,tilted(opts.next));
+      return;
+    }
+    mode = next;
+    initialized = true;
+    const pin = opts.seat ?? '';
+    seat = (mode === 'inner' && /^[DE][3-6]$/.test(pin)) || (mode === 'short' && /^B[3-6]$/.test(pin)) ? pin : '';
     art.hidden = !mode;
     wrap.classList.toggle('jc-focus', !!mode);
-    model.group.visible = !detached();
-    for (const g of sets.values()) g.visible = false;
     labels = [];
     const inFront = point(bay, col('A4').top * 0.54, ZS.A);
     const an = point(bay, base + (T(1) + 0.35 * F.cai) / 1000, ZS.A + (F.low[1] + F.tip[2] * 0.52) / 1000);
     const tip = (k: number) => point(0, base + (T(k) + 0.27 * F.cai) / 1000, (F.low[k] + F.tip[2] * 0.58) / 1000);
-    if (!mode) return;
+    if (!mode) {
+      spot.set(null);
+      fit(opts.now);
+      return;
+    }
     if (detached()) {
-      detail(mode === 'pingang' ? 'col' : 'bu').visible = true;
+      spot.set(m => m.userData.part === mode ? 1 : .12);
       if (mode === 'pingang')
         labels = [
           ['上层平昂', tip(1), 0.15, 0.34],
@@ -147,7 +170,6 @@ export function jinciGuide(
     } else if (isPlan()) {
       spot.set((m) => (m.userData.part === 'zhu' ? 1 : 0.22));
     } else {
-      for (const name of ['屋面', '椽', '槫'] as const) model.layers[name].visible = mode === 'depth';
       const main = ['langfu', 'tongzhu'];
       spot.set((m) =>
         mode === 'depth'
@@ -170,26 +192,39 @@ export function jinciGuide(
         b[3] = 0.68;
       }
     }
-    art.replaceChildren(svg, home);
+    if (detached()) labels.forEach(l => l[1].add(origin(mode)));
+    lines.replaceChildren(svg);
     buttons = labels.map(([text, , , , action]) => {
       const tag = document.createElement(action ? 'button' : 'span');
       tag.className = 'jc-pin' + (action === mode || detached() ? ' selected' : '');
       tag.textContent = text;
       if (action) tag.onclick = () => parent.postMessage({ type: 'jc-select', action }, location.origin);
-      art.append(tag);
+      lines.append(tag);
       return tag;
     });
-    fit();
+    fit(opts.now);
   }
   const v = new V();
+  let priorAlpha = -1;
   stage.beforeRender.push(() => {
-    if (!mode) return;
+    if (!initialized) return;
     const { w, h, left, top } = room();
-    if (size !== w + ':' + h) fit();
+    if (size !== w + ':' + h) fit(true);
+    const alpha = fade * motion.tick();
+    wrap.classList.toggle('jc-moving', motion.moving);
+    if (priorAlpha !== alpha) {
+      priorAlpha = alpha;
+      wrap.style.setProperty('--jc-label',String(alpha));
+      lines.inert = alpha < .06;
+      lines.style.visibility = lines.inert ? 'hidden' : '';
+    }
+    const hide = !motion.away || fade < 1;
+    if (home.hidden !== hide) home.hidden = hide;
+    if (!mode) return;
     const sig = [w, h, left, top, ...stage.camera.matrixWorld.elements, ...stage.camera.projectionMatrix.elements].join();
     if (last === sig) return;
     last = sig;
-    home.hidden = stage.camera.position.distanceToSquared(homePosition) <= toleranceSq;
+
     const mini = w < 520 || h < 440;
     art.classList.toggle('mini', mini);
     const proj = (p: THREE.Vector3) => {
@@ -231,12 +266,20 @@ export function jinciGuide(
           const [u, b] = floor(x, ZS[k]);
           const empty = !c || !!c.foot,
             hot = mode === 'voids' || (mode === 'short' && c?.foot) || (mode === 'inner' && !c);
-          paths += `<circle data-area="${empty ? (c ? 'short' : 'inner') : ''}" class="${empty ? (hot ? 'vacant' : 'vacant off') : 'real'}" cx="${u}" cy="${b}" r="${(empty ? 1 : 0.58) * Math.min(12, w * 0.016, h * 0.016)}"/>`;
+          const pin = k + (XS.indexOf(x)+1);
+          const picked = empty && seat === pin;
+          const r = Math.min(12, w*.017, h*.018);
+          if (picked) paths += `<circle class="halo" cx="${u}" cy="${b}" r="${r+4}"/>`;
+          if (empty) paths += `<circle data-hit="${c?'short':'inner'}" data-target="${pin}" class="hit" cx="${u}" cy="${b}" r="${Math.max(r,Math.min(13,w*.033,h*.032))}"/>`;
+          const attrs = empty ? `data-pin="${pin}" role="button" tabindex="0" aria-pressed="${picked}" aria-label="${c?'前廊':'殿内'}推测空位 ${pin}"` : '';
+          paths += `<circle ${attrs} data-area="${empty ? (c ? 'short' : 'inner') : ''}" class="${empty ? (picked ? 'vacant picked' : hot ? 'vacant' : 'vacant off') : 'real'}" cx="${u}" cy="${b}" r="${(empty ? 1 : 0.58) * r}"/>`;
         }
       const [x, y] = floor(0, ZS.A);
       paths += txt(x, Math.min(y + (mini ? 22 : 38), top + h - 17), '前廊', 54);
     }
+    const focus = (document.activeElement as SVGElement | null)?.dataset?.pin;
     svg.innerHTML = paths;
+    if (focus && /^[BDE][3-6]$/.test(focus)) svg.querySelector<SVGElement>(`[data-pin="${focus}"]`)?.focus({preventScroll:true});
   });
   return enter;
 }
