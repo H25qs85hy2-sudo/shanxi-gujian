@@ -1,6 +1,6 @@
-// 两座殿共用一个后台渲染器。首次进入或更换视图时只移交画布一次，
+// 两座殿共用一个后台渲染器。首次进入时只移交画布一次，
 // 之后页面只传机位，不接收、复制两张整幅的位图。
-export type PairView = { roof: boolean; yaw: number; density: number };
+export type PairView = { roof: boolean; yaw: number; density: number; pitch?: number };
 export type PairRequest = PairView & { targets?: OffscreenCanvas[]; base?: string };
 type Draw = (targets: HTMLCanvasElement[], view: PairView) => Promise<boolean>;
 type Job = { targets: HTMLCanvasElement[]; view: PairView; finish: (ok: boolean) => void };
@@ -8,8 +8,7 @@ let cached: Draw | undefined;
 
 function background(): Draw {
   const worker = new Worker(new URL('./sh-pair.worker.ts', import.meta.url), { type: 'module' });
-  // 淡入淡出期间两个机位可同时挂载。快速切回时不能重复移交同一张画布。
-  const mounted = new Map<boolean, HTMLCanvasElement[]>();
+  let mounted = false;
   let active: Job | undefined;
   let next: Job | undefined;
   let failed = false;
@@ -20,7 +19,6 @@ function background(): Draw {
     active?.finish(false);
     next?.finish(false);
     active = next = undefined;
-    mounted.clear();
     cached = undefined;
   }
   const send = (job: Job) => {
@@ -28,10 +26,10 @@ function background(): Draw {
     active = job;
     const request: PairRequest = { ...job.view };
     try {
-      if (!mounted.size) request.base = new URL(import.meta.env.BASE_URL, document.baseURI).href;
-      if (mounted.get(job.view.roof) !== job.targets) {
+      if (!mounted) {
+        request.base = new URL(import.meta.env.BASE_URL, document.baseURI).href;
         request.targets = job.targets.map((c) => c.transferControlToOffscreen());
-        mounted.set(job.view.roof, job.targets);
+        mounted = true;
       }
       worker.postMessage(request, request.targets ?? []);
     } catch (error) {
@@ -70,10 +68,10 @@ export function getPair(): Draw {
       // 不允许启动后台线程时使用页面内绘制。
     }
   }
-  return (cached = async (targets, { roof, yaw, density }) => {
+  return (cached = async (targets, { roof, yaw, density, pitch }) => {
     const render = await (await import('./sh-pair')).pairRenderer();
     if (!targets[0].isConnected) return false;
-    render(targets, roof, yaw, density);
+    render(targets, roof, yaw, density, pitch);
     return true;
   });
 }

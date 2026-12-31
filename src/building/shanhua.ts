@@ -48,7 +48,7 @@ function elevations(mode: string) {
       return `<div class="sh-hall"><div class="sh-duo-title">${city}<span>${plan ? (i ? '中间六缝' : '中间四缝') : roof ? '单檐庑殿' : i ? '九间' : '七间'}</span></div>
  <div class="sh-facade">${picture}
  ${
-   mode === 'bays'
+   !plan
      ? xs
          .slice(1)
          .map(
@@ -91,13 +91,20 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
   const scrolly = stage.closest('.bp-scrolly')!;
   stage.append(axisLayer, bar, caption);
   const layers = sceneLayers(stage, modelFrame, axisLayer);
-  let current = '',
-    trace = false,
-    locateZoom = false,
-    highlight = 0;
+  const compare = cards.find((c) => c.dataset.jc === 'compare')!;
+  const query = new URLSearchParams(location.search);
+  const bay = query.get('guide') === 'compare' && compare.dataset.focus === 'bays' ? query.get('bay') : null;
+  let highlight = bay && /^-?[0-4]$/.test(bay) ? Number(bay) : 0;
+  let current = '';
+  let trace = false;
+  const photoZoom = { locate: false, post: true };
   const photo = photos.find((p) => p.file === 'shanhua/02.jpg')!;
-  const open = (mode: string) => openPhoto(unit, 'shanhua/' + photosByMode[mode] + '.jpg');
+  const open = (mode: string, trigger: HTMLButtonElement) =>
+    openPhoto(unit, 'shanhua/' + photosByMode[mode] + '.jpg', () => {
+      if (current === mode) trigger.focus({ preventScroll: true });
+    });
   const refreshBay = (target = layer) => {
+    compare.dataset.bay = String(highlight);
     target
       .querySelectorAll<HTMLElement>('[data-bay]')
       .forEach((e) => e.setAttribute('aria-pressed', String(Number(e.dataset.bay) === highlight)));
@@ -144,8 +151,8 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
   document.addEventListener('visibilitychange', schedule);
   function linkViews(layer: HTMLElement, roof: boolean) {
     const wrap = layer.querySelector<HTMLElement>('.sh-duo')!;
-    const view = pairView(roof),
-      targets = Array.from(wrap.querySelectorAll('canvas'));
+    let view = pairView(roof);
+    const targets = Array.from(wrap.querySelectorAll('canvas'));
     const bays = targets.map((c) => Array.from(c.parentElement!.querySelectorAll('button')));
     let yaw = view.yaw,
       startYaw = yaw,
@@ -184,12 +191,13 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     let ready = false;
     const present = async (fast: boolean) => {
       if (!wrap.isConnected || !draw) return;
+      const request = version;
       const angle = yaw;
       const density = fast
         ? 6
         : Math.min(20, Math.max(15, Math.ceil((targets[0].clientWidth * devicePixelRatio) / view.width)));
       const shown = await draw(targets, { roof, yaw: angle, density });
-      if (!shown || !wrap.isConnected) return;
+      if (!shown || !wrap.isConnected || request !== version) return;
       if (ready || angle !== view.yaw) place(angle);
       if (!ready) {
         ready = true;
@@ -221,7 +229,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     );
     wrap.onpointerdown = (e) => {
       dragged = false;
-      if (e.button !== 0 || !ready) return;
+      if (e.button !== 0 || !ready || travel) return;
       startX = e.clientX;
       startYaw = yaw;
       wrap.onpointermove = (ev) => {
@@ -237,7 +245,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       };
     };
     wrap.onkeydown = (e) => {
-      if (!ready || !['ArrowRight', 'ArrowLeft', 'Home'].includes(e.key)) return;
+      if (!ready || travel || !['ArrowRight', 'ArrowLeft', 'Home'].includes(e.key)) return;
       e.preventDefault();
       turn(e.key === 'Home' ? view.yaw : yaw + (e.key === 'ArrowRight' ? 0.12 : -0.12));
     };
@@ -255,8 +263,88 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         draw = undefined;
       }
     };
+    // 两种机位复用同一对画布。只在换布局时量取两幅取景框，机位在后台连续抬升。
+    const savedYaw = [pairView(false).yaw, pairView(true).yaw];
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const facades = targets.map((c) => c.parentElement!);
+    const rects = () => facades.map((el) => el.getBoundingClientRect());
+    let travel = 0;
+    let version = 0;
+    const align = (before: DOMRect[], after: DOMRect[], u: number, wide: boolean) => {
+      targets.forEach((c, i) => {
+        const a = before[i],
+          b = after[i];
+        const dx = (a.left - b.left + (a.width - b.width) / 2) * (1 - u);
+        const dy = (a.top - b.top + (a.height - b.height) / 2) * (1 - u);
+        // 上下排列转为左右排列时，中途收一点景，避免两殿的屋檐相碰。
+        const arc = Math.abs(a.top - b.top) > b.height * 0.3 ? 0.28 * Math.sin(Math.PI * u) : 0;
+        const k = (1 + (a.width / Math.max(1, b.width) - 1) * (1 - u)) * (1 - arc);
+        const span = pairView(wide);
+        const ky = (span.top - span.bottom) / (view.top - view.bottom);
+        c.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + k + ',' + k * ky + ')';
+      });
+    };
+    const switchView = (toRoof: boolean) => {
+      const fromRoof = roof;
+      const before = rects();
+      const fromYaw = yaw;
+      savedYaw[Number(roof)] = yaw;
+      roof = toRoof;
+      view = pairView(roof);
+      yaw = savedYaw[Number(roof)];
+      const token = ++version;
+      const animate = ready && !travel && !reduced.matches && before[0].width > 0;
+      cancelAnimationFrame(frame);
+      cancelAnimationFrame(travel);
+      travel = 0;
+      wrap.classList.toggle('roofs', roof);
+      wrap.classList.toggle('bays', !roof);
+      wrap.classList.toggle('sh-orbit', animate);
+      facades.forEach((el, i) => {
+        const img = el.querySelector('img')!;
+        img.height = roof ? 62 : 40;
+        img.src = render(i ? 'huayandian' : 'shanhuadian', roof ? 'roofs' : 'bays');
+        img.alt = (i ? '华严寺' : '善化寺') + '大雄宝殿' + (roof ? '斜俯视' : '前檐') + '示意';
+        el.previousElementSibling!.querySelector('span')!.textContent = roof ? '单檐庑殿' : i ? '九间' : '七间';
+      });
+      if (!ready) return;
+      const finish = async () => {
+        await present(false);
+        if (token !== version) return;
+        for (const c of targets) c.style.removeProperty('transform');
+        wrap.classList.remove('sh-orbit');
+        travel = 0;
+      };
+      if (!animate) {
+        void finish();
+        return;
+      }
+      const after = rects();
+      align(before, after, 0, fromRoof);
+      const start = performance.now();
+      let wide = fromRoof;
+      const fly = (now: number) => {
+        if (token !== version) return;
+        if (layer.inert || now - start >= 960) {
+          align(before, after, 1, wide);
+          void finish();
+          return;
+        }
+        const t = Math.max(0, Math.min(1, (now - start) / 960));
+        const u = t * t * (3 - 2 * t);
+        const pitch = roof ? u : 1 - u;
+        align(before, after, u, wide);
+        void draw!(targets, { roof, pitch, yaw: fromYaw + (yaw - fromYaw) * u, density: 7 }).then((shown) => {
+          if (shown && token === version && !wide) wide = true;
+        });
+        travel = requestAnimationFrame(fly);
+      };
+      travel = requestAnimationFrame(fly);
+    };
     layer.addEventListener('sh-activate', () => {
+      if (roof !== (current === 'roofs')) switchView(current === 'roofs');
       if (!draw) defer(start);
+      else if (!ready) defer(() => void present(false));
     });
   }
   const pairLabel = (ready: boolean) => '两寺大雄宝殿 · 同比例示意' + (ready ? ' · 左右拖动同步转向' : '');
@@ -265,11 +353,14 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     const target = layers.get(mode, (el) => {
       if (mode === 'locate' || mode === 'post') {
         el.innerHTML = focusPhoto(mode === 'post', photo);
-        zoom(mode === 'post' || locateZoom, el);
+        zoom(photoZoom[mode], el);
       } else {
+        el.classList.add('sh-comparison');
         el.innerHTML = elevations(mode);
-        if (mode !== 'grids') linkViews(el, mode === 'roofs');
-        if (mode === 'bays') refreshBay(el);
+        if (mode !== 'grids') {
+          linkViews(el, mode === 'roofs');
+          refreshBay(el);
+        }
       }
     });
     if (target === axisLayer && !halls) {
@@ -282,8 +373,25 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     return target;
   }
 
+  // 先解码当前对照方式的模型图，不在滚动时启动 WebGL 或下载另一种机位。
+  const previews = new Map<string, HTMLImageElement>();
+  function warmPreview() {
+    const mode = compare.dataset.focus;
+    if (mode !== 'bays' && mode !== 'roofs') return;
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    for (const id of ['shanhuadian', 'huayandian']) {
+      const src = render(id, mode);
+      if (previews.has(src)) continue;
+      const img = new Image();
+      previews.set(src, img);
+      img.decoding = 'async';
+      img.src = src;
+      void img.decode().catch(() => previews.delete(src));
+    }
+  }
   let blend: Blend | undefined;
   let initial = true;
+  let landing = query.get('guide');
   let lastBlend: Blend | undefined;
   function update() {
     const card = cards.find((c) => c.classList.contains('on'));
@@ -298,14 +406,14 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       comparison = ['bays', 'grids', 'roofs'].includes(m),
       angle = ['locate', 'post'].includes(m);
     layer = prepare(m);
-    const other = blend && prepare(blend.neighbor.dataset.focus ?? '');
+
     const weight = blend?.weight ?? 0;
-    layers.show(layer, other, weight, initial);
+    const linked = !!landing && card?.dataset.jc === landing;
+    if (linked) landing = null;
+    layers.show(m, blend ? (blend.neighbor.dataset.focus ?? '') : undefined, weight, initial || linked, prepare);
     initial = false;
     if (scrolly.classList.contains('no-model')) modelFrame.inert = false;
     // 图注和操作只属于当前卡片，在两段交界处收起，避免两套文字叠在一起。
-    const text = String(Math.max(0, 1 - weight * 2.4));
-    bar.style.opacity = caption.style.opacity = text;
     bar.inert = weight > 0.35;
     if (!changed) return;
     pending = undefined;
@@ -326,6 +434,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         : plan
           ? '大雄宝殿 · 柱位示意'
           : '三圣殿 · 一跳出栱方向示意';
+    if (card?.dataset.jc === 'diagonal') warmPreview();
     if (axisMode) {
       bar.innerHTML = '<button type="button" data-trace></button>';
       highlightHall();
@@ -363,7 +472,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     }
     if (a.hasAttribute('data-zoom')) {
       const on = !layer.querySelector('.sh-photo')!.classList.contains('close');
-      if (current === 'locate') locateZoom = on;
+      if (current === 'locate' || current === 'post') photoZoom[current] = on;
       zoom(on);
     }
   });
@@ -385,7 +494,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     const photoBtn = document.createElement('button');
     photoBtn.type = 'button';
     photoBtn.innerHTML = icon('photo') + '看实拍';
-    photoBtn.onclick = () => open(c.dataset.focus!);
+    photoBtn.onclick = () => open(c.dataset.focus!, photoBtn);
     if (i !== 4) head.append(photoBtn);
     else {
       photoBtn.textContent = '华严寺导读 ↗';

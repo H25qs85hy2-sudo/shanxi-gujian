@@ -19,7 +19,7 @@ export function betweenCards(
   return { neighbor: cards[j], weight: t * t * (3 - 2 * t) };
 }
 
-export function isHall(mode = '') {
+function isHall(mode = '') {
   return ['', 'rows', 'voids', 'inside', 'fan'].includes(mode);
 }
 
@@ -35,15 +35,24 @@ export function fadeCards(cards: HTMLElement[], rects: DOMRect[], line: number, 
   });
 }
 
-// 相邻图层跟着阅读线走。滚轮有离散的步进，给合成器很短的时间补齐中间帧。
-// 点击、快甩则直接从当前画面淡到目的地，经过的章节不参与。
+export type ShCamera = { mode: string; away: number };
+const smooth = (a: number, b: number, v: number) => {
+  const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const pair = (s: string) => ['bays', 'grids', 'roofs'].includes(s);
+const photo = (s: string) => s === 'locate' || s === 'post';
+const axisMode = (s: string) => ['gate', 'middle', 'main'].includes(s);
+
+// 同一进度控制模型机位、图解构图和标注。点击从当下画面续走，滚动可在任意位置掉头。
 export function sceneLayers(stage: HTMLElement, model: HTMLElement, axis: HTMLElement) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const mounted = new Map<string, HTMLElement>([
     ['hall', model],
     ['axis', axis],
   ]);
-  const key = (mode: string) => (isHall(mode) ? 'hall' : ['gate', 'middle', 'main'].includes(mode) ? 'axis' : mode);
+  const key = (mode: string) =>
+    isHall(mode) ? 'hall' : ['gate', 'middle', 'main'].includes(mode) ? 'axis' : mode === 'roofs' ? 'bays' : mode;
   const get = (mode: string, init: (el: HTMLElement) => void) => {
     const id = key(mode);
     let el = mounted.get(id);
@@ -57,45 +66,124 @@ export function sceneLayers(stage: HTMLElement, model: HTMLElement, axis: HTMLEl
     }
     return el;
   };
-  let cleanup = 0;
-  let scrubbing = false;
-  function show(active: HTMLElement, other: HTMLElement | undefined, weight: number, immediate = false) {
-    const duration = reduced.matches || immediate ? 0 : other || scrubbing ? 95 : 400;
-    scrubbing = !!other;
-    clearTimeout(cleanup);
-    // 两种机位共用同一块三维画布时，在分界处退到纸底，避免相机瞬移。
-    const same = active === other;
-    const strength = (n: number) => (same ? Math.max(0, 2 * n - 1) : n * n);
-    for (const el of mounted.values()) {
-      const part = el === active ? 1 - weight : el === other ? weight : 0;
-      // 中轴图下方保留已暂停的柱网合成层。完全透明会让浏览器丢弃它，
-      // 再次下滑时要重新栅格化整个 iframe。最低只留一个透明度色阶。
-      const opacity = el === model && active === axis && !reduced.matches
-        ? Math.max(1 / 255, strength(part))
-        : strength(part);
-      // 中轴图有大量瓦垄路径，只改变独立图层的透明度，避免移动时重绘瓦面。
-      const move = el !== model && el !== axis;
-      const inert = el !== active;
-      if (el.inert !== inert) el.inert = inert;
-      const style = el.style;
-      style.transitionDuration = duration + 'ms';
-      style.transitionTimingFunction = duration === 95 ? 'linear' : 'var(--ease)';
-      style.opacity = String(opacity);
-      if (move) {
-        style.translate = '0 ' + (1 - part) * 6 + 'px';
-        el.classList.toggle('sh-dim', part < 0.69);
+  let weights = new Map<string, number>();
+  let activeMode = '';
+  let lastCamera: ShCamera | null = null;
+  let frame = 0;
+  let tracking = false;
+  function paint(prepare: (mode: string) => HTMLElement) {
+    const amount = (s: string) => weights.get(s) ?? 0;
+    const sum = (match: (s: string) => boolean) => {
+      let total = 0;
+      for (const [s, w] of weights) if (match(s)) total += w;
+      return Math.min(1, total);
+    };
+    const duo = sum(pair);
+    const fan = amount('fan');
+    const hall = sum(isHall);
+    const plan = Math.max(0, hall - fan);
+    // 三圣殿的孤立斜栱不能从大雄宝殿柱网中长出来。转场用原有的三圣殿檐下实拍承接。
+    const bridge = Math.min(fan, plan) > 0 ? smooth(0.08, 0.43, Math.min(fan, plan)) : 0;
+    if (bridge) prepare('locate');
+    const mode = fan > plan ? 'fan' : ([...weights].find(([s]) => s !== 'fan' && isHall(s))?.[0] ?? '');
+    const focus = Math.max(fan, plan);
+    const departure = 1 - focus;
+    const crossing = duo > 0 && (fan > 0 || sum(photo) > 0);
+    const alpha = (bridge ? 1 - bridge : 1) * (crossing ? 1 - smooth(0.26, 0.61, departure) : smooth(0.22, 0.78, hall));
+    const camera = alpha > 0 ? { mode: mode || 'overview', away: smooth(0, bridge ? 0.55 : 0.72, departure) } : null;
+    if (camera?.mode !== lastCamera?.mode || camera?.away !== lastCamera?.away) {
+      lastCamera = camera;
+      stage.dispatchEvent(new CustomEvent('sh-camera', { detail: camera }));
+    }
+    model.style.opacity = String(alpha);
+    const axisWeight = sum(axisMode);
+    axis.style.opacity = String(smooth(0.22, 0.78, axisWeight));
+    if (axisWeight) {
+      // 沿入寺方向移动图幅。临近柱网时让大雄宝殿靠近画面中央。
+      const toward = amount('main') - amount('gate');
+      const push = smooth(0, 0.72, plan);
+      axis.style.setProperty('--sh-context', String(1 - smooth(0, 0.38, push)));
+      axis.style.setProperty('--sh-axis-x', -1.6 * toward - 5 * push + '%');
+      axis.style.setProperty('--sh-axis-y', 2.5 * toward + 44 * push + '%');
+      axis.style.setProperty('--sh-axis-k', String(1 + 0.024 * toward + 0.59 * push));
+    }
+    for (const [id, el] of mounted) {
+      if (el === model || el === axis) continue;
+      const part =
+        id === 'bays' ? amount('bays') + amount('roofs') : Math.max(amount(id), id === 'locate' ? bridge : 0);
+      el.hidden = !part && el.inert;
+      if (!part) {
+        el.style.opacity = '0';
+        el.classList.add('sh-dim');
+        continue;
+      }
+      const compare = pair(id);
+      const alpha = crossing && compare ? smooth(0.31, 0.65, part) : smooth(0.22, 0.78, part);
+      const reveal = smooth(0.69, 0.97, amount(id) + (id === 'bays' ? amount('roofs') : 0));
+      el.style.opacity = String(alpha);
+      el.style.setProperty('--sh-detail', String(reveal));
+      el.classList.toggle('sh-dim', reveal < 0.25);
+      if (compare) {
+        // 善化寺先占据视线，再让出半幅给华严寺。两殿使用相同的缩放率。
+        const enter = crossing ? 1 - smooth(0.34, 1, part) : 0;
+        el.style.setProperty('--sh-approach', String(enter));
+        el.style.setProperty('--sh-second', String(crossing ? smooth(0.52, 0.9, part) : 1));
+      } else {
+        el.style.setProperty('--sh-photo-k', String(1 + 0.14 * (1 - part)));
       }
     }
-    // 已退场的图层不再占用画布。保留重建成本高的中轴线和原有模型。
-    const prune = () => {
-      for (const [id, el] of mounted) {
-        if (el === model || el === axis || el === active || el === other) continue;
-        el.remove();
-        mounted.delete(id);
+    stage.style.setProperty('--sh-caption', String(smooth(0.62, 0.96, amount(activeMode))));
+  }
+  function show(
+    mode: string,
+    neighbor: string | undefined,
+    weight: number,
+    immediate: boolean,
+    prepare: (mode: string) => HTMLElement,
+  ) {
+    cancelAnimationFrame(frame);
+    const active = prepare(mode);
+    if (neighbor !== undefined) prepare(neighbor);
+    const before = activeMode;
+    activeMode = mode;
+    const scrub = neighbor !== undefined || tracking;
+    tracking = neighbor !== undefined;
+    const same = key(before) === key(mode);
+    const changeTemple = (before === 'fan') !== (mode === 'fan');
+    // 同一画布内的柱网和佛坛、斜栱的两种角度交给三维相机插值。
+    const direct = same && (active === model || pair(mode)) && !changeTemple && !scrub && weights.size === 1;
+    const duration =
+      immediate || reduced.matches || direct
+        ? 0
+        : scrub
+          ? 142
+          : changeTemple || pair(before) !== pair(mode)
+            ? 1020
+            : 740;
+    for (const el of mounted.values()) el.inert = el !== active;
+    const start = performance.now();
+    const from = weights;
+    const goal = new Map([[mode, 1 - weight]]);
+    if (neighbor !== undefined) goal.set(neighbor, weight);
+    const ids = new Set([...from.keys(), ...goal.keys()]);
+    function tick(now: number) {
+      const t = duration ? Math.min(1, Math.max(0, (now - start + (scrub ? 12 : 0)) / duration)) : 1;
+      const u = scrub ? 1 - (1 - t) ** 3 : smooth(0, 1, t);
+      weights = new Map();
+      for (const id of ids) {
+        const w = (from.get(id) ?? 0) * (1 - u) + (goal.get(id) ?? 0) * u;
+        if (w > 0) weights.set(id, w);
       }
-    };
-    if (duration) cleanup = window.setTimeout(prune, duration + 30);
-    else prune();
+      paint(prepare);
+      if (t < 1) frame = requestAnimationFrame(tick);
+      else
+        for (const [id, el] of mounted) {
+          if (!el.hidden || el === model || el === axis || id === 'bays') continue;
+          el.remove();
+          mounted.delete(id);
+        }
+    }
+    tick(start);
   }
   return { get, show };
 }

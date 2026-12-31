@@ -8,7 +8,7 @@ export type XY = [number, number];
 export const V = THREE.Vector3;
 /** 两殿共用的细看舞台。引线随相机投影，切换子项后按可用画幅重新取景。 */
 export function board(...args: Parameters<Guide>) {
-  const [wrap, stage, model, spot, place] = args;
+  const [wrap, stage, model, spot] = args;
   const { camera, controls } = stage;
   const H = model.group.position.y;
   const pt = (x: number, y: number, z = 0) => new V(x, H + y, z);
@@ -78,10 +78,6 @@ export function board(...args: Parameters<Guide>) {
     controls.maxDistance = Math.max(controls.maxDistance, radius * 1.03);
     return { p: target.clone().addScaledVector(dir.normalize(), radius), t: target, fov, plan, detail, open, gap };
   };
-  const frame = (...args: Parameters<typeof shotFrame>) => {
-    const { p, t, fov } = shotFrame(...args);
-    place(p, t, fov);
-  };
   let markup = '',
     index = 0;
   const add = (part: string) => (markup += part);
@@ -137,66 +133,16 @@ export function board(...args: Parameters<Guide>) {
     const { l, w, h, t } = area();
     tag(text, [l + w * fx, t + h * fy], act, style, project(p));
   };
-  // 善化寺图解在外层合成，机位仍由原来的静态导读控制。
-  let epsilon = 0;
-  const homePos = new V();
-  const start = (pose: () => void, draw: () => void, change: () => void) => {
-    const reset = () => {
-      if (!mode) return;
-      const damp = controls.enableDamping;
-      controls.enableDamping = false;
-      controls.update();
-      controls.enableDamping = damp;
-      pose();
-      controls.update();
-      camera.updateMatrixWorld();
-      homePos.copy(camera.position);
-      epsilon = controls.target.distanceToSquared(homePos) * 1e-8;
-      home.hidden = true;
-      last = '';
-      const { w, h } = area();
-      size = w + ':' + h;
-    };
-    home.onclick = reset;
-    stage.beforeRender.push(() => {
-      if (!mode) return;
-      const { l, w, h, t, mini } = area();
-      if (w < 10 || h < 10) return;
-      if (size !== w + ':' + h) reset();
-      const key = [l, t, w, h, ...camera.matrixWorld.elements, ...camera.projectionMatrix.elements]
-        .map((n) => n.toFixed(6))
-        .join();
-      if (key === last) return;
-      last = key;
-      home.hidden = camera.position.distanceToSquared(homePos) < epsilon;
-      art.classList.toggle('mini', mini);
-      markup = '';
-      index = 0;
-      draw();
-      svg.innerHTML = markup;
-    });
-    return (next: string) => {
-      mode = next || '';
-      art.hidden = !mode;
-      wrap.classList.toggle('hy-active', !!mode);
-      details.visible = false;
-      model.group.visible = true;
-      labels.replaceChildren();
-      svg.replaceChildren();
-      home.hidden = true;
-      if (!mode) return;
-      change();
-      model.group.visible = !details.visible;
-      reset();
-    };
-  };
   const startMotion = (
     pose: (s: string, tilted: boolean) => ReturnType<typeof shotFrame>,
     draw: () => void,
     change: (rows?: string) => void,
     arrange?: (gap: number) => void,
+    // 善化寺的独立图解与大殿不共用坐标。离场沿自己的轨迹退远，反向滚动回到手动机位。
+    retreat?: (mode: string) => ReturnType<typeof shotFrame>,
   ): ReturnType<Guide> => {
-    const motion = hallMotion(args, details, arrange);
+    const motion = hallMotion(args, details, arrange, !!retreat);
+    let departure: ReturnType<typeof shotFrame> | undefined;
     let fade = 1,
       priorAlpha = -1;
     const via = (a: string, b: string) => {
@@ -210,10 +156,31 @@ export function board(...args: Parameters<Guide>) {
     function move(now = false, next?: string, weight = 0, previous = mode) {
       const { w, h } = area();
       if (!mode || w < 10 || h < 10) return;
+      const resized = size !== w + ':' + h;
       size = w + ':' + h;
+      if (retreat && next === 'recede') {
+        const origin = shot(mode);
+        if (resized || !departure) {
+          departure =
+            resized || motion.moving || now
+              ? origin
+              : {
+                  ...origin,
+                  p: camera.position.clone(),
+                  t: controls.target.clone(),
+                  fov: camera.fov,
+                };
+        }
+        // 外层已按帧平滑滚轮或点按的进度，不能再叠加追赶时间。
+        motion.seek(origin, departure, retreat(mode), weight);
+        fade = 1 - THREE.MathUtils.smoothstep(weight, 0.025, 0.24);
+        if (!weight) departure = undefined;
+        return;
+      }
+      departure = undefined;
       fade = 1 - THREE.MathUtils.smoothstep(weight, 0.055, 0.33);
       motion.move(shot(mode), now, next ? shot(next) : undefined, weight, via(mode, next ?? previous));
-      const key = viewKey(mode);
+      const key = retreat ? '' : viewKey(mode);
       bar.hidden = !key;
       if (key && views[0].textContent !== key) views[0].textContent = key;
       if (key) {
@@ -263,7 +230,7 @@ export function board(...args: Parameters<Guide>) {
     return (next, opts = {}) => {
       if (!next) return;
       if (opts.next !== undefined && mode === next) {
-        move(false, opts.next, opts.weight);
+        move(!!opts.now, opts.next, opts.weight);
         return;
       }
       if (mode !== next) {
@@ -291,14 +258,12 @@ export function board(...args: Parameters<Guide>) {
     model,
     spot,
     area,
-    frame,
     project,
     add,
     line,
     dot,
     tag,
     mark,
-    start,
     mode: () => mode,
   };
 }

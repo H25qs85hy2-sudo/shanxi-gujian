@@ -30,6 +30,8 @@
 
 佛光寺导读分享用 `building-foguang.html?guide=jumps&jump=3`。`guide` 取 `bays`、`columns`、`jumps`、`beams`，只有 `jumps` 接受可选的 `jump=1` 至 `4`。普通入口仍从页首读起。
 
+善化寺可用 `building-shanhuasi.html?guide=diagonal&part=fan` 定位到斜栱。中轴线 `axis` 对应 `gate/middle/main`，减柱造 `columns` 对应 `rows/voids/inside`，斜栱 `diagonal` 对应 `locate/fan/post`，两寺对照 `compare` 对应 `bays/grids/roofs`。数开间可分享 `?guide=compare&part=bays&bay=-2`，以明间为 0，左负右正，超出 −4 至 4 时回到明间。
+
 华严寺可用 `building-huayansi.html?guide=brackets&part=second` 定位到下寺第二跳。上寺 `columns` 对应 `pair/inside/total`，`height` 对应 `frontage/compare/tops`。下寺 `brackets` 对应 `locate/first/second/both`。柱础、檐柱、平棋分别用 `base`、`lean`、`ceiling`，无子项。上寺可分享 `?guide=columns&part=inside&rows=9-7&seat=7-2`，表示对照第 9 和第 7 缝，选中第 7 缝从前檐数第 2 根。编号只用于导读定位。
 
 晋祠圣母殿可用 `building-shengmudian.html?guide=porch&part=tongzhu` 定位到童柱。`guide=porch` 对应 `depth/langfu/tongzhu`，`ang` 对应 `eave/pingang/ang`，`columns` 对应 `voids/short/inner`。不传 `part` 或与主题不匹配时显示首项。减柱可分享推测空位，例如 `building-shengmudian.html?guide=columns&part=inner&seat=D4`。前廊 `short` 对应 B3–B6，殿内 `inner` 对应 D3–D6、E3–E6。与分组不符的柱号会被忽略。

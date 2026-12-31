@@ -6,9 +6,23 @@ import type { ModelTable } from '../model/kit';
 import './reading.css';
 
 export const shanhua: Guide = (...args) => {
-  const { model, pt, spot, area, details, frame, project, tag, line, dot, add, mark, mode, start, onPick } = board(
-    ...args,
-  );
+  const {
+    model,
+    pt,
+    spot,
+    area,
+    details,
+    shotFrame: frame,
+    project,
+    tag,
+    line,
+    dot,
+    add,
+    mark,
+    mode,
+    startMotion,
+    onPick,
+  } = board(...args);
   const { COLUMNS, XS, ZS, Wb, Db, cejS, cejF, NI, NR, fotan, fotanH } = derive(table as unknown as ModelTable);
   let picked = 4,
     side = 2,
@@ -106,26 +120,37 @@ export const shanhua: Guide = (...args) => {
     panel.hidden = !(isFan() || isVoid());
     toggle.textContent = isFan() ? (tilt ? '俯看方向' : '斜看构件') : filled ? '移开假设柱' : '补上内柱';
     toggle.setAttribute('aria-pressed', String(isFan() ? tilt : filled));
-    details.visible = isFan();
     if (isPlan() || mode() === 'inside') {
-      for (const key of ['柱', '额枋', '梁架', '铺作'] as const) model.layers[key].visible = !isPlan();
       if (isPlan()) spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : m.userData.part === 'fotan' ? 0.46 : 0.18));
       else
         spot.set((m) =>
           m.userData.part === 'fotan' || m.userData.part === 'neizhu' ? 1 : m.userData.part === 'zhu' ? 0.13 : 0.48,
         );
-    }
+    } else spot.set(null);
   }
-  function pose() {
-    if (isFan()) frame(pt(0, 0.95, 0), tilt ? new V(1.1, 1.85, 2) : new V(0, 1, 0.001), 6.8, 5.35, 18);
-    else if (isPlan()) frame(pt(0, 0, 0), new V(0, 1, 0.005), 2 * Wb + 11, 2 * Db + 19, 27);
-    else if (mode() === 'inside') frame(pt(0, 2.8, 0), new V(0, 0.055, 1), 23, 11, 47);
+  function pose(s: string) {
+    if (s === 'fan') return frame(pt(0, 0.95), tilt ? new V(1.1, 1.85, 2) : new V(0, 1, 0.001), 6.8, 5.35, 18, 0, 1);
+    if (s === 'inside') return frame(pt(0, 2.8), new V(0, 0.055, 1), 23, 11, 47, 0, 0, 1);
+    if (s === 'overview') return frame(pt(0, 7), new V(-0.85, 0.27, 1), Wb * 3.25, Db * 3.5, 32);
+    const gap = s === 'voids' ? 0.94 : 1;
+    return frame(pt(0, 0), new V(0, 1, 0.005), (2 * Wb + 11) * gap, (2 * Db + 19) * gap, 27, 1);
+  }
+  function retreat(s: string) {
+    if (s === 'fan') {
+      // 给第一座殿让出上半幅（并排时为左半幅）。移动观察中心，保持真实透视。
+      const { w, h } = area();
+      const across = w / h >= 1.83 && h <= 480;
+      return frame(pt(across ? -4.6 : 0, across ? 2.2 : 5.4), new V(0.32, 0.54, 1), 12.6, 9.6, 24, 0, 1);
+    }
+    if (s === 'inside') return frame(pt(0, 3.8), new V(0.15, 0.36, 1), 2.7 * Wb, 2 * Db, 34, 0, 0, 1);
+    return frame(pt(0, 5.5), new V(0.32, 0.94, 1), 3.4 * Wb, 3.7 * Db, 29);
   }
   const stageAbove = () =>
     Math.abs(args[1].camera.position.y - args[1].controls.target.y) /
       args[1].camera.position.distanceTo(args[1].controls.target) >
     0.99;
   function draw() {
+    if (mode() === 'overview') return;
     const { w, h, l, t, mini } = area();
     panel.style.left = l + (isFan() ? 62 : w / 2) + 'px';
     panel.style.top = t + h - 43 + 'px';
@@ -201,9 +226,8 @@ export const shanhua: Guide = (...args) => {
       tag('中间四缝', [cx, y + 24], 'voids', 'note');
     }
   }
-  const enter = start(pose, draw, change);
-  return (mode) => {
-    panel.hidden = true;
-    enter(['rows', 'voids', 'inside', 'fan'].includes(mode) ? mode : '');
+  const enter = startMotion(pose, draw, change, undefined, retreat);
+  return (mode, opts) => {
+    if (['overview', 'rows', 'voids', 'inside', 'fan'].includes(mode)) enter(mode, opts);
   };
 };

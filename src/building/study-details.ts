@@ -1,3 +1,4 @@
+import { mountSequence } from './sh-sequence';
 import type { StudyTopic } from './study';
 import './study-details.css';
 
@@ -155,6 +156,8 @@ export function wireDetails(
       }
     }
     select(query.get('guide') === id ? query.get('part') || '' : '', false, query.get('guide') === id ? query.get('seat') || '' : '');
+    if (page === 'shanhuasi' && ['axis', 'columns', 'diagonal'].includes(id))
+      mountSequence(card, modes, key => select(key, false));
     card.addEventListener('jc-return', (e) => select((e as CustomEvent).detail, false));
     card.addEventListener('jc-word', (e) => select(term[(e as CustomEvent).detail] || ''));
     window.addEventListener('message', (e) => {

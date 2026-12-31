@@ -2510,16 +2510,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       parked = !guideCovered && e.data.park === true;
       const paused = guideCovered || parked;
       if (wasPaused !== paused) stage.setRunning(frameInView && !paused);
-      if (guideCovered && e.data.prepare === true) {
+      if (parked || (guideCovered && e.data.prepare === true)) {
         spot.tick(true);
         stage.drawOnce();
       }
       return;
     }
-    if (detailGuide && cfg.name !== 'shanhuadian' && e.source === parent && d.cmd === 'jc-flow') {
+    if (detailGuide && e.source === parent && d.cmd === 'jc-flow') {
       const {mode, next, weight} = e.data;
-      if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= .5)
-        detailGuide(mode, {next, weight});
+      const recede = cfg.name === 'shanhuadian' && next === 'recede';
+      if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= (recede ? 1 : .5))
+        detailGuide(mode, {next, weight, now: recede && !!d.now});
       return;
     }
     if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {

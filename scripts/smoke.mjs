@@ -195,38 +195,91 @@ try {
           await page.locator('.sh-live.bays').waitFor({ timeout: 60000 });
           if (await page.locator('.bp-stage-frame iframe').count()) fail(where, '直达两寺对照时加载了隐藏的单殿');
           await duo.press('ArrowLeft');
-          const reset = page.locator('.sh-reset');
-          await tap(reset);
-          await reset.waitFor({ state: 'hidden' });
+          const reset = page.locator('.sh-layer:not([inert]) .sh-reset');
+          await reset.waitFor();
           await choose('比柱网');
           await duo.locator('svg').first().waitFor();
           await choose('看屋顶');
           await page.locator('.sh-live.roofs').waitFor();
           // 停在实拍与两寺对照之间，两个图层均应保留且只有当前层可以交互。
           const move = (fraction) => page.evaluate((t) => {
-            const a = document.querySelector('.bp-step[data-jc="diagonal"]').getBoundingClientRect().bottom;
+            const a = document.querySelector('.bp-step[data-jc="diagonal"]').closest('.sh-sequence').getBoundingClientRect().bottom;
             const b = document.querySelector('.bp-step[data-jc="compare"]').getBoundingClientRect().top;
             scrollBy({ top: a + (b - a) * t - innerHeight / 2, behavior: 'instant' });
           }, fraction);
           await move(0.5);
           await page.waitForFunction(() => {
-            const layers = [...document.querySelectorAll('.sh-layer')];
+            const layers = [...document.querySelectorAll('.sh-layer:not([hidden])')];
             const mixed = layers.filter(el => {
               const opacity = Number(getComputedStyle(el).opacity);
-              return opacity > 0.12 && opacity < 0.42;
+              return opacity > 0.15 && opacity < 0.9;
             });
             return mixed.length === 2 && mixed.filter(el => el.inert).length === 1;
           });
           await move(1);
           await page.locator('.sh-layer:not([inert]) .sh-live.roofs').waitFor();
-          await choose('减柱造');
+          // 先转动双殿，再往返三圣殿。保留斜看和开间，交界处隐藏构件引线。
+          await choose('数开间');
+          await duo.locator('canvas').first().waitFor();
+          await page.locator('.sh-duo.sh-orbit').waitFor({state: 'attached'});
+          await reset.waitFor();
+          await choose('斜栱');
+          await choose('斜着出');
           const model = page.frameLocator('.bp-stage-frame iframe');
+          const tilt = model.locator('.sh-action button');
+          await tilt.filter({ hasText: '斜看构件' }).waitFor({ timeout: 60000 });
+          await model.locator('.stage-wrap:not(.hy-crossing) .sh-action button').waitFor();
+          await tap(tilt);
+          await tilt.filter({ hasText: '俯看方向' }).waitFor();
+          await model.locator('.jc-moving').waitFor({state: 'attached'});
+          await model.locator('.jc-moving').waitFor({ state: 'detached' });
+          // 手动转过的方向和标准复位机位是两件事。往返后应该仍能恢复视角。
+          const view = await page.locator('.bp-stage-frame iframe').boundingBox();
+          await page.mouse.move(view.x + view.width * .65, view.y + view.height * .48);
+          await page.mouse.down();
+          await page.mouse.move(view.x + view.width * .71, view.y + view.height * .5, { steps: 6 });
+          await page.mouse.up();
+          const home = model.locator('.hy-home');
+          await home.waitFor();
+          await choose('比华严寺');
+          await model.locator('.hy-crossing .sh-action').waitFor({ state: 'attached' });
+          await reset.waitFor();
+          if (await duo.locator('[data-bay="-2"][aria-pressed="true"]').count() !== 2) fail(where, '返回对照丢失开间');
+          await choose('斜栱');
+          await model.locator('.stage-wrap:not(.hy-crossing) .sh-action button').filter({ hasText: '俯看方向' }).waitFor();
+          await tap(home);
+          await home.waitFor({ state: 'hidden' });
+          await choose('比华严寺');
+          await page.waitForFunction(() => Number(getComputedStyle(document.querySelector('.sh-layer:not([inert])')).opacity) > .99 &&
+            !document.querySelector('.sh-layer:not([inert])').classList.contains('sh-dim'));
+          await tap(reset);
+          await reset.waitFor({ state: 'hidden' });
+          await choose('减柱造');
+          await choose('数四缝');
           await model.locator('.hy-tag').filter({ hasText: '内柱 2 根' }).waitFor({ timeout: 60000 });
           await choose('看空位');
           await tap(model.locator('.sh-action button').filter({ hasText: '补上内柱' }));
           // 柱位标注在下一帧按相机投影更新。
           await model.locator('circle.sh-void.fill').first().waitFor();
           if (await model.locator('circle.sh-void.fill').count() !== 8) fail(where, '柱网没有完整显示八根假设柱');
+          // 不点子项，按正文顺序往返。卡片、按钮与舞台须同步，不能跳过中间一项。
+          await choose('中轴线');
+          await choose('天王殿');
+          const tour = ['gate', 'middle', 'main', 'rows', 'voids', 'inside', 'locate', 'fan', 'post'];
+          for (const mode of [...tour, ...tour.slice(0, -1).reverse()]) {
+            const i = tour.indexOf(mode);
+            await page.evaluate(index => {
+              const rail = document.querySelectorAll('.sh-sequence')[Math.floor(index / 3)];
+              const r = rail.getBoundingClientRect();
+              const h = rail.querySelector('.bp-step').offsetHeight;
+              scrollBy({top: r.top + h / 2 + (r.height - h) * (index % 3) / 2 - innerHeight / 2, behavior: 'instant'});
+            }, i);
+            await page.waitForFunction(({mode, index}) => {
+              const step = document.querySelector('.bp-step.on');
+              return step.dataset.focus === mode && document.querySelector('.bp-stage').dataset.sh === mode &&
+                step.querySelectorAll('.jc-bar button')[index]?.ariaPressed === 'true';
+            }, {mode, index: i % 3}, {timeout: 4000});
+          }
         } catch (e) {
           fail(where, '善化寺导读：' + String(e).slice(0, 400));
         }

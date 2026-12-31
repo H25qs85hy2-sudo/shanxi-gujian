@@ -31,3 +31,19 @@
   fill: #ae7959;
   stroke: #fff6e6;
 }
+
+/* iframe 停帧时，仍由合成器收起按钮和构件引线。 */
+.sh-action,
+.stage-wrap:has(.sh-action) .hy-home {
+  transition: opacity 0.12s linear;
+}
+.hy-crossing :is(.sh-action, .hy-home) {
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sh-action,
+  .stage-wrap:has(.sh-action) :is(.hy-home, .hy-lines) {
+    transition: none;
+  }
+}

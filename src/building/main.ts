@@ -30,7 +30,8 @@ import { dots } from '../dots';
 import { keepWords } from '../phrase';
 import { fieldProgress, openField, type FieldItem } from './field';
 import { wireTerms } from './terms';
-import { betweenCards, fadeCards, isHall, type Blend } from './sh-motion';
+import { readSequence, sequenceBounds, sequenceCenter } from './sh-sequence';
+import { betweenCards, fadeCards, type ShCamera, type Blend } from './sh-motion';
 import { wireReading, type StudyTopic } from './study';
 import { readPosition, pinSpots } from './foguang-reading';
 import { mountOffline } from './offline';
@@ -598,7 +599,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
-  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta' || p.id === 'shengmudian' || p.id === 'huayansi') readPosition(root);
+  if (['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi', 'shanhuasi'].includes(p.id)) readPosition(root);
   const jump = wireScrolly();
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -1051,7 +1052,8 @@ function wireScrolly() {
   const cap = box.querySelector<HTMLElement>('.bp-stage-cap')!;
   const full = box.querySelector<HTMLAnchorElement>('.bp-stage-full')!;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const follow = !still && root.classList.contains('fg-page');
+  // 善化寺由 sh-motion 同步模型机位、实拍和双殿，避免通用取景同时写入相机。
+  const follow = !still && root.classList.contains('fg-page') && !frames.has('shanhuadian');
   const scenes = follow ? steps.map(s => JSON.parse(s.dataset.scene!) as Scene) : [];
   let seeking = false;
   const first = steps[0] ? (JSON.parse(steps[0].dataset.scene!) as Scene) : {};
@@ -1133,32 +1135,40 @@ function wireScrolly() {
   layout();
 
   let blend: Blend | undefined;
-  let hallMode = '';
-  let hallVisible = true;
-  let preparedPlan = false;
-  const showDetail = (id: string, scene: Scene, mode: string) => {
-    send(id, { cmd: 'inset', ...inset });
-    send(id, { cmd: 'hide', layers: scene.hide ?? [] });
-    send(id, { cmd: 'study-detail', mode });
-  };
-  // 在中轴图停稳后，复用下节的真实机位和柱位，准备一帧就停。
-  let planTimer = 0;
-  const preparePlan = () => {
-    clearTimeout(planTimer);
-    planTimer = 0;
-    if (blend || preparedPlan) return;
-    planTimer = window.setTimeout(() => {
-      planTimer = 0;
-      const plan = steps.find(s => s.dataset.focus === 'rows');
-      if (!plan?.dataset.scene || !steps.some(s => s.matches('.on[data-jc="axis"]'))) return;
-      const r = stage.getBoundingClientRect();
-      if (r.bottom < 0 || r.top >= innerHeight || document.hidden) return;
-      showDetail(shown, JSON.parse(plan.dataset.scene), 'rows');
-      send(shown, { cmd: 'study-covered', on: true, prepare: true });
-      hallMode = 'rows';
-      preparedPlan = true;
-    }, 460);
-  };
+  // 善化寺的画面跨 iframe、实拍和双殿。统一由图层时间线控制相机，模型晚到时追上当前帧。
+  let shShot: ShCamera | null = null;
+  let lastShot: ShCamera | null = null;
+  let lastMode = '';
+  function syncShanhua(now = false) {
+    if (shown !== 'shanhuadian') return;
+    if (deferredHall && shShot) {
+      deferredHall = false;
+      load(shown);
+    }
+    if (!ready.has(shown)) return;
+    const prev = lastShot;
+    lastShot = shShot;
+    if (!shShot) {
+      if (prev || now) send(shown, { cmd: 'study-covered', on: true });
+      return;
+    }
+    const { mode, away } = shShot;
+    const changed = lastMode !== mode;
+    lastMode = mode;
+    if (!prev || now) send(shown, { cmd: 'inset', ...inset });
+    if (!prev || now || !prev.away) send(shown, { cmd: 'study-covered', on: false });
+    if (changed || now) send(shown, { cmd: 'study-detail', mode, now: now || !prev || !!away || still });
+    if (now || changed || !prev || (prev.away > 0.06) !== (away > 0.06))
+      send(shown, { cmd: 'hall-blend', on: away > 0.06 });
+    if (!still && (away || prev?.away || (!prev && !changed)))
+      send(shown, { cmd: 'jc-flow', mode, next: 'recede', weight: away, now: now || changed });
+    if (!changed && mode === 'rows' && prev?.away && !away)
+      send(shown, { cmd: 'study-covered', on: false, park: true });
+  }
+  if (shown === 'shanhuadian') stage.addEventListener('sh-camera', e => {
+    shShot = (e as CustomEvent<ShCamera | null>).detail;
+    syncShanhua();
+  });
   // 每次读取当前楼层与剖切状态，不能复用进入页面时的默认机位。
   const towerShot = (el: HTMLElement) => {
     const { tower: topic, level, ring, outside, brace } = el.dataset;
@@ -1183,34 +1193,11 @@ function wireScrolly() {
     prec.textContent = precision.get(id) ?? '';
     full.href = `./${id}.html`;
     cap.textContent = sc.layer ? `正在讲：${sc.layer}层` : '';
-    const focus = card?.dataset.focus;
-    if (deferredHall && isHall(focus)) {
-      deferredHall = false;
-      load(id);
-    }
-    if (!ready.has(id)) return;
-    clearTimeout(planTimer);
-    planTimer = 0;
-    if (id === 'shanhuadian') hallVisible = isHall(focus);
-    if (id === 'shanhuadian' && focus) {
-      // 图解和照片不需要后台切镜头；细看模式有自己的取景，不再计算通用视角。
-      if (!isHall(focus)) {
-        send(id, { cmd: 'study-covered', on: true });
-        if (card?.dataset.jc === 'axis') preparePlan();
-        return;
-      }
-      hallMode = focus;
-      const park = preparedPlan && focus === 'rows';
-      preparedPlan = false;
-      if (!park) showDetail(id, sc, focus);
-      send(id, { cmd: 'study-covered', on: false, park });
+    if (id === 'shanhuadian') {
+      if (now) syncShanhua(true);
       return;
     }
-    if (id === 'shanhuadian') {
-      hallMode = '';
-      preparedPlan = false;
-      send(id, { cmd: 'study-covered', on: false });
-    }
+    if (!ready.has(id)) return;
     lastMove = performance.now();
     // 右上角的名字签、精度签也压着画面，构件标签别摆到它们底下
     const tr = topBox.getBoundingClientRect();
@@ -1224,7 +1211,7 @@ function wireScrolly() {
     }
     if (id === 'shengmudian') {
       send(id, { cmd: 'guides', names: sc.guides ?? [] });
-      send(id, { cmd: 'study-detail', mode: focus, seat: card?.dataset.seat, now: now || still });
+      send(id, { cmd: 'study-detail', mode: card?.dataset.focus, seat: card?.dataset.seat, now: now || still });
       return;
     }
     if (id !== 'muta') send(id, { cmd: 'hide', layers: sc.hide ?? [] });
@@ -1239,51 +1226,18 @@ function wireScrolly() {
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
     send(id, { cmd: 'jumps', on: !!sc.jumps });
-    if (id === 'shanhuadian') {
-      send(id, { cmd: 'study-detail', mode: focus });
-    }
     if (id === 'muta') {
       if (card) send(id, {cmd: 'tower-study', ...towerShot(card), now: now || still});
     }
   };
-  // 反向接近单殿时先摆好相邻卡片的机位，淡入的仍是同一张画布。
-  const prepareNeighbor = (active: HTMLElement) => {
-    const neighbor = blend?.neighbor;
-    if (!neighbor || isHall(active.dataset.focus) || !isHall(neighbor.dataset.focus)) return;
-    if (deferredHall) {
-      deferredHall = false;
-      load(shown);
-    }
-    if (!ready.has(shown) || hallMode === (neighbor.dataset.focus ?? '')) return;
-    apply(JSON.parse(neighbor.dataset.scene!), true, neighbor);
-    send(shown, { cmd: 'study-covered', on: true, prepare: true });
-    hallVisible = false;
-  };
   let settle = 0;
-  let turn: Animation | undefined;
-  const changeView = (card: HTMLElement, run: () => void) => {
-    clearTimeout(settle);
-    turn?.cancel();
-    const next = card.dataset.focus ?? '';
-    const frame = iframes.get(shown);
-    // 共用画布的不同机位不能叠画。在淡至纸底时切换，快速连点只执行最后一次。
-    if (frame && shown === 'shanhuadian' && !still && !blend && hallVisible &&
-        isHall(next) && next !== hallMode && ready.has(shown)) {
-      turn = frame.animate(
-        [{ opacity: 1 }, { opacity: 0, offset: 0.45 }, { opacity: 0, offset: 0.55 }, { opacity: 1 }],
-        { duration: 400, easing: 'ease-in-out' },
-      );
-      settle = window.setTimeout(run, 190);
-    } else if (huayan || shown === 'shanhuadian' || follow) run();
-    else settle = window.setTimeout(run, ready.has(shown) ? 90 : 0);
-  };
   // 从实拍返回同一张导读卡，滚动位置没有变化，只更新模型的选中构件。
   box.addEventListener('guide-part', (e) => {
     const card = e.target as HTMLElement;
     if (!card.classList.contains('on') || !card.dataset.scene) return;
     current = JSON.parse(card.dataset.scene) as Scene;
-    if (shown === 'shanhuadian') changeView(card, () => apply(current));
-    else apply(current);
+    if (shown === 'shanhuadian' && card.closest('.sh-sequence')) jumpTo(steps.indexOf(card));
+    apply(current);
   });
   const activate = (el: HTMLElement) => {
     if (el.classList.contains('on')) return;
@@ -1314,9 +1268,9 @@ function wireScrolly() {
     // 模型里看不到的那几条：模型复原成整座、不高亮，视角不动
     current = Object.keys(sc).length ? sc : { model: shown };
     // 一口气滚过好几条时只摆最后停下的那条，镜头不跟着乱跳
-    changeView(el, () => {
-      apply(current);
-    });
+    clearTimeout(settle);
+    if (huayan || shown === 'shanhuadian' || follow) apply(current);
+    else settle = window.setTimeout(() => apply(current), ready.has(shown) ? 90 : 0);
   };
 
   window.addEventListener('message', (e) => {
@@ -1335,7 +1289,6 @@ function wireScrolly() {
           if (r.top < innerHeight && r.bottom > 0) load(id === 'bojia' ? 'huayandian' : 'bojia');
         });
         if (follow) onScroll();
-        if (blend) prepareNeighbor(steps.find(s => s.classList.contains('on'))!);
       } else if (huayan) {
         prepareHall(id, boundary(id));
         prepared = id;
@@ -1358,20 +1311,16 @@ function wireScrolly() {
   const readLine = () => (inset.bottom ? stage.getBoundingClientRect().bottom - lane.offsetHeight / 2 : innerHeight / 2);
   // 快甩时维持当前舞台，到达阅读位置或减速时再切，避免逐一唤醒略过的模型。
   let priorY = scrollY;
-  let priorAt = performance.now();
   let coast = 0;
   let measuredWidth = innerWidth;
   let pinnedStep: HTMLElement | undefined;
   const pick = (settled = false) => {
     if (shown === 'shanhuadian') {
-      if (planTimer) preparePlan();
       clearTimeout(coast);
-      const now = performance.now();
       const delta = Math.abs(scrollY - priorY);
-      const elapsed = Math.max(16, now - priorAt);
       priorY = scrollY;
-      priorAt = now;
-      if (!settled && (delta > innerHeight * .25 || delta / elapsed > 2.2)) {
+      // 连续滑动也要经过每一项。只合并单帧跨过大半屏的跳转。
+      if (!settled && delta > innerHeight * .5) {
         coast = window.setTimeout(() => pick(true), 115);
         return;
       }
@@ -1383,20 +1332,21 @@ function wireScrolly() {
     let best = steps[0];
     let least = Infinity;
     const rects: DOMRect[] = [];
+    const sequential = shown === 'shanhuadian' && !box.classList.contains('no-model');
     for (const s of steps) {
-      const r = s.getBoundingClientRect();
+      const r = sequential ? sequenceBounds(s) : s.getBoundingClientRect();
       if (follow || shown === 'shanhuadian') rects.push(r);
       const away = Math.max(r.top - line, line - r.bottom, 0);
       if (away < least) [least, best] = [away, s];
     }
-    if (shown === 'shanhuadian' && best && !still && !box.classList.contains('no-model')) {
-      fadeCards(steps, rects, line, !!inset.bottom);
+    if (sequential && best) readSequence(best, line);
+    if (sequential && best && !still) {
+      fadeCards(steps, steps.map(s => s.getBoundingClientRect()), line, !!inset.bottom);
       const last = blend;
       blend = betweenCards(steps, rects, best, line);
+      if (blend) readSequence(blend.neighbor, line);
       if (blend || last) {
         stage.dispatchEvent(new CustomEvent('sh-progress', { detail: blend }));
-        if (blend) prepareNeighbor(best);
-        else if (best.dataset.jc === 'axis' && ready.has(shown)) preparePlan();
       }
     }
     if (best) activate(best);
@@ -1431,24 +1381,20 @@ function wireScrolly() {
   addEventListener('scroll', onScroll, { passive: true });
   addEventListener('resize', () => {
     prepared = '';
-    const stalePlan = preparedPlan;
-    preparedPlan = false;
     const changed = layout();
     // 侧栏拖宽时，上方正文会大幅换行。只在舞台吸顶时保持当前讲解，不干预正常上下滚动。
     if (innerWidth !== measuredWidth && pinnedStep?.classList.contains('on')) {
-      const r = pinnedStep.getBoundingClientRect();
       const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
-      scrollBy({ top: r.top + r.height / 2 - line, behavior: 'instant' });
+      scrollBy({ top: sequenceCenter(pinnedStep) - line, behavior: 'instant' });
     }
     measuredWidth = innerWidth;
-    if (changed || stalePlan || shown === 'muta') apply(current, true);
+    if (changed || shown === 'muta') apply(current, true);
     onScroll();
   });
   /** 点了、用键盘走到别的卡片：把它滚到阅读线上 */
   const goto = (s: HTMLElement) => {
     if (s.classList.contains('on')) return;
-    const r = s.getBoundingClientRect();
-    scrollBy({ top: r.top + r.height / 2 - readLine(), behavior: still ? 'auto' : 'smooth' });
+    scrollBy({ top: sequenceCenter(s) - readLine(), behavior: still ? 'auto' : 'smooth' });
   };
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
@@ -1476,8 +1422,7 @@ function wireScrolly() {
       dest.scrollIntoView({ block: 'center' });
     } else {
       const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
-      const rect = dest.getBoundingClientRect();
-      scrollBy({ top: rect.top + rect.height / 2 - line, behavior: 'instant' });
+      scrollBy({ top: sequenceCenter(dest) - line, behavior: 'instant' });
       if (follow || shown === 'shanhuadian') {
         dest.style.removeProperty('--leaving');
         dest.classList.remove('sh-passed');
@@ -1494,7 +1439,7 @@ function wireScrolly() {
         const index = Number(jump.dataset.step);
         jumpTo(index);
         if (e.detail === 0) steps[index].querySelector<HTMLButtonElement>('.bp-guide [aria-pressed="true"]')?.focus({ preventScroll: true });
-      } else if (target.closest('.bp-guide-head button')) {
+      } else if (target.closest('.bp-guide-head button, .sh-sequence .jc-bar button')) {
         // 点了还没轮到的那张的“对照实拍”“分享讲解”：弹窗底下先换到这一张，回模型时对得上
         if (!s.classList.contains('on')) jumpTo(steps.indexOf(s));
       } else if (!target.closest('button, a, .cite-ref, .cite-card')) goto(s);

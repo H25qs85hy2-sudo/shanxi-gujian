@@ -7,7 +7,7 @@ import hyData from '../../data/models/huayandian.json';
 import { photosReady, releasePhotos } from '../roof/textures';
 
 // 同一台正交相机、同一套光照。只在转动时重画，两张画布不各占一个 WebGL 上下文。
-import { pairView } from './sh-view';
+import { pairView, orbitView } from './sh-view';
 
 export { pairView };
 
@@ -107,13 +107,19 @@ async function prepare() {
     scene.add(group, sun, bounce, rim, new T.HemisphereLight(0xf4eee4, 0xcdbfa8, 0.88), ground);
     return scene;
   });
-  return (targets: (HTMLCanvasElement | OffscreenCanvas)[], roof: boolean, yaw: number, density: number) => {
-    const { width, top, bottom, tilt } = pairView(roof);
+  return (
+    targets: (HTMLCanvasElement | OffscreenCanvas)[],
+    roof: boolean,
+    yaw: number,
+    density: number,
+    pitch?: number,
+  ) => {
+    const { width, top, bottom, tilt } = pitch === undefined ? pairView(roof) : orbitView(pitch);
     const camera = new T.OrthographicCamera(-width / 2, width / 2, top, bottom, 0.1, 300);
     camera.position.setFromSphericalCoords(100, Math.PI / 2 - tilt, yaw);
     camera.lookAt(0, 0, 0);
     const x = width * density,
-      y = (top - bottom) * density;
+      y = Math.round((top - bottom) * density);
     if (r.domElement.width !== x || r.domElement.height !== y) r.setSize(x, y, false);
     scenes.forEach((scene, i) => {
       r.render(scene, camera);

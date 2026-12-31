@@ -37,7 +37,12 @@ function route(a: Shot, b: Shot, k: number, via?: Shot) {
 }
 
 // 同殿各节共用世界坐标和同一条可逆轨迹。切殿由建筑页合成两张独立画布。
-export function hallMotion(args: Parameters<Guide>, details: THREE.Group, arrange?: (gap: number) => void) {
+export function hallMotion(
+  args: Parameters<Guide>,
+  details: THREE.Group,
+  arrange?: (gap: number) => void,
+  openRoof = false,
+) {
   const [, stage, model, , place] = args;
   const { camera, controls } = stage;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,7 +60,7 @@ export function hallMotion(args: Parameters<Guide>, details: THREE.Group, arrang
     layers.forEach((fade, i) => {
       const plan =
         i === 0 ? 1 : 1 - smoothstep(s.plan, i >= 6 ? 0 : i === 1 ? 0.33 : 0.12, i >= 6 ? 0.43 : i === 1 ? 0.96 : 0.73);
-      const walls = i === 2 ? 1 - smoothstep(s.open, 0.05, 0.68) : 1;
+      const walls = i === 2 || (openRoof && i >= 6) ? 1 - smoothstep(s.open, 0.05, 0.68) : 1;
       fade(hall * plan * walls);
     });
     close(smoothstep(s.detail, 0.04, 0.65));
@@ -68,6 +73,12 @@ export function hallMotion(args: Parameters<Guide>, details: THREE.Group, arrang
     flight = undefined;
   });
   return {
+    // 复位目标始终是讲解的标准机位，不能覆盖成读者手动拖到的离场点。
+    seek(goal: Shot, from: Shot, to: Shot, weight: number) {
+      home = goal;
+      flight = undefined;
+      present(between(from, to, weight));
+    },
     move(goal: Shot, now: boolean, next?: Shot, weight = 0, via?: Shot) {
       home = goal;
       const target = next ? route(goal, next, weight, via) : goal;
