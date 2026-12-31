@@ -28,10 +28,12 @@ function shareStudy(page: PageInfo, card: HTMLElement, topic: StudyTopic, k: num
   const detail = topic.details?.find(m => m.id === card.dataset.focus);
   const part = detail?.id ?? focused?.part;
   if (part) url.searchParams.set('part', part);
+  const compareJump = page.id === 'jiwangmiao' && (part === 'post' || part === 'between') && k > 0;
+  if (compareJump) url.searchParams.set('jump', String(k));
   if (part === 'bays' && card.dataset.bay) url.searchParams.set('bay', card.dataset.bay);
   if (card.dataset.rows) url.searchParams.set('rows', card.dataset.rows);
   if (card.dataset.seat) url.searchParams.set('seat', card.dataset.seat);
-  const title = (page.id === 'muta' ? towerLink(url, card, topic.topic!) : detail?.label ?? focused?.name ?? topic.topic) + (topic.guideId === 'jumps' ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
+  const title = (page.id === 'muta' ? towerLink(url, card, topic.topic!) : detail?.label ?? focused?.name ?? topic.topic) + (topic.guideId === 'jumps' || compareJump ? ' · 第' + '一二三四'[k - 1] + '跳' : '');
   const d = popup(
     '分享讲解',
     'fg-share',
@@ -72,7 +74,7 @@ export function wireReading(
   const cards = [...root.querySelectorAll<HTMLElement>('.bp-scrolly .bp-step')];
   const frame = () => root.querySelector<HTMLIFrameElement>('.bp-stage-frame:not([hidden]) iframe')?.contentWindow;
   if (page.id === 'huayansi') root.classList.add('hy-reading');
-  if (page.id === 'yonglegong') root.classList.add('sq-page');
+  if (page.id === 'yonglegong' || page.id === 'jiwangmiao') root.classList.add('hall-sequence');
   if (topics.some(t => t.details)) wireDetails(cards, topics, frame, page.id);
   if (page.id === 'shanhuasi') wireShanhua(root, cards, photos, unitId);
   if (page.id === 'muta') wireTower(cards, topics, photos, unitId, jump);
@@ -83,11 +85,18 @@ export function wireReading(
   if (nanchan && query.get('guide') === 'beams') query.set('guide', 'braces');
   const total = nanchan ? 2 : 4;
   let k = matchMedia('(prefers-reduced-motion: reduce)').matches ? total : 1;
+  if (page.id === 'jiwangmiao') {
+    const n = Number(query.get('jump'));
+    k = query.get('guide') === 'brackets' && ['post', 'between'].includes(query.get('part') ?? '') && [1, 2].includes(n) ? n : 0;
+  }
   let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let pending: number | undefined;
   let locked = false;
   window.addEventListener('message', (e) => {
-    if (e.origin !== location.origin || e.source !== frame() || e.data?.type !== 'jump-state') return;
+    if (e.origin !== location.origin || e.source !== frame()) return;
+    if (page.id === 'jiwangmiao' && e.data?.type === 'model-ready' && k)
+      frame()?.postMessage({ cmd: 'jw-jump', k }, location.origin);
+    if (e.data?.type !== 'jump-state') return;
     k = e.data.k;
     playing = e.data.playing;
     if (pending) {

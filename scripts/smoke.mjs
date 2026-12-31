@@ -200,6 +200,40 @@ try {
           fail(where, '华严寺导读：' + String(e).slice(0, 400));
         }
       }
+      if (path === 'building-jiwangmiao.html' && width === 1280) {
+        try {
+          await page.goto(base + path + '?guide=frame&part=section');
+          const card = page.locator('.bp-step.on');
+          const model = page.frameLocator('.bp-stage-frame iframe');
+          const choose = (label) => tap(card.getByRole('button', { name: label, exact: true }));
+          const label = (text) => model.locator('.hy-tag').filter({ hasText: text });
+          await label('厅堂梁架').waitFor({ timeout: 60000 });
+          await scrollTour(page, ['section', 'posts', 'beams', 'bay', 'post', 'between', 'head', 'tip', 'pair', 'survey', 'inscription', 'whole']);
+          await choose('前后乳栿');
+          await label('前乳栿').waitFor();
+          await choose('斗拱');
+          await tap(label('柱头铺作'));
+          await label('二跳 · 华栱').waitFor();
+          const second = model.getByRole('button', { name: '第二跳', exact: true });
+          await tap(second);
+          await choose('补间铺作');
+          await label('二跳 · 下昂').waitFor();
+          await tap(model.getByRole('button', { name: '斜看', exact: true }));
+          await model.locator('.jc-moving').waitFor({ state: 'detached' });
+          if (await second.getAttribute('aria-pressed') !== 'true') fail(where, '切换铺作或视角后丢失第二跳');
+          await tap(card.locator('.fg-share-btn'));
+          const link = new URL(await page.locator('.fg-link input').inputValue());
+          if (link.searchParams.get('part') !== 'between' || link.searchParams.get('jump') !== '2') fail(where, '分享未定位补间第二跳');
+          await page.keyboard.press('Escape');
+          await choose('耍头');
+          await card.locator('.cite-kind[data-kind="学界推断"]').waitFor();
+          await choose('修缮');
+          await choose('找题记');
+          await label('明间下平槫').waitFor();
+        } catch (e) {
+          fail(where, '稷王庙导读：' + String(e).slice(0, 400));
+        }
+      }
       if (path === 'building-yonglegong.html' && width === 1280) {
         try {
           await page.goto(base + path + '?guide=columns&part=plan');
@@ -215,6 +249,9 @@ try {
           await model.locator('.jc-moving').waitFor({ state: 'detached' });
           await model.locator('[data-post="4"][aria-pressed="true"]').waitFor();
           await choose('柱径');
+          // 面板先切换内容，等柱径标注随镜头入场后再按坐标点击。
+          await model.locator('.hy-tag').filter({ hasText: '厘米' }).waitFor();
+          await model.locator('.jc-moving').waitFor({ state: 'detached' });
           await tap(model.locator('.sq-sizes button').last());
           await page.locator('.bp-step.on[data-focus="gold"]').waitFor();
           await choose('斗拱');
@@ -597,6 +634,7 @@ try {
         ['models.html', '.md-frame.on', '.no3d'],
         ['index.html?map', '#map-hint', '平面示意图'],
         ['building.html?id=foguang', '.bp-scrolly iframe', '.no3d'],
+        ['building-jiwangmiao.html?guide=frame', '.bp-scrolly iframe', '.no3d'],
         ['building-yonglegong.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building-shanhuasi.html?guide=columns', '.bp-scrolly iframe', '.no3d'],
         ['building-huayansi.html?guide=columns', '.bp-stage-frame:not([hidden]) iframe', '.no3d'],

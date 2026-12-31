@@ -1,0 +1,23 @@
+.jw-jumps:not([hidden]) {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  gap: 3px;
+  padding: 4px;
+  background: var(--surface);
+  border-radius: var(--r);
+  border: 1px solid var(--line-soft);
+  box-shadow: var(--shadow-1);
+  font: 14px/1.5 var(--font-ui);
+  white-space: nowrap;
+}
+.jw-jumps button {
+  font: inherit;
+  padding: 6px 12px;
+  background: none;
+  color: var(--muted);
+  border: none;
+  border-radius: var(--r-xs);
+}
+.jw-jumps button:is(:hover,[aria-pressed=true]) { color: var(--accent); background: var(--accent-tint); }
+.mini .jw-jumps button { font-size: 12px; padding: 4px 9px; }

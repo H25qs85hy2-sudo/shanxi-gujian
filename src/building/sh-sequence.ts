@@ -18,7 +18,7 @@ export function mountSequence(card: HTMLElement, parts: Part[], select: (id: str
   for (const part of parts) {
     const measure = document.createElement('p');
     measure.ariaHidden = 'true';
-    measure.dataset.text = (part.id === 'inside' ? '推断　' : '') + part.text;
+    measure.dataset.text = (part.id === 'inside' || paragraph.querySelector('.cite-kind') ? '推断　' : '') + part.text;
     copy.append(measure);
   }
   const lane = card.closest('.bp-scrolly')!.querySelector<HTMLElement>('.bp-stage-lane')!;

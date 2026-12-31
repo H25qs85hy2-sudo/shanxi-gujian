@@ -65,8 +65,10 @@ export function wireDetails(
   page: string,
 ) {
   const query = new URLSearchParams(location.search);
-  const sanqing = page === 'yonglegong';
-  const term: Record<string, string> = sanqing ? { '六铺作': 'ang', '斗拱': 'between' } : page === 'shanhuasi' ? shanhuaTerms : page === 'huayansi' ? huayanTerms : jinciTerms;
+  const hallSequence = page === 'yonglegong' || page === 'jiwangmiao';
+  const term: Record<string, string> = page === 'jiwangmiao' ? { 斗拱: 'bay', 五铺作: 'post' }
+    : page === 'yonglegong' ? { 六铺作: 'ang', 斗拱: 'between' }
+    : page === 'shanhuasi' ? shanhuaTerms : page === 'huayansi' ? huayanTerms : jinciTerms;
   if (page === 'huayansi') groupHalls(cards);
   cards.forEach((card, i) => {
     const id = topics[i - 1]?.guideId;
@@ -81,7 +83,9 @@ export function wireDetails(
     summary.textContent = topics[i - 1].text ?? '';
     const note = document.createElement('span');
     note.className = 'jc-instruction';
+    const kind = p.querySelector<HTMLElement>('.cite-kind');
     p.replaceChildren(summary, note, p.querySelector('sup')!);
+    if (kind) p.prepend(kind);
     const bar = document.createElement('div');
     bar.className = 'jc-bar';
     bar.setAttribute('role', 'group');
@@ -150,14 +154,14 @@ export function wireDetails(
       note.textContent = modes[k].text;
       card.dispatchEvent(new Event('jc-update'));
       if (send && card.classList.contains('on')) {
-        if (sanqing || page === 'shanhuasi' || page === 'huayansi') {
+        if (hallSequence || page === 'shanhuasi' || page === 'huayansi') {
           // 等图解层同步可见性，再一起通知模型，避免发两套相反的指令。
           queueMicrotask(() => card.dispatchEvent(new Event('guide-part', { bubbles: true })));
         } else frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id, seat: card.dataset.seat }, location.origin);
       }
     }
     select(query.get('guide') === id ? query.get('part') || '' : '', false, query.get('guide') === id ? query.get('seat') || '' : '');
-    if ((sanqing || page === 'shanhuasi') && modes.length > 1)
+    if ((hallSequence || page === 'shanhuasi') && modes.length > 1)
       mountSequence(card, modes, key => select(key, false));
     card.addEventListener('jc-return', (e) => select((e as CustomEvent).detail, false));
     card.addEventListener('jc-word', (e) => select(term[(e as CustomEvent).detail] || ''));

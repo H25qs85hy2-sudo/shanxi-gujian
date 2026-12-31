@@ -41,11 +41,12 @@ export function hallMotion(
   args: Parameters<Guide>,
   details: THREE.Group,
   arrange?: (gap: number) => void,
-  openRoof = false,
+  openFrom?: '槫' | '椽',
 ) {
   const [, stage, model, , place] = args;
   const { camera, controls } = stage;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const roof = openFrom ? LAYERS.indexOf(openFrom) : LAYERS.length;
   const layers = LAYERS.map((k) => fadeGroup(model.layers[k]));
   const close = fadeGroup(details, true);
   let active: Shot | undefined;
@@ -60,7 +61,7 @@ export function hallMotion(
     layers.forEach((fade, i) => {
       const plan =
         i === 0 ? 1 : 1 - smoothstep(s.plan, i >= 6 ? 0 : i === 1 ? 0.33 : 0.12, i >= 6 ? 0.43 : i === 1 ? 0.96 : 0.73);
-      const walls = i === 2 || (openRoof && i >= 6) ? 1 - smoothstep(s.open, 0.05, 0.68) : 1;
+      const walls = i === 2 || i >= roof ? 1 - smoothstep(s.open, 0.05, 0.68) : 1;
       fade(hall * plan * walls);
     });
     close(smoothstep(s.detail, 0.04, 0.65));

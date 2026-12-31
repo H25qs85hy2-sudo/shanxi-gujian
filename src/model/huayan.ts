@@ -144,11 +144,11 @@ export function board(...args: Parameters<Guide>) {
     options?: {
       view: (mode: string) => string;
       via: (a: string, b: string) => string | undefined;
-      openRoof?: boolean;
+      openFrom?: '槫' | '椽';
     },
   ): ReturnType<Guide> => {
     customView = options?.view;
-    const motion = hallMotion(args, details, arrange, !!retreat || options?.openRoof);
+    const motion = hallMotion(args, details, arrange, retreat ? '槫' : options?.openFrom);
     let departure: ReturnType<typeof shotFrame> | undefined;
     let fade = 1,
       priorAlpha = -1;

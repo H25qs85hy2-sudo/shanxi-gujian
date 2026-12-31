@@ -520,7 +520,7 @@ class Frame {
   }
 }
 
-function brackets(h: Hall, splitAng = false) {
+function brackets(h: Hall, splitJumps = false) {
   const F = h.F;
   const U = F.fen;
   const HALF = F.sandou[0] / 2;
@@ -593,8 +593,8 @@ function brackets(h: Hall, splitAng = false) {
     f.put(c, 'henggong', 'bracket', gongGeo(-len / 2, len / 2, F.cai, F.caiT), 0, y, n, true);
     for (const t of [-len / 2 + HALF, 0, len / 2 - HALF]) sandou(c, f, t, y + F.cai, n);
   };
-  const hua = (c: C, f: Frame, y: number, jin: number, jout: number) => {
-    f.put(c, 'huagong', 'bracket', gongGeo(jin ? -(jin + HALF) : -60, jout ? jout + HALF : 60, F.zu, F.caiT, jin > 0, jout > 0), 0, y, 0);
+  const hua = (c: C, f: Frame, y: number, jin: number, jout: number, jump?: number) => {
+    f.put(c, 'huagong', 'bracket', gongGeo(jin ? -(jin + HALF) : -60, jout ? jout + HALF : 60, F.zu, F.caiT, jin > 0, jout > 0), 0, y, 0, false, jump);
     if (jout) sandou(c, f, 0, y + F.cai, jout);
     if (jin) sandou(c, f, 0, y + F.cai, -jin);
   };
@@ -612,9 +612,9 @@ function brackets(h: Hall, splitAng = false) {
       const jin = k < 2 ? J[k] : 0;
       if (kinds[k] === '昂') {
         const ang = angGeo(-(J[0] + 400), jout, T(k) - h.drop(k, kinds));
-        f.put(c, 'ang', 'bracket', ang, 0, 0, 0, false, splitAng ? k + 1 : undefined);
+        f.put(c, 'ang', 'bracket', ang, 0, 0, 0, false, splitJumps ? k + 1 : undefined);
         sandou(c, f, 0, T(k) + F.cai - 6 * U - h.drop(k, kinds), jout);
-      } else hua(c, f, T(k), jin, jout);
+      } else hua(c, f, T(k), jin, jout, splitJumps ? k + 1 : undefined);
       // 跳头横栱：计心造每跳都有，偷心造只在最外一跳
       if (k < NJ - 1 && F.jixin) {
         heng(c, f, F.guazi, T(k + 1) - h.drop(k, kinds), jout);
@@ -674,16 +674,124 @@ function brackets(h: Hall, splitAng = false) {
 // ======================================================================
 // 组装
 // ======================================================================
-/** 在原柱头位置单独生成一朵。与整殿共用铺作算法，不把相邻的补间铺作带入侧视图。 */
-export function frontBracket(h: Hall, column: Column, model: BuiltModel) {
-  const c = new Collector<MatKey>(h.table);
-  // 细看时两道昂需要独立的深度偏移。整殿保持原来的合批方式。
-  brackets(h, true).outerSet(c, v3(column.x, column.top + h.PUPAI[1], column.z), [0, 1], 'col');
+function tie(c: C, h: Hall, a: Column, b: Column, cut = false) {
+  const [laneH, laneT] = h.LANE;
+  const [puW, puH] = h.PUPAI;
+  boxBetween(c, 'lane', 'fang', v3(a.x, a.top - laneH / 2, a.z), v3(b.x, b.top - laneH / 2, b.z), laneT, laneH);
+  const d = v3(b.x - a.x, 0, b.z - a.z).normalize();
+  const e0 = cut ? -a.dia / 2 : a.corner ? 0.3 : 0, e1 = cut ? -b.dia / 2 : b.corner ? 0.3 : 0;
+  boxBetween(c, 'pupai', 'fang', v3(a.x - d.x * e0, a.top + puH / 2, a.z - d.z * e0), v3(b.x + d.x * e1, b.top + puH / 2, b.z + d.z * e1), puW, puH);
+}
+
+// 整殿和单缝导读用相同的分段、层高和柱位，缝号从 1 开始。
+function addFrames(c: C, h: Hall, B: ReturnType<typeof brackets>, first: number, end: number) {
+  const bt = h.beam[1];
+  const { zR, yR, nT, LEVELS, COLUMNS, Db, XS } = h;
+  const TU = h.TU;
+  const post = (x: number, z: number, y0: number, y1: number, w = 0.26) => {
+    const hh = y1 - y0;
+    if (hh < 0.04) return;
+    const ht = Math.min(0.45, hh);
+    const g = tuofengGeo(Math.min(1.1, 0.5 + ht), ht, w, 1);
+    g.rotateY(Math.PI / 2);
+    c.add('tuofeng', 'beam', g, new THREE.Matrix4().makeTranslation(x, y0, z));
+    if (hh > ht) boxBetween(c, 'tuofeng', 'beam', v3(x, y0 + ht, z), v3(x, y1, z), w, w);
+  };
+  const brace = (a: THREE.Vector3, b: THREE.Vector3) => boxBetween(c, 'chashou', 'beam', a, b, h.upper.csT, h.upper.csH);
+  const j0 = h.F.jumps[0] / 1000;
+  for (let i = first; i < end; i++) {
+    const x = XS[i - 1];
+    const kMax = h.kMaxAt(x);
+    const cols = COLUMNS.filter((k) => k.inner && k.i === i);
+    for (const k of cols) B.innerSet(c, v3(k.x, k.top, k.z), [0, 1]);
+    let prev: (typeof LEVELS)[number] | null = null;
+    for (const L of LEVELS) {
+      if (L.k > kMax || !L.exists) continue;
+      const z0 = L.k === 0 ? Db : L.z;
+      const isThrough = (k: Column) => k.reach > L.k;
+      const cuts = cols.filter((k) => Math.abs(k.z) < z0 - 0.05 && (L.k === 0 || isThrough(k))).sort((a, b) => b.z - a.z);
+      const pts: { z: number; col: Column | null }[] = [{ z: z0, col: null }, ...cuts.map((k) => ({ z: k.z, col: k })), { z: -z0, col: null }];
+      const hh = L.top - L.bot;
+      const t = L.k === 0 ? bt : h.upper.t;
+      for (let q = 0; q < pts.length - 1; q++) {
+        const A = pts[q], Bq = pts[q + 1];
+        if (A.col && Bq.col && isThrough(A.col) && isThrough(Bq.col)) continue;
+        const za = A.col ? A.z : A.z + (L.k === 0 ? j0 : 0.3);
+        const zb = Bq.col ? Bq.z : Bq.z - (L.k === 0 ? j0 : 0.3);
+        const part = L.k === 0 ? (Math.abs(za - zb) > 9 ? 'dafu' : 'rufu') : L.k === nT - 2 ? 'pingliang' : 'dafu';
+        boxBetween(c, part, 'beam', v3(x, L.bot + hh / 2, za), v3(x, L.bot + hh / 2, zb), t, hh);
+      }
+      // 这层梁两端下面的驼峰、蜀柱，坐在下一层梁上
+      if (prev && L.k > 0) for (const s of [1, -1]) post(x, s * L.z, prev.top, L.bot);
+      prev = L;
+    }
+    // 各道槫下：有这层梁就坐在梁头上，没有就从下面的梁上立蜀柱（有内柱顶着的除外）
+    for (let k = 1; k <= Math.min(kMax, nT - 2); k++) {
+      const L = LEVELS[k];
+      for (const s of [1, -1]) {
+        if (cols.some((cc) => cc.reach === k && Math.abs(cc.z - s * zR[k]) < 0.4) && !L.exists) continue;
+        const below = [...LEVELS].reverse().find((q) => q.exists && q.k <= k && q.k <= kMax)!;
+        post(x, s * zR[k], below.top, yR[k] - TU, 0.2);
+      }
+    }
+    if (h.kMaxAt(x) >= nT - 2 && Math.abs(x) <= h.Wb - h.Db + h.PUSH + 0.05) {
+      const top = [...LEVELS].reverse().find((q) => q.exists)!;
+      post(x, 0, top.top, yR[nT - 1] - TU);
+      const zt = top.k === 0 ? Db - 0.5 : top.z - 0.1;
+      for (const s of [1, -1]) brace(v3(x, top.top, s * zt), v3(x, yR[nT - 1] - TU, s * 0.15));
+    }
+  }
+}
+
+// 导读只取选中的构件，沿用整殿中的木材和贴图。
+function studyMeshes(c: C, model: BuiltModel) {
   const materials = {} as Record<MatKey, THREE.Material>;
   for (const { mat, part } of c.buckets.values()) {
     materials[mat] = model.meshes.find(m => m.userData.part === part)!.userData.material;
   }
   return c.build(materials);
+}
+
+/** 在原柱头位置单独生成一朵。与整殿共用铺作算法，不把相邻的补间铺作带入侧视图。 */
+export function frontBracket(h: Hall, column: Column, model: BuiltModel) {
+  const c = new Collector<MatKey>(h.table);
+  // 细看时两道昂需要独立的深度偏移。整殿保持原来的合批方式。
+  brackets(h, true).outerSet(c, v3(column.x, column.top + h.PUPAI[1], column.z), [0, 1], 'col');
+  return studyMeshes(c, model);
+}
+
+/** 稷王庙：一缝梁架和相邻一间，补间在两柱正中。前檐左柱头从头到尾只有一份。 */
+export function frameAndBay(h: Hall, model: BuiltModel, i: number) {
+  const row = h.COLUMNS.filter(k => k.i === i).sort((a, b) => b.z - a.z);
+  const left = row[0], rear = row[row.length - 1];
+  const right = h.COLUMNS.find(k => k.i === i + 1 && k.r === 0)!;
+  const top = (k: Column) => v3(k.x, k.top + h.PUPAI[1], k.z);
+  const mid = top(left).lerp(top(right), 0.5);
+  const B = brackets(h, true);
+  const collect = (add: (c: C) => void) => {
+    const c = new Collector<MatKey>(h.table);
+    add(c);
+    return studyMeshes(c, model);
+  };
+  // 单缝取柱宽范围内的普拍枋断面。展开到整间时只补足两柱之间的一段。
+  const cap = (c: C, k: Column) => {
+    const [depth, height] = h.PUPAI;
+    box(c, 'pupai', 'fang', k.dia, height, depth, k.x, k.top + height / 2, k.z);
+  };
+  const support = collect(c => cap(c, left));
+  const frame = collect(c => {
+    cap(c, rear);
+    addFrames(c, h, B, i, i + 1);
+    B.outerSet(c, top(rear), [0, -1], 'col');
+  });
+  const bay = collect(c => {
+    cap(c, right);
+    tie(c, h, left, right, true);
+    B.outerSet(c, top(right), [0, 1], 'col');
+  });
+  const post = collect(c => B.outerSet(c, top(left), [0, 1], 'col'));
+  const between = collect(c => B.outerSet(c, mid, [0, 1], 'bu'));
+  return { row, left, right, mid, support, frame, bay, post, between };
 }
 
 /** 一口气建完（同比例对比页用） */
@@ -812,14 +920,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
 
   yield;
   // ---- 阑额、普拍枋 ----
-  const [laneH, laneT] = LANE;
-  const [puW, puH] = PUPAI;
-  const tie = (a: Column, b: Column) => {
-    boxBetween(c, 'lane', 'fang', v3(a.x, a.top - laneH / 2, a.z), v3(b.x, b.top - laneH / 2, b.z), laneT, laneH);
-    const d = v3(b.x - a.x, 0, b.z - a.z).normalize();
-    const e0 = a.corner ? 0.3 : 0, e1 = b.corner ? 0.3 : 0;
-    boxBetween(c, 'pupai', 'fang', v3(a.x - d.x * e0, a.top + puH / 2, a.z - d.z * e0), v3(b.x + d.x * e1, b.top + puH / 2, b.z + d.z * e1), puW, puH);
-  };
+  const laneH = LANE[0];
   interface Side { cols: Column[]; out: [number, number]; bu: number[] }
   const cs = COLUMNS.filter((k) => !k.inner);
   const sides: Side[] = [
@@ -828,7 +929,7 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
     { cols: cs.filter((k) => k.r === NR - 1).sort((a, b) => b.x - a.x), out: [0, -1], bu: [...h.bujian.front].reverse() },
     { cols: cs.filter((k) => k.i === 1).sort((a, b) => a.z - b.z), out: [-1, 0], bu: [...h.bujian.side].reverse() },
   ];
-  for (const s of sides) for (let q = 0; q < s.cols.length - 1; q++) tie(s.cols[q], s.cols[q + 1]);
+  for (const s of sides) for (let q = 0; q < s.cols.length - 1; q++) tie(c, h, s.cols[q], s.cols[q + 1]);
 
   yield;
   // ---- 外檐铺作 ----
@@ -874,62 +975,8 @@ function* hallSteps(h: Hall): Generator<void, BuiltModel, void> {
 
   yield;
   // ---- 梁架：每一缝一层层往上。每层按升过这层的内柱分段，两头都是这种柱子的那段不做（柱子直接往上） ----
-  const bt = h.beam[1];
-  const { zR, yR, nT, LEVELS } = h;
-  const TU = h.TU;
-  const post = (x: number, z: number, y0: number, y1: number, w = 0.26) => {
-    const hh = y1 - y0;
-    if (hh < 0.04) return;
-    const ht = Math.min(0.45, hh);
-    const g = tuofengGeo(Math.min(1.1, 0.5 + ht), ht, w, 1);
-    g.rotateY(Math.PI / 2);
-    c.add('tuofeng', 'beam', g, new THREE.Matrix4().makeTranslation(x, y0, z));
-    if (hh > ht) boxBetween(c, 'tuofeng', 'beam', v3(x, y0 + ht, z), v3(x, y1, z), w, w);
-  };
-  const brace = (a: THREE.Vector3, b: THREE.Vector3) => boxBetween(c, 'chashou', 'beam', a, b, h.upper.csT, h.upper.csH);
-  const j0 = mm(F.jumps[0]);
-  for (let i = 2; i < NI; i++) {
-    const x = XS[i - 1];
-    const kMax = h.kMaxAt(x);
-    const cols = COLUMNS.filter((k) => k.inner && k.i === i);
-    for (const k of cols) B.innerSet(c, puTop(k), [0, 1]);
-    let prev: (typeof LEVELS)[number] | null = null;
-    for (const L of LEVELS) {
-      if (L.k > kMax || !L.exists) continue;
-      const z0 = L.k === 0 ? Db : L.z;
-      const isThrough = (k: Column) => k.reach > L.k;
-      const cuts = cols.filter((k) => Math.abs(k.z) < z0 - 0.05 && (L.k === 0 || isThrough(k))).sort((a, b) => b.z - a.z);
-      const pts: { z: number; col: Column | null }[] = [{ z: z0, col: null }, ...cuts.map((k) => ({ z: k.z, col: k })), { z: -z0, col: null }];
-      const hh = L.top - L.bot;
-      const t = L.k === 0 ? bt : h.upper.t;
-      for (let q = 0; q < pts.length - 1; q++) {
-        const A = pts[q], Bq = pts[q + 1];
-        if (A.col && Bq.col && isThrough(A.col) && isThrough(Bq.col)) continue;
-        const za = A.col ? A.z : A.z + (L.k === 0 ? j0 : 0.3);
-        const zb = Bq.col ? Bq.z : Bq.z - (L.k === 0 ? j0 : 0.3);
-        const part = L.k === 0 ? (Math.abs(za - zb) > 9 ? 'dafu' : 'rufu') : L.k === nT - 2 ? 'pingliang' : 'dafu';
-        boxBetween(c, part, 'beam', v3(x, L.bot + hh / 2, za), v3(x, L.bot + hh / 2, zb), t, hh);
-      }
-      // 这层梁两端下面的驼峰、蜀柱，坐在下一层梁上
-      if (prev && L.k > 0) for (const s of [1, -1]) post(x, s * L.z, prev.top, L.bot);
-      prev = L;
-    }
-    // 各道槫下：有这层梁就坐在梁头上，没有就从下面的梁上立蜀柱（有内柱顶着的除外）
-    for (let k = 1; k <= Math.min(kMax, nT - 2); k++) {
-      const L = LEVELS[k];
-      for (const s of [1, -1]) {
-        if (cols.some((cc) => cc.reach === k && Math.abs(cc.z - s * zR[k]) < 0.4) && !L.exists) continue;
-        const below = [...LEVELS].reverse().find((q) => q.exists && q.k <= k && q.k <= kMax)!;
-        post(x, s * zR[k], below.top, yR[k] - TU, 0.2);
-      }
-    }
-    if (h.kMaxAt(x) >= nT - 2 && Math.abs(x) <= h.Wb - h.Db + h.PUSH + 0.05) {
-      const top = [...LEVELS].reverse().find((q) => q.exists)!;
-      post(x, 0, top.top, yR[nT - 1] - TU);
-      const zt = top.k === 0 ? Db - 0.5 : top.z - 0.1;
-      for (const s of [1, -1]) brace(v3(x, top.top, s * zt), v3(x, yR[nT - 1] - TU, s * 0.15));
-    }
-  }
+  addFrames(c, h, B, 2, NI);
+  const { zR, yR, nT } = h;
 
   yield;
   // ---- 槫：伸到戗脊下 ----

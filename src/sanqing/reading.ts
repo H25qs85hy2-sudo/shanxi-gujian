@@ -191,7 +191,7 @@ export const sanqing: Guide = (...args) => {
     }
   }
   const enter = startMotion(pose, draw, change, arrange, undefined, {
-    openRoof: true,
+    openFrom: '槫',
     view: s => s === 'plan' || s === 'posts' ? '俯视' : brackets(s) ? s === 'between' ? '檐下' : '侧看' : sizes.some(v => v.id === s) || s === 'shrine' ? '正面' : '',
     via(a,b) {
       if (brackets(a) !== brackets(b) && [a,b].some(s => s === 'ang' || s === 'arm')) return 'between';
