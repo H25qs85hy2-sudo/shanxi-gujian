@@ -125,6 +125,11 @@ export function wireReading(
     returnTop = undefined;
     el.focus({ preventScroll: true });
     if (floating) el.click();
+    if (page.id === 'foguang') {
+      const word = floating ? document.querySelector<HTMLElement>('.bp-term-dialog[open] .bp-term-top b') ?? el : el;
+      word.classList.add('fg-returned');
+      window.setTimeout(() => word.classList.remove('fg-returned'), 1800);
+    }
   }
   cards.forEach((c, i) => {
     const back = document.createElement('button');
@@ -190,7 +195,7 @@ export function wireReading(
           c.dispatchEvent(new CustomEvent('guide-part', { bubbles: true }));
         }
         if (large) openPhoto(unitId, ph.file);
-      });
+      }, page.id === 'foguang' ? restore => openPhoto(unitId, ph.file, restore) : undefined);
     };
   });
   const selected = topics.findIndex((t) => t.guideId === query.get('guide'));

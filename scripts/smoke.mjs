@@ -297,6 +297,10 @@ try {
           await tap(page.locator('.fg-toggle'));
           await page.locator('.fg-study.fg-raw').waitFor();
           await tap(page.locator('.fg-tabs [data-mark="1"]'));
+          await tap(page.locator('.fg-zoom'));
+          await page.locator('.lightbox').waitFor();
+          await page.keyboard.press('Escape');
+          await page.locator('.fg-study[open].fg-raw .fg-tabs [data-mark="1"][aria-pressed="true"]').waitFor();
           await tap(page.locator('.fg-read'));
           await model.locator('.nc-jump-note').filter({ hasText: '第一跳' }).waitFor();
           await tap(current.locator('.fg-share-btn'));
@@ -307,7 +311,15 @@ try {
           await current.locator('[aria-pressed="true"]').filter({ hasText: '梁架' }).waitFor();
           await model.locator('.nc-jump-line').waitFor({ state: 'hidden' });
           await tap(current.locator('.fg-back'));
-          await page.locator('#card .bp-term[aria-expanded="true"]').filter({ hasText: '斗拱' }).waitFor();
+          await page.locator('#card .bp-term.fg-returned[aria-expanded="true"]').filter({ hasText: '斗拱' }).waitFor();
+          await page.keyboard.press('Escape');
+          const point = page.locator('.bp-plan .mk[data-n="6"]');
+          await point.focus();
+          await page.keyboard.press('Enter');
+          await page.locator('#spot-6.on .n[aria-pressed="true"]').waitFor();
+          await page.locator('.bp-toc a[href="#onsite"][aria-current]').waitFor();
+          await page.keyboard.press('Escape');
+          await page.locator('.bp-plan .mk[data-n="6"][aria-pressed="false"]').waitFor();
         } catch (e) {
           fail(where, `释义与模型导读：${String(e).slice(0, 400)}`);
         }

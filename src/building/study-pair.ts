@@ -41,6 +41,7 @@ export function compareStudy(
   k: number,
   focused: Mark | undefined,
   finish: (m?: Mark, large?: boolean) => void,
+  inspect?: (restore: () => void) => void,
 ) {
   const { name, view, items, photoView } = set;
   // 佛光寺按华栱、下昂分组，南禅寺直接对应每一跳。返回模型时保留原先选中的跳数。
@@ -109,6 +110,11 @@ export function compareStudy(
     d.close();
   };
   q('.fg-zoom').onclick = () => {
+    if (inspect) {
+      q('.fg-zoom').focus({ preventScroll: true });
+      d.inspect(inspect);
+      return;
+    }
     large = true;
     d.close();
   };

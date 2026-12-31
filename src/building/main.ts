@@ -32,6 +32,7 @@ import { fieldProgress, openField, type FieldItem } from './field';
 import { wireTerms } from './terms';
 import { betweenCards, fadeCards, isHall, type Blend } from './sh-motion';
 import { wireReading, type StudyTopic } from './study';
+import { readPosition, pinSpots } from './foguang-reading';
 import { mountOffline } from './offline';
 import { fitEmbedHeights } from '../embed-height';
 
@@ -587,6 +588,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
+  if (p.id === 'foguang') readPosition(root);
   const jump = wireScrolly();
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -829,6 +831,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
     for (const [k, m] of marks) m.classList.toggle('on', k === n);
     for (const [k, li] of spots) li.classList.toggle('on', k === n);
   };
+  if (root.classList.contains('fg-page')) return pinSpots(marks, spots, light);
   for (const [n, li] of spots) {
     li.addEventListener('mouseenter', () => light(n));
     li.addEventListener('mouseleave', () => light(null));
@@ -1038,6 +1041,9 @@ function wireScrolly() {
   const cap = box.querySelector<HTMLElement>('.bp-stage-cap')!;
   const full = box.querySelector<HTMLAnchorElement>('.bp-stage-full')!;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const follow = !still && root.classList.contains('fg-page');
+  const scenes = follow ? steps.map(s => JSON.parse(s.dataset.scene!) as Scene) : [];
+  let seeking = false;
   const first = steps[0] ? (JSON.parse(steps[0].dataset.scene!) as Scene) : {};
   let current: Scene & { model?: string } = first;
   let shown = first.model ?? [...frames.keys()][0];
@@ -1207,7 +1213,7 @@ function wireScrolly() {
         { duration: 400, easing: 'ease-in-out' },
       );
       settle = window.setTimeout(run, 190);
-    } else if (shown === 'shanhuadian') run();
+    } else if (shown === 'shanhuadian' || follow) run();
     else settle = window.setTimeout(run, ready.has(shown) ? 90 : 0);
   };
   // 从实拍返回同一张导读卡，滚动位置没有变化，只更新模型的选中构件。
@@ -1266,6 +1272,7 @@ function wireScrolly() {
       if (d.precision) precision.set(id, `精度：${d.precision}`);
       if (id === shown) {
         apply(current, true);
+        if (follow) onScroll();
         if (blend) prepareNeighbor(steps.find(s => s.classList.contains('on'))!);
       }
     } else if (d.type === 'model-failed') {
@@ -1312,7 +1319,7 @@ function wireScrolly() {
     const rects: DOMRect[] = [];
     for (const s of steps) {
       const r = s.getBoundingClientRect();
-      if (shown === 'shanhuadian') rects.push(r);
+      if (follow || shown === 'shanhuadian') rects.push(r);
       const away = Math.max(r.top - line, line - r.bottom, 0);
       if (away < least) [least, best] = [away, s];
     }
@@ -1327,7 +1334,17 @@ function wireScrolly() {
       }
     }
     if (best) activate(best);
-    if (shown === 'shanhuadian' && view.top <= 45 && view.bottom >= innerHeight - 1 && !box.classList.contains('no-model')) {
+    if (follow && best && !box.classList.contains('no-model')) {
+      fadeCards(steps, rects, line, !!inset.bottom);
+      const adjacent = betweenCards(steps, rects, best, line);
+      const i = steps.indexOf(best);
+      if ((adjacent || seeking) && ready.has(shown)) {
+        const j = adjacent ? steps.indexOf(adjacent.neighbor) : i;
+        send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], weight: adjacent?.weight ?? 0 });
+        seeking = !!adjacent;
+      }
+    }
+    if ((follow || shown === 'shanhuadian') && view.top <= 45 && view.bottom >= innerHeight - 1 && !box.classList.contains('no-model')) {
       pinnedStep = best;
     }
   };
@@ -1357,6 +1374,10 @@ function wireScrolly() {
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
+    if (follow && seeking) {
+      seeking = false;
+      send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
+    }
     if (shown === 'shanhuadian' && blend) {
       blend = undefined;
       stage.dispatchEvent(new Event('sh-progress'));
@@ -1371,7 +1392,7 @@ function wireScrolly() {
       const line = inset.bottom ? innerHeight - lane.offsetHeight / 2 : innerHeight / 2;
       const rect = dest.getBoundingClientRect();
       scrollBy({ top: rect.top + rect.height / 2 - line, behavior: 'instant' });
-      if (shown === 'shanhuadian') {
+      if (follow || shown === 'shanhuadian') {
         dest.style.removeProperty('--leaving');
         dest.classList.remove('sh-passed');
       }

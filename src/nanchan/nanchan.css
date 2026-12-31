@@ -2380,3 +2380,8 @@ body:not(.bare) .nc-split-tag {
     display: none;
   }
 }
+
+.fg-continuous :is(.nc-guides,.nc-jump-note,.nc-jump-line,.nc-tag) {
+  opacity:var(--fg-lines,1);
+  transition:opacity 105ms linear;
+}

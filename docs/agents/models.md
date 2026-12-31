@@ -59,6 +59,7 @@ iframe.contentWindow.postMessage({ cmd: 'jumps', on: true }, location.origin);  
 
 - **南禅寺大殿**：柱网编号沿用论文，2–5 自西向东，B 是前檐（南），E 是后檐（北），C、D 在两山。屋顶复用 `src/roof/geometry.ts`。歇山的出际用 `RoofSpec.chuji`（屋面伸出山花多远、垂脊往里收多少），给了它就不画生成器自带的薄博风板，博风、悬鱼、瓦条脊、鸱尾在 `model.ts` 和 `src/nanchan/ornament.ts` 里做；不给 `chuji` 的模型几何不变。`model.ts` 还用它自己的一份小工具，以后可以改成用 `src/model/kit.ts`
 - **佛光寺东大殿**：正面朝 +z（实物朝西），北端在 -x。柱号 B 前檐、C 前内柱、D 中缝、E 后内柱、F 后檐，0–7 自北向南。斗拱按 20.5 ÷ 21 压低、外跳向下斜，让橑檐槫落在实测的现状高度。瓦陇间距用 `RoofSpec.tileRow`（前后坡）、`tileRowEnd`（两山）；盖瓦是板瓦，给 `gaiwa`，檐口瓦头、鸱吻、火珠、小塔在 `src/foguang/ornament.ts`。翼角起翘用 `liftHip`：离戗脊多近按同一高度的戗脊算，沿戗脊收平。冲出是屋面做完后由 `warp` 往外推的，屋面上新加的东西位置也要过一遍 `warped`。屋面只有 20 厘米厚，动了起翘或屋面厚，要看两山坡上有没有梁头顶出来
+- **佛光寺建筑页导读**（`viewer.ts`、`reading-layers.ts`）在同一画布内沿相邻机位转向。建筑页根据阅读线在两张卡之间的位置发送 `fg-flow`，模型按原取景、斗拱特写和剖面计算相机、目标点与视野，窗口改变时重新量取。构件层只在切换时短暂混合，画完还原材质和可见性。仅佛光寺的 `layermap` 模式使用，减少动效时直接到位。
 - **华严寺建筑页导读**（`src/model/huayan.ts` 和两殿各自的 `reading.ts`）：大雄宝殿柱网按柱脚投影，柱高比较复用 A5、A1 柱身，脚齐、同尺度。薄伽教藏殿用 `outerSet` 生成同一朵外檐柱头铺作，分开标亮两层华栱。与圣母殿共用 `ViewerConfig.detailGuide`，只在建筑页的 `layermap` 模式启用。切换子项后由导读取景，偏离时可恢复。
 - **圣母殿建筑页导读**（`src/shengmudian/reading.ts`）：前廊做侧剖，柱头和补间铺作复用 `lowerSet` 单独取景，柱网按柱脚是否落地投影。导读的“恢复视角”仅在视角偏离时显示，恢复时清掉旋转惯性，保留当前子项。独立模型页仍用原有分层和视角。
 - **晋祠圣母殿**：正面朝 +z（实物朝东），北端在 +x。柱号 A 前廊到 G 后廊，1–8 自南向北；殿身 B–F × 2–7，B3–B6 是不落地的童柱。斗拱用毫米。两层檐各一个 `RoofSpec`，下檐是 `ring`。屋顶的琉璃饰件在 `src/shengmudian/ornament.ts`（走兽、套兽借 `src/wudian/ornament.ts` 的）；山面木构的外端别高过屋面，改屋面厚薄后从高处看一眼有没有冒出瓦面

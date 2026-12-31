@@ -44,11 +44,13 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
   let fadeFrame = 0;
   const opacity = 0.28;
 
+  const coordinate = (dir: CutAxis, value: number) => THREE.MathUtils.lerp(bounds.min[dir], bounds.max[dir], value);
+
   function updatePlane() {
     if (!axis) return;
     // 从正轴看进去，裁掉靠镜头的半边。
     plane.normal.set(0, 0, 0)[axis] = -1;
-    plane.constant = THREE.MathUtils.lerp(bounds.min[axis], bounds.max[axis], k);
+    plane.constant = coordinate(axis, k);
     if (!guide?.visible) return;
 
     const { min, max } = bounds;
@@ -207,6 +209,7 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
   }
 
   return {
+    coordinate,
     get axis() { return axis; },
     /** 剖切面在哪（沿剖切方向的世界坐标） */
     get at() { return plane.constant; },

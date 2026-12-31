@@ -29,6 +29,8 @@
   /* 赭石 */
   --ochre: #a05c26;          /* 常写 11、12 像素的小字，纸底上约 4.5:1，别再调浅 */
   --ochre-line: #d9a774;
+  --return-highlight: #f3dcb6;
+  --return-halo: #eed4aa99;
   /* 石青 */
   --qing: #2e5a6b;
   --qing-soft: #e6eef0;

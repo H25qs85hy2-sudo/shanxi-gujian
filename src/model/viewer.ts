@@ -3,6 +3,7 @@
 import '../style.css';
 import '../nanchan/nanchan.css';
 import * as THREE from 'three';
+import { fadeReadingLayers } from './reading-layers';
 import { LYING, STACK } from '../mq';
 import { drawLayers, warmDrawing, type LayerDrawing } from './layerdraw';
 import sourcesJson from '../../data/sources.json';
@@ -235,13 +236,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
 
   // ---------- 视角 ----------
   const pose = cfg.pose;
-  type Flight = { p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
+  const fgReader = cfg.name === 'foguang' && LAYERMAP && !STILL;
+  type Flight = { tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
   let flight: Flight | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
     // 视角切换 0.8 秒（2026-12-13 按外部评估 7.1：600–900 毫秒看得出方向，又不拖）；中途拖动立即接管
     const k = Math.min(1, (performance.now() - flight.start) / (flight.ms ?? 800));
-    const e = k * k * (3 - 2 * k);
+    const e = flight.tracking ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
     controls.target.lerpVectors(flight.t0, flight.t1, e);
     if (flight.orbit) {
       const [a, b] = flight.orbit;
@@ -707,7 +709,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     controls.maxDistance = Math.max(cfg.maxDistance, p.distanceTo(t) * 1.02);
     lastView = v;
     userMoved = false;
-    if (animate) flyTo(p, t, fov);
+    if (animate) flyTo(p, t, fov, fgReader);
     else placeCamera(p, t, fov);
   }
   // 窗口、嵌入框大小明显变了：读者没自己转过的话，按新比例重新取景
@@ -1755,7 +1757,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const fresh = !jumpLabel.active();
     if (fresh && cfg.jumpsPose) {
       const ps = cfg.jumpsPose();
-      flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? camera.fov, true);
+      flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? (fgReader ? pose('corner').fov ?? 32 : camera.fov), true);
     }
     if (fresh) {
       index = STILL ? seq.length : 1;
@@ -2293,11 +2295,82 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     window.addEventListener('resize', wake);
     canvas.addEventListener('webglcontextrestored', wake);
   }
+  // 同一座殿的五个停靠点。复用原始取景函数，只在首次遇到该机位或画幅改变时量取。
+  type ReadingShot = { view?: View; hide?: Layer[]; jumps?: boolean; cut?: { k: number } };
+  type Stop = Required<Pick<Pose, 'p' | 't' | 'fov'>>;
+  const stops = new Map<string, Stop>();
+  const fadeLayer = fgReader ? fadeReadingLayers(model, scene) : null;
+  let firstScene = true;
+  let lineReset = 0;
+  if (fgReader) {
+    window.addEventListener('resize', () => stops.clear());
+    wrapEl.classList.add('fg-continuous');
+  }
+  function stopFor(sc: ReadingShot): Stop | undefined {
+    const key = JSON.stringify([sc.view, sc.hide, sc.jumps, sc.cut, camera.aspect, stage.inset.left, stage.inset.bottom]);
+    const known = stops.get(key);
+    if (known) return known;
+    let shot: Stop;
+    if (sc.jumps && cfg.jumpsPose) {
+      const j = cfg.jumpsPose();
+      shot = { ...j, fov: j.fov ?? pose('corner').fov ?? 32 };
+    } else if (sc.cut && cut?.axis === 'x') {
+      shot = cut.pose('x', cutRoom());
+      const r = shot.p.x - shot.t.x;
+      shot.t.x = cut.coordinate('x', sc.cut.k);
+      shot.p.x = shot.t.x + r;
+    } else if (sc.view === 'top' || sc.view === 'corner') {
+      const { p, t, fov = 32 } = pose(sc.view);
+      const visible = LAYERS.map((l) => model.layers[l].visible);
+      try {
+        for (const l of LAYERS) model.layers[l].visible = !sc.hide?.includes(l);
+        shot = { ...framed(p, t, fov, sc.view !== 'top'), fov };
+      } finally {
+        LAYERS.forEach((l, i) => {
+          model.layers[l].visible = visible[i];
+        });
+      }
+    } else return;
+    if (stops.size >= 16) stops.clear();
+    stops.set(key, shot);
+    return shot;
+  }
+  function followReading(a: ReadingShot, b: ReadingShot, w: number) {
+    const start = stopFor(a),
+      end = stopFor(b);
+    if (!start || !end) return;
+    const from = new THREE.Spherical().setFromVector3(start.p.clone().sub(start.t));
+    const to = new THREE.Spherical().setFromVector3(end.p.clone().sub(end.t));
+    const turn = to.theta - from.theta;
+    const theta = from.theta + w * Math.atan2(Math.sin(turn), Math.cos(turn));
+    const mix = (a: number, b: number) => THREE.MathUtils.lerp(a, b, w);
+    const t = start.t.clone().lerp(end.t, w);
+    const p = new THREE.Vector3().setFromSphericalCoords(mix(from.radius, to.radius), mix(from.phi, to.phi), theta).add(t);
+    controls.maxDistance = Math.max(controls.maxDistance, from.radius * 1.02, to.radius * 1.02);
+    flyTo(p, t, mix(start.fov, end.fov), true);
+    // 滚轮连续发指令时每帧从当前相机继续，给离散的滚轮步进留一点缓冲。
+    if (flight) {
+      flight.tracking = true;
+      flight.ms = 168;
+      flight.start -= 12;
+    }
+    wrapEl.style.setProperty('--fg-lines', String(Math.max(0, Math.min(1, (0.46 - w) * 3.6))));
+    clearTimeout(lineReset);
+    if (w)
+      lineReset = window.setTimeout(() => {
+        wrapEl.style.setProperty('--fg-lines', '1');
+      }, 300);
+  }
   // ---------- 外面的页面发来的指令（古建入门用） ----------
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
+    if (fgReader && e.source === parent && d.cmd === 'fg-flow') {
+      const { a, b, weight } = e.data;
+      if (a && b && typeof weight === 'number' && weight >= 0 && weight <= 0.5) followReading(a, b, weight);
+      return;
+    }
     if (d.cmd === 'study-covered' && LAYERMAP && e.source === parent) {
       const wasPaused = guideCovered || parked;
       guideCovered = !!d.on;
@@ -2375,7 +2448,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       // { cmd: 'hide', layers: [...] } 藏起这几层，其余都显示（建筑页滚动讲解：揭掉屋顶看梁架、柱网）
       const off = new Set(d.layers ?? []);
       if (focus) endFocus(false);
-      for (const layer of LAYERS) setLayerVisible(layer, !off.has(layer));
+      for (const layer of LAYERS) {
+        if (fgReader && model.layers[layer].visible === !off.has(layer)) continue;
+        if (!firstScene) fadeLayer?.(layer, !off.has(layer));
+        setLayerVisible(layer, !off.has(layer));
+      }
+      firstScene = false;
     } else if (d.cmd === 'cut' && !MINI && (d.axis === null || readCutAxis(d.axis))) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
       setCut(d.axis, k, d.axis === 'y' && typeof d.tilt === 'number' && Number.isFinite(d.tilt) ? THREE.MathUtils.clamp(d.tilt, 0, 75) : 0);

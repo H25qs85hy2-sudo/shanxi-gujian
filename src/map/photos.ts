@@ -214,7 +214,7 @@ export function wireGallery(root: HTMLElement) {
 
 // ---------- 全屏看图 ----------
 let box: HTMLElement | null = null;
-function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void) {
+function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void, after?: () => void) {
   if (box) return; // 已经开着
   const el = document.createElement('div');
   box = el;
@@ -286,7 +286,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     e.stopPropagation();
   }
   window.addEventListener('keydown', key, true);
-  const leave = backCloses(hide);
+  const leave = backCloses(hide, after);
   if (list.length === 1) for (const c of el.querySelectorAll<HTMLElement>('.lb-prev,.lb-next')) c.hidden = true;
   el.querySelector('.lb-prev')!.addEventListener('click', () => show(i - 1));
   el.querySelector('.lb-next')!.addEventListener('click', () => show(i + 1));
@@ -307,8 +307,9 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
 }
 
 /** 直接打开某张照片的全屏看图（建筑页的看点小图用），可以左右翻同一单位的其他照片 */
-export function openPhoto(unitId: string, file: string) {
+export function openPhoto(unitId: string, file: string, after?: () => void) {
   const list = photosOf(unitId);
   const i = list.findIndex((p) => p.file === file);
-  if (i >= 0) openLightbox(list, i, () => {});
+  if (i >= 0 && !box) openLightbox(list, i, () => {}, after);
+  else after?.();
 }
