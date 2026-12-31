@@ -205,7 +205,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   const spot = createSpotlight(model, STILL, (part) => MODEL.parts[part]?.layer === '屋面');
   stage.beforeRender.push(spot.tick);
   const detailGuide = LAYERMAP ? cfg.detailGuide?.(wrapEl, stage, model, spot, placeCamera) : undefined;
-  const tower = LAYERMAP ? cfg.towerGuide?.(wrapEl, stage, spot) : undefined;
+  const tower = LAYERMAP ? cfg.towerGuide?.(wrapEl, stage, spot, model) : undefined;
   /** 点亮一类构件（写了 colId 就只亮那一根柱） */
   const lightPart = (part: string | null, colId: string | null) =>
     spot.set(part ? (m) => (m.userData.part === part && (!colId || m.userData.col === colId) ? 1 : 0) : null);
@@ -237,7 +237,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   // ---------- 视角 ----------
   const pose = cfg.pose;
   const ncReading = cfg.name === 'nanchan' && LAYERMAP;
-  const fgReader = (cfg.name === 'foguang' || ncReading) && LAYERMAP && !STILL;
+  const fgReader = (cfg.name === 'foguang' || ncReading || !!tower) && LAYERMAP && !STILL;
   let directSection = false;
   // 近景与整榀剖面共用同一个剖切面。按画面覆盖范围的比例平移，
   // 用等比变焦让华栱先留在视野里，退开后再看到梁架全貌。正反向共用轨迹。
@@ -254,13 +254,20 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const p = new THREE.Vector3().setFromSphericalCoords(r, lerp(a.phi, b.phi, k), theta).add(t);
     return { p, t, fov: radToDeg(2 * Math.atan(h / r)) };
   }
-  type Flight = { section?: boolean; tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
+  type Flight = { blendTower?: (k:number) => void; slices?: [THREE.Vector3,THREE.Vector3]; section?: boolean; tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
   let flight: Flight | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
     // 视角切换 0.8 秒（2026-12-13 按外部评估 7.1：600–900 毫秒看得出方向，又不拖）；中途拖动立即接管
     const k = Math.min(1, (performance.now() - flight.start) / (flight.ms ?? 800));
     const e = flight.tracking ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
+    if (flight.slices) {
+      const [start, end] = flight.slices;
+      towerLimits.lerpVectors(start,end,e);
+      if (!flight.tracking) towerLimits.z = THREE.MathUtils.lerp(start.z, end.z, start.z > end.z ? THREE.MathUtils.smoothstep(e,0,.60) : THREE.MathUtils.smoothstep(e,.40,1));
+      flight.blendTower?.(e);
+      cut?.slice(towerLimits);
+    }
     if (flight.section && flight.orbit) {
       const [a, b] = flight.orbit;
       const shot = sectionPose(a, b, flight.t0, flight.t1, flight.f0, flight.f1, e);
@@ -780,6 +787,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     const before = aspect0;
     aspect0 = camera.aspect;
     if (first || flight || photoOn || focus || tour.active) return;
+    if (tower && towerState) {
+      if (!userMoved && !towerAway) goTower(towerState, undefined, 0, true);
+      return;
+    }
     // 剖开着：镜头还在正对剖面的地方，就按新的宽窄重新对正，长的那一剖两头不切掉
     if (cut?.axis) {
       if (!cutAt || cutAt.distanceToSquared(camera.position) > 1e-4) return;
@@ -797,6 +808,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
   for (const b of document.querySelectorAll<HTMLButtonElement>('[data-view]')) {
     b.addEventListener('click', () => {
       if (photoOn) setPhoto(null);
+      if (tower && towerState) {
+        const view = b.dataset.view as View;
+        goTower(towerState,undefined,0,false,view);
+        if (towerState.topic === 'bracing') tagPart('xiecheng');
+        return;
+      }
       goTo(b.dataset.view as View);
     });
   }
@@ -988,7 +1005,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
     setCut(null, cutK);
     if (held) goBack();
   }
-  const makeCut = () => createCut(stage, model, STILL, cfg.cutFrameSkip);
+  const makeCut = () => createCut(stage, model, STILL, cfg.cutFrameSkip, !!tower);
   /** 剖切时画面上下被压着的地方：上面剖法那一条，下面退出按钮（滑轨横在底下时更高，见 nanchan.css 的 .nc-exits）。嵌在别的页面里没有这些 */
   function cutRoom() {
     const h = canvas.clientHeight - stage.inset.top - stage.inset.bottom;
@@ -2400,6 +2417,86 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
         wrapEl.style.setProperty('--fg-lines', '1');
       }, 300);
   }
+  type TowerState = Parameters<NonNullable<typeof tower>['shot']>[0];
+  const towerLimits = new THREE.Vector3();
+  let towerState: TowerState | undefined;
+  let towerAway = false;
+  const towerBack = tower ? document.createElement('button') : null;
+  if (towerBack) {
+    towerBack.hidden = true;
+    towerBack.className = 'mt-home';
+    towerBack.textContent = '↩ 回导读';
+    towerBack.onclick = () => {
+      if (!towerState || !tower) return;
+      tower.select(towerState);
+      goTower(towerState);
+      if (towerState.topic === 'bracing') tagPart('xiecheng');
+    };
+    wrapEl.append(towerBack);
+  }
+  let towerStop = '';
+  let towerScrub = false;
+  function goTower(a: TowerState, b?: TowerState, weight = 0, now = false, view?: View) {
+    if (!tower) return;
+    const close = view === 'inside' || view === 'eave';
+    if (close) spot.set(null);
+    else if (towerAway) {
+      if (a.topic === 'stack') lightLayer('柱');
+      else tower.select(a);
+    }
+    towerAway = !!view;
+    if (towerBack) towerBack.hidden = !view;
+    wrapEl.classList.toggle('mt-away', close);
+    const first = !cut?.axis;
+    if (first) setCut('z', .5);
+    const start = tower.shot(close ? {outside:'1'} : a);
+    // 塔内、檐下沿用原来的实景机位。正面、斜看、俯瞰围绕当前剖面旋转。
+    if (view && close) Object.assign(start, pose(view));
+    else if (view) {
+      const detail = a.topic === 'bracing' || a.topic === 'columns';
+      const delta = start.p.clone().sub(start.t);
+      const radius = delta.length();
+      if (view === 'top') delta.set(.22,detail ? 1.7 : .68,detail ? .42 : 1);
+      else if (view === 'corner') delta.set(.8,detail ? .39 : -.08,1);
+      else delta.set(0,detail ? .24 : 0,1);
+      const back = view === 'top' ? (detail ? 1.2 : 1.12) : 1;
+      start.p.copy(start.t).add(delta.setLength(radius * back));
+    }
+    const end = b ? tower.shot(b) : start;
+    const from = new THREE.Spherical().setFromVector3(start.p.clone().sub(start.t));
+    const to = new THREE.Spherical().setFromVector3(end.p.clone().sub(end.t));
+    const goal = sectionPose(from,to,start.t,end.t,start.fov,end.fov,weight);
+    const limits = start.limits.clone().lerp(end.limits,weight);
+    if (b) {
+      const slice = start.limits.z > end.limits.z ? THREE.MathUtils.smoothstep(weight,0,.60) : THREE.MathUtils.smoothstep(weight,.40,1);
+      limits.z = THREE.MathUtils.lerp(start.limits.z,end.limits.z,slice);
+    }
+    const blend = tower.mix(close ? {} : a,b,weight);
+    const immediate = STILL || first || now;
+    clearTimeout(lineReset);
+    lastView = null;
+    userMoved = false;
+    cutAt = null;
+    if (immediate) {
+      placeCamera(goal.p,goal.t,goal.fov);
+      cut?.slice(towerLimits.copy(limits));
+      blend(1);
+    } else {
+      flyTo(goal.p,goal.t,goal.fov,true);
+      if (flight) {
+        flight.slices = [towerLimits.clone(),limits];
+        flight.blendTower = blend;
+        flight.section = true;
+        flight.tracking = !!b;
+        flight.ms = b ? 174 : 850;
+        if (b) flight.start -= 12;
+      }
+    }
+    const opacity = immediate ? 1 : b ? THREE.MathUtils.clamp((.33-weight)*4.4,0,1) : 0;
+    wrapEl.classList.toggle('mt-muted', opacity === 0 && !!b);
+    wrapEl.style.setProperty('--fg-lines',String(opacity));
+    if (!immediate && !b) lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines','1'), 600);
+  }
   // ---------- 外面的页面发来的指令（古建入门用） ----------
   // { cmd: 'tour', on } 开始或退出导览；其余指令先退出导览，再照常操作。
   window.addEventListener('message', (e) => {
@@ -2440,7 +2537,29 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number) {
       detailGuide(mode);
       return;
     }
-    if (d.cmd === 'tower-study' && e.source === parent) { tower?.(e.data); return; }
+    if (tower && e.source === parent && d.cmd === 'tower-study') {
+      const s = e.data as TowerState;
+      if (!s.hide && s.topic === towerState?.topic) s.hide = towerState?.hide;
+      const stop = [s.topic,s.outside,s.brace].join('/');
+      towerState = s;
+      tower.select(s);
+      if (stop !== towerStop || d.now || towerScrub || e.data.restore || towerAway) {
+        goTower(s,undefined,0,!!d.now);
+        if (s.topic === 'bracing') tagPart('xiecheng');
+      }
+      towerStop = stop;
+      towerScrub = false;
+      return;
+    }
+    if (tower && e.source === parent && !STILL && d.cmd === 'tower-flow') {
+      const {a,b,weight} = e.data;
+      if (a && b && Number.isFinite(weight) && weight >= 0 && weight <= .5) {
+        towerScrub = weight > 0;
+        goTower(a,b,weight);
+        if (a.topic === 'bracing' && autoTag?.done) tagPart('xiecheng');
+      }
+      return;
+    }
     if (d.cmd === 'jump-control' && e.source === parent) {
       if (typeof d.k === 'number') jumpAction(String(d.k));
       else jumpAction(d.on ? 'resume' : 'pause');

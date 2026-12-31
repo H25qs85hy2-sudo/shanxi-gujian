@@ -384,7 +384,12 @@ function render(p: Page) {
   const topics = p.id === 'nanchan'
     ? [...facts.filter(x => x.guideId !== 'braces'), ...facts.filter(x => x.guideId === 'braces')]
         .map(x => x.guideId === 'braces' ? { ...x, topic: '梁架' } : x)
-    : facts;
+    : p.id === 'muta'
+      ? [...facts].sort((a, b) => {
+          const order = ['levels', 'bracing', 'columns', 'stack', 'height'];
+          return order.indexOf(a.guideId!) - order.indexOf(b.guideId!);
+        })
+      : facts;
   const guide = (at: number) => `<div class="bp-guide" role="group" aria-label="跳到讲解">
     ${topics.map((x, i) => `<button type="button" data-step="${i + 1}" aria-pressed="${i === at}">${esc(x.topic!)}</button>`).join('')}
   </div>`;
@@ -593,7 +598,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
-  if (p.id === 'foguang' || p.id === 'nanchan') readPosition(root);
+  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta') readPosition(root);
   const jump = wireScrolly();
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -1126,6 +1131,12 @@ function wireScrolly() {
       preparedPlan = true;
     }, 460);
   };
+  // 每次读取当前楼层与剖切状态，不能复用进入页面时的默认机位。
+  const towerShot = (el: HTMLElement) => {
+    const { tower: topic, level, ring, outside, brace } = el.dataset;
+    const hide = (JSON.parse(el.dataset.scene!) as Scene).hide ?? [];
+    return { topic, level, ring, outside, brace, hide };
+  };
   const apply = (sc: Scene, now = false, card = steps.find(s => s.classList.contains('on'))) => {
     const id = sc.model ?? shown;
     if (id !== shown) {
@@ -1171,13 +1182,15 @@ function wireScrolly() {
     // 右上角的名字签、精度签也压着画面，构件标签别摆到它们底下
     const tr = topBox.getBoundingClientRect();
     const sr = stage.getBoundingClientRect();
-    const lowBadge = id === 'nanchan' && tr.top > sr.top + sr.height / 3;
+    const lowBadge = (id === 'nanchan' || id === 'muta') && tr.top > sr.top + sr.height / 3;
     send(id, { cmd: 'inset', ...inset, badge: lowBadge ? [0, 0] : [sr.right - tr.left, tr.bottom - sr.top] });
-    send(id, { cmd: 'hide', layers: sc.hide ?? [] });
+    if (id !== 'muta') send(id, { cmd: 'hide', layers: sc.hide ?? [] });
     send(id, { cmd: 'explode', k: sc.explode ?? 0 });
     // 剖开看时镜头由剖切自己摆到正对剖面处，不另换视角
-    send(id, { cmd: 'cut', axis: sc.cut?.axis ?? null, k: sc.cut?.k, tilt: sc.cut?.tilt });
-    if (sc.view && !sc.cut) send(id, { cmd: 'view', view: sc.view, now: now || still });
+    if (id !== 'muta') {
+      send(id, { cmd: 'cut', axis: sc.cut?.axis ?? null, k: sc.cut?.k, tilt: sc.cut?.tilt });
+      if (sc.view && !sc.cut) send(id, { cmd: 'view', view: sc.view, now: now || still });
+    }
     if (sc.part) send(id, { cmd: 'part', part: sc.part });
     else send(id, { cmd: 'layer', layer: sc.layer ?? null });
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
@@ -1187,8 +1200,7 @@ function wireScrolly() {
       send(id, { cmd: 'study-detail', mode: focus });
     }
     if (id === 'muta') {
-      const c = steps.find((el) => el.classList.contains('on'))?.dataset;
-      send(id, { cmd: 'tower-study', topic: c?.tower, level: c?.level, ring: c?.ring, outside: c?.outside });
+      if (card) send(id, {cmd: 'tower-study', ...towerShot(card), now: now || still});
     }
   };
   // 反向接近单殿时先摆好相邻卡片的机位，淡入的仍是同一张画布。
@@ -1346,7 +1358,8 @@ function wireScrolly() {
       const i = steps.indexOf(best);
       if ((adjacent || seeking) && ready.has(shown)) {
         const j = adjacent ? steps.indexOf(adjacent.neighbor) : i;
-        send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], weight: adjacent?.weight ?? 0 });
+        if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(steps[i]), b: towerShot(steps[j]), weight: adjacent?.weight ?? 0 });
+        else send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], weight: adjacent?.weight ?? 0 });
         seeking = !!adjacent;
       }
     }
@@ -1368,7 +1381,7 @@ function wireScrolly() {
       scrollBy({ top: r.top + r.height / 2 - line, behavior: 'instant' });
     }
     measuredWidth = innerWidth;
-    if (changed || stalePlan) apply(current, true);
+    if (changed || stalePlan || shown === 'muta') apply(current, true);
     onScroll();
   });
   /** 点了、用键盘走到别的卡片：把它滚到阅读线上 */
@@ -1388,7 +1401,7 @@ function wireScrolly() {
     }
     if (follow && seeking) {
       seeking = false;
-      send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
+      if (shown !== 'muta') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
     }
     if (shown === 'shanhuadian' && blend) {
       blend = undefined;

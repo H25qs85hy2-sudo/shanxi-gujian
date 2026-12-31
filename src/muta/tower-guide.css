@@ -93,3 +93,16 @@
     display: none;
   }
 }
+.fg-continuous .mt-labels {
+  opacity: var(--fg-lines, 1);
+  transition: opacity 135ms linear;
+}
+.mt-muted .mt-labels button {pointer-events:none}
+.mt-away :is(.mt-labels,.nc-tag,.nc-guide-note,.nc-guides){display:none}
+.mt-home {
+  position:absolute;left:calc(var(--in-left,0px) + 16px);top:69px;
+  color:var(--accent);background:var(--surface);border:1px solid var(--line);
+  font:var(--fs-sm)/1.5 var(--font-ui);border-radius:99px;padding:4px 12px;cursor:pointer;z-index:7;
+  box-shadow:var(--shadow-1)
+}
+.mt-home:hover{background:var(--accent-tint)}

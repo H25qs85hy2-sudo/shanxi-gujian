@@ -15,6 +15,10 @@ export function towerLink(url: URL, card: HTMLElement, title: string) {
     if (d.outside === '1') url.searchParams.set('view', 'outside');
     return label(+d.level) + (d.outside === '1' ? ' · 外观' : ' · 纵剖');
   }
+  if (d.brace) {
+    url.searchParams.set('level', d.brace);
+    return label(Number(d.brace)) + ' · 斜撑';
+  }
   if (d.ring) {
     url.searchParams.set('ring', d.ring);
     return names[keys.indexOf(d.ring)];
@@ -22,12 +26,12 @@ export function towerLink(url: URL, card: HTMLElement, title: string) {
   return title;
 }
 
-export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Photo[], unitId: string) {
+export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Photo[], unitId: string, jump: (index: number, focus?: boolean) => void) {
   const q = new URLSearchParams(location.search);
   const frame = () => document.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
   const send = (c: HTMLElement) => {
-    const { tower: topic, level, ring, outside } = c.dataset;
-    if (c.classList.contains('on')) frame()?.postMessage({ cmd: 'tower-study', topic, level, ring, outside }, location.origin);
+    const { tower: topic, level, ring, outside, brace } = c.dataset;
+    if (c.classList.contains('on')) frame()?.postMessage({ cmd: 'tower-study', topic, level, ring, outside, brace }, location.origin);
   };
   const card = (id: string) => cards[topics.findIndex((t) => t.guideId === id) + 1];
   cards.forEach((c, i) => (c.dataset.tower = topics[i - 1]?.guideId || 'intro'));
@@ -50,6 +54,18 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
   const [out, cut, down, up, play] = row.querySelectorAll('button');
   const input = Number(q.get('level'));
   let level = Number.isInteger(input) && input >= 1 && input <= 9 ? input : 1;
+  const braces = card('bracing');
+  const braceBar = bar(braces, nums.slice(0,4).split('').map(n => '<button>暗层 · ' + n + '</button>').join(''));
+  braceBar.classList.add('mt-rings', 'mt-braces');
+  const braceButtons = [...braceBar.querySelectorAll('button')];
+  const returns = [braces, r, card('stack')].map(el => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'mt-return';
+    b.onclick = e => {e.stopPropagation(); jump(cards.indexOf(c), e.detail === 0)};
+    el.querySelector('.bp-guide-head')!.append(b);
+    return b;
+  });
   let timer = 0;
   const pause = () => {
     window.clearInterval(timer);
@@ -61,11 +77,24 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
     if (manual) pause();
     level = k;
     c.dataset.level = String(k);
+    // 明层选中时只预览相邻的暗层，保留明层；读者主动点另一道暗层才改选。
+    const brace = Math.min(8, k + (k % 2));
+    braces.dataset.brace = String(brace);
+    braceButtons.forEach((b, i) => b.ariaPressed = String(2 * (i + 1) === brace));
+    for (const b of returns) {
+      b.textContent = b === returns[0] ? '↖ 回整塔' : '↖ 回' + label(k);
+      b.title = '回到数九层，' + label(k);
+    }
     row.querySelector('b')!.textContent = label(k);
     down.disabled = k === 1;
     up.disabled = k === 9;
     send(c);
   };
+  braceButtons.forEach((b,i) => b.onclick = () => {
+    change(2 * (i + 1));
+    if (!braces.classList.contains('on')) jump(cards.indexOf(braces));
+    else send(braces);
+  });
   const mode = (outside: boolean) => {
     pause();
     out.ariaPressed = String(outside);
@@ -122,7 +151,7 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
   });
   c.addEventListener('tower-term', (e) => {
     const dark = (e as CustomEvent).detail === '暗层';
-    if ((level % 2 === 0) !== dark) change(dark ? 2 : 1);
+    if ((level % 2 === 0) !== dark) change(dark ? Math.min(8,level+1) : level-1);
     mode(false);
   });
   r.addEventListener('tower-term', () => select('fjz'));
@@ -132,19 +161,17 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
   opener.innerHTML = icon('photo') + '对照实拍';
   opener.setAttribute('aria-haspopup', 'dialog');
   opener.onclick = () =>
-    compare(ph, level, (num, large) => {
-      if (large) openPhoto(unitId, ph.file);
-      else if (num) {
+    compare(ph, level, restore => openPhoto(unitId, ph.file, restore), num => {
+      if (num) {
         change(num);
         mode(false);
       }
     });
 }
 
-function compare(ph: Photo, initial: number, done: (level: number, large: boolean) => void) {
+function compare(ph: Photo, initial: number, inspect: (restore: () => void) => void, done: (level: number) => void) {
   let chosen = initial,
-    resume = 0,
-    large = false;
+    resume = 0;
   const base = import.meta.env.BASE_URL;
   const d = popup(
     '应县木塔 · 实拍对照',
@@ -160,7 +187,7 @@ function compare(ph: Photo, initial: number, done: (level: number, large: boolea
     <div class="mt-credit"><a target="_blank" rel="noopener" href="${ph.source}">${ph.author} · ${ph.date} ↗</a> · ${ph.license}<span>斜撑位置为示意</span></div>
     <footer><p aria-live="polite"></p><button class="mt-read">回模型看这层 →</button></footer>
   </section>`,
-    () => done(resume, large),
+    () => done(resume),
   );
   const buttons = d.querySelectorAll<HTMLButtonElement>('.mt-list button');
   const [photo, model] = d.querySelectorAll('figure');
@@ -197,7 +224,6 @@ function compare(ph: Photo, initial: number, done: (level: number, large: boolea
     d.close();
   };
   d.querySelector<HTMLButtonElement>('.mt-original')!.onclick = () => {
-    large = true;
-    d.close();
+    d.inspect(inspect);
   };
 }

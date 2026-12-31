@@ -110,10 +110,18 @@ try {
             }
             if (await model.locator('.nc-draw').count()) fail(where, title + '出现分层小图');
           }
+          await selected('暗层 · 二');
+          await tap(current.locator('.bp-guide button').filter({hasText:'暗层'}));
+          await current.locator('.mt-braces [aria-pressed=true]').filter({hasText:'暗层 · 二'}).waitFor();
+          await tap(current.locator('.mt-braces button').filter({hasText:'暗层 · 三'}));
+          await tap(current.locator('.fg-share-btn'));
+          const braceLink = new URL(await page.locator('.fg-link input').inputValue());
+          if (braceLink.searchParams.get('guide') !== 'bracing' || braceLink.searchParams.get('level') !== '6') fail(where, '暗层分享没有定位所选斜撑');
+          await page.keyboard.press('Escape');
           // 下一张刚露出来、还没轮到它时点分享，链接要是它自己的，关掉后也停在它上面
           const next = page.locator('.bp-step[data-tower="columns"]');
           await next.evaluate((el) => scrollBy({ top: el.querySelector('.fg-share-btn').getBoundingClientRect().top - innerHeight * 0.9, behavior: 'instant' }));
-          await page.locator('.bp-step.on[data-tower="levels"]').waitFor();
+          await page.locator('.bp-step.on[data-tower="bracing"]').waitFor();
           await tap(next.locator('.fg-share-btn'));
           const link = new URL(await page.locator('.fg-link input').inputValue());
           if (link.searchParams.get('guide') !== 'columns' || !link.searchParams.get('ring') || link.searchParams.has('level')) fail(where, '分享链接带了别的卡片的内容');

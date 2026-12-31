@@ -31,9 +31,12 @@ const paint = (solid: boolean, { near, far }: THREE.PerspectiveCamera): THREE.Ma
 };
 
 /** frameSkip：取景时不算进去的构件（圣母殿殿前的飞梁，算进去殿就缩得很小），剖切面位置仍按整座算 */
-export function createCut({ camera, renderer, scene, recompile }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean, frameSkip: string[] = []) {
+export function createCut({ camera, renderer, scene, recompile }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean, frameSkip: string[] = [], tower = false) {
   const plane = new THREE.Plane();
-  const planes = [plane];
+  // 木塔导读始终使用同一组裁剪面，不在横、纵剖切换时反复重编译材质。
+  const ceiling = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
+  const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e4);
+  const planes = tower ? [plane, ceiling, floor] : [plane];
   const bounds = new THREE.Box3();
   let axis: CutAxis | null = null;
   let k = 0.5;
@@ -217,7 +220,12 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
     /** 剖切面在哪（沿剖切方向的世界坐标） */
     get at() { return plane.constant; },
     set, pose, home, updateBounds, showGuide, releaseGuide,
-    contains: (p: THREE.Vector3) => !axis || plane.distanceToPoint(p) >= 0,
+    slice(limits: THREE.Vector3) {
+      plane.constant = limits.x;
+      ceiling.constant = limits.y;
+      floor.constant = -limits.z;
+    },
+    contains: (p: THREE.Vector3) => !axis || planes.every(pl => pl.distanceToPoint(p) >= 0),
     /** 点离剖面多远（在留下的那一侧为正） */
     depth: (p: THREE.Vector3) => plane.distanceToPoint(p),
   };

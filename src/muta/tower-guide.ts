@@ -1,11 +1,12 @@
-import { Vector3 } from 'three';
+import { Vector3, Mesh, CustomBlending, ConstantAlphaFactor, OneMinusConstantAlphaFactor, MathUtils, type Material } from 'three';
+import { LAYERS, type BuiltModel } from '../model/kit';
 import type { createStage } from '../stage';
 import type { createSpotlight } from '../model/spotlight';
 import { octagon } from '../model/guides';
-import { PZ, TIERS, SIZES, FLOOR, FUJIE, INNER, apo } from './params';
+import { TOTAL, PZ, TIERS, SIZES, FLOOR, FUJIE, INNER, apo } from './params';
 import './tower-guide.css';
 
-export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createStage>, spot: ReturnType<typeof createSpotlight>) {
+export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createStage>, spot: ReturnType<typeof createSpotlight>, model: BuiltModel) {
   const box = document.createElement('div');
   box.className = 'mt-labels';
   wrap.append(box);
@@ -101,7 +102,95 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
       dot.setAttribute('cy', String(y));
     }
   });
-  return (s: { topic?: string; level?: string; ring?: string; outside?: string }) => {
+  type Reading = { topic?: string; level?: string; ring?: string; outside?: string; brace?: string; hide?: string[] };
+  // x、y、z 依次记录正面剖切的深度、上边界和下边界。取景取自同一套实测参数。
+  // 每层只收集一次材质。随滚动反向恢复，完整显示时归还原有材质设置。
+  const layers = LAYERS.map(key => {
+    const group = model.layers[key];
+    const materials = new Set<Material>();
+    group.traverse(o => {
+      if (o instanceof Mesh) for (const m of [o.material].flat()) if (!m.transparent) materials.add(m);
+    });
+    const mats = Array.from(materials, m => {
+      const {blending,blendSrc,blendDst,blendAlpha} = m;
+      return {m,restore: () => Object.assign(m,{blending,blendSrc,blendDst,blendAlpha})};
+    });
+    const order = group.renderOrder;
+    let mixing = false;
+    let current = 1;
+    return (alpha: number) => {
+      if (alpha === current) return;
+      current = alpha;
+      const blend = alpha > 0 && alpha < 1;
+      group.visible = alpha > 0;
+      group.renderOrder = blend ? 20 : order;
+      if (blend || mixing) for (const {m,restore} of mats) {
+        if (blend) {
+          m.blending = CustomBlending;
+          m.blendSrc = ConstantAlphaFactor;
+          m.blendDst = OneMinusConstantAlphaFactor;
+          m.blendAlpha = alpha ** 2;
+        } else restore();
+      }
+      mixing = blend;
+    };
+  });
+  const weights = (s: Reading) => LAYERS.map(key => {
+    if (s.topic === 'columns' && ['屋面','椽','槫','梁架','铺作'].includes(key)) return 0;
+    return s.hide?.includes(key) ? 0 : 1;
+  });
+  const current = layers.map(() => 1);
+  function mix(a: Reading,b: Reading | undefined,weight: number) {
+    const start = weights(a);
+    const end = b ? weights(b) : start;
+    const goal = start.map((alpha,i)=>MathUtils.lerp(alpha,end[i],weight));
+    const initial = [...current];
+    return (progress:number) => {
+      layers.forEach((set,i) => {
+        current[i] = MathUtils.lerp(initial[i],goal[i],progress);
+        set(MathUtils.smoothstep(current[i],.09,.92));
+      });
+    };
+  }
+  function shot(s: Reading) {
+    const h = wrap.clientHeight - stage.inset.top - stage.inset.bottom;
+    const narrow = h < 420;
+    const all = H + TOTAL;
+    const extent = SIZES.plat[0];
+    const limits = new Vector3(0, all * 1.02, -H);
+    const target = new Vector3(0, all * (narrow ? .57 : .51), 0);
+    let dir = new Vector3(0,0,1);
+    let span = Math.max(all / (narrow ? .75 : .835), extent / (.8 * stage.camera.aspect));
+    if (s.topic === 'bracing') {
+      const n = ['2','4','6','8'].indexOf(s.brace ?? '');
+      const i = n < 0 ? 0 : n;
+      const base = H + TIERS[i].top;
+      const head = H + PZ[i].top;
+      limits.set(extent * .54, head + (H + FLOOR[i+1] - head) * .22, base);
+      dir.set(.38,.74,.91);
+      const across = 2 * apo(PZ[i].foot);
+      span = Math.max(across * (narrow ? 1.32 : 1.17), across * 1.36 / stage.camera.aspect);
+      target.y = (base + head) / 2 + span * (narrow ? .053 : 0);
+    } else if (s.topic === 'columns') {
+      const height = H + FUJIE.top * .74;
+      limits.set(extent * .54,height,-H);
+      dir.set(.38,.73,.83);
+      span = Math.max(extent * (narrow ? 1.15 : 1.04), extent * 1.28 / stage.camera.aspect);
+      target.y = H + span * (narrow ? .08 : .018);
+    } else if (s.topic === 'height' || s.outside === '1') {
+      limits.x = extent;
+      dir.y = -.135;
+      span *= 1.06;
+      if (s.topic === 'height' && narrow) target.y -= all * .045;
+    } else if (s.topic === 'stack') {
+      const high = H + TIERS[4].top;
+      target.y = high * (narrow ? .575 : .52);
+      span = Math.max(high / (narrow ? .75 : .835), extent / (.8 * stage.camera.aspect));
+    }
+    const fov = 40;
+    return {p:dir.setLength(span / (2 * Math.tan(fov * Math.PI / 360))).add(target),t:target,fov,limits};
+  }
+  function select(s: Reading) {
     if (s.topic === 'columns' && !rings.includes(s.ring ?? '')) return;
     if (s.topic === 'levels' && !/^[1-9]$/.test(s.level ?? '')) return;
     const col = s.topic === 'columns',
@@ -117,9 +206,12 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
     }
     shape = col ? octagon(H + 0.14, [INNER[0].foot, TIERS[0].foot, FUJIE.foot][rings.indexOf(s.ring!)]) : [];
     if (!col) contour.removeAttribute('d');
-    if (on)
+    if (s.topic === 'bracing') {
+      spot.set(m => Number(m.userData.part === 'xiecheng' && m.userData.tier === Number(s.brace)));
+    } else if (on)
       spot.set((m) =>
         col ? Number(m.userData.tier === 1 && m.userData.part === s.ring) : Number(m.userData.tier === Number(s.level)),
       );
-  };
+  }
+  return {select,shot,mix};
 }
