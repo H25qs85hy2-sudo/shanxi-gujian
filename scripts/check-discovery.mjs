@@ -115,6 +115,31 @@ try {
   assert.deepEqual(errors, []);
   console.log('封面往返、时间轴与故事互跳、现场看点接续通过');
 
+  await goto('building-nanchan.html');
+  await views.first().press('ArrowRight');
+  const bays = p.locator('.nc-bay-line button');
+  assert.deepEqual(await bays.allTextContents(), ['次间', '明间', '次间']);
+  await bays.nth(1).press('ArrowLeft');
+  await views.last().press('Enter');
+  await views.nth(1).press('Enter');
+  assert.equal(await bays.first().getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.locator('.fg-approach').count(), 0);
+  await p.locator('#card-year-782').press('Enter');
+  await p.locator('.bp-tl .et-back:focus').waitFor();
+  await p.keyboard.press('Enter');
+  await p.locator('#card-year-782:focus').waitFor();
+  for (const [year, view] of [['782', '1'], ['1953', '0']]) {
+    const row = p.locator('.bp-tl > li').filter({ has: p.locator('time', { hasText: year }) });
+    await row.locator('.history-link').press('Enter');
+    await p.locator('.nc-ink[data-view="' + view + '"] .history-link:focus').waitFor();
+    await p.keyboard.press('Enter');
+    await row.locator('.history-link:focus').waitFor();
+  }
+  await p.locator('.story-cues button').last().press('Enter');
+  await p.locator('.nc-ink[data-view="2"]').waitFor();
+  assert.deepEqual(errors, []);
+  console.log('南禅寺开间保留、减少动效、名片与题记往返通过');
+
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;
@@ -364,6 +389,33 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log('佛光寺横屏分栏、梁架与柱网切换、返回全殿通过');
+
+  // 以实际梁端投影验收镜头，防止只换了按钮状态，画面仍停在远景。
+  await p.setViewportSize({ width: 1119, height: 636 });
+  await goto('building-nanchan.html?guide=jumps&jump=2');
+  await hall.waitFor({ timeout: 45000 });
+  await p.locator('.fg-jumps.on').waitFor();
+  const beamParts = ['sichuanfu', 'pingliang', 'chashou'];
+  for (const i of [0, 1, 2, 1, 0]) {
+    await p.locator('.nc-beams').evaluate((card, i) => {
+      const rail = card.closest('.sh-sequence').getBoundingClientRect();
+      const h = card.offsetHeight;
+      scrollBy({ top: rail.top + h / 2 + i * (rail.height - h) / 2 - innerHeight / 2, behavior: 'instant' });
+    }, i);
+    await p.waitForFunction(part => {
+      if (document.querySelector('.nc-beams.on')?.dataset.focus !== part) return false;
+      const { camera, model } = document.querySelector('.bp-stage-frame iframe').contentWindow.nanchan;
+      const mesh = model.meshes.find(m => m.userData.part === part);
+      const box = mesh.geometry.boundingBox?.clone().applyMatrix4(mesh.matrixWorld);
+      if (!box) return false;
+      const a = box.min.clone().project(camera);
+      const b = box.min.clone().setZ(box.max.z).project(camera);
+      const span = Math.abs(b.x - a.x) * camera.view.width / (2 * camera.view.fullWidth);
+      return Math.abs(span - (part === 'sichuanfu' ? .70 : .60)) < .04 && Math.abs(a.y) < .8;
+    }, beamParts[i]);
+  }
+  assert.deepEqual(errors, []);
+  console.log('南禅寺数两跳进入梁架、三构件正反向滚动与画面占比通过');
 
   // 单测新增加的单体名片，站内完整模型与屋顶页的降级由 smoke.mjs 另测。
   const plain = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-3d-apis'] });

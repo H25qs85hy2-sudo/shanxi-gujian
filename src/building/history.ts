@@ -4,6 +4,7 @@ import './history.css';
 // 只索引原文明确写出的公元年份。用「同年」作阅读线索，不据此认定是同一件事。
 // 跳过约数、年段、一年多条等可能产生歧义的时间轴节点。
 export function wireHistory(root: HTMLElement) {
+  const nanchan = root.classList.contains('entry-nc');
   const years = new Map<string, HTMLElement | null>();
   for (const row of root.querySelectorAll<HTMLElement>('.bp-tl > li')) {
     const year = /^(\d{3,4})\s*年$/.exec(row.querySelector('time')!.textContent.trim())?.[1];
@@ -81,7 +82,9 @@ export function wireHistory(root: HTMLElement) {
     story.querySelectorAll<HTMLElement>('p:not(.bp-story-n)').forEach((para, j) => {
       const excerpt = para.cloneNode(true) as HTMLElement;
       excerpt.querySelectorAll('.cite-ref').forEach((ref) => ref.remove());
-      for (const [, year] of excerpt.textContent.matchAll(/(?<![\d前约–—-])(\d{3,4})(?=\s*年|）)/g)) {
+      // 南禅寺题记用年号，名片和年表均明确给出建中三年对应 782 年。只匹配这句引文。
+      const dates = nanchan ? excerpt.textContent.replace('大唐建中三年', '782 年') : excerpt.textContent;
+      for (const [, year] of dates.matchAll(/(?<![\d前约–—-])(\d{3,4})(?=\s*年|）)/g)) {
         const row = years.get(year);
         if (!row || seen.has(year)) continue;
         seen.add(year);
@@ -95,7 +98,7 @@ export function wireHistory(root: HTMLElement) {
     if (seen.size) story.querySelector('.bp-story-n')!.append(nav);
   });
 
-  if (root.classList.contains('entry-fg')) wireTime(root, years, visit, onFollow);
+  if (nanchan || root.classList.contains('entry-fg')) wireTime(root, years, visit, onFollow);
 
   // 异步生成的段落可能赶不上浏览器首次处理网址锚点。仅补上尚未定位的首次打开。
   const anchor = location.hash;

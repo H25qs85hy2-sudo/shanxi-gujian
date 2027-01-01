@@ -85,3 +85,79 @@
   .story-views button, .bp-stories article.story-pair .story-views img, .story-cues::before,
   .story-clue, .bp-stories article.story-pair .story-cues button { transition: none; }
 }
+
+/* 南禅寺。整张竖幅在图窗内居中，浅景深衬边不裁题记。 */
+.entry-nc .nc-ink .ink-window {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  aspect-ratio: 3/4;
+  max-height: clamp(250px, 47svh, 356px);
+}
+.entry-nc .nc-ink .ink-window:focus-visible { outline-offset: -3px; }
+.entry-nc .nc-ink .ink-window > img {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  max-height: none;
+  object-fit: cover;
+  scale: 1.15;
+  filter: blur(11px) brightness(.78);
+}
+.entry-nc .nc-ink .ink-plane {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 1049/1400;
+  transform: translate(-50%, 0) scale(1);
+  transition: transform var(--motion-scene) var(--ease);
+}
+.entry-nc .nc-ink .ink-plane img {
+  height: 100%;
+  max-height: none;
+  width: 100%;
+  scale: none;
+}
+/* 平移量包含居中偏移和放大后的目标偏移。把平移写在缩放前，保证原字沿直线走到画心。 */
+.entry-nc .nc-ink[data-view='1'] .ink-plane { transform: translate(-89.48%, 102.9%) scale(4.2); }
+.entry-nc .nc-ink[data-view='2'] .ink-plane { transform: translate(-58.4%, -98.28%) scale(4.2); }
+.entry-nc .nc-ink .ink-line {
+  position: absolute;
+  top: 21%;
+  left: 63.4%;
+  height: 28%;
+  width: 6px;
+  transform: rotate(5.5deg) scale(.35);
+  transform-origin: top left;
+  opacity: 0;
+  border: solid var(--on-dark);
+  border-width: 1px 1px 1px 0;
+  transition: opacity var(--motion-fast) var(--ease);
+}
+.entry-nc .nc-ink .ink-line:last-child { top: 69.8%; height: 22.5%; left: 56.2%; transform: rotate(9deg) scale(.35); }
+.entry-nc .nc-ink[data-view='1'] .ink-line:first-of-type,
+.entry-nc .nc-ink[data-view='2'] .ink-line:last-child {
+  opacity: .9;
+  transition-delay: var(--motion-panel);
+}
+.entry-nc .bp-stories article.nc-ink .story-cues button[aria-pressed=false]:is(:hover,:focus-visible) {
+  color: var(--ink);
+  font-weight: 400;
+}
+.entry-nc .nc-ink .story-clue:not(.ink-read) { background-size: 0 .45em; color: inherit; }
+.entry-nc .nc-ink .story-clue.ink-read {
+  color: var(--accent-deep);
+  background-size: 100% .45em;
+}
+@media (min-width: 761px) {
+  .entry-nc .bp-stories article.nc-ink { grid-template-columns: minmax(240px, .75fr) minmax(0, 1.4fr); }
+
+}
+@media (max-width: 760px) {
+  .entry-nc .nc-ink .ink-window { max-height: min(29svh, 256px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-nc .nc-ink :is(.ink-plane, .ink-line) { transition: none; }
+}

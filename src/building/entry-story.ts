@@ -3,6 +3,7 @@ import './entry-story.css';
 import { openPhoto, photosOf } from '../map/photos';
 
 export function wireStory(root: HTMLElement, unitId: string) {
+  if (root.classList.contains('entry-nc')) return wireInk(root);
   const article = root.querySelector<HTMLElement>('#stories .bp-stories article:first-child');
   const figure = article?.querySelector<HTMLElement>('.bp-story-img');
   const beam = figure?.querySelector<HTMLButtonElement>('[data-open-photo="foguang/08.jpg"]');
@@ -120,4 +121,126 @@ export function wireStory(root: HTMLElement, unitId: string) {
       if (para.classList.contains('history-mark') && !change.oldValue?.includes('history-mark')) show(index);
     }).observe(para, { attributes: true, attributeFilter: ['class'], attributeOldValue: true });
   });
+}
+
+// 南禅寺不拼成两幅图。两处文字都在同一张四椽栿下的题记实拍上。
+// 照片的实际取景由原图比例决定，坐标相对 nanchan/10.jpg 的完整画幅。
+function wireInk(root: HTMLElement) {
+  const article = root.querySelector<HTMLElement>('#stories .bp-stories article:first-child');
+  const figure = article?.querySelector<HTMLElement>('.bp-story-img');
+  const photo = figure?.querySelector<HTMLButtonElement>('[data-open-photo="nanchan/10.jpg"]');
+  const image = photo?.querySelector('img');
+  const [first, report] = article?.querySelectorAll<HTMLElement>('.bp-story-text p:not(.bp-story-n)') ?? [];
+  if (!article || !figure || !photo || !image || !first || !report) return;
+
+  const words = ['看全行', '建中三年', '重修殿'];
+  const clues: HTMLElement[] = [];
+  for (const word of words.slice(1)) {
+    const node = [...first.childNodes].find(n => n instanceof Text && n.data.includes(word));
+    if (!(node instanceof Text)) return;
+    const text = node.splitText(node.data.indexOf(word));
+    text.splitText(word.length);
+    const span = document.createElement('span');
+    span.className = 'story-clue';
+    text.replaceWith(span);
+    span.append(text);
+    clues.push(span);
+  }
+
+  article.classList.add('story-pair', 'nc-ink');
+  photo.classList.add('ink-window');
+  const plane = document.createElement('span');
+  plane.className = 'ink-plane';
+  const surround = image.cloneNode() as HTMLImageElement;
+  surround.alt = '';
+  surround.setAttribute('aria-hidden', 'true');
+  photo.append(surround, plane);
+  plane.append(image);
+  // 将题记的两处原文定位在照片旁，书线按梁身的斜度贴近原字，随照片一起移动。
+  for (const word of words.slice(1)) {
+    const mark = document.createElement('span');
+    mark.dataset.word = word;
+    mark.setAttribute('aria-hidden', 'true');
+    mark.className = 'ink-line';
+    plane.append(mark);
+  }
+  const rail = document.createElement('div');
+  rail.className = 'story-cues';
+  rail.setAttribute('role', 'group');
+  rail.setAttribute('aria-label', '沿四椽栿下的墨书逐处细看');
+  const buttons = words.map((word, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = word;
+    b.addEventListener('click', () => show(i));
+    rail.append(b);
+    return b;
+  });
+  figure.append(rail);
+  rail.addEventListener('keydown', e => {
+    const i = buttons.indexOf(e.target as HTMLButtonElement);
+    if (i < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? 2 : (i + (e.key === 'ArrowLeft' ? 2 : 1)) % 3;
+    buttons[next].focus({ preventScroll: true });
+    show(next);
+  });
+
+  // 先用原中图。只有读到这一则才解码清晰原图，失败就保留中图和原相册入口。
+  let high = false;
+  const upgrade = () => {
+    if (high || (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    high = true;
+    const hd = new Image();
+    hd.src = image.src.replace('-m.jpg', '.jpg');
+    void hd.decode().then(() => { image.src = hd.src; }).catch(() => {});
+  };
+
+  let frame = 0, reading = -1;
+  const small = matchMedia('(max-width: 760px)');
+  function step() {
+    const line = small.matches ? Math.min(548, innerHeight * .72) : Math.min(215, innerHeight * .34);
+    const start = first.getBoundingClientRect().top;
+    if (report.getBoundingClientRect().top <= line - 32) return 0;
+    if (start <= line - first.offsetHeight * .62) return 2;
+    return start <= line ? 1 : 0;
+  }
+  function show(i: number) {
+    article!.dataset.view = String(i);
+    buttons.forEach((button, j) => button.setAttribute('aria-pressed', String(j === i)));
+    clues.forEach((span, j) => span.classList.toggle('ink-read', i === j + 1));
+  }
+  show(0);
+  const schedule = () => {
+    if (frame) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      const next = step();
+      if (reading !== next) show(next);
+      reading = next;
+    });
+  };
+  const measure = () => {
+    article.style.setProperty('--story-photo-h', figure.offsetHeight + 'px');
+    schedule();
+  };
+  measure();
+  new ResizeObserver(() => requestAnimationFrame(measure)).observe(figure);
+  new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting) {
+      upgrade();
+      window.addEventListener('scroll', schedule, { passive: true });
+      schedule();
+    } else window.removeEventListener('scroll', schedule);
+  }, { rootMargin: '180px' }).observe(article);
+
+  // 782 年定位到“建中三年”，1953 年的发现经过回到原照。手动滚过下一处再接管。
+  for (const [i, paragraph] of [first, report].entries()) {
+    new MutationObserver(() => {
+      if (paragraph.classList.contains('history-mark')) {
+        reading = step();
+        show(i === 0 ? 1 : 0);
+      }
+    }).observe(paragraph, { attributes: true, attributeFilter: ['class'] });
+  }
 }

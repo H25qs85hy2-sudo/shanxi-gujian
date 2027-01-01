@@ -2,7 +2,7 @@ import './entry-time.css';
 
 // Motion Prompt #145 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#145
 // Motion Prompt #145-168 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#145
-// 让阅读线先经过名片提到的两个年份，再交给纵向年表。年表正文始终可读。
+// 让阅读线先经过与名片和故事相连的年份，再交给纵向年表。年表正文始终可读。
 export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | null>,
   visit: (to: HTMLElement, focus: HTMLElement, mark: HTMLElement) => void,
   onFollow: (link: HTMLElement, go: () => void) => void) {
@@ -11,13 +11,32 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
   if (!chart || !path) return;
   const nav = document.createElement('nav');
   nav.className = 'et-years';
-  nav.ariaLabel = '名片中的年份';
+  const nanchan = root.classList.contains('entry-nc');
+  nav.ariaLabel = nanchan ? '题记与考察' : '名片中的年份';
   nav.innerHTML = '<i class="et-track" aria-hidden="true"></i>';
   const stops: { link: HTMLElement, x: number }[] = [];
-  for (const [year, title] of [['857', '东大殿建成'], ['1937', '营造学社考察']] as const) {
+  const points = nanchan
+    ? [['782', '梁下题记'], ['1953', '实地考察']]
+    : [['857', '东大殿建成'], ['1937', '营造学社考察']];
+  for (const [year, title] of points) {
     const row = years.get(year);
     if (!row?.dataset.x) continue;
     const x = Number(row.dataset.x);
+    const label = document.createElement('a');
+    label.href = '#' + row.id;
+    label.className = 'et-stamp';
+    label.style.setProperty('--point', x + '%');
+    label.style.setProperty('--edge', (100 - x) + 'cqw');
+    label.innerHTML = '<b>' + year + ' <small>年</small></b><span>' + title + '</span>';
+    label.ariaLabel = '读时间轴 ' + year + ' 年，' + title;
+    nav.append(label);
+    stops.push({link:label, x});
+    // 1953 年只在故事原文出现，定位后由年表的「读故事」接续，不往名片里添字。
+    if (nanchan && year === '1953') {
+      const story = row.querySelector<HTMLAnchorElement>('.history-link');
+      if (story) onFollow(label, () => visit(row, story, row.querySelector('p')!));
+      continue;
+    }
     const els = [...root.querySelectorAll('.bp-three dd p')].flatMap(p => [...p.childNodes]);
     const node = els.find((n): n is Text => n instanceof Text && n.data.includes(year));
     if (!node) continue;
@@ -31,15 +50,6 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
     date.ariaLabel = date.title;
     text.replaceWith(date);
     date.append(text);
-    const label = document.createElement('a');
-    label.href = date.href;
-    label.className = 'et-stamp';
-    label.style.setProperty('--point', x + '%');
-    label.style.setProperty('--edge', (100 - x) + 'cqw');
-    label.innerHTML = '<b>' + year + ' <small>年</small></b><span>' + title + '</span>';
-    label.ariaLabel = '读时间轴 ' + year + ' 年，' + title;
-    nav.append(label);
-    stops.push({link:label, x});
     const back = document.createElement('a');
     back.href = '#' + date.id;
     back.className = 'et-back';

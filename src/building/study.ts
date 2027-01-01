@@ -1,4 +1,5 @@
 import { wireShanhua } from './shanhua';
+import { mountSequence } from './sh-sequence';
 import { wireDetails } from './study-details';
 import { wireTower, towerLink } from './tower';
 import { icon } from '../icons';
@@ -186,6 +187,7 @@ export function wireReading(
       const mark = topic.comparison?.items.find((entry) => entry.part === part);
       if (!mark) return;
       focused = mark;
+      if (c.classList.contains('nc-beams')) c.dataset.focus = part;
       buttons.forEach((b, key) => b.setAttribute('aria-pressed', String(key === part)));
       const tags = part === initialScene.part ? initialScene.tags : [{ part }];
       c.dataset.scene = JSON.stringify({ ...initialScene, part, tags });
@@ -203,15 +205,18 @@ export function wireReading(
         b.type = 'button';
         b.textContent = mark.name;
         b.onclick = () => {
-          if (!c.classList.contains('on')) jump(i);
           focusPart(part);
+          if (!c.classList.contains('on')) return jump(i);
           c.dispatchEvent(new CustomEvent('guide-part', { bubbles: true }));
         };
         choices.append(b);
         buttons.set(part, b);
       }
       c.querySelector('.bp-guide')!.before(choices);
-      focusPart(initialScene.part);
+      // 沿剖面从下往上读。同一段原文、同一组按钮，点选和滚动共用构件状态。
+      const parts = [...buttons.keys()];
+      focusPart(parts[0]);
+      mountSequence(c, parts.map(id => ({ id, text: '' })), focusPart);
       c.addEventListener('nc-term', e => {
         const mark = topic.comparison?.items.find(m => m.name === (e as CustomEvent).detail);
         focusPart(mark?.part);

@@ -246,15 +246,15 @@
 .sh-sequence {
   overflow-anchor: none;
 }
-:is(.sh-page, .hall-sequence) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
+:is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
   margin-bottom: 54vh;
 }
-:is(.sh-page, .hall-sequence) .bp-scrolly:not(.no-model) .sh-sequence::after {
+:is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence::after {
   content: '';
   display: block;
   height: clamp(500px, 88svh, 920px);
 }
-:is(.sh-page, .hall-sequence) .bp-scrolly:not(.no-model) .sh-sequence > .bp-step {
+:is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence > .bp-step {
   position: sticky;
   top: var(--sh-top);
   margin-bottom: 0;
@@ -281,12 +281,12 @@
   display: none;
 }
 @media (max-width: 900px) {
-  :is(.sh-page, .hall-sequence) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
+  :is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
     margin-bottom: 32svh;
   }
 }
 @media (--lying) {
-  :is(.sh-page, .hall-sequence) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
+  :is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
     margin-bottom: 60vh;
   }
 }
@@ -311,4 +311,9 @@
   .fg-reading .bp-step .bp-guide { margin-top: 5px; padding-top: 4px; }
   .fg-reading .bp-step .bp-guide button { padding-block: 4px; }
   .fg-reading .bp-step .jc-legend { margin-top: 4px; }
+}
+
+/* 三个梁架镜头各有停留区，卡片在最后一个镜头读完后再退出。 */
+.entry-nc .bp-scrolly:not(.no-model) .sh-sequence::after {
+  height: clamp(560px, 112svh, 1080px);
 }

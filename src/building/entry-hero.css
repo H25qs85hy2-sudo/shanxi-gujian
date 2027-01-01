@@ -109,3 +109,100 @@
   }
   .eh-banner .eh-switch { top: 55px; }
 }
+
+/* 南禅寺的开间与柱头只在同一幅清晨实拍上识读。 */
+@media screen {
+  .entry-nc .eh-switch { z-index: 1; }
+  .entry-nc .nc-facade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1400px;
+    height: 933px;
+    transform-origin: 0 0;
+  }
+  .entry-nc .nc-facade .bp-banner-img {
+    animation: none;
+    mask-image: linear-gradient(transparent, #000 22%, #000 75%, transparent);
+  }
+  .entry-nc .nc-facade .eh-label {
+    left: 520px;
+    top: 390px;
+    transform-origin: 0 50%;
+    transform: scale(var(--inv));
+    translate: calc(var(--reach) * var(--inv)) -50%;
+  }
+  .nc-bay-line { position: absolute; inset: 0; pointer-events: none; }
+  .nc-bay-line button {
+    position: absolute;
+    top: 467px;
+    padding: 0;
+    height: 194px;
+    border: 0;
+    border-top: calc(1px * var(--inv)) solid var(--on-dark);
+    border-radius: 0;
+    pointer-events: auto;
+    cursor: pointer;
+    background: linear-gradient(rgb(245 172 83 / .35), rgb(245 172 83 / .04)) no-repeat 0 0 / 100% 0;
+    transition: background-size var(--motion-panel) var(--ease);
+    color: var(--ink);
+    font: 600 var(--fs-md)/1.55 var(--font-ui);
+  }
+  .nc-bay-line button::before,
+  .nc-bay-line button:last-child::after {
+    content: '';
+    position: absolute;
+    top: -36px;
+    left: 0;
+    height: 226px;
+    width: calc(1px * var(--inv));
+    background: linear-gradient(var(--surface), var(--on-dark-muted) 72%, transparent);
+    box-shadow: 0 1px 3px rgb(30 17 8 / .4);
+  }
+  .nc-bay-line button:last-child::after { left: 100%; }
+  .nc-bay-line button span {
+    position: absolute;
+    top: 0;
+    left: 50%;
+    white-space: nowrap;
+    border-radius: var(--r-sm);
+    box-shadow: var(--shadow-1);
+    padding: 4px 10px;
+    translate: -50% -50%;
+    scale: var(--inv);
+    background: var(--surface);
+    transition: color var(--motion-normal), background var(--motion-normal);
+  }
+  .nc-bay-line button[aria-pressed=true] { background-size: 100% 100%; }
+  .nc-bay-line button[aria-pressed=true] span { background: var(--accent); color: var(--on-dark); }
+  .nc-bay-line button:focus-visible span { outline: 2px solid var(--surface); outline-offset: 3px; }
+  .nc-bay-line button:hover span { box-shadow: 0 0 0 2px var(--on-dark-muted), var(--shadow-2); }
+  .nc-facade [inert] { opacity: 0; pointer-events: none; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .entry-nc .nc-flying .nc-facade { transition: transform var(--motion-scene) var(--ease); }
+  .entry-nc .nc-facade { animation: eh-arrive 1250ms var(--ease) backwards; }
+  .nc-facade > :not(img):not([inert]) { animation: nc-read-in var(--motion-panel) var(--ease) 320ms backwards; }
+}
+@media screen and (max-width: 430px) {
+  .nc-bay-line button { font-size: var(--fs-ui); }
+  .nc-bay-line button span { padding-inline: 6px; }
+  .entry-nc .eh-banner .bp-banner-credit { max-width: calc(100% - 104px); }
+}
+@media screen and (max-width: 500px) {
+  .entry-nc .eh-banner .bp-banner-meta {
+    grid-column: 1 / -1;
+    padding-left: 0;
+    border: 0;
+    width: 100%;
+  }
+  .entry-nc .eh-banner .bp-banner-in { padding-bottom: 18px; }
+  .entry-nc .eh-banner .bp-sub { font-size: var(--fs-sm); }
+  .entry-nc .eh-banner .bp-kicker { font-size: var(--fs-xs); }
+  .entry-nc .eh-banner h1 { font-size: min(var(--fs-3xl), calc((var(--banner-h) - 176px) / 6)); }
+  .entry-nc .eh-banner .bp-banner-actions { justify-content: flex-start; gap: 4px; }
+  .entry-nc .eh-banner .visit-mark { padding-inline: 6px; min-height: 36px; }
+  .entry-nc .eh-banner .visit-marks { gap: 4px; }
+}
+
+@keyframes nc-read-in { from { opacity: 0; } }

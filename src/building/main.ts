@@ -611,6 +611,7 @@ function render(p: Page) {
   trackReading(root, p.id);
   // 横屏分栏须早于 wireScrolly 的首次取景测量。
   if (p.id === 'foguang') root.classList.add('entry-fg');
+  if (p.id === 'nanchan') root.classList.add('entry-nc');
   const jump = wireScrolly(topics);
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -623,7 +624,7 @@ function render(p: Page) {
   let waitingForField = field !== null;
   if (!waitingForField) upgradeBanner(query.has('guide') || !!location.hash);
   wire(unit, thumb?.state);
-  if (p.id === 'foguang') {
+  if (p.id === 'foguang' || p.id === 'nanchan') {
     wireHero(root);
     wireStory(root, unit.id);
     wireCamera(root);
@@ -1103,7 +1104,14 @@ function wireScrolly(topics: StudyTopic[]) {
   let shown = first.model ?? [...frames.keys()][0];
   const huayan = shown === 'huayandian';
   const hallSequence = shown === 'sanqing' || shown === 'jiwang';
-  const hasSequence = hallSequence || shown === 'shanhuadian';
+  const beams = shown === 'nanchan';
+  const hasSequence = hallSequence || shown === 'shanhuadian' || beams;
+  const beamIndex = beams ? topics.findIndex(t => t.guideId === 'braces') : -1;
+  const beamParts = beamIndex < 0 ? [] : (topics[beamIndex].comparison?.items ?? [])
+    .flatMap(mark => mark.part ? [mark.part] : []).reverse();
+  let beamProgress: number | undefined;
+  // 与数两跳相邻的永远是四椽栿。之后由梁架卡自己的滚动进度接手。
+  if (beamIndex >= 0 && follow) scenes[beamIndex + 1].part = beamParts[0];
   const hallModeOf = (el: HTMLElement) => el.dataset.focus || el.dataset.station || 'overview';
   // 从对照链接直达时，两殿在自己的画布上渲染。等读者回到单殿讲解再读 iframe。
   const pairOnly = (card?: HTMLElement) => shown === 'shanhuadian' && card?.dataset.jc === 'compare';
@@ -1269,7 +1277,7 @@ function wireScrolly(topics: StudyTopic[]) {
     else send(id, { cmd: 'layer', layer: sc.layer ?? null });
     send(id, { cmd: 'tags', tags: sc.tags ?? [] });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
-    send(id, { cmd: 'jumps', on: !!sc.jumps, ms });
+    send(id, { cmd: 'jumps', on: !!sc.jumps, ms, ...(beams && card?.classList.contains('nc-beams') ? { part: sc.part, now } : {}) });
     if (id === 'muta') {
       if (card) send(id, {cmd: 'tower-study', ...towerShot(card), ms, now: now || still});
     }
@@ -1383,11 +1391,16 @@ function wireScrolly(topics: StudyTopic[]) {
       if (away < least) [least, best] = [away, s];
     }
     const previous = best.dataset.focus;
+    let progress: number | undefined;
     if (sequential && best) {
-      readSequence(best, line);
+      progress = readSequence(best, line);
+      if (beams && previous !== best.dataset.focus && best.classList.contains('on')) {
+        current = JSON.parse(best.dataset.scene!);
+        apply(current, false, best, timing?.move);
+      }
       if (hallSequence && previous !== best.dataset.focus && best.classList.contains('on')) apply(current, false, best, timing?.move);
     }
-    if (sequential && !hallSequence && best && !still) {
+    if (sequential && !hallSequence && !beams && best && !still) {
       fadeCards(steps, steps.map(s => s.getBoundingClientRect()), line, !!inset.bottom);
       const last = blend;
       blend = betweenCards(steps, rects, best, line);
@@ -1407,7 +1420,24 @@ function wireScrolly(topics: StudyTopic[]) {
     if (follow && best && !box.classList.contains('no-model')) {
       fadeCards(steps, visibleRects, line, !!inset.bottom);
       const adjacent = betweenCards(steps, rects, best, line);
-      if (hallSequence && adjacent) readSequence(adjacent.neighbor, line);
+      if ((hallSequence || beams) && adjacent) readSequence(adjacent.neighbor, line);
+      if (beams) {
+        // 每个构件前后留出一段稳定的阅读区。滚过两卡的间隙后，直接接手当前构件，
+        // 避免快滚到平梁或叉手时又被上一段镜头拉回四椽栿。
+        if (progress !== undefined && !adjacent && ready.has(shown)) {
+          const at = Math.round(progress);
+          const u = Math.max(0, (Math.abs(progress - at) - .14) / .72);
+          const weight = u * u * (3 - 2 * u);
+          const position = at + Math.sign(progress - at) * weight;
+          if (seeking || (position !== beamProgress && (weight > 0 || (beamProgress !== undefined && !Number.isInteger(beamProgress))))) {
+            const next = at + Math.sign(progress - at);
+            send(shown, { cmd: 'fg-flow', a: { ...current, part: beamParts[at] }, b: { ...current, part: beamParts[next] },
+              weight, ms: timing?.track });
+          }
+          beamProgress = position;
+          seeking = false;
+        } else beamProgress = undefined;
+      }
       const i = steps.indexOf(best);
       if ((adjacent || seeking) && ready.has(shown)) {
         const j = adjacent ? steps.indexOf(adjacent.neighbor) : i;
@@ -1450,6 +1480,7 @@ function wireScrolly(topics: StudyTopic[]) {
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
+    if (beams) beamProgress = undefined;
     if (shown === 'nanchan' && !still && !dest.classList.contains('on')) {
       const old = steps.find(s => s.classList.contains('on'));
       if ((old?.matches('.fg-jumps') && dest.matches('.nc-beams')) || (old?.matches('.nc-beams') && dest.matches('.fg-jumps'))) {

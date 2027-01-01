@@ -255,13 +255,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   const ncReading = cfg.name === 'nanchan' && LAYERMAP;
   const fgReader = (cfg.name === 'foguang' || ncReading || !!tower) && LAYERMAP && !STILL;
   let directSection = false;
-  type Flight = { blendTower?: (k:number) => void; slices?: [THREE.Vector3,THREE.Vector3]; section?: boolean; tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
+  type Flight = { sectionX?: [number, number]; blendTower?: (k:number) => void; slices?: [THREE.Vector3,THREE.Vector3]; section?: boolean; tracking?: boolean; p0: THREE.Vector3; t0: THREE.Vector3; p1: THREE.Vector3; t1: THREE.Vector3; f0: number; f1: number; start: number; ms?: number; orbit?: [THREE.Spherical, THREE.Spherical] };
   let flight: Flight | null = null;
   stage.beforeRender.push(() => {
     if (!flight) return;
     // 视角切换 0.8 秒（2026-12-13 按外部评估 7.1：600–900 毫秒看得出方向，又不拖）；中途拖动立即接管
     const k = Math.min(1, (performance.now() - flight.start) / (flight.ms ?? 800));
     const e = flight.tracking ? 1 - Math.pow(1 - k, 3) : k * k * (3 - 2 * k);
+    if (flight.sectionX && cut?.axis === 'x') {
+      cutK = THREE.MathUtils.lerp(flight.sectionX[0], flight.sectionX[1], e);
+      cut.set('x', cutK);
+    }
     if (flight.slices) {
       const [start, end] = flight.slices;
       towerLimits.lerpVectors(start,end,e);
@@ -271,7 +275,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     }
     if (flight.section && flight.orbit) {
       const [a, b] = flight.orbit;
-      const shot = sectionPose(a, b, flight.t0, flight.t1, flight.f0, flight.f1, e);
+      const shot = readingSection(a, b, flight.t0, flight.t1, flight.f0, flight.f1, e);
       camera.position.copy(shot.p);
       controls.target.copy(shot.t);
       camera.fov = shot.fov;
@@ -2436,7 +2440,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     canvas.addEventListener('webglcontextrestored', wake);
   }
   // 同一座殿的五个停靠点。复用原始取景函数，只在首次遇到该机位或画幅改变时量取。
-  type ReadingShot = { view?: View; hide?: Layer[]; jumps?: boolean; cut?: { k: number } };
+  type ReadingShot = { part?: string; view?: View; hide?: Layer[]; jumps?: boolean; cut?: { k: number } };
   type Stop = Required<Pick<Pose, 'p' | 't' | 'fov'>>;
   const stops = new Map<string, Stop>();
   const fadeLayer = fgReader ? fadeReadingLayers(model, scene) : null;
@@ -2447,12 +2451,35 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     wrapEl.classList.add('fg-continuous');
     if (ncReading) wrapEl.classList.add('nc-continuous');
   }
+  // 横剖只保留远侧一榀。按实际构件取景，避免月台和基座把梁架挤成一条细线。
+  function beamPose(part: string): Stop | undefined {
+    const wide = part === 'sichuanfu';
+    if (!wide && part !== 'pingliang' && part !== 'chashou') return;
+    const mesh = model.meshes.find(m => m.userData.part === part);
+    if (!mesh) return;
+    const bounds = new THREE.Box3().setFromObject(mesh);
+    const t = bounds.getCenter(new THREE.Vector3());
+    t.x = bounds.min.x;
+    const breadth = bounds.max.z - bounds.min.z;
+    const fov = 30;
+    const height = Math.max(breadth / ((wide ? .70 : .60) * camera.aspect), breadth * (wide ? .56 : .85));
+    // 短屏的视角条占用更多高度，梁端和脊槫留在视角条下方。
+    const room = canvas.clientHeight - stage.inset.bottom - stage.inset.top;
+    // 相机与目标一起上移，构件在画面中下移，为视角条留出约半行高度。
+    const offset = stage.inset.bottom ? Math.min(.15, 26 / Math.max(1, room)) : wide ? .057 : .035;
+    t.y += height * offset;
+    const p = t.clone();
+    p.x += height / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+    return { p, t, fov };
+  }
   function stopFor(sc: ReadingShot): Stop | undefined {
-    const key = JSON.stringify([sc.view, sc.hide, sc.jumps, sc.cut, camera.aspect, stage.inset.left, stage.inset.bottom]);
+    const key = JSON.stringify([sc.view, sc.hide, sc.jumps, sc.cut, sc.part, camera.aspect, stage.inset.left, stage.inset.bottom]);
     const known = stops.get(key);
     if (known) return known;
     let shot: Stop;
-    if (sc.jumps && cfg.jumpsPose) {
+    const beam = ncReading && sc.cut && sc.part ? beamPose(sc.part) : undefined;
+    if (beam) shot = beam;
+    else if (sc.jumps && cfg.jumpsPose) {
       const j = cfg.jumpsPose();
       shot = { ...j, fov: j.fov ?? pose('corner').fov ?? 32 };
     } else if (sc.cut && (cut?.axis === 'x' || ncReading)) {
@@ -2478,6 +2505,33 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     stops.set(key, shot);
     return shot;
   }
+  // 由柱头出跳退到梁架时，先把横剖转正，从前檐四椽栿的梁头过渡到整榀梁架。
+  // 方向和停留都取自近景到远景的同一进度，倒滚或在两张卡之间点按时走同一条路。
+  let beamEnd: THREE.Vector3 | undefined;
+  function readingSection(a: THREE.Spherical, b: THREE.Spherical, t0: THREE.Vector3, t1: THREE.Vector3, f0: number, f1: number, k: number) {
+    if (!ncReading || !cfg.jumps?.length) return sectionPose(a,b,t0,t1,f0,f1,k);
+    if (!beamEnd) {
+      const beam = model.meshes.find(m => m.userData.part === 'sichuanfu');
+      if (!beam) return sectionPose(a,b,t0,t1,f0,f1,k);
+      const bounds = new THREE.Box3().setFromObject(beam);
+      beamEnd = bounds.getCenter(new THREE.Vector3());
+      // 左右两根梁合并成一张网格，用正在数的柱头确定横向位置。
+      beamEnd.x = cfg.jumps[0].at.x;
+      beamEnd.z = bounds.max.z;
+    }
+    const outward = f0 < f1;
+    const u = outward ? k : 1 - k;
+    const weight = THREE.MathUtils.smoothstep(Math.abs(f1 - f0), 4, 24);
+    const pull = u + weight * .078 * Math.sin(2 * Math.PI * u);
+    const shot = sectionPose(a,b,t0,t1,f0,f1,outward ? pull : 1 - pull);
+    const delta = new THREE.Spherical().setFromVector3(shot.p.sub(shot.t));
+    const reach = weight * Math.sin(Math.PI * u) ** 2;
+    shot.t.lerp(beamEnd, reach * .78);
+    delta.theta += (Math.PI / 2 - delta.theta) * reach;
+    delta.phi += (Math.PI / 2 - delta.phi) * reach * .65;
+    shot.p.setFromSpherical(delta).add(shot.t);
+    return shot;
+  }
   function followReading(a: ReadingShot, b: ReadingShot, w: number, ms = 168) {
     const start = stopFor(a),
       end = stopFor(b);
@@ -2487,7 +2541,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     controls.maxDistance = Math.max(controls.maxDistance, from.radius * 1.02, to.radius * 1.02);
     const section = ncReading && a.cut && b.cut && !!a.jumps !== !!b.jumps;
     if (section) {
-      const shot = sectionPose(from, to, start.t, end.t, start.fov, end.fov, w);
+      const shot = readingSection(from, to, start.t, end.t, start.fov, end.fov, w);
       flyTo(shot.p, shot.t, shot.fov, true);
     } else {
       const turn = to.theta - from.theta;
@@ -2503,10 +2557,15 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       flight.ms = ms;
       flight.start -= 12;
     }
-    wrapEl.style.setProperty('--fg-lines', String(Math.max(0, Math.min(1, (0.46 - w) * 3.6))));
+    // 横剖退镜时，等梁架标签的落点进入视窗再露出，不能停在两卡之间就悬在边缘。
+    const withinBeams = ncReading && a.part && b.part && a.cut && b.cut;
+    const lineAlpha = withinBeams ? 1 : section
+      ? 1 - THREE.MathUtils.smoothstep(w, .09, a.jumps ? .34 : .22)
+      : Math.max(0, Math.min(1, (0.46 - w) * 3.6));
+    wrapEl.style.setProperty('--fg-lines', String(lineAlpha));
     clearTimeout(lineReset);
     // 停在剖面过渡正中时，避免尚未入画的构件冒出标注。
-    if (w && !(section && w > 0.3))
+    if (w && !section && !withinBeams)
       lineReset = window.setTimeout(() => {
         wrapEl.style.setProperty('--fg-lines', '1');
       }, 300);
@@ -2518,6 +2577,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   ] as const;
   const entryHidden = entryLayers.map(([layer]) => layer);
   function approachHall(k: number, now: boolean, ms = 176) {
+    if (ncReading) return approachNanchan(k, now, ms);
     const start = stopFor({ view: 'corner' });
     const end = stopFor({ view: 'top', hide: entryHidden });
     if (!start || !end) return;
@@ -2546,6 +2606,56 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     else {
       flyTo(p, t, fov, true);
       if (flight) {
+        flight.tracking = true;
+        flight.ms = ms;
+        flight.start -= 12;
+      }
+    }
+  }
+  // 南禅寺第一卡本就是横剖。先从正面看明间、次间，越过檐角再从近侧切入。
+  // 前半段把同一个剖面留在殿外，免得来回滚动时反复编译剖切材质。
+  let enteringNanchan = false;
+  function approachNanchan(k: number, now: boolean, ms: number) {
+    if (cut?.axis !== 'x') return;
+    enteringNanchan = k < 1;
+    const front = stopFor({view: 'front'});
+    const corner = stopFor({view: 'corner'});
+    const section = stopFor({cut: {k: .5}});
+    if (!front || !corner || !section) return;
+    const {smoothstep, lerp} = THREE.MathUtils;
+    const start = k < .5 ? front : corner;
+    const end = k < .5 ? corner : section;
+    const a = new THREE.Spherical().setFromVector3(start.p.clone().sub(start.t));
+    const b = new THREE.Spherical().setFromVector3(end.p.clone().sub(end.t));
+    const u = k < .5 ? k * 2 : k * 2 - 1;
+    const orbit = k < .5 ? u*u*(2-u) : u*(1+u*(1-u));
+    // 山面还在时按整座殿取景，剖面移向殿心后才压近到原来的横剖。
+    const push = k < .5 ? smoothstep(u,0,.86) : smoothstep(u,.34,1);
+    const radius = lerp(a.radius, b.radius, push);
+    const t = start.t.clone().lerp(end.t, push);
+    const fov = lerp(start.fov, end.fov, push);
+    const p = new THREE.Vector3().setFromSphericalCoords(radius, lerp(a.phi,b.phi,smoothstep(u,0,1)), lerp(a.theta,b.theta,orbit)).add(t);
+    controls.maxDistance = Math.max(controls.maxDistance, radius * 1.02);
+    const plane = 1 - .5 * smoothstep(k,.57,.92);
+    const light = k >= .83 ? '梁架' : null;
+    if (highlightedLayer !== light) {
+      highlightedLayer = light;
+      lightLayer(light);
+      syncDraw();
+      if (now) spot.tick(true);
+    }
+    clearTimeout(lineReset);
+    wrapEl.style.setProperty('--fg-lines', String(smoothstep(k,.88,.99)));
+    lastView = null;
+    userMoved = false;
+    if (now) {
+      cutK = plane;
+      cut.set('x', plane);
+      placeCamera(p, t, fov);
+    } else {
+      flyTo(p, t, fov, true);
+      if (flight) {
+        flight.sectionX = [cutK, plane];
         flight.tracking = true;
         flight.ms = ms;
         flight.start -= 12;
@@ -2649,14 +2759,19 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
     const guideMs = LAYERMAP && e.source === parent && typeof d.ms === 'number' && d.ms >= 50 && d.ms <= 600 ? d.ms : undefined;
     if (guideMs) guideBusyUntil = Math.max(guideBusyUntil, performance.now() + guideMs + 100);
+    // 从入口直接点到任意讲解时也要恢复引线，避免继承空置的入场画面。
+    if (enteringNanchan && !directSection && e.source === parent && d.cmd === 'inset') {
+      wrapEl.style.setProperty('--fg-lines', '1');
+      enteringNanchan = false;
+    }
     if (ncReading && !STILL && e.source === parent && d.cmd === 'nc-direct') {
       directSection = true;
       clearTimeout(lineReset);
       wrapEl.style.setProperty('--fg-lines', '0');
-      lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines', '1'), 610);
+      lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines', '1'), 760);
       return;
     }
-    if (fgReader && cfg.name === 'foguang' && e.source === parent && d.cmd === 'fg-approach') {
+    if (fgReader && (cfg.name === 'foguang' || ncReading) && e.source === parent && d.cmd === 'fg-approach') {
       if (typeof d.k === 'number' && d.k >= 0 && d.k <= 1) approachHall(d.k, !!d.now, guideMs);
       return;
     }
@@ -2824,11 +2939,22 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     }
     else if (d.cmd === 'jumps') {
       setJumps(!!d.on, typeof d.near === 'number' && d.near > 0 ? d.near : 1);
+      if (ncReading && cut?.axis === 'x' && d.part && e.source === parent) {
+        const beam = stopFor({ part: d.part, cut: { k: cutK } });
+        if (beam) {
+          if (!directSection) {
+            clearTimeout(lineReset);
+            wrapEl.style.setProperty('--fg-lines', '1');
+          }
+          if (d.now) placeCamera(beam.p, beam.t, beam.fov);
+          else flyTo(beam.p, beam.t, beam.fov, true);
+        }
+      }
       // jumps 是这组指令的最后一项。此时剖面、视角和逐跳取景已共同确定最终机位。
       if (guideMs && flight && fgReader) flight.ms = guideMs;
       if (directSection && flight?.orbit) {
         flight.section = true;
-        flight.ms = 860;
+        flight.ms = 960;
       }
       directSection = false;
     }
