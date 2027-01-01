@@ -73,6 +73,7 @@
 - 数据检查通过时会打印几条“提醒”（坐标落在名录所写地级市之外）。这些只是提醒，不算失败。
 - **页头导航**只在 `scripts/catalog.mjs` 一处写：各页 HTML 里只有一个空的 `<header class="site-header">`，`vite.config.ts` 的插件在构建和开发服务器里把生成的页头填进去。导航四项：地图（`./?map`，不经过封面；左上角印章回首页封面）、建筑（鼠标停上去展开全部建筑页，S、A 分两栏；点了进总目录。手机、平板没有悬停：第一下点“建筑”展开下拉，再点才进总目录，点别处收起，靠页头里一段小脚本 `NAV_TOUCH`；窄于 560 像素时下拉贴满页头宽度、一列排）、模型（同样展开：九座模型，另一栏是同比例对比、屋顶变形器；点了进模型总页。九个模型页、对比页、变形器页都高亮这一项）、古建入门。建筑列表从 `data/buildings/*.json` 收（`catalog()`，同时作为虚拟模块 `virtual:catalog` 给总目录页、地图名片用；每条带 `buildingId`，名片标题下写建筑页讲的那座单体），新做建筑页不用改导航。开发服务器下加了建筑页 JSON 要重开 `npm run dev`。样式在 `src/style.css`；`.site-header > p` 是副标题，别写成 `.site-header p`（会把下拉里的栏目名也藏掉）
 - **冒烟测试** `scripts/smoke.mjs` 用 npm 包 `playwright-core` 驱动本机装的 Google Chrome（不另外下载浏览器），起 `vite preview` 读 `dist/`。没放进 `npm run build` 和自动部署：要几分钟。改了版式、页头、模型查看器后跑一遍
+  - `node scripts/check-navigation.mjs` 在正式构建上验证首屏搜索、我的探索、故事模型、现场分层返回及转屏后的章节续读。
   - `node scripts/check-field.mjs` 在正式构建上模拟现场照片慢载与重试、木塔横竖屏编号点按、首次访问时清单请求失败及恢复、保存后清掉普通缓存再断网重开。
   - `npm run smoke -- motion` 单独检查八座旗舰建筑的导读。直达讲解后快速跨两站，在镜头运动中折返，核对相机位置、目标点、视角、卡片和子项。
   - 木塔导读检查暗层斜撑标注出现，转到柱网时标注移除。圣母殿检查导读包被复用，正常加载不再请求独立页的遮蔽文件。离线清单同时带上两份数据。
@@ -177,7 +178,7 @@ src/
     thumbspec.ts                  示意小图该摆的形制、年代（纯计算，不读 three.js）；thumbFor、morphHref 在这里
     thumbs.ts                     示意小图（用屋顶变形器按形制和年代渲染，标“示意”），建筑页“认形制”、古建入门、专题和名片转台用；画之前量台基四角，会掉出画面就把画面往上挪；悬浮卡不用它，改放实拍照片
     turntable.ts                  名片里示意殿堂的转台
-    photos.ts                     实拍照片轮播和全屏看图（打开时在浏览记录里添一步，“后退”只关大图，各页都不用另外处理）；coverOf() 给悬浮卡取封面（第一张横幅照片，先放小图、大图下载好再换上）。没有照片的单位悬浮卡不放图
+    photos.ts                     实拍照片轮播和全屏看图（默认后退只关大图，现场模式通过 openRoutedPhoto 统一管理各层历史）；coverOf() 给悬浮卡取封面（第一张横幅照片，先放小图、大图下载好再换上）。没有照片的单位悬浮卡不放图
     splitter.ts                   左边画面和右栏之间的拖动分隔线（地图页、模型页共用）
     data.ts era.ts                数据读入、年代换算
     boundaries.ts                 省界、市界（只有地图页用）
@@ -244,6 +245,7 @@ data/                             所有内容数据（见 data.md）；routes.j
 docs/sources.md                   出处清单、资料查找记录、核实情况、读图判断、已知简化、照片叠合结果
 scripts/
   check-data.mjs                  构建前的数据检查（规则见 data.md）
+  check-navigation.mjs            短屏搜索、弹层返回与横竖屏续读
   check-field.mjs                 现场模式、触控点选及离线资料包专项检查
   smoke.mjs                       冒烟测试（npm run smoke）
   visual.mjs                      画面检查（npm run visual）：压字、标签跳位、模型取景，截图对比

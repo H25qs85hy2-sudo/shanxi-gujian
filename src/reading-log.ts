@@ -5,7 +5,7 @@ export const chapters = {
   'key-form': '认形制', 'key-grade': '读等级', 'key-structure': '拆结构',
   onsite: '到现场必看', practical: '实用信息', sources: '出处',
 };
-type Chapter = keyof typeof chapters;
+export type Chapter = keyof typeof chapters;
 type Entry = { id: string; chapter: Chapter };
 export function recentReading(): Entry[] {
   try {
@@ -34,9 +34,7 @@ export function trackReading(root: HTMLElement, id: string) {
     pending = window.setTimeout(() => {
       if (document.hidden || root.closest('[inert]') || document.documentElement.classList.contains('fd-open')) return;
       waiting = false;
-      const link = toc.querySelector<HTMLAnchorElement>('.fg-sections:not([hidden]) a[aria-current], :scope > a[aria-current]:not([href="#keys"])')
-        ?? toc.querySelector<HTMLAnchorElement>(':scope > a[aria-current]');
-      const chapter = (link?.hash.slice(1) || 'card') as Chapter;
+      const chapter = (toc.dataset.chapter || 'card') as Chapter;
       if (!Object.hasOwn(chapters, chapter)) return;
       const recent = recentReading();
       if (recent[0]?.id !== id || recent[0].chapter !== chapter)
@@ -46,6 +44,6 @@ export function trackReading(root: HTMLElement, id: string) {
   document.addEventListener('visibilitychange', () => {
     if (waiting && !document.hidden) schedule();
   });
-  new MutationObserver(schedule).observe(toc, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+  new MutationObserver(schedule).observe(toc, { attributeFilter: ['data-chapter'] });
   schedule();
 }

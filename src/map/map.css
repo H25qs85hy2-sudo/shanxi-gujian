@@ -2472,13 +2472,13 @@ html:not(.cover-boot) .map-main:not(.cover-wait) .map-wrap:not(.mode-3d) .credit
     height: 34px;
   }
 
-  /* 矮屏幕上地图不再缩：至少 420 像素高（页面那一行跟着地图的高度走） */
+  /* 短屏给首屏搜索留出整行，地图内部仍可拖动。封面另按整屏取景。 */
   .map-main {
     grid-template-rows: auto auto;
   }
 
   .map-wrap {
-    height: max(70svh, 460px); /* 2026-12-09 从 60vh 加高：全省是竖长条，矮了显得很小 */
+    height: clamp(280px, 100svh - var(--map-trim, 164px) - env(safe-area-inset-bottom, 0px), max(70svh, 460px));
   }
 
   .map-hint {

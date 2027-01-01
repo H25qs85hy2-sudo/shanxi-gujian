@@ -604,7 +604,7 @@ function render(p: Page) {
     place: p.place,
     page: { id: p.id, review: p.review },
   });
-  if (['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi', 'shanhuasi', 'yonglegong', 'jiwangmiao'].includes(p.id)) readPosition(root);
+  readPosition(root, ['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi', 'shanhuasi', 'yonglegong', 'jiwangmiao'].includes(p.id));
   trackReading(root, p.id);
   const jump = wireScrolly(topics);
   if (topics.some(t => t.guideId) && jump) {
@@ -664,6 +664,12 @@ function render(p: Page) {
       });
     const guide = wireOnsite(root, open);
     fieldBtn.addEventListener('click', () => open(guide.selected()));
+    // 关闭现场模式后前进，或刷新正文再前进。现场内的层级变化由 field.ts 接管。
+    window.addEventListener('popstate', (event) => {
+      if (!event.state?.field || document.querySelector('.bp-field')) return;
+      const point = new URLSearchParams(location.search).get('field');
+      if (point !== null) open(Number(point));
+    });
     if (field !== null) open(Number(field) || undefined);
   }
 }
@@ -858,38 +864,34 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
   wireScaleFigure();
   wireMatch(unit.id);
   wireTimeline(root);
-  for (const b of root.querySelectorAll<HTMLButtonElement>('.bp-story-3d'))
-    b.addEventListener('click', () => openModelScene(JSON.parse(b.dataset.scene!) as Scene & { model: string }, b.dataset.title!, b));
+  wireStoryModels();
   // 各节、时间轴各条滚到眼前再渐显
   reveal(root, '.bp-sec > *:not(.bp-tl-body), .bp-tl > li');
 
   // 看点照片
   for (const b of root.querySelectorAll<HTMLButtonElement>('[data-photo]')) b.addEventListener('click', () => openPhoto(unit.id, b.dataset.photo!));
+}
 
-  if (root.classList.contains('fg-page')) return;
-  // 目录跟着滚动高亮
-  const links = new Map([...root.querySelectorAll<HTMLAnchorElement>('.bp-toc a')].map((a) => [a.hash.slice(1), a]));
-  const io = new IntersectionObserver(
-    (entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        for (const [k, a] of links) k === e.target.id ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current');
-        // 手机上目录是横着的一条，放不下：亮着的那一项跟着滚到中间（只滚这一条，不动页面）
-        const on = links.get(e.target.id);
-        const bar = on?.parentElement;
-        if (on && bar && bar.scrollWidth > bar.clientWidth + 1)
-          bar.scrollTo({
-            left: on.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2,
-            behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
-          });
-      }
-    },
-    { rootMargin: '-30% 0px -60% 0px' },
-  );
-  for (const k of links.keys()) {
-    const el = document.getElementById(k);
-    if (el) io.observe(el);
+// 故事模型占一条独立历史。后退先回原文，前进、刷新或从完整模型返回可重新打开。
+function wireStoryModels() {
+  const buttons = [...root.querySelectorAll<HTMLButtonElement>('.bp-story-3d')];
+  if (!buttons.length) return;
+  let hide: (() => void) | undefined;
+  function route() {
+    const button = buttons[history.state?.storyModel];
+    if (button && !hide) {
+      hide = openModelScene(JSON.parse(button.dataset.scene!) as Scene & { model: string }, button.dataset.title!, button);
+    } else if (!button && hide) {
+      hide();
+      hide = undefined;
+    }
   }
+  buttons.forEach((button, index) => button.addEventListener('click', () => {
+    history.pushState({ ...history.state, storyModel: index, storyTop: button.getBoundingClientRect().top }, '');
+    route();
+  }));
+  addEventListener('popstate', route);
+  route();
 }
 
 /**
@@ -897,6 +899,7 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
  * 关掉时把焦点还给按钮。
  */
 function openModelScene(sc: Scene & { model: string }, title: string, from: HTMLElement) {
+  const top = history.state?.storyTop;
   const el = document.createElement('div');
   el.className = 'bp-modal';
   el.setAttribute('role', 'dialog');
@@ -931,28 +934,46 @@ function openModelScene(sc: Scene & { model: string }, title: string, from: HTML
       cap.textContent = d.name ? `正在讲：${d.name}（${d.layer}层）` : '';
     }
   };
-  const close = () => {
-    el.remove();
-    removeEventListener('message', onMsg);
-    removeEventListener('keydown', key, true);
-    document.documentElement.classList.remove('bp-modal-on');
-    release();
-  };
+  const close = () => history.back();
   const key = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape') return;
+    if (e.key !== 'Escape' || e.defaultPrevented || e.repeat) return;
     e.preventDefault();
     close();
   };
   addEventListener('message', onMsg);
-  addEventListener('keydown', key, true);
+  addEventListener('keydown', key);
   // 万一模型页没发 model-ready，读完几秒后也把占位撤掉
-  frame.addEventListener('load', () => setTimeout(() => stage.classList.remove('loading', 'skeleton'), 4000), { once: true });
+  let timer = 0;
+  frame.addEventListener('load', () => {
+    // iframe 的键盘事件不会冒泡到父页。模型未处理的 Esc 交给外层弹窗。
+    frame.contentDocument?.defaultView?.addEventListener('keydown', key);
+    clearTimeout(timer);
+    timer = window.setTimeout(() => stage.classList.remove('loading', 'skeleton'), 4000);
+  });
   el.addEventListener('click', (e) => {
     if (e.target === el) close();
   });
   el.querySelector('.bp-modal-close')!.addEventListener('click', close);
   document.documentElement.classList.add('bp-modal-on');
   el.querySelector<HTMLButtonElement>('.bp-modal-close')!.focus();
+  return () => {
+    clearTimeout(timer);
+    frame.contentDocument?.defaultView?.removeEventListener('keydown', key);
+    el.remove();
+    removeEventListener('message', onMsg);
+    removeEventListener('keydown', key);
+    document.documentElement.classList.remove('bp-modal-on');
+    release();
+    // 浏览器在 popstate 之后还可能定位到 #stories。等锚点定位结束再对齐原来的按钮。
+    requestAnimationFrame(() => {
+      if (!from.isConnected || from.closest('[inert]')) return;
+      if (Number.isFinite(top)) {
+        const y = Math.min(top, innerHeight - from.offsetHeight);
+        scrollBy({ top: from.getBoundingClientRect().top - y, behavior: 'instant' });
+      }
+      if (document.activeElement === document.body) from.focus({ preventScroll: true });
+    });
+  };
 }
 
 /**

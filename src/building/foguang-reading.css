@@ -87,6 +87,7 @@
   }
 }
 @media screen and (max-width: 760px) {
+  .bp-key { scroll-margin-top: 52px; }
   .fg-sections {
     display: none;
   }

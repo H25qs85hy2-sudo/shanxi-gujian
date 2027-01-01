@@ -220,7 +220,7 @@ export function registerPhotoLayer(file: string, install: PhotoLayer) {
   layers.set(file, install);
 }
 let box: HTMLElement | null = null;
-function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void, after?: () => void) {
+function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void, after?: () => void, requestClose?: () => void) {
   if (box) return; // 已经开着
   const el = document.createElement('div');
   box = el;
@@ -287,7 +287,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
   }
   function close() {
     if (!el.isConnected) return;
-    hide();
+    if (!requestClose) hide();
     leave();
   }
   function key(e: KeyboardEvent) {
@@ -299,7 +299,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     e.stopPropagation();
   }
   window.addEventListener('keydown', key, true);
-  const leave = backCloses(hide, after);
+  const leave = requestClose ?? backCloses(hide, after);
   if (list.length === 1) for (const c of el.querySelectorAll<HTMLElement>('.lb-prev,.lb-next')) c.hidden = true;
   el.querySelector('.lb-prev')!.addEventListener('click', () => show(i - 1));
   el.querySelector('.lb-next')!.addEventListener('click', () => show(i + 1));
@@ -317,6 +317,14 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
   img.draggable = false;
   show(i);
   el.querySelector<HTMLButtonElement>('.lb-close')!.focus();
+  return hide;
+}
+
+/** 外层自己管理前进、后退时，只交还实际的关闭函数，不再额外压一条历史。 */
+export function openRoutedPhoto(unitId: string, file: string, select: (file: string) => void, requestClose: () => void) {
+  const list = photosOf(unitId);
+  const i = list.findIndex((photo) => photo.file === file);
+  if (i >= 0) return openLightbox(list, i, (n) => select(list[n].file), undefined, requestClose);
 }
 
 /** 直接打开某张照片的全屏看图（建筑页的看点小图用），可以左右翻同一单位的其他照片 */

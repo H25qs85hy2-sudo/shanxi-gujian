@@ -2160,12 +2160,16 @@ function setupTabs() {
   const explore = panes.get('explore')!;
   // 标签条贴在搜索框下面（搜索框自己也吸顶，电脑上 top 是负的）
   const search = $<HTMLElement>('.map-search');
+  const header = $<HTMLElement>('.site-header');
   const stick = () => (bar.style.top = `${search.offsetHeight + (parseFloat(getComputedStyle(search).top) || 0)}px`);
   const alignRoute = () => {
+    // 页头可能折成两行。封面上的搜索栏隐藏，进入地图后再量。
+    if (search.offsetHeight) wrap.style.setProperty('--map-trim', `${header.offsetHeight + search.offsetHeight + 1}px`);
     stick();
     routesEl.style.setProperty('--rt-top', (parseFloat(bar.style.top) + bar.offsetHeight) + 'px');
   };
   const headerSize = new ResizeObserver(alignRoute);
+  headerSize.observe(header);
   headerSize.observe(search);
   headerSize.observe(bar);
   alignRoute();

@@ -40,6 +40,7 @@ export function exploration(root: HTMLElement, refresh: () => void) {
   const bar = drawer.querySelector<HTMLElement>('.ex-tabs')!;
   const buttons = [...bar.querySelectorAll('button')];
   const ul = drawer.querySelector('ul')!;
+  const body = ul.parentElement!;
   const status = drawer.querySelector('p')!;
   const clear = drawer.querySelector<HTMLButtonElement>('.ex-foot button')!;
   const tip = drawer.querySelector<HTMLElement>('.ex-foot span')!;
@@ -114,8 +115,8 @@ export function exploration(root: HTMLElement, refresh: () => void) {
     if (current === tabs[i]) return;
     current = tabs[i];
     render();
-    const body = ul.parentElement!;
     body.scrollTop = 0;
+    remember();
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
       body.getAnimations().forEach(a => a.cancel());
       body.animate([{ opacity: 0, transform: 'translateY(8px)' }, { opacity: 1, transform: 'none' }], 200);
@@ -128,20 +129,50 @@ export function exploration(root: HTMLElement, refresh: () => void) {
     render();
     buttons[0].focus();
   };
+  // 只给抽屉增加一步。切换标签、滚动列表只更新这一步，不把个人记录写进网址。
+  function remember() {
+    if (!drawer.open || location.hash !== '#records') return;
+    history.replaceState({ ...history.state, records: { tab: current, top: body.scrollTop } }, '');
+  }
+  function route() {
+    if (location.hash === '#records' && marksAvailable()) {
+      if (drawer.open) return;
+      const saved = history.state?.records;
+      if (saved && tabs.includes(saved.tab)) current = saved.tab;
+      drawer.showModal();
+      render();
+      body.scrollTop = saved?.top ?? 0;
+    } else if (drawer.open) {
+      drawer.close();
+      open.focus({ preventScroll: true });
+    }
+  }
   function show() {
     if (drawer.open || !marksAvailable()) return;
-    drawer.showModal();
-    render();
+    history.pushState({ ...history.state, records: { tab: current, top: 0 } }, '', '#records');
+    route();
+  }
+  function close() {
+    remember();
+    history.back();
   }
   open.onclick = show;
-  drawer.querySelector<HTMLButtonElement>('.ex-top button')!.onclick = () => drawer.close();
-  drawer.onclick = e => { if (e.target === drawer && e.clientX > drawer.getBoundingClientRect().right) drawer.close(); };
-  drawer.onclose = () => {
-    if (location.hash === '#records') history.replaceState(history.state, '', location.pathname + location.search);
-    open.focus({ preventScroll: true });
-  };
-  const route = () => { if (location.hash === '#records') show(); };
+  drawer.querySelector<HTMLButtonElement>('.ex-top button')!.onclick = close;
+  drawer.oncancel = e => { e.preventDefault(); close(); };
+  drawer.onclick = e => { if (e.target === drawer && e.clientX > drawer.getBoundingClientRect().right) close(); };
+  ul.addEventListener('click', remember, true);
+  let timer = 0;
+  body.addEventListener('scroll', () => {
+    clearTimeout(timer);
+    timer = window.setTimeout(remember, 120);
+  });
+  window.addEventListener('popstate', route);
   window.addEventListener('hashchange', route);
+  // 从外部直达，先留下目录作为返回目标。刷新、前进、从建筑页返回都沿用原历史。
+  if (location.hash === '#records' && marksAvailable() && !history.state?.records) {
+    history.replaceState(history.state, '', location.pathname + location.search);
+    show();
+  }
   route();
   return () => { header.classList.toggle('ex-disabled', !marksAvailable()); render(); };
 }

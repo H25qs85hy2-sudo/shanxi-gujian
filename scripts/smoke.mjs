@@ -741,6 +741,8 @@ try {
       await page.waitForSelector('[data-angle=top][aria-pressed=true]');
       await page.click('#to-compare');
       const divider = page.locator('.cs-stack input');
+      // 剪影生成前滑块已在 DOM 里但不可聚焦，此时按键会落到 body。
+      await divider.waitFor({ state: 'visible' });
       await divider.press('ArrowRight');
       await page.waitForURL(url => url.searchParams.get('cut') === '51');
       await page.reload();

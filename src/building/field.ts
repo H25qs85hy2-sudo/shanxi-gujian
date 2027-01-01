@@ -7,7 +7,7 @@ import './field.css';
 import { observePlanMarks } from './plan-marks';
 import { mountOffline } from './offline';
 import { holdFocus } from '../modal';
-import { focusPos, openPhoto, sourceLink, type Photo } from '../map/photos';
+import { focusPos, openRoutedPhoto, sourceLink, type Photo } from '../map/photos';
 
 export interface FieldItem {
   n: number;
@@ -99,6 +99,8 @@ export function openField(o: FieldOptions) {
   let i = Math.max(0, items.findIndex((it) => it.n === (o.start ?? saved.at ?? items[0].n)));
   const reduce = matchMedia('(prefers-reduced-motion: reduce)');
   let largeMap = false;
+  let dismissPhoto: (() => void) | undefined;
+  let leaving = false;
 
   const el = document.createElement('div');
   el.className = 'bp-field';
@@ -175,13 +177,18 @@ export function openField(o: FieldOptions) {
     locate.setAttribute('aria-pressed', String(largeMap));
     locate.textContent = largeMap ? '回看点' : '方位图';
   }
-  function switchMap() {
-    largeMap = !largeMap;
+  function setMap(expanded: boolean) {
+    largeMap = expanded;
     placeMap();
+    $('.fd-close').setAttribute('aria-label', largeMap ? '回看点（Esc）' : '退出现场模式（Esc）');
     body.scrollTop = side.scrollTop = photoBox.scrollTop = 0;
     if (!reduce.matches) map?.animate([{ opacity: .6 }, { opacity: 1 }], 180);
   }
-  locate?.addEventListener('click', switchMap);
+  locate?.addEventListener('click', () => {
+    if (largeMap) return back();
+    history.pushState({ ...history.state, field: { map: true } }, '');
+    setMap(true);
+  });
   for (const svg of el.querySelectorAll('.fd-map .plan')) svg.setAttribute('role', 'group');
 
   const planMarks = map && observePlanMarks(map);
@@ -248,11 +255,8 @@ export function openField(o: FieldOptions) {
         void load(0);
         return;
       }
-      openPhoto(o.unitId, ph.file, () => {
-        if (!open.isConnected) return;
-        open.focus({ preventScroll: true });
-        if (!reduce.matches) open.animate([{boxShadow:'0 0 0 2px var(--accent)'}, {boxShadow:'0 0 0 2px transparent'}], 450);
-      });
+      history.pushState({ ...history.state, field: { map: largeMap, photo: ph.file } }, '');
+      enlarge(ph.file);
     });
   }
   const show = (k: number, step = 0, missed = false) => {
@@ -312,40 +316,45 @@ export function openField(o: FieldOptions) {
     seenBtn.textContent = on ? '✓ 看过了' : '看过了';
     count.innerHTML = `第 <b>${i + 1}</b> / ${items.length} 处<span> · 已看 ${seen.size}</span>`;
     save(o.pageId, { seen: [...seen], at: it.n });
-    const url = new URL(location.href);
-    url.searchParams.set('field', String(it.n));
-    history.replaceState(history.state, '', url);
+    syncPoint();
   };
 
-  // 退出时网址去掉 field，刷新不再进现场模式
-  const clean = () => {
+  // 看点编号可分享。放大方位图和实拍只记在本次浏览历史里，各占一步。
+  function syncPoint() {
     const url = new URL(location.href);
-    url.searchParams.delete('field');
+    url.searchParams.set('field', String(items[i].n));
     history.replaceState(history.state, '', url);
-    requestAnimationFrame(() => {
-      history.scrollRestoration = 'auto';
-      o.onClose?.(items[i].n);
-    });
-  };
-  const close = (fromPop = false) => {
+  }
+  function enlarge(file: string) {
+    dismissPhoto = openRoutedPhoto(o.unitId, file, (photo) => {
+      if (photo !== history.state?.field?.photo)
+        history.replaceState({ ...history.state, field: { map: largeMap, photo } }, '');
+    }, back);
+  }
+  function back() {
+    if (leaving) return;
+    leaving = true;
+    history.back();
+  }
+  function close() {
     el.remove();
     resized.disconnect();
     planMarks?.disconnect();
     document.documentElement.classList.remove('fd-open');
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('popstate', onPop);
-    if (fromPop || !history.state?.field) clean();
-    else {
-      window.addEventListener('popstate', clean, { once: true });
-      history.back();
-    }
     release();
-  };
+    requestAnimationFrame(() => {
+      if (history.state?.field) return;
+      history.scrollRestoration = 'auto';
+      o.onClose?.(items[i].n);
+    });
+  }
   const onKey = (e: KeyboardEvent) => {
-    if (document.querySelector('.lightbox') || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (leaving || dismissPhoto || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Escape') {
-      if (largeMap) { switchMap(); locate?.focus({ preventScroll: true }); }
-      else close();
+      e.preventDefault();
+      back();
       return;
     }
     const go = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1
@@ -356,21 +365,46 @@ export function openField(o: FieldOptions) {
     show(go, go > i ? 1 : -1);
     if (moveFocus) dots[i].focus({ preventScroll: true });
   };
-  // 手机上按“后退”退出现场模式，不离开这一页；正开着大图时先关大图（photos.ts 自己接住）
-  const onPop = () => {
-    if (!history.state?.field) close(true);
+  const onPop = (event: PopStateEvent) => {
+    leaving = false;
+    const target = event.state?.field;
+    const fromPhoto = !!dismissPhoto;
+    dismissPhoto?.();
+    dismissPhoto = undefined;
+    if (!target) return close();
+    const fromMap = largeMap && !target.map;
+    if (largeMap !== !!target.map) setMap(!!target.map);
+    if (fromMap || fromPhoto) {
+      // 图上换过看点，退回正文卡片也应看到新位置，不能采用旧记录的编号。
+      syncPoint();
+      if (fromMap) locate?.focus({ preventScroll: true });
+      else {
+        const open = el.querySelector<HTMLButtonElement>('.fd-photo-open');
+        open?.focus({ preventScroll: true });
+        if (!reduce.matches) open?.animate([{boxShadow:'0 0 0 2px var(--accent)'}, {boxShadow:'0 0 0 2px transparent'}], 450);
+      }
+    } else {
+      const n = Number(new URLSearchParams(location.search).get('field'));
+      const k = items.findIndex(it => it.n === n);
+      if (k >= 0 && k !== i) show(k);
+    }
+    if (target.photo) enlarge(target.photo);
   };
   document.addEventListener('keydown', onKey);
   window.addEventListener('popstate', onPop);
   // 退出时不让浏览器自己摆滚动位置：这期间页面上方读好了东西、变高了，摆回去会错开。
   // 刷新、从别的页退回来时，这一步已经在浏览记录里，不再添，不然“后退”要多按一次
-  const again = !!history.state?.field;
-  if (!again) {
+  const restored = history.state?.field;
+  if (!restored) {
+    // 直达现场模式也先留一条干净的正文地址，退出后刷新不会重新打开。
+    const url = new URL(location.href);
+    url.searchParams.delete('field');
     history.scrollRestoration = 'manual';
-    history.pushState({ ...history.state, field: true }, '', location.href);
+    history.replaceState(history.state, '', url);
+    history.pushState({ ...history.state, field: { map: false } }, '');
   }
 
-  $('.fd-close').addEventListener('click', () => close());
+  $('.fd-close').addEventListener('click', back);
   $('.fd-prev').addEventListener('click', () => show(i - 1, -1));
   $('.fd-next').addEventListener('click', () => show(i + 1, 1));
   for (const [k, d] of dots.entries()) d.addEventListener('click', () => show(k, k > i ? 1 : -1));
@@ -425,5 +459,7 @@ export function openField(o: FieldOptions) {
   mountOffline($<HTMLElement>('.fd-offline'), o.pageId, { name: o.name, threeD: o.threeD });
 
   show(i);
+  if (restored?.map && map) setMap(true);
   $<HTMLButtonElement>('.fd-close').focus({ preventScroll: true });
+  if (restored?.photo) enlarge(restored.photo);
 }

@@ -1,5 +1,6 @@
 import type { CatalogEntry } from '../../scripts/catalog.d.mts';
 import { buildingUrl } from '../page-url';
+import { chapters as chapterLabels, type Chapter } from '../reading-log';
 import './continuation.css';
 
 type Stop = { b: CatalogEntry; region: string };
@@ -78,15 +79,14 @@ export function wireContinuation(root: HTMLElement, footer: HTMLElement, unitId:
     return link;
   });
   const syncChapter = () => {
-    const chapter = toc.querySelector<HTMLAnchorElement>('.fg-sections:not([hidden]) a[aria-current], :scope > a[aria-current]:not([href="#keys"])')
-      ?? toc.querySelector<HTMLAnchorElement>(':scope > a[aria-current]') ?? chapters[0];
+    const chapter = (toc.dataset.chapter || 'card') as Chapter;
     cards.forEach((link, i) => {
-      link.href = stationUrl(stops[i], chapter.hash);
-      link.lastElementChild!.textContent = '读' + chapter.textContent + ' →';
+      link.href = stationUrl(stops[i], chapter);
+      link.lastElementChild!.textContent = (chapter === 'key-grade' ? '' : '读') + chapterLabels[chapter] + ' →';
     });
   };
   syncChapter();
-  new MutationObserver(syncChapter).observe(toc, { subtree: true, attributes: true, attributeFilter: ['aria-current'] });
+  new MutationObserver(syncChapter).observe(toc, { attributeFilter: ['data-chapter'] });
   buttons.forEach((btn, i) => {
     btn.onclick = () => {
       if (!cards[i].hidden) return;
@@ -137,14 +137,14 @@ export function wireContinuation(root: HTMLElement, footer: HTMLElement, unitId:
   for (const link of [...cards, ...links, map, returnMap]) {
     link.addEventListener('click', e => {
       if (e.button || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-      const current = link.closest('footer') ? footer : document.querySelector<HTMLElement>('.bp-sec[id]:target');
+      const current = link.closest('footer') ? footer : document.getElementById(toc.dataset.chapter || 'card');
       history.replaceState({ ...history.state, readTop: scrollY, readAnchor: current?.id, readOffset: current?.getBoundingClientRect().top }, '');
     });
   }
   const hash = location.hash;
   const top = history.state?.readTop;
   const restore = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming)?.type === 'back_forward' && Number.isFinite(top);
-  if (restore || (hash && (hash === '#continue' || chapters.some(c => c.hash === hash) || /^#key-(form|grade|structure)$/.test(hash)))) {
+  if (restore || (hash && (hash === '#continue' || chapters.some(c => c.hash === hash)))) {
     requestAnimationFrame(() => {
       if (location.hash !== hash) return;
       if (restore) {
