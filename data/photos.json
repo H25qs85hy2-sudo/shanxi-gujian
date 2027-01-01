@@ -1,5 +1,5 @@
 {
-  "_说明": "S 级单位的实拍照片。都来自维基共享资源，授权是公有领域、CC0、CC BY 或 CC BY-SA，缩小后存在 public/photos/（file 是大图，同名加 -s 的是小图）。CC BY、BY-SA 要求署名，author、license、source 不能删。caption 写拍的是什么，kind 是类别，date 是拍摄年份。缺的类别空着，不拿别处的照片凑。",
+  "_说明": "地图名片和建筑页的实拍照片。来自维基共享资源、Flickr 或本项目作者，授权是公有领域、CC0、CC BY 或 CC BY-SA，缩小后存在 public/photos/（file 是大图，同名加 -m 的是中图、-s 的是小图）。CC BY、BY-SA 要求署名，author、license、source 不能删。caption 写拍的是什么，能确认单体时以单体名开头，kind 是类别，date 是拍摄年份。缺的类别空着，不拿别处的照片凑。",
   "units": {
     "1-0080-3-033": [
       {
@@ -4794,7 +4794,7 @@
         "file": "gongzhu/03.jpg",
         "w": 1280,
         "h": 850,
-        "caption": "殿内的佛像和弟子像",
+        "caption": "大雄宝殿佛坛，正中的坐佛和两旁的弟子像",
         "kind": "彩塑",
         "date": "2012",
         "author": "Fymking",
@@ -4959,7 +4959,7 @@
         "file": "taifu/02.jpg",
         "w": 1280,
         "h": 854,
-        "caption": "山墙上的悬塑，出巡的队伍",
+        "caption": "五岳殿山墙悬塑，轿中的神像和身后骑龙的神像",
         "kind": "彩塑",
         "date": "2016",
         "author": "Fymking",
@@ -4970,7 +4970,7 @@
         "file": "taifu/03.jpg",
         "w": 1280,
         "h": 854,
-        "caption": "山墙悬塑和下面的塑像",
+        "caption": "后土圣母殿山墙悬塑，下方是怀抱婴儿的塑像",
         "kind": "彩塑",
         "date": "2016",
         "author": "Fymking",
@@ -4981,7 +4981,7 @@
         "file": "taifu/04.jpg",
         "w": 1280,
         "h": 854,
-        "caption": "神龛和盘龙柱",
+        "caption": "五岳殿东岳大帝像和两侧的盘龙柱",
         "kind": "彩塑",
         "date": "2016",
         "author": "Fymking",
@@ -5114,6 +5114,17 @@
         "author": "Zhangzhugang",
         "license": "CC BY-SA 3.0",
         "source": "https://commons.wikimedia.org/wiki/File:Taigu_Anchan_Si_2013.08.27_10-08-52.jpg"
+      },
+      {
+        "file": "anchan/05.jpg",
+        "w": 1000,
+        "h": 666,
+        "caption": "后殿一角，山墙上方露出檩木",
+        "kind": "立面",
+        "date": "2013",
+        "author": "Zhangzhugang",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Taigu_Anchan_Si_2013.08.27_10-06-58.jpg"
       }
     ],
     "6-0459-3-162": [
@@ -5328,6 +5339,30 @@
         "author": "Windmemories",
         "license": "CC BY-SA 4.0",
         "source": "https://commons.wikimedia.org/wiki/File:20260405_Yuanqi_Temple_05.jpg"
+      },
+      {
+        "file": "yuanqi/04.jpg",
+        "w": 667,
+        "h": 1000,
+        "caption": "青龙宝塔全景，塔底开拱门，往上数七层塔檐",
+        "kind": "全景",
+        "whole": true,
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Yuanqi_Temple_02.jpg"
+      },
+      {
+        "file": "yuanqi/05.jpg",
+        "w": 667,
+        "h": 1000,
+        "caption": "青龙宝塔，从院墙外看塔檐和塔刹",
+        "kind": "环境",
+        "whole": true,
+        "date": "2026",
+        "author": "Windmemories",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:20260405_Yuanqi_Temple_07.jpg"
       }
     ],
     "4-0167-3-089": [
