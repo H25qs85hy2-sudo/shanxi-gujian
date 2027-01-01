@@ -1,0 +1,82 @@
+import './entry-time.css';
+
+// Motion Prompt #145 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#145
+// Motion Prompt #145-168 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#145
+// 让阅读线先经过名片提到的两个年份，再交给纵向年表。年表正文始终可读。
+export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | null>,
+  visit: (to: HTMLElement, focus: HTMLElement, mark: HTMLElement) => void,
+  onFollow: (link: HTMLElement, go: () => void) => void) {
+  const chart = root.querySelector<HTMLElement>('.bp-tl-chart');
+  const path = root.querySelector<HTMLElement>('.bp-path-list');
+  if (!chart || !path) return;
+  const nav = document.createElement('nav');
+  nav.className = 'et-years';
+  nav.ariaLabel = '名片中的年份';
+  nav.innerHTML = '<i class="et-track" aria-hidden="true"></i>';
+  const stops: { link: HTMLElement, x: number }[] = [];
+  for (const [year, title] of [['857', '东大殿建成'], ['1937', '营造学社考察']] as const) {
+    const row = years.get(year);
+    if (!row?.dataset.x) continue;
+    const x = Number(row.dataset.x);
+    const els = [...root.querySelectorAll('.bp-three dd p')].flatMap(p => [...p.childNodes]);
+    const node = els.find((n): n is Text => n instanceof Text && n.data.includes(year));
+    if (!node) continue;
+    const text = node.splitText(node.data.indexOf(year));
+    text.splitText(year.length);
+    const date = document.createElement('a');
+    date.className = 'et-date';
+    date.href = '#' + row.id;
+    date.id = 'card-year-' + year;
+    date.title = '在时间轴上读' + year + '年';
+    date.ariaLabel = date.title;
+    text.replaceWith(date);
+    date.append(text);
+    const label = document.createElement('a');
+    label.href = date.href;
+    label.className = 'et-stamp';
+    label.style.setProperty('--point', x + '%');
+    label.style.setProperty('--edge', (100 - x) + 'cqw');
+    label.innerHTML = '<b>' + year + ' <small>年</small></b><span>' + title + '</span>';
+    label.ariaLabel = '读时间轴 ' + year + ' 年，' + title;
+    nav.append(label);
+    stops.push({link:label, x});
+    const back = document.createElement('a');
+    back.href = '#' + date.id;
+    back.className = 'et-back';
+    back.textContent = '回名片 ↑';
+    back.ariaLabel = '回名片中提到 ' + year + ' 年的位置';
+    row.querySelector('div')!.append(back);
+    onFollow(back, () => visit(date, date, date));
+    for (const a of [date, label]) onFollow(a, () => visit(row, back, row.querySelector('p')!));
+  }
+  if (stops.length !== 2) return;
+  chart.append(nav);
+  const link = document.createElement('a');
+  link.href = '#timeline';
+  link.innerHTML = '<b><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12h18M7 6v6m10 0v6"/><circle cx="7" cy="6" r="2.5" fill="var(--paper)"/><circle class="a" cx="17" cy="18" r="2.5" fill="var(--paper)"/></svg>读时间轴</b><small>建造、修缮与考察</small>';
+  path.prepend(link);
+
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  let raf = 0;
+  const clamp = (n:number) => Math.max(0, Math.min(1, n));
+  const draw = () => {
+    raf = 0;
+    const r = nav.getBoundingClientRect();
+    const length = r.width;
+    const t = still.matches ? 1 : clamp((innerHeight * .93 - r.top) / (innerHeight * .36));
+    nav.style.setProperty('--trace', String(t));
+    for (const {link,x} of stops) {
+      const q = 1 - Math.pow(1 - clamp((t - x / 100) * length / 22), 3);
+      link.style.setProperty('--passed', String(t === 1 ? 1 : q));
+    }
+  };
+  const request = () => { if (!raf) raf = requestAnimationFrame(draw); };
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) window.addEventListener('scroll', request, {passive:true});
+    else window.removeEventListener('scroll', request);
+    request();
+  }).observe(nav);
+  new ResizeObserver(request).observe(chart);
+  still.addEventListener('change', request);
+  draw();
+}

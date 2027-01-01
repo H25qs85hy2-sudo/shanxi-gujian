@@ -70,10 +70,33 @@ try {
   assert.equal(await p.locator('.first-lit').count(), 0);
   console.log('片区选择、地图探索入口与双建筑联动通过');
 
-  await goto('building-foguang.html#timeline');
+  await goto('building-foguang.html');
+  const views = p.locator('.eh-switch button');
+  await views.first().press('ArrowRight');
+  assert.equal(await views.nth(1).getAttribute('aria-pressed'), 'true');
+  assert.match(await text('.eh-label'), /斗拱/);
+  await views.nth(1).press('End');
+  assert.match(await text('.eh-label'), /出檐/);
+  await p.keyboard.press('Escape');
+  assert.equal(await views.first().getAttribute('aria-pressed'), 'true');
+  assert.equal(await p.locator('.fg-approach').count(), 0, '减少动效时无需滚过运镜区');
+  for (const year of ['857', '1937']) {
+    const date = p.locator('#card-year-' + year);
+    const row = p.locator(await date.getAttribute('href'));
+    await date.press('Enter');
+    await row.locator('.et-back:focus').waitFor();
+    assert.equal(await row.locator('time').innerText(), year + ' 年');
+    await p.keyboard.press('Enter');
+    await p.locator('#card-year-' + year + ':focus').waitFor();
+  }
+  await p.locator('.bp-path-list a[href="#timeline"]').click();
+  await p.locator('.et-stamp').first().press('Enter');
   const event = p.locator('.bp-tl > li').filter({ has: p.locator('time', { hasText: /^857\s*年$/ }) });
+  await event.locator('.et-back:focus').waitFor();
   const story = event.locator('.history-link');
   await story.press('Enter');
+  await p.waitForSelector('.story-pair[data-view="2"]');
+  assert.equal(await p.locator('.story-views button:not([inert])').count(), 2);
   const back = p.locator('.bp-story-text .history-link:focus');
   assert.equal(await back.getAttribute('href'), '#' + await event.getAttribute('id'));
   assert.equal(new URL(p.url()).hash, await story.getAttribute('href'));
@@ -319,6 +342,28 @@ try {
   assert.equal(await p.getAttribute('[data-mode="2d"]', 'aria-pressed'), 'true');
   assert.deepEqual(errors, []);
   console.log('立体地形自动恢复、手动重试和搜索定位通过');
+
+  // 首次进入横屏就应按左右分栏取景，不能等一次 resize 才修正。
+  await p.emulateMedia({ reducedMotion: 'no-preference' });
+  await p.setViewportSize({ width: 844, height: 390 });
+  await goto('building-foguang.html');
+  await p.locator('.bp-scrolly').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+  const hall = p.locator('.bp-stage-frame.open:not(.loading) iframe');
+  await hall.waitFor({ timeout: 45000 });
+  assert.ok(await p.locator('.bp-stage').evaluate(el =>
+    parseFloat(el.style.getPropertyValue('--in-left')) >= el.querySelector('.bp-stage-lane').offsetWidth
+    && parseFloat(el.style.getPropertyValue('--in-bottom')) === 0));
+  for (const [name, roof, beams] of [['梁架', false, true], ['柱网', false, false], ['全殿', true, true]]) {
+    const stop = p.locator('.fg-approach button').filter({ hasText: name });
+    await stop.click();
+    await p.waitForFunction(([name, roof, beams]) => {
+      const layers = document.querySelector('.bp-stage-frame iframe').contentWindow.foguang?.model.layers;
+      return document.querySelector('.fg-approach [aria-pressed=true]')?.textContent === name
+        && layers?.['屋面'].visible === roof && layers['梁架'].visible === beams;
+    }, [name, roof, beams]);
+  }
+  assert.deepEqual(errors, []);
+  console.log('佛光寺横屏分栏、梁架与柱网切换、返回全殿通过');
 
   // 单测新增加的单体名片，站内完整模型与屋顶页的降级由 smoke.mjs 另测。
   const plain = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-3d-apis'] });

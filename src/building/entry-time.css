@@ -1,0 +1,58 @@
+.entry-fg .bp-three .et-date {
+  font-weight: 600;
+  color: var(--accent);
+  text-decoration: underline 1px;
+  text-underline-offset: .22em;
+  text-decoration-color: color-mix(in srgb, var(--accent) 54%, transparent);
+  scroll-margin-top: clamp(96px, 30vh, 248px);
+}
+.entry-fg .et-date:hover { text-decoration-color: var(--accent); }
+.entry-fg .bp-tl .et-back {
+  margin-left: 1em; display: inline-block;
+  font-size: var(--fs-sm); color: var(--muted);
+  text-decoration: none;
+}
+.entry-fg .et-back:is(:hover,:focus,.history-lit) { color: var(--accent); }
+.entry-fg .et-years {
+  position: relative;
+  container-type:inline-size;
+  height: 64px;
+  margin: 6px 0 0;
+}
+.et-track {
+  position: absolute; inset: 0 0 auto; height: 1px; background: var(--line);
+}
+.et-track::after {
+  content: ''; display: block; height: 100%; background: var(--accent);
+  transform-origin:left; transform:scaleX(var(--trace)); opacity:.75;
+}
+.entry-fg .et-years .et-stamp {
+  position: absolute; top:0; left:var(--point);
+  display: flex; flex-direction: column; gap: 0;
+  align-items: center; white-space: nowrap;
+  text-decoration: none;
+  color: var(--ink-2);
+  padding: 10px 4px 2px; line-height:1.45;
+  transform:translateX(-50%); font-size:var(--fs-sm);
+}
+.entry-fg .et-years .et-stamp:last-child { left:auto;right:0;transform:none;align-items:center;--dot:calc(100% - var(--edge)) }
+.et-stamp::before {
+  content: ''; width: 11px; height:11px; position:absolute; left:var(--dot,50%); top:0;
+  translate:-50% -50%;border-radius:50%; border:1px solid var(--accent); background: var(--panel);
+}
+.et-stamp::after {
+  content:''; width: 7px; height:7px; position:absolute;left:var(--dot,50%);top:0;
+  translate:-50% -50%;border-radius:50%;background:var(--accent);scale:var(--passed);
+}
+.et-stamp b { font-size:var(--fs-lg); color:var(--accent); }
+.et-stamp small { font-size:var(--fs-sm); }
+.et-stamp span { letter-spacing:.05em }
+.et-stamp span::after { content: ' ↓';color:var(--accent); }
+.et-stamp:is(:hover,:focus-visible) span { text-decoration: underline; text-underline-offset:4px; color:var(--accent); }
+.et-stamp > * { opacity:calc(.78 + .22 * var(--passed)); translate:calc(5px * (1 - var(--passed))) 0; }
+.entry-fg .bp-path-list { grid-template-columns: repeat(2, minmax(0,1fr)) }
+@media (max-width:760px) {
+  .entry-fg .bp-path-list { grid-template-columns:minmax(0,1fr) }
+  .entry-fg .bp-tl .et-back { margin-left:.65em }
+}
+@media print { .et-years, .et-back { display:none!important } }

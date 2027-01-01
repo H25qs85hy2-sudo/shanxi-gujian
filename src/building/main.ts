@@ -1,6 +1,9 @@
 // 建筑页：S 级、A 级建筑一座一页，内容在 data/buildings/<id>.json，页面用 building.html?id=<id> 打开。
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
+import { wireCamera } from './entry-camera';
+import { wireStory } from './entry-story';
+import { wireHero } from './entry-hero';
 import { buildingId, buildingUrl, useOwnUrl } from '../page-url';
 import { holdFocus } from '../modal';
 import '../style.css';
@@ -606,6 +609,8 @@ function render(p: Page) {
   });
   readPosition(root, ['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi', 'shanhuasi', 'yonglegong', 'jiwangmiao'].includes(p.id));
   trackReading(root, p.id);
+  // 横屏分栏须早于 wireScrolly 的首次取景测量。
+  if (p.id === 'foguang') root.classList.add('entry-fg');
   const jump = wireScrolly(topics);
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -618,6 +623,11 @@ function render(p: Page) {
   let waitingForField = field !== null;
   if (!waitingForField) upgradeBanner(query.has('guide') || !!location.hash);
   wire(unit, thumb?.state);
+  if (p.id === 'foguang') {
+    wireHero(root);
+    wireStory(root, unit.id);
+    wireCamera(root);
+  }
 
   // 现场模式（2026-12-15，外部评估 10.2）：按钮在“到现场必看”开头；网址带 ?field=看点号 时直接打开
   if (os) {

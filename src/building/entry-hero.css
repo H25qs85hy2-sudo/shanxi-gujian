@@ -1,0 +1,111 @@
+@media screen {
+  .eh-banner .bp-banner-img {
+    max-width: none;
+    transform-origin: left top;
+    object-fit: fill;
+  }
+  .eh-banner.eh-turn .bp-banner-img {
+    transition: transform var(--motion-scene) var(--ease);
+  }
+  .eh-banner .bp-banner-in { pointer-events: none; }
+  .eh-banner .bp-banner-in > * { pointer-events: auto; }
+  .eh-switch, .eh-label {
+    color: var(--on-dark);
+    font-size: var(--fs-ui);
+    border: 1px solid rgb(255 253 249 / .28);
+    background: rgb(30 22 13 / .58);
+    backdrop-filter: blur(12px);
+    position: absolute;
+    box-shadow: var(--shadow-1);
+  }
+  .eh-switch {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    top: 28px;
+    right: max(32px, (100% - 1116px) / 2);
+    padding: 3px 4px 3px 12px;
+    border-radius: var(--r-md);
+  }
+  .eh-switch .icon { margin-right: 6px; }
+  .eh-switch .icon .a { stroke: currentColor; }
+  .eh-switch button {
+    position: relative;
+    min-height: 32px;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--r-sm);
+    font: 500 var(--fs-ui)/1.3 var(--font-ui);
+    color: inherit;
+    background: transparent;
+    cursor: pointer;
+    transition: color var(--motion-fast), background var(--motion-fast);
+  }
+  .eh-switch button::after { content: ''; position: absolute; inset: -5px 0; }
+  .eh-switch button:hover { background: rgb(255 253 249 / .14); }
+  .eh-switch button[aria-pressed=true] { background: var(--paper); color: var(--accent); font-weight: 600; }
+  .eh-switch button:focus-visible, .eh-label:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+  .eh-label {
+    --reach: clamp(32px, 7vw, 112px);
+    translate: var(--reach) -50%;
+    padding: 6px 11px;
+    cursor: zoom-in;
+    white-space: nowrap;
+    letter-spacing: .05em;
+    border-radius: var(--r-sm);
+    color: var(--accent);
+    background: var(--surface);
+  }
+  .eh-label::before, .eh-label::after { content: ''; position: absolute; top: 50%; left: calc(-1 * var(--reach)); }
+  .eh-label::before { width: var(--reach); height: 1px; background: var(--paper); box-shadow: var(--shadow-1); }
+  .eh-label::after {
+    translate: -50% -50%;
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    border: 2px solid var(--surface);
+    background: var(--accent);
+    box-shadow: 0 1px 5px rgb(0 0 0 / .35);
+  }
+  .eh-label:hover { background: var(--paper); }
+  .eh-banner .bp-banner-credit { color: var(--on-dark); background: rgb(24 17 10 / .52); }
+}
+@media screen and (max-width: 760px) {
+  .eh-banner .bp-banner-credit { max-width: calc(100% - 112px); }
+  .eh-switch { top: 49px; right: 12px; padding-left: 8px; }
+  .eh-switch button { min-height: 35px; padding-inline: 8px; }
+  .eh-label { --reach: 28px; padding: 8px; }
+}
+@media screen and (max-width: 360px) {
+  .eh-switch .icon { display: none; }
+  .eh-switch { padding-left: 4px; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .eh-banner .bp-banner-in h1 { animation: eh-title var(--motion-scene) var(--ease); }
+  .eh-banner .bp-era-seal { animation: eh-seal var(--motion-panel) var(--ease) 90ms backwards; }
+  .eh-banner .eh-switch { animation: eh-reveal var(--motion-panel) var(--ease) 210ms backwards; }
+  .eh-banner .bp-banner-img { animation: eh-arrive 1250ms var(--ease) backwards; }
+}
+@keyframes eh-title { from { letter-spacing: .14em; translate: 0 6px; } }
+@keyframes eh-seal { from { scale: 1.06; opacity: .74; } }
+@keyframes eh-reveal { from { translate: 0 5px; opacity: 0; } }
+@keyframes eh-arrive { from { scale: 1.045; } }
+@media print { .eh-switch, .eh-label { display: none; } }
+@media screen and (max-width: 380px) {
+  .eh-banner { min-height: 412px; }
+  .eh-banner .bp-banner-actions :is(.bp-banner-model, .share-trigger-banner) { padding-inline: 6px; font-size: 13px; gap: 3px; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  .eh-banner.eh-turn .bp-banner-img { transition: none; }
+}
+@media screen and (max-width: 366px) {
+  .eh-banner .bp-banner-credit {
+    flex-direction: column;
+    align-items: flex-end;
+    top: 6px;
+    padding: 4px 8px;
+    border-radius: var(--r-sm);
+    line-height: 1.4;
+  }
+  .eh-banner .eh-switch { top: 55px; }
+}

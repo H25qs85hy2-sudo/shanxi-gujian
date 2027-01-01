@@ -2511,6 +2511,47 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
         wrapEl.style.setProperty('--fg-lines', '1');
       }, 300);
   }
+  // 从西北角抬高，绕至正面时见梁架，再接原有的俯瞰机位。
+  // 首次读入在当前位置直接摆好。之后每次从眼前的相机续走，包括逆滚、快速折返。
+  const entryLayers = [
+    ['屋面', .22], ['椽', .25], ['槫', .32], ['梁架', .61], ['铺作', .65], ['额枋', .70],
+  ] as const;
+  const entryHidden = entryLayers.map(([layer]) => layer);
+  function approachHall(k: number, now: boolean, ms = 176) {
+    const start = stopFor({ view: 'corner' });
+    const end = stopFor({ view: 'top', hide: entryHidden });
+    if (!start || !end) return;
+    const {lerp, smoothstep} = THREE.MathUtils;
+    const a = new THREE.Spherical().setFromVector3(start.p.clone().sub(start.t));
+    const b = new THREE.Spherical().setFromVector3(end.p.clone().sub(end.t));
+    const u = smoothstep(k, 0, 1);
+    // 屋脊尚未让开时保留全殿的距离，避开接近正面时两边的出檐。
+    const dolly = smoothstep(k, .29, 1);
+    const radius = lerp(a.radius, b.radius, dolly) * (1 + .057 * Math.sin(Math.PI * u));
+    const t = start.t.clone().lerp(end.t, smoothstep(k, .12, .93));
+    const p = new THREE.Vector3().setFromSphericalCoords(radius, lerp(a.phi, b.phi, u), lerp(a.theta, b.theta, u)).add(t);
+    const fov = lerp(start.fov, end.fov, u);
+    controls.maxDistance = Math.max(controls.maxDistance, radius * 1.02);
+    clearTimeout(lineReset);
+    wrapEl.style.setProperty('--fg-lines', String(smoothstep(k, .82, 1)));
+    for (const [layer, at] of entryLayers) {
+      const show = k < at;
+      if (model.layers[layer].visible === show) continue;
+      if (!now) fadeLayer?.(layer, show);
+      setLayerVisible(layer, show);
+    }
+    lastView = k === 1 ? 'top' : null;
+    userMoved = false;
+    if (now) placeCamera(p, t, fov);
+    else {
+      flyTo(p, t, fov, true);
+      if (flight) {
+        flight.tracking = true;
+        flight.ms = ms;
+        flight.start -= 12;
+      }
+    }
+  }
   type TowerState = Parameters<NonNullable<typeof tower>['shot']>[0];
   const towerLimits = new THREE.Vector3();
   let towerState: TowerState | undefined;
@@ -2613,6 +2654,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       clearTimeout(lineReset);
       wrapEl.style.setProperty('--fg-lines', '0');
       lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines', '1'), 610);
+      return;
+    }
+    if (fgReader && cfg.name === 'foguang' && e.source === parent && d.cmd === 'fg-approach') {
+      if (typeof d.k === 'number' && d.k >= 0 && d.k <= 1) approachHall(d.k, !!d.now, guideMs);
       return;
     }
     if (fgReader && e.source === parent && d.cmd === 'fg-flow') {

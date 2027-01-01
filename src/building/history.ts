@@ -1,3 +1,4 @@
+import { wireTime } from './entry-time';
 import './history.css';
 
 // 只索引原文明确写出的公元年份。用「同年」作阅读线索，不据此认定是同一件事。
@@ -93,6 +94,8 @@ export function wireHistory(root: HTMLElement) {
     });
     if (seen.size) story.querySelector('.bp-story-n')!.append(nav);
   });
+
+  if (root.classList.contains('entry-fg')) wireTime(root, years, visit, onFollow);
 
   // 异步生成的段落可能赶不上浏览器首次处理网址锚点。仅补上尚未定位的首次打开。
   const anchor = location.hash;

@@ -207,7 +207,7 @@ function fitDateColumn(root: HTMLElement) {
   void document.fonts?.ready.then(fit);
   let width = list.clientWidth;
   new ResizeObserver(() => {
-    if (list.clientWidth !== width) { width = list.clientWidth; fit(); }
+    if (list.clientWidth !== width) { width = list.clientWidth; requestAnimationFrame(fit); }
   }).observe(list);
 }
 
