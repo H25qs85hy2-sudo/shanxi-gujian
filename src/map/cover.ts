@@ -8,26 +8,14 @@
 // 只在立体地形读不出来、退回平面图时还用。旧的 ?cover=a 链接照样进封面。
 // 每次打开首页都有封面；不经过封面的：网址带参数（?map、?region= 等）或 #单位。页头的“地图”链到 ./?map。
 // 系统要求减少动效时，封面直接是最后的样子，没有动画。
+import { wantCover } from './cover-entry';
 import { SMALL_COVER } from '../mq';
 import { CUTOUTS, cutoutCredit, fillBoost } from './cutouts';
-import { coverOf } from './photos';
-
-const BASE = import.meta.env.BASE_URL;
+import { createCoverImages } from './cover-images';
+import { coverStops } from './cover-stops';
 import { type MapView } from './view';
 
-/** 这次打开要不要先上封面：只有不带参数、不带 #单位 的首页地址才要 */
-export function wantCover() {
-  if (new URLSearchParams(location.search).has('intro')) return true; // 旧的“再看一遍开场”地址
-  if (location.hash) return false;
-  // ?cover=a 是原来样片的地址（2026-12-14 起已是默认）；idle=calm 是 2026-12-13 待机放慢样片的旧地址（放慢已是默认），照样认
-  const q = new URLSearchParams(location.search);
-  const keys = [...q.keys()];
-  // ?pace=b 是开场节奏样片的旧地址（2026-12-14 起已是默认），照样认
-  if (q.get('pace') === 'b' && keys.every((k) => k === 'pace')) return true;
-  // ?detail=b 是封面细节样片的旧地址（引线退淡、地形降反差 2026-12-15 已是默认），照样认
-  if (q.get('detail') === 'b' && keys.every((k) => k === 'detail')) return true;
-  return !keys.length || (q.get('cover') === 'a' && keys.every((k) => k === 'cover' || k === 'idle'));
-}
+export { wantCover };
 
 interface CoverOptions {
   main: HTMLElement;
@@ -50,6 +38,7 @@ interface CoverOptions {
 }
 
 export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout, info, featured, onPick, onReturn, landing, onLand }: CoverOptions) {
+  const images = createCoverImages();
   const STILL = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const FROM = 618; // 唐开国
   const FALL = 5600; // 镜头落下来
@@ -142,7 +131,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     /** 定格排布时按疏密另乘的缩小系数（挤的那一片小一点，见 layoutAll），没排过是 1 */
     dk?: number;
     el: HTMLElement;
-    art: HTMLElement | null;
+    art: HTMLElement;
     dot: HTMLElement;
     leader: SVGGElement;
     line: SVGLineElement;
@@ -199,7 +188,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   let adjusting = false;
   /** 航线开始拉高就准备定格，直到排布滑完、镜头停稳才开始轻浮和点名。 */
   let final = false;
-  let pending = 0;
+  let pending = false;
   let floatSince = 0;
   let callOrder: Pin[] = [];
   let callIndex = 0;
@@ -212,12 +201,6 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   leaders.setAttribute('aria-hidden', 'true');
   pinLayer.append(leaders);
   el.append(pinLayer);
-  const art = (id: string) => {
-    const cut = CUTOUTS[id];
-    if (cut) return { src: BASE + cut.file, sketch: !!cut.render, aspect: cut.w && cut.h ? cut.w / cut.h : 1.4, fill: cut.fill, scale: cut.scale };
-    const ph = coverOf(id);
-    return ph ? { src: ph.mid, sketch: false, aspect: ph.photo.w / ph.photo.h } : null;
-  };
   /** 候选位置：图的“落点”相对小印的偏移，先近后远、先上后侧；第 0 个是正上方贴着 */
   const CANDS: { dx: number; dy: number; ring: number; turn: number }[] = [];
   // 最外一圈 175 像素 2026-12-19 去掉：放到那么远，图常落在省界外面（作者：悬空寺、佛光寺、永乐宫离得太远、太难看）
@@ -284,22 +267,22 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   };
   function addPin(id: string, rest = false) {
     const meta = info?.(id);
-    if (!meta || pins.some((p) => p.id === id)) return;
-    const a = art(id);
+    const cut = CUTOUTS[id];
+    if (!meta || !cut || pins.some((p) => p.id === id)) return;
     const s = meta.rank === 'S';
     const pin = document.createElement('figure');
-    pin.className = `cover-pin ${s ? 'is-s' : 'is-a'}${a ? '' : ' no-art'}`;
+    pin.className = `cover-pin ${s ? 'is-s' : 'is-a'}`;
     pin.inert = true;
     pin.dataset.id = id; // 自动检查（scripts/visual.mjs）按它认出晋祠那一帧
-    pin.innerHTML = `${a ? '<div class="pin-art" role="button" tabindex="0"><img alt="" /></div>' : ''}
+    pin.innerHTML = `<div class="pin-art" role="button" tabindex="0"></div>
       <figcaption class="pin-name">
-        <span class="pin-name-row">${s ? '<i class="pin-seal" aria-hidden="true"></i>' : ''}<b></b>${a?.sketch ? '<small>示意</small>' : ''}</span>
+        <span class="pin-name-row">${s ? '<i class="pin-seal" aria-hidden="true"></i>' : ''}<b></b>${cut.render ? '<small>示意</small>' : ''}</span>
         <span class="pin-era"></span>
       </figcaption>`;
     pin.querySelector('b')!.textContent = meta.name;
     const era = pin.querySelector<HTMLElement>('.pin-era')!;
     era.textContent = meta.era;
-    const artEl = pin.querySelector<HTMLElement>('.pin-art');
+    const artEl = pin.querySelector<HTMLElement>('.pin-art')!;
     const dot = document.createElement('i');
     dot.className = `cover-dot ${s ? 'is-s' : 'is-a'}`;
     dot.setAttribute('aria-hidden', 'true');
@@ -312,13 +295,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     leader.append(backing, line);
     leaders.append(leader);
     pinLayer.append(dot, pin);
-    const aspect = a?.aspect ?? 1;
+    const aspect = cut.w && cut.h ? cut.w / cut.h : 1.4;
     // 宽高用同一比例，先限高再限宽，留住抠图原来的宽高比。
-    const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect)))) * fillBoost(a ?? undefined);
+    const height = Math.min(260 / aspect, Math.max(70, Math.min(150, Math.sqrt(ART_AREA / aspect)))) * fillBoost(cut);
     const entry: Pin = {
       id, s, region: meta.region, el: pin, art: artEl, dot, leader, line, aspect, height, lw: pin.querySelector<HTMLElement>('.pin-name')!.offsetWidth,
       eraWidth: era.offsetWidth + 20, floatPeriod: 5000 + Math.random() * 2000, floatPhase: Math.random() * Math.PI * 2,
-      t0: performance.now(), ready: !a, rest, hover: false, focus: false, cand: -1, ox: 0, oy: 0, move: null,
+      t0: performance.now(), ready: false, rest, hover: false, focus: false, cand: -1, ox: 0, oy: 0, move: null,
       k: 0, lh: 0, hx: 0, hy: 0, nx: 0, ny: 0, gx: 0, gy: 0, vis: false,
     };
     entry.k = kOf(entry) * 0.3;
@@ -330,44 +313,52 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const actives = pins.filter((p) => p !== entry && !p.rest);
       if (actives.length >= 2) actives.sort((x, y) => x.t0 - y.t0)[0].rest = true;
     }
-    if (a) {
-      const img = pin.querySelector('img')!;
-      img.src = a.src;
-      void img.decode().catch(() => {}).then(() => {
-        entry.ready = true;
-        entry.t0 = performance.now();
-      });
-    }
-    if (artEl) {
-      artEl.setAttribute('aria-label', meta.name);
-      artEl.addEventListener('pointerenter', (e) => {
-        if (e.pointerType === 'touch') return;
-        entry.hover = true;
-        lastPicked = entry;
-      });
-      artEl.addEventListener('pointerleave', () => (entry.hover = false));
-      artEl.addEventListener('focus', () => {
-        entry.focus = true;
-        lastPicked = entry;
-      });
-      artEl.addEventListener('blur', () => (entry.focus = false));
-      artEl.addEventListener('click', (event) => enter(true, id, event.detail === 0));
-      artEl.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' && e.key !== ' ') return;
-        e.preventDefault();
-        if (e.key === 'Enter' && !e.repeat) artEl.click();
-      });
-      artEl.addEventListener('keyup', (e) => {
-        if (e.key !== ' ') return;
-        e.preventDefault();
-        artEl.click();
-      });
-    }
+    artEl.style.setProperty('--pin-ratio', String(aspect));
+    artEl.style.setProperty('--label-w', `${entry.lw}px`);
+    images.bind(id, (img) => {
+      // 预览与高清始终共用原图比例和题签位置。两者都失败时，题签仍可进入地图。
+      if (img && img.parentElement !== artEl) artEl.replaceChildren(img);
+      pin.classList.toggle('no-art', !img);
+      if (entry.ready) return;
+      entry.ready = true;
+      entry.t0 = performance.now();
+    });
+    artEl.setAttribute('aria-label', meta.name);
+    artEl.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'touch') return;
+      entry.hover = true;
+      lastPicked = entry;
+    });
+    artEl.addEventListener('pointerleave', () => (entry.hover = false));
+    artEl.addEventListener('focus', () => {
+      entry.focus = true;
+      lastPicked = entry;
+    });
+    artEl.addEventListener('blur', () => (entry.focus = false));
+    artEl.addEventListener('click', (event) => enter(true, id, event.detail === 0));
+    artEl.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (e.key === 'Enter' && !e.repeat) artEl.click();
+    });
+    artEl.addEventListener('keyup', (e) => {
+      if (e.key !== ' ') return;
+      e.preventDefault();
+      artEl.click();
+    });
     if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
   }
+  const onFinal = (p: Pin) => p.s || !narrow.matches;
+  let checkingImages = false;
+  function requestRestImages() {
+    images.request(callOrder.filter(onFinal).map((p) => p.id));
+    if (pins.some((p) => onFinal(p) && !p.ready)) el.classList.remove('art-ready');
+    checkingImages = true;
+  }
+
   /** 放完（航线开始拉高，或跳过、减少动效、回封面）：23 座都在，都是小图，按镜头最后的位置一起排 */
   function restAll(featuredOrder = false) {
-    if (final) return;
+    if (final) return requestRestImages();
     final = true;
     layout = null;
     // 只摆有抠图的：没抠的会露出方块照片，还把北边挤得互压
@@ -375,14 +366,15 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     for (const p of pins) p.rest = true;
     // 正常播放沿用到站顺序，跳过用 featured；排布自己的排序只用于避让。
     const byId = new Map(featured?.map((id, i) => [id, i]));
-    callOrder = pins.filter((p) => p.art).sort((a, b) =>
+    callOrder = [...pins].sort((a, b) =>
       Number(b.s) - Number(a.s) || (featuredOrder ? (byId.get(a.id) ?? pins.length) - (byId.get(b.id) ?? pins.length) : 0),
     );
     callIndex = 0;
     nextCallAt = 0;
     floatSince = 0;
-    // 跳过时还没走到的那些图刚开始读，等读好（最多 1.5 秒）再一起排，免得后来的各自挤进空处
-    pending = performance.now();
+    // 抠图尺寸在清单里已知。按全体的位置排一次，晚到的图只填回原位。
+    requestRestImages();
+    pending = true;
     if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
   }
   let blocks: Box[] = [];
@@ -447,9 +439,14 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     // 窗口大小变了：定格的图按眼下的位置重排一次
     clearTimeout(resizeT);
     resizeT = window.setTimeout(() => {
-      if (!final || !shown) return;
+      if (!final) return;
+      if (!shown) {
+        pending = true;
+        return;
+      }
+      requestRestImages();
       measure(true);
-      layoutAll(pins.filter((p) => p.vis && p.ready), performance.now(), false);
+      layoutAll(pins.filter(onFinal), performance.now(), false);
       if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
     }, 200);
   });
@@ -872,7 +869,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const elapsed = callout ? now - callout.t0 : 0;
     // 停留段的大小已经不变；小印还在漾或快到下一座时，要及时恢复逐帧刷新。
     const calling = callout ? elapsed < PING_MS || elapsed >= CALL_RAMP + CALL_HOLD : nextCallAt > 0 && now >= nextCallAt;
-    const busy = playing || !final || !!pending || !!layout || sliding() || engaged || calling || adjusting;
+    const busy = playing || !final || pending || !!layout || sliding() || engaged || calling || adjusting;
     if (el.classList.contains('done')) {
       if (engaged) calmEngagedAt = now;
       const want = !!floatSince && now - floatSince > CALM_STILL && now - calmEngagedAt > 3000 && now - calmInputAt < 90000;
@@ -901,19 +898,13 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
         live.push(p);
       }
     }
-    if (pending && (pins.every((p) => p.ready || (narrow.matches && !p.s)) || now - pending > 1500)) {
-      pending = 0;
-      blocks = [];
+    if (pending) {
+      pending = false;
       measure(true);
-      layoutAll(pins.filter((p) => p.ready && !(narrow.matches && !p.s)), now);
+      layoutAll(pins.filter(onFinal), now);
     }
     if (layout) stepLayout(now);
-    if (final && !pending && !layout) {
-      // 定格以后才读好、或才进画面的图：再等其余的（最多 1.5 秒）一起整批重排。原来是各自挑个空处长出来、别的不动，
-      // 后来的几张只能挤进剩下的缝里，常压住别家的签、挂到别处（2026-12-19 查出：网慢、跳过、减少动效时第一次只排到十来张）。
-      // 重排时已摆好的图按挪动距离算代价，不会大挪
-      if (live.some((p) => p.cand < 0 && p.ready)) pending = now;
-    } else if (!final) {
+    if (!final) {
       // 航线还在走：新图挑一次位置，从小印上长出来；走过的不挪
       for (const p of live) {
         if (p.cand >= 0 || !p.ready) continue;
@@ -1063,11 +1054,10 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       const quiet = !detail && !!floatSince ? 1 - 0.65 * Math.min(1, Math.max(0, now - floatSince - CALM_STILL) / 800) : 1;
       p.leader.style.opacity = p !== picked && Math.hypot(endX - x1, endY - y1) < 6 ? '0' : veiled || onText ? '0' : dim ? String(0.3 * quiet) : quiet < 1 ? quiet.toFixed(3) : '';
     }
-  }
-  function preloadPhotos() {
-    for (const id of featured ?? []) {
-      const a = art(id);
-      if (a) new Image().src = a.src;
+    // 最后一张图也已经定位，再通知地形可以提升清晰度。
+    if (checkingImages && !layout && pins.every((p) => !onFinal(p) || p.ready)) {
+      checkingImages = false;
+      el.classList.add('art-ready');
     }
   }
 
@@ -1127,7 +1117,6 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     view = v;
     if (shown) bleed(true);
     el.querySelector('.cover-loading')?.remove();
-    el.querySelector('.cover-preview')?.remove();
     main.classList.remove('cover-wait');
     if (!shown) return;
     v.spotlight?.(true, 0);
@@ -1138,7 +1127,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     if (v.tour && v.spotlight) {
       // 立体地图（默认）：所有点按年代都亮着，只是 B 级先藏起来；镜头沿航线飞，年份那一块不用
       setYear(maxYear);
-      preloadPhotos();
+      images.request(coverStops);
       v.tour(addPin, () => playing && settle(false), restAll);
       return;
     }
@@ -1168,7 +1157,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function flyPick(id: string) {
     const entry = pins.find((p) => p.id === id);
     const host = el.parentElement;
-    const img = entry?.art?.querySelector('img');
+    const img = entry?.art.querySelector('img');
     if (STILL || narrow.matches || !entry || !host || !img) return;
     const box = host.getBoundingClientRect();
     const r = img.getBoundingClientRect();
@@ -1231,6 +1220,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     flySeal();
     panel.inert = false;
     shown = false;
+    images.pause();
     el.inert = true;
     picking = !!id && !!onPick;
     // 已决定离开时无需为不可见的定格画面临时创建所有建筑、量字、排图。
@@ -1281,6 +1271,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function back() {
     if (shown) return;
     shown = true;
+    images.retry();
     interrupt();
     panel.inert = true;
     onReturn?.();

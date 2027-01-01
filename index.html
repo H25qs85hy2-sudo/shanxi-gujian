@@ -8,17 +8,34 @@
     <script>
       // 屋顶变形器原来在首页，2026-12-06 搬到 roof.html。旧链接带着它的参数来的，转过去
       if (/[?&](embed|form|era|dbl)(=|&|$)/.test(location.search)) location.replace('./roof.html' + location.search + location.hash);
-      // 直接打开首页要先上封面（src/map/cover.ts）：脚本跑起来之前就先把右栏收起，免得它闪一下
-      else if (!location.hash && /^(\?cover=a)?$/.test(location.search)) document.documentElement.classList.add('cover-boot');
+      else {
+        // 与地图共用 wantCover。封面直接复用这张小图；直达地图则交给地形程序解码。
+        const cover = __WANT_COVER__;
+        const relief = './terrain/relief-s.jpg';
+        if (cover) {
+          document.documentElement.classList.add('cover-boot');
+          const link = document.createElement('link');
+          Object.assign(link, { rel: 'preload', as: 'image', href: relief, fetchPriority: 'high' });
+          document.head.append(link);
+        } else {
+          window.__guanjinRelief = fetch(relief).catch(() => null);
+        }
+        // 直接把请求交给 terrain3d，慢网下不用等模块到齐再接管大文件的 preload。
+        window.__guanjinDem = fetch('./terrain/height.png').catch(() => null);
+        if (cover) {
+          window.__guanjinCoverPreviews = fetch('./cutouts/cover-preview.json', { priority: 'low' })
+            .then(response => response.ok ? response.json() : undefined)
+            .catch(() => undefined);
+        }
+      }
     </script>
-    <link rel="preload" href="./terrain/height.png" as="fetch" crossorigin />
   </head>
   <body>
     <header class="site-header"><!-- 页头和导航由 scripts/catalog.mjs 生成，构建时填进来 --></header>
     <main class="map-main" id="map-main">
       <div class="map-wrap" id="map-wrap">
         <section class="cover look-route in" aria-label="封面">
-          <div class="cover-preview" aria-hidden="true"><div style="--outline:polygon(__PROVINCE__)"><img alt="" /></div></div>
+          <div class="cover-preview" aria-hidden="true"><div style="--outline:polygon(__PROVINCE__)"><img alt="" fetchpriority="high" /></div></div>
           <div class="cover-title">
             <h2 aria-label="观晋"><span>观</span><span>晋</span><span class="cover-seal" aria-hidden="true"></span></h2>
             <p class="cover-sub">看懂山西古建筑</p>

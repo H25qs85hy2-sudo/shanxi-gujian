@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import terrainMeta from '../../data/terrain.json';
 import riversJson from '../../data/rivers.json';
-import routesJson from '../../data/routes.json';
+import { coverStops } from './cover-stops';
 import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
@@ -77,17 +77,22 @@ async function required<T>(file: string, read: (reload: boolean) => Promise<T>) 
   throw new TerrainResourceError(`${file} 读取失败`, { cause: failure });
 }
 
-async function loadImage(file: string, raw: boolean, reload = false) {
+async function loadImage(file: string, raw: boolean, reload = false, priority: RequestPriority = 'auto') {
   // 首页首屏和立体地形用同一张小图，复用解码结果，避免再发一次请求。
   const preview = !reload && file === meta.reliefSmall && document.querySelector<HTMLImageElement>('.cover-preview img[src]');
   if (preview) {
     await preview.decode();
     return createImageBitmap(preview);
   }
-  const res = await fetch(`${import.meta.env.BASE_URL}${file}`, reload ? {
+  // 首屏请求可能在模块执行前结束。只消费一次，不把失败的响应带进重试。
+  const boot = window as Window & Partial<Record<'__guanjinDem' | '__guanjinRelief', Promise<Response | null>>>;
+  const key = file === meta.dem ? '__guanjinDem' : file === meta.reliefSmall ? '__guanjinRelief' : null;
+  const request = key && !reload && boot[key];
+  if (key) delete boot[key];
+  const res = request ? await request : await fetch(`${import.meta.env.BASE_URL}${file}`, reload ? {
     cache: 'reload', headers: { 'X-Guanjin-Terrain-Retry': '1' },
-  } : undefined);
-  if (!res.ok) throw new Error(`${file} 读取失败：${res.status}`);
+  } : { priority });
+  if (!res?.ok) throw new Error(`${file} 读取失败：${res?.status ?? '网络异常'}`);
   // 高程写在颜色里，不能让浏览器做色彩空间转换
   return createImageBitmap(await res.blob(), raw ? { colorSpaceConversion: 'none', premultiplyAlpha: 'none' } : {});
 }
@@ -460,7 +465,9 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     required(meta.dem, loadDem),
     loadImage(meta.reliefSmall, false).catch(() => null),
   ]);
-  let relief = smallRelief ?? await required(meta.relief, reload => loadImage(meta.relief, false, reload));
+  // 小图不可用时先读同一幅底图的中等尺寸，尽量不让弱网读者等整张大图。
+  const firstRelief = smallRelief ?? await loadImage(meta.reliefMid, false).catch(() => null);
+  let relief = firstRelief ?? await required(meta.relief, reload => loadImage(meta.relief, false, reload));
   const DW = meta.demWidth;
   const DH = meta.demHeight;
   const mask = provinceMask(DW, DH, 5);
@@ -513,7 +520,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   let pickedNow: Set<Region> = new Set();
   let routesNow: [number, number][][] = [];
   let sampleCover = !!wrap.closest('.cover-on');
-  const coverSites: [number, number][] = (routesJson as unknown as { routes: { stops: string[] }[] }).routes.flatMap((r) => r.stops)
+  const coverSites: [number, number][] = coverStops
       .map((id) => units.find((u) => u.id === id)?.location)
       .filter((l): l is NonNullable<typeof l> => !!l)
       .map((l) => [l.lng, l.lat]);
@@ -737,9 +744,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   let spotAnim: { t0: number; dur: number; from: number; to: number } | null = null;
   let front = 1;
   const routeAt = new Float32Array(n).fill(0);
-  const ROUTE_ORDER: Region[] = ['晋南', '晋中', '晋东南', '晋北'];
-  const routeList = (routesJson as unknown as { routes: { region: Region; stops: string[] }[] }).routes;
-  const stops = ROUTE_ORDER.flatMap((r) => [...(routeList.find((x) => x.region === r)?.stops ?? [])].reverse())
+  const stops = coverStops
     .map((id) => idx.get(id))
     .filter((i): i is number => i !== undefined);
   const ROUTE_N = 1400;
@@ -1141,7 +1146,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       dirty = true;
     }
     // 大底图在航线走完、镜头停稳后再换上：换图要重画一大张底图，走到一半换会卡一下
-    if (pendingRelief && !tour && now - tourEndedAt > 1200) {
+    if (pendingRelief && !tour && !fly && !slide && !spotAnim && now - tourEndedAt > 1200) {
       relief.close();
       relief = pendingRelief;
       pendingRelief = null;
@@ -1490,31 +1495,25 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
 
   // 小图先让地形和封面出场；大图读好后只换底图，照当时选中的片区和路线重画。
   // 手机封面只看全省，屏幕上用不到大图那么细，先读中图（省约 2.5 MB），进了地图再读大图。
-  let reliefWidth = smallRelief ? relief.width : Infinity;
+  let reliefWidth = relief.width;
   const sharpen = (file: string) =>
-    loadImage(file, false).then((next) => {
+    loadImage(file, false, false, 'low').then((next) => {
       if (next.width <= reliefWidth) return next.close(); // 大图先到了，中图不用了
       reliefWidth = next.width;
-      // 航线仍在走就先存着；真正换图时才关闭旧图，以免切换市界时重画失败。
-      if (tour) {
-        pendingRelief?.close();
-        pendingRelief = next;
-      } else {
-        pendingRelief?.close();
-        pendingRelief = null;
-        relief.close();
-        relief = next;
-        repaintBase();
-      }
+      // 由渲染循环在镜头、面板都停稳时换图，避开切换画法、进入地图及选点飞行。
+      pendingRelief?.close();
+      pendingRelief = next;
     }).catch((e) => console.warn('地形大图未能换上，继续显示小图', e));
-  let wantFull = !!smallRelief;
+  let wantFull = !!firstRelief;
+  let wantCoverDetail = wantFull && sampleCover;
+  const coverLayer = wrap.querySelector('.cover');
+  const coverStarted = performance.now();
   const loadFull = () => {
     if (!wantFull) return;
     wantFull = false;
+    wantCoverDetail = false; // 快速进入地图再后退时，不必再为手机封面请求中图。
     void sharpen(meta.relief);
   };
-  if (wantFull && sampleCover && matchMedia('(max-width: 767px)').matches) void sharpen(meta.reliefMid);
-  else loadFull();
 
   let topDown = false;
   return {
@@ -1522,6 +1521,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     show(on) {
       visible = on;
       canvas.style.display = on ? '' : 'none';
+      if (on && !sampleCover) loadFull();
       dirty = true;
       ver++;
     },
@@ -1645,6 +1645,13 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     },
     setCoverBusy(busy) {
       coverBusy = busy;
+      // 封面先把沿线建筑画齐，再用剩余带宽细化地形。单张图片挂起不应永久阻塞。
+      if (busy || !sampleCover || !wantCoverDetail) return;
+      if (!coverLayer?.classList.contains('art-ready') && performance.now() - coverStarted < 12000) return;
+      wantCoverDetail = false;
+      if (matchMedia('(max-width: 767px)').matches) {
+        if (smallRelief) void sharpen(meta.reliefMid);
+      } else loadFull();
     },
     coverMoving: () => !!(fly || slide || spotAnim || tour),
     spotlight(on, ms) {

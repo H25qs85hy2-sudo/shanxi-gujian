@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { catalog, earlyBannerScript, shapeWait, siteHeader, modelList } from './scripts/catalog.mjs';
 import { MEDIA } from './src/mq.ts';
+import { wantCover } from './src/map/cover-entry.ts';
 import { DEFAULT as defaultComparison } from './src/compare/ids.ts';
 import { buildingPages, sitemap, withShareMeta } from './scripts/share-meta.mjs';
 
@@ -100,7 +101,10 @@ function site(): Plugin {
     },
     transformIndexHtml(html, ctx) {
       const page = ctx.filename.split(/[\\/]/).pop()!.replace(/\.html$/, '');
-      const withHeader = (page === 'index' ? html.replace('__PROVINCE__', provinceOutline()) : html)
+      // 旧开场链接和直接进地图的判断与 popstate 共用；函数只依赖浏览器内置对象。
+      const withHeader = (page === 'index' ? html
+        .replace('__WANT_COVER__', () => `(${wantCover.toString()})()`)
+        .replace('__PROVINCE__', provinceOutline()) : html)
         .replace(/<header class="site-header">[\s\S]*?<\/header>/, () => siteHeader(page))
         // 模型页：脚本还在路上时先立这座的剪影
         .replace(/(<canvas id="stage"[^>]*><\/canvas>)/, (canvas) => (modelList().some((m: { id: string }) => m.id === page) ? canvas + shapeWait(page) : canvas));

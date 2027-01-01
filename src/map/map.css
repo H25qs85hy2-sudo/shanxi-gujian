@@ -2777,7 +2777,7 @@ html:not(.cover-boot) .map-main:not(.cover-wait) .map-wrap:not(.mode-3d) .credit
 
 .map-main #map,
 .map-main .terrain {
-  transition: opacity 0.8s var(--ease);
+  transition: opacity var(--motion-panel) var(--ease);
 }
 
 /* 封面上地图的工具条、图例、提示都先不出来；进地图时淡入 */
@@ -3278,6 +3278,8 @@ html:not(.cover-boot) .map-main:not(.cover-on, .cover-leaving) .cover {
   .site-header,
   .site-header::before,
   .site-header > :is(.site-name, p),
+  .map-main #map,
+  .map-main .terrain,
   .map-tools,
   .map-hint,
   .map-main > .map-wrap,
@@ -3494,7 +3496,42 @@ html:not(.cover-boot) .map-main:not(.cover-on, .cover-leaving) .cover {
   pointer-events: none;
 }
 
+/* 两级图片都未能加载时，原题签仍是可聚焦的地图入口。 */
+.cover-pin.no-art .pin-art {
+  top: -4px;
+  bottom: auto;
+  width: var(--label-w);
+  height: 22px;
+  scale: 1;
+}
+
+/* 平时不展示名字的建筑保留小圆点，指认后仍可点同一位置。 */
+.cover-pin.no-art.is-a .pin-art {
+  top: -15px;
+  height: 36px;
+}
+
+.cover-pin.no-art.is-a.rest .pin-art {
+  width: 28px;
+}
+
+.cover-pin.no-art.is-a.rest .pin-art::before {
+  content: '';
+  display: block;
+  margin: 0 auto;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--panel);
+  border-radius: 50%;
+  background: var(--ochre);
+}
+
+.cover-pin.no-art .pin-art img {
+  display: none;
+}
+
 .pin-art img {
+  aspect-ratio: var(--pin-ratio, auto);
   display: block;
   height: calc(var(--art-h) * var(--phone-k, 1)); /* 和排布共用按面积算出的高度，保留原图比例；矮窗口、手机再缩（cover.ts 的 phoneK） */
   width: auto;

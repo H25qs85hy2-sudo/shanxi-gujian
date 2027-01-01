@@ -1701,6 +1701,22 @@ window.addEventListener('pageshow', (e) => {
 });
 requestAnimationFrame(layoutLabels);
 
+// 立体图的渲染循环已排进下一帧。等它按当前取景、点位画过一次，再收掉省界预览。
+// 提前进入地图时随整个封面退场，不为等动画阻塞地图操作。
+function revealTerrain(v: MapView) {
+  if (!cover) return;
+  const preview = wrap.querySelector<HTMLElement>('.cover-preview');
+  cover.ready(v);
+  if (!preview) return;
+  requestAnimationFrame(() => {
+    if (STILL_MOTION || !cover.shown) return preview.remove();
+    const fade = preview.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 400, easing: getComputedStyle(preview).getPropertyValue('--ease').trim(), fill: 'forwards',
+    });
+    fade.onfinish = fade.oncancel = () => preview.remove();
+  });
+}
+
 // 数据暂时不可用时平面图仍能操作，重试只换画法，不重置查询、名片或读者选定的模式。
 async function loadTerrain() {
   if (terrainView || terrainButton.hasAttribute('aria-busy')) return;
@@ -1721,7 +1737,7 @@ async function loadTerrain() {
     setMode('2d');
     hint.textContent = retryTerrain ? '现在是平面示意图，点“立体”重试' : '立体地形没有加载成功，现在是平面示意图';
     showHint(true);
-    cover?.ready(svgView);
+    revealTerrain(svgView);
     restoreCam('2d');
     if (activeQuery && !selected && !savedMap?.cam) fitResults();
     return;
@@ -1733,7 +1749,7 @@ async function loadTerrain() {
   v.show(false);
   const mode = requestedMode ?? savedMap?.mode ?? '3d';
   setMode(mode);
-  cover?.ready(view);
+  revealTerrain(view);
   restoreCam(mode);
   if (activeQuery && !selected && !savedMap?.cam) fitResults();
 }
