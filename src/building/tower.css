@@ -292,3 +292,7 @@
  .fg-page [data-tower] .bp-guide button {font-size:13px}
 }
 @media print { .mt-bar,.mt-return{display:none!important} }
+
+/* 明暗层沿塔身上行，暗层从高处逐段落回首层柱网。 */
+.entry-mt .bp-scrolly:not(.no-model) .sh-sequence:has([data-tower="levels"])::after {height:clamp(1320px,243svh,2300px)}
+.entry-mt .bp-scrolly:not(.no-model) .sh-sequence:has([data-tower="bracing"])::after {height:clamp(630px,113svh,1170px)}

@@ -4,20 +4,21 @@ import { guidePace } from './guide-pace';
 // 保留原来的导读起点和所有直达地址。只在第一张卡之前铺一段可逆的入殿镜头。
 export function wireCamera(root: HTMLElement) {
   const box = root.querySelector<HTMLElement>('.bp-scrolly');
+  const mt = root.classList.contains('entry-mt');
   const nc = root.classList.contains('entry-nc');
-  const frame = box?.querySelector<HTMLElement>(nc ? '.bp-stage-frame[data-model="nanchan"]' : '.bp-stage-frame[data-model="foguang"]');
+  const frame = box?.querySelector<HTMLElement>(mt ? '.bp-stage-frame[data-model="muta"]' : nc ? '.bp-stage-frame[data-model="nanchan"]' : '.bp-stage-frame[data-model="foguang"]');
   const lead = box?.querySelector<HTMLElement>('.bp-step');
   if (!box || !frame || !lead || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const stage = box.querySelector<HTMLElement>('.bp-stage')!;
   const track = document.createElement('div');
   track.className = 'fg-approach';
-  const labels = nc ? ['前檐', '檐角', '横剖'] : ['全殿', '梁架', '柱网'];
-  const titles = nc
+  const labels = mt ? ['仰望', '全塔', '纵剖'] : nc ? ['前檐', '檐角', '横剖'] : ['全殿', '梁架', '柱网'];
+  const titles = mt ? ['从塔下抬头看', '退后，看六道檐', '剖开看，明暗相间'] : nc
     ? ['正看前檐，数三间', '绕过檐角，看山面', '从侧面看梁架']
     : ['往下滚动，揭开屋顶', '透过梁架，看两圈柱', '俯看内槽与外槽'];
   track.innerHTML = `<div class="fg-approach-rail">
     <strong>${titles[0]}</strong>
-    <div class="fg-approach-points" role="group" aria-label="选择入殿视角">
+    <div class="fg-approach-points" role="group" aria-label="选择模型视角">
     ${labels.map(label => `<button type="button">${label}</button>`).join('<i></i>')}
   </div></div>`;
   lead.before(track);
@@ -46,7 +47,7 @@ export function wireCamera(root: HTMLElement) {
     }
     if (ready && lead!.classList.contains('on') && (k < 1 || (last >= 0 && last < 1))) {
       frame!.querySelector('iframe')?.contentWindow?.postMessage({
-        cmd: 'fg-approach', k, now, ms: timing?.track,
+        cmd: mt ? 'tower-approach' : 'fg-approach', k, now, ms: timing?.track,
       }, location.origin);
     }
     last = k;
@@ -57,9 +58,9 @@ export function wireCamera(root: HTMLElement) {
     const r = box.getBoundingClientRect();
     const top = parseFloat(getComputedStyle(stage).top) || 0;
     const delta = r.top - top + i * .5 * distance();
-    if (nc && Math.abs(delta) < 1 && ready && lead.classList.contains('on')) {
+    if ((nc || mt) && Math.abs(delta) < 1 && ready && lead.classList.contains('on')) {
       // 读者刚拖过模型，同一个按钮也能回到选中的机位。
-      frame.querySelector('iframe')?.contentWindow?.postMessage({ cmd: 'fg-approach', k: i * .5, ms: 420 }, location.origin);
+      frame.querySelector('iframe')?.contentWindow?.postMessage({ cmd: mt ? 'tower-approach' : 'fg-approach', k: i * .5, ms: 420 }, location.origin);
       return;
     }
     scrollBy({ top: delta, behavior: 'smooth' });

@@ -9,6 +9,8 @@ export function wireHero(root: HTMLElement) {
   const file = banner?.querySelector<HTMLElement>('.bp-banner-credit')?.dataset.photo;
   if (banner && media && img && root.classList.contains('entry-nc') && file === 'nanchan/01.jpg')
     return nanchanHero(root, banner, media, img);
+  if (banner && media && img && root.classList.contains('entry-mt') && file === 'yingxian/02.jpg')
+    return towerHero(root, banner, media, img);
   const real = root.querySelector<HTMLButtonElement>('.bp-real-img');
   if (!banner || !media || !img || !file || !real || real.dataset.openPhoto !== file) return;
   const marks = [...real.querySelectorAll<HTMLElement>('.bp-mark')];
@@ -234,4 +236,143 @@ function nanchanHero(root: HTMLElement, banner: HTMLElement, media: HTMLElement,
   }
   if (img.naturalWidth) start();
   else img.addEventListener('load', start, {once:true});
+}
+
+// 应县木塔沿用晚景实拍。以下均为 1400 × 787 原图读点，不由照片透视反推实测尺寸。
+function towerHero(root: HTMLElement, banner: HTMLElement, media: HTMLElement, img: HTMLImageElement) {
+  const jump = [...root.querySelectorAll<HTMLButtonElement>('.bp-guide button')].find(b => b.textContent === '塔高');
+  const source = [...root.querySelectorAll<HTMLElement>('.bp-step > p')].find(p => p.textContent.startsWith('木塔高'));
+  const measure = source?.textContent.match(/台基面以上\s*([\d.]+)\s*米（(\d+)\s*年测绘）/);
+  if (!jump || !measure) return;
+  const rail = document.createElement('div');
+  rail.className = 'eh-switch';
+  rail.setAttribute('role', 'group');
+  rail.ariaLabel = '看应县木塔的尺度与层次';
+  rail.innerHTML = icon('view');
+  const surround = img.cloneNode() as HTMLImageElement;
+  surround.className = 'mt-surround';
+  surround.alt = '';
+  surround.removeAttribute('data-big');
+  const body = document.createElement('div');
+  body.className = 'mt-body';
+  const rule = document.createElement('div');
+  rule.className = 'mt-rule';
+  rule.innerHTML = '<button type="button"><small>台基面以上</small><b>' + measure[1] + ' 米</b><small>' + measure[2] + ' 年测绘 ↘</small></button>';
+  const open = rule.querySelector('button')!;
+  open.title = '跳到塔高讲解，对照不同测量口径';
+  open.onclick = () => jump.click();
+
+  const pair = document.createElement('div');
+  pair.className = 'mt-row';
+  pair.innerHTML = '<button type="button" class="mt-up"></button><span>暗层</span><button type="button" class="mt-down"></button>';
+  const [up, dark, down] = [...pair.children] as [HTMLButtonElement, HTMLElement, HTMLButtonElement];
+  // 从底层往上，明层定位到门窗，暗层定位到平坐下方的结构带。
+  const floors = [674, 535, 451, 371, 298];
+  const hidden = [559, 477, 397, 323];
+  let current = 0;
+  const buttons = ['全貌', '塔高', '明暗层'].map((title, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = title;
+    button.tabIndex = i === 0 ? 0 : -1;
+    button.setAttribute('aria-pressed', String(i === 0));
+    button.onclick = () => choose(i);
+    rail.append(button);
+    return button;
+  });
+  function choose(index: number) {
+    if (index === current) return;
+    current = index;
+    buttons.forEach((b, i) => {
+      b.setAttribute('aria-pressed', String(index === i));
+      b.tabIndex = i === index ? 0 : -1;
+    });
+    rule.inert = index !== 1;
+    pair.inert = index !== 2;
+    banner.classList.add('mt-flying');
+    layout();
+  }
+  let lower = 2;
+  function show(n: number) {
+    lower = Math.max(1, Math.min(4, n));
+    pair.dataset.pair = String(lower);
+    up.textContent = '一二三四五'[lower] + '层' + (lower === 4 ? '' : ' ↑');
+    down.textContent = '一二三四五'[lower - 1] + '层' + (lower === 1 ? '' : ' ↓');
+    up.disabled = lower === 4;
+    down.disabled = lower === 1;
+    up.ariaLabel = up.textContent.slice(0, 2) + (up.disabled ? '' : '，向上看一层');
+    down.ariaLabel = down.textContent.slice(0, 2) + (down.disabled ? '' : '，向下看一层');
+    dark.ariaLabel = up.textContent.slice(0, 2) + '与' + down.textContent.slice(0, 2) + '之间的暗层';
+    layout();
+  }
+  up.onclick = () => show(lower + 1);
+  down.onclick = () => show(lower - 1);
+  function layout() {
+    const w = banner.clientWidth, h = banner.clientHeight;
+    const meta = banner.querySelector<HTMLElement>('.bp-banner-meta')!;
+    const narrow = w <= 760;
+    const x = narrow ? w * .60 : Math.max(w * .57, Math.min(w * .72, meta.offsetLeft + meta.offsetWidth + h * .28));
+    const top = narrow ? rail.offsetTop + rail.offsetHeight + 12 : 19;
+    const bottom = narrow ? meta.offsetTop - 10 : h - 43;
+    const k = (bottom - top) / (710 - 120);
+    let z = k, focus = 735, y = top - 120 * k;
+    let center = x;
+    if (current === 1) {
+      center = Math.min(x, w - (narrow ? 93 : w < 980 ? 123 : 162) - k * 186);
+      rule.style.cssText = `left:${center + k * 182}px;top:${top}px;height:${590*k}px;--arm:${k*182}px`;
+    } else if (current === 2) {
+      const upper = floors[lower], mid = hidden[lower - 1], base = floors[lower - 1];
+      z = Math.min(2.1, (bottom - top - 54) / (base - upper));
+      const middle = (top + bottom) / 2;
+      center = Math.min(w - 125, x + w * .075, rail.offsetLeft > w / 2 ? rail.offsetLeft - 130 : w);
+      focus = 765;
+      y = middle - (upper + base) / 2 * z;
+      const m = mid * z + y;
+      const gutter = narrow ? 38 : 45;
+      const label = (el: HTMLElement, row: number, pos: number) => {
+        const dx = row * z + y - pos;
+        el.style.cssText = `left:${center + 50}px;top:${pos}px;--len:${Math.hypot(50, dx)}px;--dy:${dx}px;--a:${Math.atan2(-dx,50)}rad`;
+      };
+      label(up, upper, Math.min(upper * z + y, m - gutter));
+      label(dark, mid, m);
+      label(down, base, Math.max(base * z + y, m + gutter));
+    }
+    body.style.transform = `translate(${center - z*focus}px, ${y}px) scale(${z})`;
+  }
+  banner.addEventListener('keydown', e => {
+    if (e.defaultPrevented) return;
+    if (e.key === 'Escape' && current) {
+      buttons[0].focus({ preventScroll: true });
+      choose(0);
+      return;
+    }
+    const i = buttons.indexOf(e.target as HTMLButtonElement);
+    if (current === 2 && (i === 2 || pair.contains(e.target as Node)) && ['ArrowUp','ArrowDown'].includes(e.key)) {
+      e.preventDefault();
+      show(lower + (e.key === 'ArrowUp' ? 1 : -1));
+      return;
+    }
+    if (i < 0 || !['ArrowRight','ArrowLeft','Home','End'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? 2 : (i + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+    buttons[next].focus({ preventScroll: true });
+    choose(next);
+  });
+  function start() {
+    if (!img.naturalWidth || rail.isConnected) return;
+    banner.classList.add('eh-banner');
+    media.before(rail);
+    rule.inert = pair.inert = true;
+    body.append(img);
+    media.append(surround, body, rule, pair);
+    show(2);
+    const observer = new ResizeObserver(() => {
+      banner.classList.remove('mt-flying');
+      layout();
+    });
+    observer.observe(banner);
+    observer.observe(banner.querySelector<HTMLElement>('.bp-banner-meta')!);
+  }
+  if (img.naturalWidth) start();
+  else img.addEventListener('load', start, { once: true });
 }

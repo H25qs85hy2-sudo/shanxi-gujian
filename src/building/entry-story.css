@@ -161,3 +161,49 @@
 @media (prefers-reduced-motion: reduce) {
   .entry-nc .nc-ink :is(.ink-plane, .ink-line) { transition: none; }
 }
+
+/* 应县木塔：画报照片移到左幅，保留塔身作为两张正面照的视觉参照。 */
+.entry-mt .mt-prints {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.52;
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+}
+.entry-mt .mt-prints button {
+  position: absolute;
+  inset: 0;
+  transition: clip-path var(--motion-scene) var(--ease), opacity var(--motion-panel) var(--ease);
+  clip-path: inset(0);
+}
+.entry-mt .mt-prints button:focus-visible { outline-offset: -3px; }
+.entry-mt .mt-prints button[inert] { opacity: 0; }
+.entry-mt .mt-prints img {
+  height: 100%;
+  max-height: none;
+  transition: transform var(--motion-scene) var(--ease), scale var(--motion-panel) var(--ease);
+}
+.entry-mt .mt-prints button:first-child img { object-position: 56% 50%; }
+.entry-mt .mt-prints button:last-child {
+  left: auto;
+  width: 40%;
+  clip-path: inset(0 0 0 100%);
+}
+.entry-mt .mt-prints button:last-child img { object-position: 50% 56%; }
+.entry-mt .mt-letter[data-view='2'] .mt-prints button:last-child { clip-path: inset(0); }
+.entry-mt .mt-letter[data-view='2'] .mt-prints button:nth-child(2) { clip-path: inset(0 calc(40% + 3px) 0 0); }
+.entry-mt .mt-letter[data-view='2'] .mt-prints button:nth-child(2) img { transform: translateX(-20%); }
+.entry-mt .mt-letter[data-view='2'] p:not(.reading-cue) .story-clue { color: inherit; background-size: 0% .45em; }
+.entry-mt .mt-letter .story-cues button { font-family: var(--font-ui); }
+@media (max-width: 760px) {
+  .entry-mt .mt-prints { border-radius: 0; max-width: 46svh; margin-inline: auto; }
+  .entry-mt .mt-letter .bp-story-img figcaption { padding-inline: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-mt .mt-prints button, .entry-mt .mt-prints img { transition: none; }
+}
+@media screen and (min-width: 761px) and (max-height: 520px) {
+  .entry-mt .mt-letter .bp-story-img { position: sticky; top: 0; }
+  .entry-mt .mt-prints { max-width: max(235px, calc((100svh - 130px) * 1.52)); margin-inline: auto; }
+  .entry-mt .mt-letter .bp-story-n:has(.history-years) { top: 8px; }
+}

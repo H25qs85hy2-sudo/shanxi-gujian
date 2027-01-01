@@ -3,6 +3,7 @@ import './entry-story.css';
 import { openPhoto, photosOf } from '../map/photos';
 
 export function wireStory(root: HTMLElement, unitId: string) {
+  if (root.classList.contains('entry-mt')) return wireLetter(root, unitId);
   if (root.classList.contains('entry-nc')) return wireInk(root);
   const article = root.querySelector<HTMLElement>('#stories .bp-stories article:first-child');
   const figure = article?.querySelector<HTMLElement>('.bp-story-img');
@@ -243,4 +244,116 @@ function wireInk(root: HTMLElement) {
       }
     }).observe(paragraph, { attributes: true, attributeFilter: ['class'] });
   }
+}
+
+// 木塔首则故事。用画报配图和今景对照，逐一注明照片年代，避免将配图误作来信中的照片。
+function wireLetter(root: HTMLElement, unitId: string) {
+  const article = root.querySelector<HTMLElement>('#stories .bp-stories article:first-child.no-photo');
+  const paras = [...article?.querySelectorAll<HTMLElement>('.bp-story-text p:not(.bp-story-n)') ?? []];
+  const list = photosOf(unitId);
+  const [town, old, gate] = ['02', '13', '14'].map(id => list.find(p => p.file === 'yingxian/' + id + '.jpg'));
+  if (!article || !town || !old || !gate || paras.length !== 3 || !article.querySelector('h3')?.textContent.includes('照相馆')) return;
+
+  const figure = document.createElement('figure');
+  figure.className = 'bp-story-img';
+  const stage = document.createElement('div');
+  stage.className = 'mt-prints';
+  const caption = document.createElement('figcaption');
+  const kind = document.createElement('span');
+  kind.className = 'tag real';
+  const note = document.createTextNode('');
+  caption.append(kind, note);
+  const rail = document.createElement('div');
+  rail.className = 'story-cues';
+  rail.setAttribute('role', 'group');
+  rail.setAttribute('aria-label', '随故事看木塔，可点选配图');
+  const captions = [town.date + ' 年 · 木塔与应县县城', old.date + ' 年《人民画报》上的木塔', old.date + ' 年与 ' + gate.date + ' 年的木塔'];
+  const cues = ['县城远眺', '画报旧影', '今昔对照'].map((name, i) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = name;
+    button.onclick = () => show(i);
+    rail.append(button);
+    return button;
+  });
+  const frames = [town, old, gate].map(photo => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.title = '看大图';
+    button.onclick = () => openPhoto(unitId, photo.file, () => button.focus({ preventScroll: true }));
+    const image = new Image();
+    image.alt = photo.caption;
+    image.decoding = 'async';
+    image.loading = 'lazy';
+    image.src = import.meta.env.BASE_URL + 'photos/' + photo.file.replace('.jpg', '-m.jpg');
+    image.onerror = () => {
+      // 单张失败也保留整篇正文及年表入口。
+      figure.hidden = true;
+      article.classList.remove('wide', 'story-pair', 'mt-letter');
+      article.classList.add('solo', 'no-photo');
+    };
+    button.append(image);
+    stage.append(button);
+    return button;
+  });
+
+  const phrases = ['应县最高等照相馆', '店主拍了木塔寄来', '1933 年'];
+  for (const [i, para] of paras.entries()) {
+    const node = [...para.childNodes].find(n => n instanceof Text && n.data.includes(phrases[i]));
+    if (!(node instanceof Text)) continue;
+    const text = node.splitText(node.data.indexOf(phrases[i]));
+    text.splitText(phrases[i].length);
+    const clue = document.createElement('span');
+    clue.className = 'story-clue';
+    text.replaceWith(clue);
+    clue.append(text);
+  }
+  figure.append(stage, caption, rail);
+  article.classList.remove('solo', 'no-photo', 'cols');
+  article.classList.add('wide', 'has-photo', 'story-pair', 'mt-letter');
+  article.prepend(figure);
+
+  function show(i: number) {
+    article!.dataset.view = String(i);
+    note.data = captions[i];
+    kind.textContent = ['实拍', '资料照', '对照'][i];
+    frames[0].inert = i !== 0;
+    frames[1].inert = i === 0;
+    frames[2].inert = i !== 2;
+    cues.forEach((button, j) => {
+      button.setAttribute('aria-pressed', String(j === i));
+      paras[j].classList.toggle('reading-cue', i === j);
+    });
+  }
+  const small = matchMedia('(max-width: 760px)');
+  function step() {
+    const line = small.matches ? Math.min(590, innerHeight * .72) : Math.min(355, innerHeight * .44);
+    return paras[2].getBoundingClientRect().top <= line ? 2 : paras[1].getBoundingClientRect().top <= line ? 1 : 0;
+  }
+  let frame = 0, reading = -1;
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      const next = step();
+      if (next !== reading) show(next);
+      reading = next;
+    });
+  };
+  show(0);
+  new ResizeObserver(() => {
+    article.style.setProperty('--story-photo-h', figure.offsetHeight + 'px');
+    schedule();
+  }).observe(figure);
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) {
+      window.addEventListener('scroll', schedule, { passive: true });
+      schedule();
+    } else window.removeEventListener('scroll', schedule);
+  }).observe(article);
+  new MutationObserver(() => {
+    if (paras[2].classList.contains('history-mark')) {
+      reading = step();
+      show(2);
+    }
+  }).observe(paras[2], {attributes:true, attributeFilter:['class']});
 }

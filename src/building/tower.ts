@@ -1,3 +1,4 @@
+import { mountSequence } from './sh-sequence';
 import { icon } from '../icons';
 import { popup } from './study-dialog';
 import { openPhoto, type Photo } from '../map/photos';
@@ -7,6 +8,9 @@ import './tower.css';
 const nums = '一二三四五';
 const label = (level: number) => (level % 2 ? '明层' : '暗层') + ' · ' + nums[Math.floor((level - 1) / 2)];
 const keys = ['neizhu', 'zhu', 'fjz'];
+export const towerKeys: Record<string, string[]> = {
+  levels: '123456789'.split(''), columns: keys, bracing: ['8','6','4','2'],
+};
 const names = ['里圈柱', '外圈柱', '副阶柱'];
 export function towerLink(url: URL, card: HTMLElement, title: string) {
   const d = card.dataset;
@@ -45,6 +49,10 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
     return b;
   };
   const section = c.dataset.scene!;
+  // 手动点楼层、实拍返回和自动播放都把阅读线移到相应的停留区。
+  const align = (el: HTMLElement) => {
+    if (el.classList.contains('on') && el.closest('.sh-sequence')) jump(cards.indexOf(el));
+  };
   const row = bar(
     c,
     `<div class="mt-mode"><button>外观</button><button>纵剖</button></div>
@@ -73,13 +81,13 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
     play.innerHTML = '<svg viewBox="0 0 16 16"><path d="M4 2L14 8 4 14Z"/></svg>';
     play.ariaLabel = play.title = '逐层播放';
   };
-  const change = (k: number, manual = true) => {
+  const change = (k: number, manual = true, scrolling = false) => {
     if (manual) pause();
     level = k;
-    c.dataset.level = String(k);
+    c.dataset.focus = c.dataset.level = String(k);
     // 明层选中时只预览相邻的暗层，保留明层；读者主动点另一道暗层才改选。
     const brace = Math.min(8, k + (k % 2));
-    braces.dataset.brace = String(brace);
+    braces.dataset.focus = braces.dataset.brace = String(brace);
     braceButtons.forEach((b, i) => b.ariaPressed = String(2 * (i + 1) === brace));
     for (const b of returns) {
       b.textContent = b === returns[0] ? '↖ 回整塔' : '↖ 回' + label(k);
@@ -88,12 +96,13 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
     row.querySelector('b')!.textContent = label(k);
     down.disabled = k === 1;
     up.disabled = k === 9;
+    if (!scrolling) align(c);
     send(c);
   };
   braceButtons.forEach((b,i) => b.onclick = () => {
     change(2 * (i + 1));
     if (!braces.classList.contains('on')) jump(cards.indexOf(braces));
-    else send(braces);
+    else { align(braces); send(braces); }
   });
   const mode = (outside: boolean) => {
     pause();
@@ -132,21 +141,35 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
   const hint = document.createElement('small');
   hint.className = 'mt-note';
   rings.after(hint);
-  const select = (key: string) => {
+  const select = (key: string, scrolling = false) => {
     hint.textContent = ['里圈以内是内槽。', '里外两圈柱子之间是外槽。', '首层外圈以外的围廊叫副阶。'][keys.indexOf(key)];
-    r.dataset.ring = key;
+    r.dataset.focus = r.dataset.ring = key;
     rings.querySelectorAll('button').forEach((b, i) => (b.ariaPressed = String(keys[i] === key)));
+    if (!scrolling) align(r);
     send(r);
   };
   rings.querySelectorAll('button').forEach((b, i) => (b.onclick = () => select(keys[i])));
   select(keys.find((key) => q.get('ring') === key) || keys[0]);
+  const track = (el: HTMLElement, show: (id: string) => void) =>
+    mountSequence(el, towerKeys[el.dataset.tower!].map(id => ({id, text:''})), show);
+  track(c, id => change(+id, true, true));
+  track(r, id => select(id, true));
+  track(braces, id => {
+    // 浏览斜撑并不改写读者选择的楼层。主动点选才联动。
+    braces.dataset.focus = braces.dataset.brace = id;
+    braceButtons.forEach((b,i) => b.ariaPressed = String(+id === (i + 1) * 2));
+    send(braces);
+  });
   card('bracing')
     .querySelector('.bp-guide')!
     .insertAdjacentHTML('beforebegin', '<small class="mt-note">模型中的斜撑位置为示意。</small>');
   window.addEventListener('message', (e) => {
     if (e.origin !== location.origin || e.source !== frame() || e.data?.type !== 'tower-pick') return;
     const key = e.data.key;
-    if (c.classList.contains('on') && /^[1-9]$/.test(key)) change(Number(key));
+    if (/^[1-9]$/.test(key) && (cards[0].classList.contains('on') || c.classList.contains('on'))) {
+      change(Number(key));
+      if (cards[0].classList.contains('on')) jump(cards.indexOf(c));
+    }
     if (r.classList.contains('on') && keys.includes(key)) select(key);
   });
   c.addEventListener('tower-term', (e) => {

@@ -246,15 +246,15 @@
 .sh-sequence {
   overflow-anchor: none;
 }
-:is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
+:is(.sh-page, .hall-sequence, .entry-nc, .entry-mt) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
   margin-bottom: 54vh;
 }
-:is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence::after {
+:is(.sh-page, .hall-sequence, .entry-nc, .entry-mt) .bp-scrolly:not(.no-model) .sh-sequence::after {
   content: '';
   display: block;
   height: clamp(500px, 88svh, 920px);
 }
-:is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence > .bp-step {
+:is(.sh-page, .hall-sequence, .entry-nc, .entry-mt) .bp-scrolly:not(.no-model) .sh-sequence > .bp-step {
   position: sticky;
   top: var(--sh-top);
   margin-bottom: 0;
@@ -281,12 +281,12 @@
   display: none;
 }
 @media (max-width: 900px) {
-  :is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
+  :is(.sh-page, .hall-sequence, .entry-nc, .entry-mt) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
     margin-bottom: 32svh;
   }
 }
 @media (--lying) {
-  :is(.sh-page, .hall-sequence, .entry-nc) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
+  :is(.sh-page, .hall-sequence, .entry-nc, .entry-mt) .bp-scrolly:not(.no-model) .sh-sequence:not(:last-child) {
     margin-bottom: 60vh;
   }
 }

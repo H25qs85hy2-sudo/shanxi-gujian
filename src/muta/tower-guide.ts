@@ -13,8 +13,9 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
   const H = SIZES.plat[2];
   const nums = '一二三四五';
   const rings = ['neizhu', 'zhu', 'fjz'];
-  box.innerHTML = '<svg class="mt-outline"><path/></svg>';
-  const contour = box.querySelector('path')!;
+  box.innerHTML = '<svg aria-hidden="true" class="mt-outline"><path/><path class="mt-reference"/></svg>';
+  const [contour, reference] = box.querySelectorAll('path');
+  let second: number[][] = [];
   let shape: number[][] = [];
   const list = Array.from({ length: 12 }, (_, i) => {
     const col = i >= 9;
@@ -39,7 +40,7 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
     return { el, btn, paths, dot, pt, sign, key, col, n, dark };
   });
   let visible: typeof list = [],
-    outside = false;
+    overview = false, outside = false;
   const pos = new Vector3();
   let last = '';
   stage.beforeRender.push(() => {
@@ -64,19 +65,16 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
       ht = h - bottom - top;
     const small = half < 235 || ht < 420;
     box.classList.toggle('small', small);
-    const prev = [h - bottom - 10, h - bottom - 10];
+    const ceiling = top + (w < 495 ? 17 : 82);
+    const base = h - bottom - (w < 495 ? 74 : overview ? 94 : small ? 52 : 58);
+    const prev = [base + (small ? 18 : 22), base + (small ? 18 : 22)];
     if (shape.length) {
-      contour.setAttribute(
-        'd',
-        'M' +
-          shape
-            .map((pt) => {
-              pos.fromArray(pt).project(stage.camera);
-              return ((1 + pos.x) * w) / 2 + ',' + ((1 - pos.y) * h) / 2;
-            })
-            .join('L') +
-          'Z',
-      );
+      const project = (points: number[][]) => 'M' + points.map(pt => {
+        pos.fromArray(pt).project(stage.camera);
+        return ((1 + pos.x) * w) / 2 + ',' + ((1 - pos.y) * h) / 2;
+      }).join('L') + 'Z';
+      contour.setAttribute('d', project(shape));
+      reference.setAttribute('d', project(second));
     }
     for (const { el, btn, paths, dot, pt, sign, col, n, dark } of visible) {
       pos.copy(pt);
@@ -88,11 +86,15 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
       pos.project(stage.camera);
       const x = ((1 + pos.x) * w) / 2,
         y = ((1 - pos.y) * h) / 2;
-      el.hidden = pos.z > 1 || y < top || y > h - bottom || x < left || x > w - right;
+      const spread = !col && (overview || outside) && ht < 490;
+      el.hidden = pos.z > 1 || y < top || y > h - bottom || x < left || x > w - right
+        || (!spread && !col && (y < ceiling || y > base + (small ? 34 : 22)) && btn.ariaPressed !== 'true');
       if (el.hidden) continue;
-      const a = mid + sign * Math.min(half - (small ? 38 : 52), Math.max(122, ht * (col ? 0.46 : 0.32) + (small ? 36 : 20)));
+      const a = mid + sign * Math.min(half - (small ? 38 : 52), Math.max(122, ht * (col ? 0.46 : overview || outside ? 0.32 : 0.44) + (small ? 36 : 20)));
       const idx = sign > 0 ? 1 : 0;
-      const b = col ? top + ht * [0.29, 0.38, 0.76][n] : Math.max(top + 20, Math.min(y, prev[idx] - (small ? 18 : 22)));
+      const b = col ? Math.max(ceiling, Math.min(base, top + ht * [0.29, 0.38, 0.76][n]))
+        : spread ? base - (base - ceiling) * (n + (dark ? .5 : 0)) / 4
+        : Math.max(ceiling, Math.min(y, prev[idx] - (small ? 18 : 22)));
       prev[idx] = b - (small ? 12 : 15);
       btn.style.left = a + 'px';
       btn.style.top = b + 'px';
@@ -161,7 +163,21 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
     const target = new Vector3(0, all * (narrow ? .57 : .51), 0);
     let dir = new Vector3(0,0,1);
     let span = Math.max(all / (narrow ? .75 : .835), extent / (.8 * stage.camera.aspect));
-    if (s.topic === 'bracing') {
+    if (s.topic === 'foot') {
+      limits.x = extent;
+      span = Math.max(all * .61, extent / (1.26 * stage.camera.aspect));
+      target.y = all * .273;
+      dir.set(.29, -.295, 1);
+    } else if (s.topic === 'levels' && s.outside !== '1') {
+      // 始终留出前后两层作参照；相邻明暗层用同一焦距，只移动视点。
+      const index = MathUtils.clamp(Number(s.level || 1) - 1, 0, 8);
+      const y = list[index].pt.y;
+      span = Math.max(all * (narrow ? .66 : .55), extent / (1.08 * stage.camera.aspect));
+      // 首层与第一暗层也要分开取景，短屏下适当提升选中楼层。
+      const start = span * (narrow ? .35 : .40);
+      target.y = Math.max(y, start + (y - list[0].pt.y) * .40);
+      target.y = Math.min(target.y, all - span * .25);
+    } else if (s.topic === 'bracing') {
       const n = ['2','4','6','8'].indexOf(s.brace ?? '');
       const i = n < 0 ? 0 : n;
       const base = H + TIERS[i].top;
@@ -174,8 +190,10 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
     } else if (s.topic === 'columns') {
       const height = H + FUJIE.top * .74;
       limits.set(extent * .54,height,-H);
-      dir.set(.38,.73,.83);
-      span = Math.max(extent * (narrow ? 1.15 : 1.04), extent * 1.28 / stage.camera.aspect);
+      const ring = Math.max(0, rings.indexOf(s.ring!));
+      dir.set([.16,.24,.38][ring], [1.72,1.18,.82][ring], .83);
+      const breadth = extent * [.77,.91,1][ring];
+      span = Math.max(breadth * (narrow ? 1.17 : 1.04), breadth * 1.28 / stage.camera.aspect);
       target.y = H + span * (narrow ? .08 : .018);
     } else if (s.topic === 'height' || s.outside === '1') {
       limits.x = extent;
@@ -193,8 +211,10 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
   function select(s: Reading) {
     if (s.topic === 'columns' && !rings.includes(s.ring ?? '')) return;
     if (s.topic === 'levels' && !/^[1-9]$/.test(s.level ?? '')) return;
+    overview = s.topic === 'intro';
+    wrap.classList.toggle('mt-overview',overview);
     const col = s.topic === 'columns',
-      on = col || s.topic === 'levels';
+      on = col || s.topic === 'levels' || overview;
     outside = s.outside === '1';
     box.hidden = !on;
     wrap.classList.toggle('mt-focus', on);
@@ -205,10 +225,16 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
       v.btn.setAttribute('aria-pressed', String(v.key === (col ? s.ring : s.level)));
     }
     shape = col ? octagon(H + 0.14, [INNER[0].foot, TIERS[0].foot, FUJIE.foot][rings.indexOf(s.ring!)]) : [];
-    if (!col) contour.removeAttribute('d');
+    // 保留相邻八角柱圈作定位参照，让内外两槽的边界可以同时辨认。
+    second = col ? octagon(H + .14, s.ring === 'zhu' ? INNER[0].foot : TIERS[0].foot) : [];
+    if (!col) {
+      contour.removeAttribute('d');
+      reference.removeAttribute('d');
+    }
     if (s.topic === 'bracing') {
       spot.set(m => Number(m.userData.part === 'xiecheng' && m.userData.tier === Number(s.brace)));
-    } else if (on)
+    } else if (overview) spot.set(null);
+    else if (on)
       spot.set((m) =>
         col ? Number(m.userData.tier === 1 && m.userData.part === s.ring) : Number(m.userData.tier === Number(s.level)),
       );

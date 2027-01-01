@@ -140,6 +140,27 @@ try {
   assert.deepEqual(errors, []);
   console.log('南禅寺开间保留、减少动效、名片与题记往返通过');
 
+  await goto('building-muta.html');
+  await views.first().press('ArrowRight');
+  assert.match(await text('.mt-rule button'), /61\.99/);
+  await views.nth(1).press('ArrowRight');
+  await views.last().press('ArrowUp');
+  assert.equal(await p.getAttribute('.mt-row', 'data-pair'), '3');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.fg-approach').count(), 0);
+  await p.locator('#card-year-1056').press('Enter');
+  await p.locator('.bp-tl [data-uncertain] .et-back:focus').waitFor();
+  await p.keyboard.press('Enter');
+  await p.locator('#card-year-1056:focus').waitFor();
+  await p.locator('.et-stamp').filter({ hasText: '1933' }).press('Enter');
+  await p.locator('.bp-tl .history-link:focus').press('Enter');
+  await p.locator('.mt-letter[data-view="2"] .history-link:focus').waitFor();
+  assert.equal(await p.locator('.mt-prints button:not([inert])').count(), 2);
+  await p.keyboard.press('Enter');
+  await p.locator('.bp-tl .history-link:focus').waitFor();
+  assert.deepEqual(errors, []);
+  console.log('应县木塔首屏、始建争议节点与测绘故事往返通过');
+
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;
@@ -416,6 +437,34 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log('南禅寺数两跳进入梁架、三构件正反向滚动与画面占比通过');
+
+  await goto('building-muta.html?guide=levels');
+  await hall.waitFor({ timeout: 60000 });
+  const tower = p.frameLocator('.bp-stage-frame.open iframe');
+  const sequence = async (topic, ids, reverse = false) => {
+    const card = p.locator('[data-tower="' + topic + '"]');
+    const indices = ids.map((_, i) => i);
+    for (const i of reverse ? indices.reverse() : indices) {
+      await card.evaluate((el, fraction) => {
+        const rail = el.closest('.sh-sequence').getBoundingClientRect();
+        const h = el.offsetHeight;
+        scrollBy({ top: rail.top + h / 2 + fraction * (rail.height - h) - innerHeight / 2, behavior: 'instant' });
+      }, i / (ids.length - 1));
+      await p.locator('.bp-step.on[data-tower="' + topic + '"][data-focus="' + ids[i] + '"]').waitFor();
+      if (topic !== 'bracing') {
+        const label = await card.locator(topic === 'levels' ? '.mt-stepper b' : '.mt-rings [aria-pressed=true]').innerText();
+        await tower.locator('.mt-tag button[aria-pressed=true]').filter({ hasText: topic === 'levels' ? label : label.split(' · ')[0] }).waitFor();
+      }
+    }
+  };
+  await sequence('levels', '123456789'.split(''));
+  await sequence('bracing', ['8','6','4','2']);
+  const rings = ['neizhu','zhu','fjz'];
+  await sequence('columns', rings);
+  await tower.locator('.mt-outline .mt-reference[d]').waitFor();
+  await sequence('columns', rings, true);
+  assert.deepEqual(errors, []);
+  console.log('木塔九层、四道暗层斜撑与首层柱圈正反向定位通过');
 
   // 单测新增加的单体名片，站内完整模型与屋顶页的降级由 smoke.mjs 另测。
   const plain = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-3d-apis'] });

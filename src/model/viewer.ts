@@ -2737,7 +2737,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
         if (b) flight.start -= 12;
       }
     }
-    const opacity = immediate ? 1 : b ? THREE.MathUtils.clamp((.33-weight)*4.4,0,1) : 0;
+    const opacity = immediate || b?.topic === a.topic ? 1 : b ? THREE.MathUtils.clamp((.33-weight)*4.4,0,1) : 0;
     wrapEl.classList.toggle('mt-muted', opacity === 0 && !!b);
     wrapEl.style.setProperty('--fg-lines',String(opacity));
     if (!immediate && !b) lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines','1'), ms ? ms * 0.75 : 600);
@@ -2821,10 +2821,22 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       }
       return;
     }
+    if (tower && e.source === parent && !STILL && d.cmd === 'tower-approach' && typeof d.k === 'number') {
+      const k = THREE.MathUtils.clamp(d.k,0,1);
+      const all = { topic:'height' };
+      const section = { topic:'intro' };
+      const u = k < .5 ? k * 2 : k * 2 - 1;
+      const w = THREE.MathUtils.smoothstep(u,0,1);
+      goTower(k < .5 ? {topic:'foot'} : all, k < .5 ? all : section, w, !!d.now, undefined, guideMs);
+      wrapEl.classList.toggle('mt-muted', k < .94);
+      wrapEl.style.setProperty('--fg-lines',String(THREE.MathUtils.smoothstep(k,.9,1)));
+      towerScrub = k < 1;
+      return;
+    }
     if (tower && e.source === parent && d.cmd === 'tower-study') {
       const s = e.data as TowerState;
       if (!s.hide && s.topic === towerState?.topic) s.hide = towerState?.hide;
-      const stop = [s.topic,s.outside,s.brace].join('/');
+      const stop = [s.topic,s.outside,s.brace,s.level,s.ring].join('/');
       towerState = s;
       tower.select(s);
       if (stop !== towerStop || d.now || towerScrub || e.data.restore || towerAway) {

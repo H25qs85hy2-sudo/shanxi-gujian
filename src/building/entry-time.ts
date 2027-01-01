@@ -12,27 +12,34 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
   const nav = document.createElement('nav');
   nav.className = 'et-years';
   const nanchan = root.classList.contains('entry-nc');
-  nav.ariaLabel = nanchan ? '题记与考察' : '名片中的年份';
+  const tower = root.classList.contains('entry-mt');
+  nav.ariaLabel = tower ? '始建年代与测绘' : nanchan ? '题记与考察' : '名片中的年份';
   nav.innerHTML = '<i class="et-track" aria-hidden="true"></i>';
   const stops: { link: HTMLElement, x: number }[] = [];
-  const points = nanchan
+  const points = tower ? [['1056', '始建一说'], ['1933', '实地测绘']] : nanchan
     ? [['782', '梁下题记'], ['1953', '实地考察']]
     : [['857', '东大殿建成'], ['1937', '营造学社考察']];
   for (const [year, title] of points) {
-    const row = years.get(year);
+    // 只连接名片和年表里的同一说法。保留争议节点的空心点，不把 1056 当作确定年份加入同年索引。
+    const uncertain = tower && year === '1056';
+    const row = uncertain
+      ? [...root.querySelectorAll<HTMLElement>('.bp-tl > li[data-uncertain]')]
+        .find(el => /^一说\s*1056\s*年$/.test(el.querySelector('time')!.textContent.trim()))
+      : years.get(year);
     if (!row?.dataset.x) continue;
     const x = Number(row.dataset.x);
     const label = document.createElement('a');
     label.href = '#' + row.id;
     label.className = 'et-stamp';
+    if (uncertain) label.dataset.uncertain = '';
     label.style.setProperty('--point', x + '%');
     label.style.setProperty('--edge', (100 - x) + 'cqw');
     label.innerHTML = '<b>' + year + ' <small>年</small></b><span>' + title + '</span>';
     label.ariaLabel = '读时间轴 ' + year + ' 年，' + title;
     nav.append(label);
     stops.push({link:label, x});
-    // 1953 年只在故事原文出现，定位后由年表的「读故事」接续，不往名片里添字。
-    if (nanchan && year === '1953') {
+    // 考察与测绘从年表接入故事，不给名片添字。
+    if ((nanchan && year === '1953') || (tower && year === '1933')) {
       const story = row.querySelector<HTMLAnchorElement>('.history-link');
       if (story) onFollow(label, () => visit(row, story, row.querySelector('p')!));
       continue;
@@ -46,7 +53,7 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
     date.className = 'et-date';
     date.href = '#' + row.id;
     date.id = 'card-year-' + year;
-    date.title = '在时间轴上读' + year + '年';
+    date.title = uncertain ? '到时间轴看始建于 1056 年的说法与疑问' : '在时间轴上读' + year + '年';
     date.ariaLabel = date.title;
     text.replaceWith(date);
     date.append(text);

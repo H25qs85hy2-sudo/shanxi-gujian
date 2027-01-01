@@ -1,6 +1,7 @@
 // 建筑页：S 级、A 级建筑一座一页，内容在 data/buildings/<id>.json，页面用 building.html?id=<id> 打开。
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
+import { towerKeys } from './tower';
 import { wireCamera } from './entry-camera';
 import { wireStory } from './entry-story';
 import { wireHero } from './entry-hero';
@@ -612,6 +613,7 @@ function render(p: Page) {
   // 横屏分栏须早于 wireScrolly 的首次取景测量。
   if (p.id === 'foguang') root.classList.add('entry-fg');
   if (p.id === 'nanchan') root.classList.add('entry-nc');
+  if (p.id === 'muta') root.classList.add('entry-mt');
   const jump = wireScrolly(topics);
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -624,7 +626,7 @@ function render(p: Page) {
   let waitingForField = field !== null;
   if (!waitingForField) upgradeBanner(query.has('guide') || !!location.hash);
   wire(unit, thumb?.state);
-  if (p.id === 'foguang' || p.id === 'nanchan') {
+  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta') {
     wireHero(root);
     wireStory(root, unit.id);
     wireCamera(root);
@@ -1105,7 +1107,8 @@ function wireScrolly(topics: StudyTopic[]) {
   const huayan = shown === 'huayandian';
   const hallSequence = shown === 'sanqing' || shown === 'jiwang';
   const beams = shown === 'nanchan';
-  const hasSequence = hallSequence || shown === 'shanhuadian' || beams;
+  const towerSequence = shown === 'muta';
+  const hasSequence = towerSequence || hallSequence || shown === 'shanhuadian' || beams;
   const beamIndex = beams ? topics.findIndex(t => t.guideId === 'braces') : -1;
   const beamParts = beamIndex < 0 ? [] : (topics[beamIndex].comparison?.items ?? [])
     .flatMap(mark => mark.part ? [mark.part] : []).reverse();
@@ -1210,11 +1213,16 @@ function wireScrolly(topics: StudyTopic[]) {
     syncShanhua();
   });
   // 每次读取当前楼层与剖切状态，不能复用进入页面时的默认机位。
-  const towerShot = (el: HTMLElement) => {
+  const towerShot = (el: HTMLElement, focus = el.dataset.focus) => {
     const { tower: topic, level, ring, outside, brace } = el.dataset;
     const hide = (JSON.parse(el.dataset.scene!) as Scene).hide ?? [];
-    return { topic, level, ring, outside, brace, hide };
+    return { topic, outside, hide,
+      level: topic === 'levels' ? focus ?? level : level,
+      ring: topic === 'columns' ? focus ?? ring : ring,
+      brace: topic === 'bracing' ? focus ?? brace : brace };
   };
+  let towerPosition = '';
+
   const apply = (sc: Scene, now = false, card = steps.find(s => s.classList.contains('on')), ms?: number) => {
     const id = sc.model ?? shown;
     if (id !== shown) {
@@ -1400,7 +1408,7 @@ function wireScrolly(topics: StudyTopic[]) {
       }
       if (hallSequence && previous !== best.dataset.focus && best.classList.contains('on')) apply(current, false, best, timing?.move);
     }
-    if (sequential && !hallSequence && !beams && best && !still) {
+    if (sequential && !towerSequence && !hallSequence && !beams && best && !still) {
       fadeCards(steps, steps.map(s => s.getBoundingClientRect()), line, !!inset.bottom);
       const last = blend;
       blend = betweenCards(steps, rects, best, line);
@@ -1421,6 +1429,22 @@ function wireScrolly(topics: StudyTopic[]) {
       fadeCards(steps, visibleRects, line, !!inset.bottom);
       const adjacent = betweenCards(steps, rects, best, line);
       if ((hallSequence || beams) && adjacent) readSequence(adjacent.neighbor, line);
+      if (towerSequence) {
+        const ids = towerKeys[best.dataset.tower!];
+        if (ids && progress !== undefined && !adjacent && ready.has(shown)) {
+          // 同一层中部留出阅读区。往下逐层上升，沿暗层斜撑回到首层，再逐圈读柱网。
+          const at = Math.round(progress);
+          const next = at + Math.sign(progress - at);
+          const t = Math.max(0, (Math.abs(progress - at) - .12) / .76);
+          const weight = t * t * (3 - 2 * t);
+          const key = best.dataset.tower + '/' + (at + Math.sign(progress - at) * weight).toFixed(4);
+          if (seeking || (towerPosition !== key && (weight > 0 || towerPosition))) {
+            send(shown, { cmd: 'tower-flow', a: towerShot(best, ids[at]), b: towerShot(best, ids[next]), weight, ms: timing?.track });
+          }
+          towerPosition = key;
+          seeking = false;
+        } else towerPosition = '';
+      }
       if (beams) {
         // 每个构件前后留出一段稳定的阅读区。滚过两卡的间隙后，直接接手当前构件，
         // 避免快滚到平梁或叉手时又被上一段镜头拉回四椽栿。
@@ -1481,6 +1505,7 @@ function wireScrolly(topics: StudyTopic[]) {
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
     if (beams) beamProgress = undefined;
+    if (towerSequence) towerPosition = '';
     if (shown === 'nanchan' && !still && !dest.classList.contains('on')) {
       const old = steps.find(s => s.classList.contains('on'));
       if ((old?.matches('.fg-jumps') && dest.matches('.nc-beams')) || (old?.matches('.nc-beams') && dest.matches('.fg-jumps'))) {

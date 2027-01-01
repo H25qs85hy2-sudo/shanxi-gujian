@@ -30,6 +30,7 @@ export function wireHistory(root: HTMLElement) {
       window.addEventListener(type, stop, { passive: true, signal: abort.signal });
     }
     const text = target.closest<HTMLElement>('.bp-story-text');
+    const letter = matchMedia('(min-width: 761px)').matches && text?.closest('.mt-letter');
     const start = scrollY;
     const begin = performance.now();
     const number = text?.querySelector<HTMLElement>('.bp-story-n');
@@ -39,6 +40,11 @@ export function wireHistory(root: HTMLElement) {
       const pos = target.getBoundingClientRect();
       // 典故标题和目标段落能一起读时，把标题一起带上。短屏优先显示目标段落。
       const head = text?.getBoundingClientRect().top ?? pos.top;
+      // 木塔的 1933 年在故事末段。让它靠近下沿，短横屏也能同时看到上方的旧影。
+      if (letter) {
+        const opening = head - margin;
+        return scrollY + Math.min(pos.top - margin, Math.max(opening, pos.bottom + 36 - innerHeight));
+      }
       const top = pos.bottom - head < innerHeight - margin - 16 ? head : pos.top;
       return scrollY + top - margin;
     };
@@ -98,7 +104,7 @@ export function wireHistory(root: HTMLElement) {
     if (seen.size) story.querySelector('.bp-story-n')!.append(nav);
   });
 
-  if (nanchan || root.classList.contains('entry-fg')) wireTime(root, years, visit, onFollow);
+  if (nanchan || root.matches('.entry-fg, .entry-mt')) wireTime(root, years, visit, onFollow);
 
   // 异步生成的段落可能赶不上浏览器首次处理网址锚点。仅补上尚未定位的首次打开。
   const anchor = location.hash;
