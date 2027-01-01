@@ -1,0 +1,108 @@
+/* 名片的地名、题名、朝代共用一条左边线，给长标题和单体切换留出空间。 */
+#card .card-kicker { letter-spacing: .07em; }
+#card .card-kicker .badge { margin-inline-start: 4px; }
+#card h2 {
+  margin-block: 4px;
+  letter-spacing: .055em;
+  line-height: 1.32;
+  text-wrap: balance;
+}
+#card .card-sub { color: var(--ink-2); line-height: 1.7; }
+#card .hall-switch { margin-block: 10px; }
+#card .card-lead { text-wrap: pretty; }
+#card .card-actions .btn.primary { letter-spacing: .06em; }
+#card .card-actions .btn.primary small { letter-spacing: .025em; }
+#card .card-minor { margin-top: 3px; }
+
+/* 一枚签在实拍与模型间滑动；原有照片和模型都保留在各自的位置。 */
+#card .media-tabs {
+  position: relative;
+  isolation: isolate;
+  background: var(--paper-2);
+  gap: 0;
+  margin-bottom: 7px;
+  padding: 3px;
+}
+#card .media-tabs::before {
+  content: '';
+  position: absolute;
+  inset: 3px 50% 3px 3px;
+  z-index: -1;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  transition: translate var(--motion-normal) var(--ease);
+}
+#card .media-tabs:has([data-tab="3d"][aria-selected=true])::before { translate: 100% 0; }
+#card .media-tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  background: transparent;
+  box-shadow: none;
+  transition: color var(--motion-fast) var(--ease);
+}
+#card .media-tabs button .icon { width: 16px; height: 16px; }
+#card .media-tabs button[aria-selected=true] { color: var(--accent); font-weight: 600; }
+#card .card-media-stage { position: relative; isolation: isolate; }
+#card .mini-poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--motion-fast) var(--ease);
+}
+#card .mini-poster.decoded { opacity: 1; }
+#card .model-box.loading iframe { pointer-events: none; }
+#card .model-box .shape-wait.gone { opacity: 0; transition: opacity var(--motion-normal) var(--ease); }
+#card .spin-open {
+  color: var(--accent-deep);
+  background: var(--surface);
+  box-shadow: var(--shadow-1);
+  padding: 5px 9px;
+  transition: background var(--motion-fast), color var(--motion-fast);
+}
+#card .spin-open:hover { background: var(--accent); color: var(--on-dark); }
+#card .model-box .spin-wait {
+  border-radius: var(--r-sm);
+  top: 8px;
+  padding: 5px 7px;
+}
+#card .media figcaption { margin-top: 6px; line-height: 1.6; }
+@media (prefers-reduced-motion: no-preference) {
+  /* 截取退场图像的范围，避免从较长的相册切回时压住正文。 */
+  #card .card-media-stage .outgoing[hidden] {
+    display: block;
+    position: absolute;
+    inset: 0 0 auto;
+    aspect-ratio: 3 / 2;
+    overflow: clip;
+    border-radius: var(--r-sm);
+    z-index: 1;
+    pointer-events: none;
+    animation: card-media-out var(--motion-normal) var(--ease) both;
+  }
+  @keyframes card-media-out { to { opacity: 0; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  #card .media-tabs::before, #card .mini-poster,
+  #card .model-box iframe, #card .model-box .shape-wait.gone { transition: none; }
+}
+@media (pointer: coarse) {
+  #card .media-tabs button { min-height: 38px; }
+  #card .spin-open { padding-block: 8px; }
+}
+/* 竖屏半开时题名和地区同行，较长题名会自然折行。 */
+@media (max-width: 540px) {
+  #card.sheet .card-kicker { float: right; margin: 5px 0 3px 10px; letter-spacing: normal; }
+  #card.sheet .card-sub { clear: right; margin-bottom: 6px; }
+  #card.sheet .hall-switch { margin-block: 6px; }
+  #card.sheet .media-tabs button { min-height: 35px; }
+  #card.sheet .media-tabs { margin-bottom: 5px; }
+  #card.sheet h2 { margin-block: 2px; }
+  #card.sheet .spin-wait { padding-inline: 5px; }
+}

@@ -959,17 +959,72 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
   const DRIFT_AMP = 0.07;
   const DRIFT_MS = 40000;
 
-  // 航线上镜头的状态：看的中心、距离、水平朝向、俯仰，各带一个速度，按“临界阻尼弹簧”平滑追目标（速度连续，不会一停一冲）
+  // 镜头和线头使用同一时间轴。转弯时从前后两边取景，不让镜头追着每一个急折打摆。
   let tour: { t0: number; onReach: (id: string) => void; onDone: () => void; onEnd?: () => void; reached: Set<number>; ending: boolean } | null = null;
-  const cam = { t: new THREE.Vector3(), tv: new THREE.Vector3(), d: 0, dv: 0, yaw: 0, yawv: 0, pol: 0, polv: 0 };
-  const damp = (cur: number, to: number, vel: number, time: number, dt: number): [number, number] => {
-    const omega = 2 / time;
-    const x = omega * dt;
-    const e = 1 / (1 + x + 0.48 * x * x + 0.235 * x * x * x);
-    const change = cur - to;
-    const temp = (vel + omega * change) * dt;
-    return [to + (change + temp) * e, (vel - omega * temp) * e];
-  };
+  const tourStart = new THREE.Vector3();
+  const tourAngle = new THREE.Spherical();
+  const aim = new THREE.Vector3();
+  const at = new THREE.Vector3();
+
+  function progress(ms: number) {
+    const last = stops.length - 1;
+    if (ms <= depT[0]) return 0;
+    if (ms >= arrT[last]) return 1;
+    let leg = 0;
+    while (leg < last - 1 && ms >= depT[leg + 1]) leg++;
+    if (ms >= arrT[leg + 1]) return (leg + 1) / last;
+    // 经过普通站时仍保留速度。在有停留的端点把速度收至零，进出站不跳步。
+    const u = (ms - depT[leg]) / (arrT[leg + 1] - depT[leg]);
+    const start = depT[leg] > arrT[leg] ? 0 : 0.45;
+    const end = leg + 1 === last || depT[leg + 1] > arrT[leg + 1] ? 0 : 0.45;
+    return (leg + u * u * (3 - 2 * u) + u * (1 - u) * (start * (1 - u) - end * u)) / last;
+  }
+
+  function frameTour(ms: number, rise: number) {
+    // 将线头附近的一段路按时间加权。取样落在顶点之间也插值，低帧率下仍跟线头同步。
+    aim.set(0, 0, 0);
+    let weight = 0;
+    let east = 0;
+    for (let n = -10; n <= 10; n++) {
+      const k = progress(ms + n * 85) * ROUTE_N;
+      const i = Math.floor(k);
+      at.lerpVectors(routePts[i], routePts[Math.min(ROUTE_N, i + 1)], k - i);
+      const w = (1 - (n / 11) ** 2) ** 2;
+      aim.addScaledVector(at, w);
+      weight += w;
+      east += at.x * n * w;
+    }
+    aim.multiplyScalar(1 / weight).setY(0);
+
+    // 长段在出发前便开始拉开，近邻几座共用同一取景。以东西位移轻转镜头，
+    // 避免经过晋祠后转向正南时，atan2 从正π跳到负π。
+    let span = 0;
+    let focus = 0;
+    let tower = 0;
+    for (let k = 0; k < stops.length; k++) {
+      if (k < legKm.length) {
+        const cross = smooth(depT[k] - 800, depT[k] + 225, ms) * (1 - smooth(arrT[k + 1] - 225, arrT[k + 1] + 800, ms));
+        // 相邻两段的抬升区间可能相交，接着补足剩下的高度，不在交界处硬切速度。
+        span += (1 - span) * cross * smooth(35, 250, legKm[k]);
+      }
+      if (depT[k] === arrT[k]) continue;
+      const dwell = (k === 0 ? 1 : smooth(arrT[k] - 700, arrT[k] + 220, ms)) * (1 - smooth(depT[k] - 300, depT[k] + 540, ms));
+      focus = Math.max(focus, dwell);
+      if (located[stops[k]].id === '1-0071-3-024') tower = dwell;
+    }
+
+    // 应县木塔压低视角，给竖向轮廓多留一点空间。首尾按倍率推拉，近景少横移。
+    const close = 362 + span * 265 - focus * 98 + tower * 36;
+    const enter = smooth(-LEAD, 280, ms);
+    const wide = 1 - enter + rise;
+    const dist = rise > 0 ? fullDist : tourAngle.radius;
+    const radius = close * Math.pow(dist / close, wide);
+    aim.lerp(rise > 0 ? FULL_TARGET : tourStart, wide * radius / dist);
+    const yaw = -0.33 * Math.tanh(east / (weight * 153)) * (1 - wide) + tourAngle.theta * (1 - enter);
+    const tilt = (0.865 - 0.14 * span + 0.06 * focus + 0.086 * tower) * (1 - wide) + tourAngle.phi * (1 - enter) + TILT * rise;
+    controls.target.copy(aim);
+    camera.position.setFromSphericalCoords(radius, tilt, yaw).add(aim);
+  }
   let pendingRelief: ImageBitmap | null = null;
   let tourEndedAt = 0;
   /** out：开场落下来；lift：路上抬多高；pick：点选一座飞过去 */
@@ -1070,25 +1125,7 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
     if (tour && routeGeo) {
       const t = now - tour.t0 - LEAD;
       const last = stops.length - 1;
-      let leg = 0;
-      while (leg < last - 1 && t >= depT[leg + 1]) leg++;
-      let holding = false;
-      if (t <= 0) front = 0;
-      else if (t < depT[0]) {
-        // 停在起点上
-        front = 0;
-        holding = true;
-      } else if (t >= arrT[last]) front = 1;
-      else if (t >= arrT[leg + 1]) {
-        // 停在重点站上
-        front = (leg + 1) / last;
-        holding = true;
-      } else {
-        // 每段到站前慢下来、出站后加快，但不停死：一半按缓动、一半匀速
-        const k = Math.min(1, Math.max(0, (t - depT[leg]) / (arrT[leg + 1] - depT[leg])));
-        const e = 0.55 * (k * k * (3 - 2 * k)) + 0.45 * k;
-        front = (leg + e) / last;
-      }
+      front = progress(t);
       for (let k = 0; k <= last; k++) {
         const i = stops[k];
         if (routeAt[i] <= front + 1e-6 && !tour.reached.has(i)) {
@@ -1098,43 +1135,17 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
           tour.onReach(located[i].id);
         }
       }
-      // 镜头要去的地方：线头前面一点；近站压低、长跳抬高；朝向偏向前进方向（不超过 ±0.55 弧度）
-      let toT: THREE.Vector3;
-      let toD: number;
-      let toYaw: number;
-      let toPol: number;
-      let time = 0.6;
-      if (front >= 1 && t > depT[last] + 500 && !tour.ending) {
+      const liftAt = depT[last] + 250;
+      if (t >= liftAt && !tour.ending) {
         tour.ending = true;
         cometFade = now;
         tour.onEnd?.();
       }
-      if (tour.ending) {
-        toT = FULL_TARGET;
-        toD = fullDist;
-        toYaw = 0;
-        toPol = TILT;
-        time = 0.75;
-      } else {
-        const kf = Math.min(ROUTE_N, Math.round(Math.min(1, front + (holding ? 0 : 0.08 / last)) * ROUTE_N));
-        toT = routePts[kf].clone().setY(0);
-        const km = legKm[leg] ?? 50;
-        toD = Math.min(600, 300 + km * 1.1) * (holding ? 0.72 : 1);
-        const a = routePts[Math.max(0, kf - 20)];
-        const b = routePts[Math.min(ROUTE_N, kf + 20)];
-        toYaw = Math.max(-0.55, Math.min(0.55, Math.atan2(-(b.x - a.x), -(b.z - a.z))));
-        toPol = 0.92 - Math.min(0.12, km / 2000);
-      }
-      const dts = Math.min(0.05, dt);
-      for (const ax of ['x', 'y', 'z'] as const) [cam.t[ax], cam.tv[ax]] = damp(cam.t[ax], toT[ax], cam.tv[ax], time, dts);
-      [cam.d, cam.dv] = damp(cam.d, toD, cam.dv, time * 1.5, dts);
-      [cam.yaw, cam.yawv] = damp(cam.yaw, toYaw, cam.yawv, time * 1.8, dts);
-      [cam.pol, cam.polv] = damp(cam.pol, toPol, cam.polv, time * 1.5, dts);
-      controls.target.copy(cam.t);
-      camera.position.copy(cam.t).add(new THREE.Vector3().setFromSphericalCoords(cam.d, cam.pol, cam.yaw));
+      const rise = smooth(liftAt, liftAt + 3100, t);
+      frameTour(t, rise);
       spark.visible = halo.visible = streak.visible = front > 0 && front < 1;
       setRouteDraw(now);
-      if (tour.ending && cam.t.distanceTo(FULL_TARGET) < 0.4 && Math.abs(cam.d - fullDist) < 2 && Math.abs(cam.yaw) < 0.003 && Math.abs(cam.pol - TILT) < 0.003) {
+      if (rise >= 1) {
         camera.position.copy(FULL_TARGET).addScaledVector(FULL_DIR, fullDist);
         controls.target.copy(FULL_TARGET);
         const done = tour.onDone;
@@ -1678,14 +1689,8 @@ export async function createTerrainView(wrap: HTMLElement): Promise<MapView> {
       fly = null;
       front = 0;
       routePlaying = true;
-      // 从眼下的镜头起步：先把弹簧的起点对上现在的位置，速度为零
-      const off = new THREE.Spherical().setFromVector3(camera.position.clone().sub(controls.target));
-      cam.t.copy(controls.target);
-      cam.tv.set(0, 0, 0);
-      cam.d = off.radius;
-      cam.yaw = off.theta;
-      cam.pol = off.phi;
-      cam.dv = cam.yawv = cam.polv = 0;
+      tourStart.copy(controls.target);
+      tourAngle.setFromVector3(at.subVectors(camera.position, tourStart));
       tour = { t0: performance.now(), onReach, onDone, onEnd, reached: new Set(), ending: false };
       setRouteDraw();
       dirty = true;

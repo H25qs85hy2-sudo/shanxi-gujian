@@ -201,6 +201,61 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   leaders.setAttribute('aria-hidden', 'true');
   pinLayer.append(leaders);
   el.append(pinLayer);
+
+  // 航线沿用真实到站顺序，拉高后可按片区浏览。地图上的文字和点选入口一直保留。
+  const rail = document.createElement('div');
+  rail.className = 'cover-regions';
+  rail.setAttribute('role', 'group');
+  rail.setAttribute('aria-label', '按片区突出封面建筑，再点一次取消');
+  const regionNames = [...new Set(coverStops.map(id => info?.(id)?.region).filter((region): region is string => !!region))];
+  let currentRegion = '', fixedRegion = '';
+  const regionButtons = regionNames.map(name => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.type = 'button';
+    b.title = '突出' + name + '的建筑';
+    b.setAttribute('aria-pressed', 'false');
+    const preview = (region = '') => {
+      if (!final) return;
+      markRegion(region || fixedRegion);
+    };
+    b.onpointerenter = e => { if (e.pointerType === 'mouse') preview(name); };
+    b.onpointerleave = () => preview();
+    b.onfocus = () => { if (b.matches(':focus-visible')) preview(name); };
+    b.onblur = () => preview();
+    b.onclick = () => {
+      fixedRegion = fixedRegion === name ? '' : name;
+      markRegion(fixedRegion, true);
+    };
+    rail.append(b);
+    return b;
+  });
+  rail.inert = true;
+  el.querySelector('.cover-foot')!.prepend(rail);
+  function markRegion(name = '', force = false) {
+    if (currentRegion === name && !force) return;
+    currentRegion = name;
+    regionButtons.forEach((b, i) => {
+      b.classList.toggle('here', name === regionNames[i]);
+      b.setAttribute('aria-pressed', String(fixedRegion === regionNames[i]));
+    });
+    if (!final) return;
+    for (const p of pins) {
+      const dim = !!name && p.region !== name;
+      p.el.classList.toggle('elsewhere', dim);
+      p.dot.classList.toggle('elsewhere', dim);
+      p.leader.classList.toggle('elsewhere', dim);
+    }
+  }
+  function clearRegion() {
+    fixedRegion = '';
+    markRegion('', true);
+  }
+  const wideRail = matchMedia('(min-width: 900px) and (min-height: 610px)');
+  wideRail.addEventListener('change', clearRegion);
+  el.addEventListener('pointerdown', e => {
+    if (currentRegion && final && !rail.contains(e.target as Node)) clearRegion();
+  });
   /** 候选位置：图的“落点”相对小印的偏移，先近后远、先上后侧；第 0 个是正上方贴着 */
   const CANDS: { dx: number; dy: number; ring: number; turn: number }[] = [];
   // 最外一圈 175 像素 2026-12-19 去掉：放到那么远，图常落在省界外面（作者：悬空寺、佛光寺、永乐宫离得太远、太难看）
@@ -269,6 +324,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const meta = info?.(id);
     const cut = CUTOUTS[id];
     if (!meta || !cut || pins.some((p) => p.id === id)) return;
+    if (!rest) markRegion(meta.region);
     const s = meta.rank === 'S';
     const pin = document.createElement('figure');
     pin.className = `cover-pin ${s ? 'is-s' : 'is-a'}`;
@@ -317,7 +373,18 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     artEl.style.setProperty('--label-w', `${entry.lw}px`);
     images.bind(id, (img) => {
       // 预览与高清始终共用原图比例和题签位置。两者都失败时，题签仍可进入地图。
-      if (img && img.parentElement !== artEl) artEl.replaceChildren(img);
+      if (img && img.parentElement !== artEl) {
+        const previous = artEl.querySelector('img');
+        artEl.replaceChildren(img);
+        // 预览已解码，高清图在相同外框内接替；不让两张图片参与排版。
+        if (previous && !STILL && shown && pin.classList.contains('on')) {
+          const layer = document.createElement('span');
+          layer.className = 'pin-preview';
+          layer.style.backgroundImage = 'url("' + previous.src + '")';
+          artEl.append(layer);
+          layer.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 210 }).finished.then(() => layer.remove(), () => layer.remove());
+        }
+      }
       pin.classList.toggle('no-art', !img);
       if (entry.ready) return;
       entry.ready = true;
@@ -417,7 +484,9 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   /** 封面上的字和按钮占的地方、图能摆的范围（页头以下、底边署名以上） */
   function measure(ending = false) {
     const base = pinLayer.getBoundingClientRect();
-    const sel = `.cover-title, .cover-foot, .cover-credits summary${ending ? '' : ', .cover-skip:not([hidden])'}`;
+    // 桌面左下题跋按行让位，不让较宽的按钮区把上方留白也挡住。
+    const footer = wideRail.matches ? '.cover-regions, .cover-lead, .cover-actions, .cover-pick-hint' : '.cover-foot';
+    const sel = `.cover-title, ${footer}, .cover-credits summary${ending ? '' : ', .cover-skip:not([hidden])'}`;
     blocks = [...el.querySelectorAll<HTMLElement>(sel)].map((b) => {
       const r = b.getBoundingClientRect();
       return [r.left - base.left - 8, r.top - base.top - 8, r.right - base.left + 8, r.bottom - base.top + 8] as Box;
@@ -446,7 +515,14 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       }
       requestRestImages();
       measure(true);
-      layoutAll(pins.filter(onFinal), performance.now(), false);
+      // 窗口骤变后用新画幅的终点排图，不能拿旧缩放比下的投影作依据。
+      if (!playing && view?.finalPos) {
+        view.drift?.(false);
+        calmDrift = false;
+        calmEngagedAt = performance.now();
+        view.reset(STILL, 360);
+      }
+      layoutAll(pins.filter(onFinal), performance.now(), true);
       if (!pinRaf) pinRaf = requestAnimationFrame(placePins);
     }, 200);
   });
@@ -527,12 +603,15 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   /** 图（外框 box、引线 seg、名字签 name）和另一张图 o 之间的代价：互压、盖小印、引线交叉。模拟退火时只重算挪动那张相关的这几项 */
   function pairCost(box: Box, seg: Seg, name: Box | null, o: Other) {
     let v = 0;
-    // 图签互压按面积的三倍算（2026-12-16，npm run visual 查出定格时名字签被旁边的图压住一两百平方像素：一倍时比挪远一圈还便宜）
-    // 外框四周各放 3 像素再算，贴着也要付一点代价，图和名字签之间留出空隙（2026-12-17）
+    // 贴边或只压住屋角时，按面积算仍会把两座排得太近。定格时先留出
+    // 8px 的空隙（含待机轻浮的余量），再权衡引线长短和贴近省界的程度。
+    if (final) {
+      const gap = Math.max(box[0] - o.box[2], o.box[0] - box[2], box[1] - o.box[3], o.box[1] - box[3]);
+      if (gap < 8) v += (8 - gap) ** 2 * 1100;
+    }
     v += 16 * overlapPad(box, o.box, 3);
-    // 图和图之间再留出空隙：贴着也难看（2026-12-19 作者：崇福寺和应县木塔贴得太近，下面明明空着）
     v += 3 * overlapPad(box, o.box, 16);
-    // 压住别家的名字签（或自己的名字签被别家的图压住）读不出是哪座，再加十二倍，压住一千平方像素和挂错地方一样贵（2026-12-19 挂错地方罚重以后，南禅寺的图压住了木塔的签）
+    // 题签和别家的图错开，防止小范围交叠挡住文字。
     if (o.name) v += 80 * overlap(box, o.name);
     if (name) v += 80 * overlap(name, o.box);
     // 名字签和别家的图之间也留空隙：贴着塔尖、屋脊就像被挡住（2026-12-19 作者：华严寺的名字签挡住应县木塔的塔尖）
@@ -583,12 +662,12 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     }
     for (const b of blocks) {
       // 定格后镜头左右漂（terrain3d.ts 的 DRIFT_AMP），图跟着挪：平板上左右各 25 像素上下，手机上左右 15、上下 6 到 9。
-      // 漂过去也不能碰到字，把这个幅度让出来。电脑上字离全省远，不用
-      const [mx, my] = narrow.matches ? [18, 10] : touch.matches ? [32, 10] : [0, 0];
+      // 桌面短窗口也留出漂移空间，避免永乐宫沿着入口边缘淡出。
+      const [mx, my] = narrow.matches ? [18, 10] : touch.matches ? [32, 10] : [18, 8];
       const o = overlap(box, [b[0] - mx, b[1] - my, b[2] + mx, b[3] + my]);
       v += 2 * o;
       // 压到字的图会退到看不见（下面的 veiled，同一条界线）：手机、平板上字和全省挨得近，宁可挪远也别压
-      if ((narrow.matches || touch.matches) && o > 0.04 * area(box)) v += 20000 + 30 * o;
+      if (o > 0.04 * area(box)) v += 20000 + 30 * o;
     }
     // 出画面：名字签被切掉一截就读不出是哪座，比压到别的图贵（2026-12-18 从 3 提到 12，320 宽封面上稷王庙的名字签出了左边）
     v += 12 * (area(box) - overlap(box, bounds));
@@ -871,7 +950,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const calling = callout ? elapsed < PING_MS || elapsed >= CALL_RAMP + CALL_HOLD : nextCallAt > 0 && now >= nextCallAt;
     const busy = playing || !final || pending || !!layout || sliding() || engaged || calling || adjusting;
     if (el.classList.contains('done')) {
-      if (engaged) calmEngagedAt = now;
+      if (engaged || currentRegion) calmEngagedAt = now;
       const want = !!floatSince && now - floatSince > CALM_STILL && now - calmEngagedAt > 3000 && now - calmInputAt < 90000;
       if (want !== calmDrift) {
         calmDrift = want;
@@ -927,7 +1006,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       floatSince = now;
       el.classList.add('settled');
     }
-    updateCallout(now, positioned, engaged);
+    updateCallout(now, positioned, engaged || !!currentRegion);
     // 自动点名也会放大图签；只有定格后的手动指认才压淡其余建筑。
     let picked: Pin | undefined;
     if (positioned && engaged) {
@@ -936,7 +1015,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     pinLayer.classList.toggle('has-pick', !!picked);
     const age = callout ? now - callout.t0 : 0;
     const lift = easeIO(Math.min(1, age / CALL_RAMP, Math.max(0, (CALL_END - age) / CALL_RAMP)));
-    const f = STILL ? 1 : Math.min(1, dt * 9);
+    const f = STILL ? 1 : 1 - Math.exp(-dt * 10);
     adjusting = false;
     // 退淡按眼前还看得见的字和按钮算：航线走完、镜头拉高那一阵，排布已经不让“跳过动画”（马上藏起），它却还在（2026-12-16）
     let liveBlocks = blocks;
@@ -1017,11 +1096,11 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
       // 按实际外框兜底，收在画面里：放大比平移快的那几帧，和小屏上排布找不到不出画面的位置时（2026-12-18 起小图也收）
       const [left, top, right, bottom] = g.box;
       let [clipX, clipY] = fitShift([left, top + floatY, right, bottom + floatY]);
-      // 手机、平板：定格后跟着镜头漂到字边上的，沿着字的边让开一点，不隐去（320 宽标题右边只放得下一张图，排的时候留不出整段漂移）；
+      // 定格后跟着镜头漂到字边上的，沿着字的边让开一点，不隐去（320 宽标题右边只放得下一张图，排的时候留不出整段漂移）；
       // 要让 24 像素以上的才照旧隐去
       let nx = 0;
       let ny = 0;
-      if (floatSince && !detail && !p.move && (narrow.matches || touch.matches)) {
+      if (floatSince && !detail && !p.move) {
         const [ex, ey] = escapeBlocks([left + clipX, top + floatY + clipY, right + clipX, bottom + floatY + clipY]);
         if (Math.hypot(ex, ey) <= 24) [nx, ny] = [ex, ey];
       }
@@ -1101,6 +1180,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     showYear(maxYear);
     skipBtn.hidden = true;
     el.classList.remove('playing');
+    rail.inert = false;
+    clearRegion();
     el.classList.add('done');
     {
       if (now) final = false; // 跳过：镜头一口气飞到最后的位置，按它重排
@@ -1216,6 +1297,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   function enter(push = true, id?: string, byKey = false) {
     if (!shown) return;
     keyboard = byKey;
+    clearRegion();
     if (id) flyPick(id);
     flySeal();
     panel.inert = false;
@@ -1304,6 +1386,7 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   addEventListener('keydown', (e) => {
     if (!shown || e.defaultPrevented || e.repeat) return;
     if (e.key === 'Escape' && playing) settle(true);
+    else if (e.key === 'Escape' && final && currentRegion) clearRegion();
     else if (e.key === 'Enter' && document.activeElement === document.body) enter(true, undefined, true);
   });
   // 在封面上往下滚，就当是要进地图。触控板轻轻一碰、惯性余波、横滑、捏合都不算：

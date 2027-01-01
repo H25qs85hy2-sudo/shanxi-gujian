@@ -1,7 +1,7 @@
 // 手机上的名片改成贴底面板（2026-12-16，外部评估 10.1）。
 // 原来手机上名片排在地图下面，点了一座页面往下滚，地图就看不见了。现在画面在上、内容在下的版式（src/mq.ts 的 STACK）名片贴在屏幕底部，三档高度：
 //   收起  约 15%：名字、地区、年代
-//   半开  约 45%：照片或 3D、一句特点、“深入了解”
+//   半开  约 45–60%：照片或 3D、可滚动查看特点和入口
 //   全开  约 85%：三句话、出处、名录
 // 顶上一条握把可以上下拖（松手按位置和速度落到最近的一档），旁边“展开”“收起”两个按钮，不会拖也能换档。
 // 只有握把这一条响应拖动；名片内容照常上下滚，地图照常平移缩放，三样手势不打架。
@@ -18,7 +18,9 @@ export const SHEET_MQ = matchMedia(STACK);
 /** 三档的高度（像素），按可视区域高度算；收起那档至少要放得下名字和年代 */
 function heights(): Record<SheetState, number> {
   const h = window.visualViewport?.height ?? innerHeight;
-  return { peek: Math.round(Math.max(h * 0.15, 150)), half: Math.round(h * 0.45), full: Math.round(h * 0.85) };
+  // 窄屏半开时，让窗内的屋顶露出来，同时让地图保留可观察的高度。
+  const half = innerWidth <= 540 ? Math.max(h * 0.45, Math.min(h - 270, h * 0.60, 192 + (innerWidth - 32) * 0.61)) : h * 0.45;
+  return { peek: Math.round(Math.max(h * 0.15, 150)), half: Math.round(half), full: Math.round(h * 0.85) };
 }
 
 export const GRIP_HTML = `<div class="sheet-grip">

@@ -34,8 +34,9 @@ const positions = p => p.locator(pins).evaluateAll(imgs => imgs.map(img => {
   return [x, y, width, height];
 }));
 
-async function delayed(width, expected) {
+async function delayed(width, expected, height) {
   const { p, requests } = await pageFor(width);
+  if (height) await p.setViewportSize({ width, height });
   const gate = Promise.withResolvers();
   await p.route(photos, async r => { await gate.promise; await r.continue(); });
   try {
@@ -52,6 +53,16 @@ async function delayed(width, expected) {
     assert.equal(after.length, before.length);
     assert.ok(after.every((box, i) => box.every((n, j) => Math.abs(n - before[i][j]) < 1)), '高清图替换时建筑移动或变形');
     assert.equal(count(requests, '.webp'), expected);
+    if (height) {
+      const clear = await p.locator('.cover-pin.on').evaluateAll(items => {
+        const boxes = items.map(el => [...el.querySelectorAll('.pin-art, .pin-name')]
+          .filter(n => getComputedStyle(n).visibility === 'visible').map(n => n.getBoundingClientRect()));
+        return boxes.every((group, i) => group.every(a => boxes.slice(i + 1).every(other =>
+          other.every(b => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom) >= 2))));
+      });
+      assert.ok(clear, '窄窗口下建筑与相邻图签之间需要留白');
+      assert.equal(await p.locator('.cover-pin.on.veiled').count(), 0);
+    }
     if (width < 760) {
       await p.setViewportSize({ width: 1000, height: 760 });
       await p.waitForFunction(sel => document.querySelectorAll(sel).length === 23, pins);
@@ -121,6 +132,7 @@ async function direct() {
 
 try {
   await delayed(1366, Object.keys(units).length);
+  await delayed(907, Object.keys(units).length, 618);
   await delayed(375, 8);
   await earlyEntry();
   await failure();

@@ -2,6 +2,7 @@ import catalog from 'virtual:catalog';
 import '../style.css';
 import './map.css';
 import './route-guide.css';
+import './card-polish.css';
 import { LYING, SMALL_COVER, STACK } from '../mq';
 import { ERA_GROUPS, parseEra } from './era';
 import { coverOf, focusPos, galleryBlock, galleryPhotos, wireGallery } from './photos';
@@ -18,6 +19,7 @@ import { setupSplitter } from './splitter';
 import { GRIP_HTML, SHEET_MQ, createSheet } from './sheet';
 import { buildPlan, planAt, planLength, planSeek, type PlayStep } from './play';
 import { searchPreview } from './search-preview';
+import { firstPair, wireFirst } from './discover-first';
 import { createStand } from './stand';
 import { createSvgView } from './svgview';
 import { EXAGGERATION, createTerrainView, TerrainResourceError } from './terrain3d';
@@ -1200,7 +1202,7 @@ function select(id: string | null, requestedHall?: string) {
     ? `<figure class="media-3d"${hasPhotos && !first3d ? ' hidden' : ''}>
         ${
           model
-            ? `<div class="spin-box model-box loading"><div class="shape-wait" aria-hidden="true"><i style="-webkit-mask-image:url(./shapes/${model}.webp);mask-image:url(./shapes/${model}.webp)"></i></div><span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在读入模型…</span>
+            ? `<div class="spin-box model-box loading"><div class="shape-wait" aria-hidden="true"><i style="-webkit-mask-image:url(./shapes/${model}.webp);mask-image:url(./shapes/${model}.webp)"></i><img class="mini-poster" src="./card-preview/${model}.webp" alt="" decoding="async"></div><span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在读入模型…</span>
                 <a class="spin-open" href="./${model}.html">拆开完整模型&nbsp;→</a></div>`
             : `<div class="spin-box"><canvas tabindex="0" aria-label="三维示意，拖动或按方向键转动，加减号缩放"></canvas>
                 <span class="spin-hint">拖动旋转 · 捏合缩放</span><span class="spin-wait">正在生成…</span>
@@ -1220,9 +1222,9 @@ function select(id: string | null, requestedHall?: string) {
     hasPhotos || spin
       ? `<div class="media">${
           hasPhotos && spin
-            ? `<div class="media-tabs" role="tablist" aria-label="看照片还是 3D"><button type="button" role="tab" data-tab="photo" aria-selected="${!first3d}">实拍照片</button><button type="button" role="tab" data-tab="3d" aria-selected="${first3d}">${model && !MODEL_CAPTION[model] ? '3D 复原' : '3D 示意'}</button></div>`
+            ? `<div class="media-tabs" role="tablist" aria-label="看照片还是 3D"><button type="button" role="tab" data-tab="photo" aria-selected="${!first3d}">${icon('photo')}实拍照片</button><button type="button" role="tab" data-tab="3d" aria-selected="${first3d}">${icon('layers')}${model && !MODEL_CAPTION[model] ? '3D 复原' : '3D 示意'}</button></div>`
             : ''
-        }${hasPhotos ? `<div class="media-photo"${first3d ? ' hidden' : ''}>${galleryBlock(u.id, 0, photoHall)}</div>` : ''}${spinBlock}</div>`
+        }<div class="card-media-stage">${hasPhotos ? `<div class="media-photo"${first3d ? ' hidden' : ''}>${galleryBlock(u.id, 0, photoHall)}</div>` : ''}${spinBlock}</div></div>`
       : '';
 
   // 第一屏（2026-12-13 按外部评估 4.4）：名字、代表单体、年代、地点 → 照片或 3D → 一句特点 → 深入了解 → 想去、去过、分享，
@@ -1315,6 +1317,14 @@ function select(id: string | null, requestedHall?: string) {
 
   // 图像区切换；3D 第一次露出来时才生成
   const spinFig = card.querySelector<HTMLElement>('.media-3d');
+  // 预览图由同一模型的 mini 机位导出，读不到时保留剪影。
+  const poster = spinFig?.querySelector<HTMLImageElement>('.mini-poster');
+  if (poster) void poster.decode().then(() => {
+    if (!poster.isConnected) return;
+    poster.classList.add('decoded');
+    const note = spinFig!.querySelector<HTMLElement>('.spin-wait')!;
+    note.textContent = '模型预览 · 载入中';
+  }).catch(() => {});
   let mounted = false;
   const show3d = () => {
     if (mounted || !spinFig || !spin) return;
@@ -1337,12 +1347,34 @@ function select(id: string | null, requestedHall?: string) {
       stand.after(() => selected === u.id && spinFig.isConnected && show3d(), 3600);
     } else show3d();
   }
-  for (const tab of card.querySelectorAll<HTMLButtonElement>('.media-tabs [data-tab]')) {
+  const mediaTabs = [...card.querySelectorAll<HTMLButtonElement>('.media-tabs [data-tab]')];
+  const photoFig = card.querySelector<HTMLElement>('.media-photo');
+  for (const tab of mediaTabs) {
+    tab.tabIndex = tab.getAttribute('aria-selected') === 'true' ? 0 : -1;
+    tab.addEventListener('keydown', (event) => {
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next = event.key === 'Home' ? mediaTabs[0] : event.key === 'End' ? mediaTabs[1] : mediaTabs.find(t => t !== tab)!;
+      next.focus({ preventScroll: true });
+      next.click();
+    });
     tab.addEventListener('click', () => {
+      if (!spinFig || !photoFig || tab.getAttribute('aria-selected') === 'true') return;
       const is3d = tab.dataset.tab === '3d';
-      for (const t of card.querySelectorAll('.media-tabs [data-tab]')) t.setAttribute('aria-selected', String(t === tab));
-      card.querySelector<HTMLElement>('.media-photo')!.hidden = is3d;
-      spinFig!.hidden = !is3d;
+      for (const t of mediaTabs) {
+        t.tabIndex = t === tab ? 0 : -1;
+        t.setAttribute('aria-selected', String(t === tab));
+      }
+      const [incoming, outgoing] = is3d ? [spinFig, photoFig] : [photoFig, spinFig];
+      incoming.hidden = incoming.inert = false;
+      incoming.classList.remove('outgoing');
+      outgoing.hidden = outgoing.inert = true;
+      if (!STILL_MOTION) {
+        outgoing.classList.add('outgoing');
+        Promise.allSettled(outgoing.getAnimations().map(a => a.finished)).then(() => {
+          if (!outgoing.getAnimations().some(a => a.playState === 'running')) outgoing.classList.remove('outgoing');
+        });
+      }
       if (is3d) show3d();
     });
   }
@@ -1387,7 +1419,7 @@ function select(id: string | null, requestedHall?: string) {
 window.addEventListener('message', (e) => {
   if (e.origin !== location.origin) return;
   const box = card.querySelector<HTMLElement>('.model-box');
-  if (!box) return;
+  if (!box || e.source !== box.querySelector('iframe')?.contentWindow) return;
   if (e.data?.type === 'model-ready' || e.data?.type === 'model-failed') {
     box.classList.remove('loading');
     box.querySelector('.shape-wait')?.classList.add('gone');
@@ -2052,6 +2084,8 @@ function stackedNow() {
 function coverLeft() {
   const w = wrap.clientWidth;
   if (matchMedia(LYING).matches || matchMedia('(pointer: coarse) and (orientation: landscape) and (max-width: 1100px)').matches) return Math.round(w * 0.42);
+  // 窄桌面上把左下题字和按钮列计入留白，让晋南的题签仍落在地形旁。
+  if (w > 760 && w < 1150) return Math.round(Math.min(w * .40, 340, 299 + (1150 - w) * .2));
   return Math.round(Math.min(380, w * 0.26));
 }
 /**
@@ -2142,14 +2176,15 @@ function setupTabs() {
 
   // 探索：几条入口（本项目建议，只指到站里已有的页面和功能，说明里的年代取建筑页目录）、精选建筑
   const page = (id: string) => catalog.find((c) => c.id === id)!;
-  const yr = (id: string) => page(id).year ?? '';
-  $<HTMLElement>('#side-clues ul').innerHTML = `
-    <li><a href="./models.html"><b>九座古建筑，拆开来看</b><small>从唐到元，三维模型一座座换着看</small></a></li>
-    <li><a href="./compare.html?ids=nanchan,foguang"><b>两座唐代木构并排看</b><small>${esc(page('nanchan').name)}（${yr('nanchan')}）、${esc(page('foguang').name)}（${yr('foguang')}），同比例对比</small></a></li>
-    <li><a href="./building.html?id=shengmudian"><b>从晋祠圣母殿看北宋殿堂</b><small>${esc(page('shengmudian').name)} · ${esc(page('shengmudian').era)}</small></a></li>
-    <li><a href="./building.html?id=muta#keys"><b>看一座木塔怎么搭起来</b><small>${esc(page('muta').name)} · ${esc(page('muta').era)} · 拆结构</small></a></li>
+  const clues = $<HTMLElement>('#side-clues ul');
+  clues.innerHTML = `
+    ${firstPair([page('nanchan'), page('foguang')], esc)}
+    <li><a href="./models.html" data-point="${catalog.filter(c => c.tier === 'S').map(c => c.unitId).join(' ')}"><b>九座古建筑，拆开来看</b><small>从唐到元，三维模型一座座换着看</small></a></li>
+    <li><a data-point="${page('shengmudian').unitId}" href="./building.html?id=shengmudian"><b>从晋祠圣母殿看北宋殿堂</b><small>${esc(page('shengmudian').name)} · ${esc(page('shengmudian').era)}</small></a></li>
+    <li><a data-point="${page('muta').unitId}" href="./building.html?id=muta#keys"><b>看一座木塔怎么搭起来</b><small>${esc(page('muta').name)} · ${esc(page('muta').era)} · 拆结构</small></a></li>
     <li><button type="button" data-clue="routes"><b>四条建议路线，一站站看过去</b><small>晋北、晋中、晋东南、晋南，选一片，地图上连出先后</small></button></li>
     <li><button type="button" data-clue="play"><b>看建筑按年代一座座亮起来</b><small>到“年代”里从唐开始播放</small></button></li>`;
+  wireFirst(clues, labelsEl, labelEls);
   const group = (tier: 'S' | 'A', label: string) => {
     const list = catalog.filter((c) => c.tier === tier);
     return `<div class="feat-row"><span class="feat-k">${label} ${list.length}</span><div class="feat-list">${list

@@ -3016,26 +3016,11 @@ html:not(.cover-boot) .map-main:not(.cover-on, .cover-leaving) .cover {
   writing-mode: vertical-rl;
 }
 
-.cover.in .cover-title {
-  animation: cover-rise 1.6s var(--ease) both;
-}
-
 .cover-foot {
   position: absolute;
   left: 7%;
   bottom: 10%;
   max-width: 30em;
-}
-
-.cover.in .cover-foot {
-  animation: cover-rise 1.6s var(--ease) 0.4s both;
-}
-
-@keyframes cover-rise {
-  from {
-    opacity: 0;
-    translate: 0 -16px;
-  }
 }
 
 .cover-lead {
@@ -3290,10 +3275,6 @@ html:not(.cover-boot) .map-main:not(.cover-on, .cover-leaving) .cover {
     transition: none;
   }
 
-  .cover.in .cover-title,
-  .cover.in .cover-foot {
-    animation: none;
-  }
 }
 
 /* ---------- 首页封面样片（?cover=a，2026-12-10）：航线走到哪，那里冒出这座建筑 ----------
@@ -4192,3 +4173,92 @@ html:not(.cover-boot) .map-main:not(.cover-on, .cover-leaving) .cover {
   from { opacity: 0; translate: 0 6px; }
 }
 @keyframes name-stroke { from { background-size: 0% 52%; } }
+
+/* 封面题字与落款。首帧即保留可点击的主要入口。 */
+@media (min-width: 900px) and (min-height: 610px) {
+  .cover-title { gap: 1.45em; top: 7%; }
+  .cover-title h2 { font-size: clamp(58px, min(6.45vw, 10vh), 92px); gap: .1em; }
+  .cover-seal { margin-top: .21em; }
+  .cover-seal svg { width: .54em; height: .54em; }
+  .cover-sub {
+    margin: 2.6em 0 0;
+    letter-spacing: .46em;
+    padding-inline: 0;
+    border-right: 1px solid var(--line-strong);
+    padding-right: .75em;
+  }
+  .cover-foot { bottom: 9.5%; }
+  .cover-lead { font-size: var(--fs-read); line-height: 1.9; letter-spacing: .06em; }
+  .cover-pick-hint { font-size: var(--fs-xs); margin: -10px 0 17px; }
+  .cover-actions a { padding-block: 4px; letter-spacing: .055em; }
+  .cover-enter { gap: 18px; padding: 12px 24px 12px 27px; box-shadow: var(--shadow-1); }
+  .cover-enter:hover { box-shadow: var(--shadow-2); }
+}
+.cover-regions { display:none; }
+@media (min-width: 900px) and (min-height: 610px) {
+  .cover-regions { display:flex; width:fit-content; gap: 32px; margin:0 0 11px -6px; }
+  .cover-regions button {
+    border:0; background:none; color:var(--ink-2); position:relative;
+    font:600 var(--fs-ui)/1.5 var(--font-serif); letter-spacing:.09em;
+    padding:9px 6px; cursor:pointer; transition:color var(--motion-normal) var(--ease);
+  }
+  .cover-regions button+button::before {
+    content:''; position:absolute; right:calc(100% + 4px); top:50%;
+    width:24px; height:1px; background:var(--line-strong);
+  }
+  .cover-regions button::after {
+    content:''; position:absolute; bottom:5px; left:6px; right:7px;
+    height:1px; background:currentColor; transform:scaleX(0);
+    transition:transform var(--motion-panel) var(--ease); transform-origin:left;
+  }
+  .cover-regions button.here, .cover-regions button[aria-pressed=true] { color:var(--accent); }
+  .cover-regions button.here::after { transform:scaleX(1); }
+}
+.cover.settled .cover-pin.on.elsewhere:not(.veiled,.picked),
+.cover.settled .cover-dot.on.elsewhere:not(.veiled) { opacity:.23; }
+.cover.settled .cover-leaders g.elsewhere:not(.picked) { stroke-opacity:.1; }
+.pin-preview { position:absolute; inset:0; background-size:100% 100%; pointer-events:none; }
+.cover-pin:not(.no-art, .rest) .pin-art img {
+  filter: drop-shadow(0 2px 1.5px color-mix(in srgb,var(--ink) 19%,transparent));
+}
+.cover .pin-name { border-radius:var(--r-sm); background:var(--surface); box-shadow:var(--shadow-1); }
+.cover .pin-name b { letter-spacing:.025em; }
+.cover .has-detail .pin-name { color:var(--accent-deep); }
+.cover .has-detail .pin-era { color:var(--ink-2); }
+@media (prefers-reduced-motion:no-preference) {
+  .cover.in:not(.out) .cover-title h2 > span, .cover.in:not(.out) .cover-sub,
+  .cover.in:not(.out) .cover-foot { animation:ink-arrival var(--motion-scene) var(--ease-enter) backwards; }
+  .cover.in:not(.out) .cover-title h2 > span:nth-child(2) { animation-delay:95ms; }
+  .cover.in:not(.out) .cover-sub { animation-delay:170ms; }
+  .cover.in:not(.out) .cover-title .cover-seal { animation:seal-arrival var(--motion-panel) var(--ease) 380ms backwards; }
+  .cover.in:not(.out) .cover-foot { animation-name:foot-arrival; }
+  @keyframes ink-arrival { from { opacity:0; transform:translateY(-11px); } }
+  @keyframes seal-arrival { from { opacity:0; transform:scale(1.14); } }
+  @keyframes foot-arrival { from { opacity:.38; } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .cover-regions button, .cover-regions button::after { transition:none; }
+}
+@media (min-width: 900px) and (min-height:610px) {
+  .cover-lead, .cover-pick-hint { width: fit-content; }
+}
+@media (min-width: 900px) and (max-width: 1220px) and (min-height:610px) {
+  .cover-title, .cover-foot { left: 5.75%; }
+  .cover-actions { column-gap: 15px; }
+  .cover-actions a { letter-spacing: 0; }
+  .cover-enter { padding: 11px 21px; gap:10px; }
+}
+@media (min-width: 900px) and (min-height:610px) and (max-height:690px) {
+  .cover-sub { margin-top:1.8em; letter-spacing:.34em; }
+  .cover-regions { margin-bottom:6px; }
+  .cover-lead { font-size: var(--fs-body); }
+}
+@media (min-width:761px) and (max-width:899px) and (min-height:481px) {
+  .cover-foot, .cover-title { left:4.5%; }
+  .cover-foot { max-width:275px; }
+  .cover-enter { padding:10px 18px; font-size:var(--fs-read); }
+  .cover-actions { display:grid; width:fit-content; grid-template-columns:repeat(3,auto); gap:9px 16px; }
+  .cover-actions a { font-size:var(--fs-sm); }
+  .cover-actions .cover-enter { grid-column:1/-1; justify-self:start; }
+  .cover-lead { font-size:var(--fs-ui); }
+}

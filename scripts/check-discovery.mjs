@@ -43,6 +43,13 @@ try {
   await p.unroute('**/*.js');
   console.log('首屏入口、静态预览与地形图复用通过');
 
+  const north = p.locator('.cover-regions button').filter({ hasText: '晋北' });
+  await north.click();
+  assert.equal(await north.getAttribute('aria-pressed'), 'true');
+  assert.ok(await p.locator('.cover-pin.on.elsewhere').count() > 0);
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.cover-pin.elsewhere').count(), 0);
+
   // 用键盘从封面进入，后退后再次选中同一座，普通进入时不能带着上一张名片。
   const temple = p.locator('.cover-pin:not([inert]) .pin-art[aria-label*="佛光寺"]');
   for (const key of ['Enter', 'Space']) {
@@ -55,6 +62,13 @@ try {
   await p.locator('.cover-enter').press('Enter');
   await p.waitForSelector('.map-main:not(.cover-on) .map-tools');
   assert.equal(await p.isVisible('#card'), false);
+  await p.waitForSelector('.first-hall img.ready');
+  assert.equal(await p.locator('#side-clues ul li').count(), 6);
+  await p.locator('.first-pair > a').focus();
+  await p.waitForFunction(() => document.querySelectorAll('.first-lit').length === 2);
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.first-lit').count(), 0);
+  console.log('片区选择、地图探索入口与双建筑联动通过');
 
   await goto('building-foguang.html#timeline');
   const event = p.locator('.bp-tl > li').filter({ has: p.locator('time', { hasText: /^857\s*年$/ }) });
@@ -180,6 +194,10 @@ try {
   assert.equal(await text('#card h2'), '东大殿');
   assert.match(await text('.hall-switch small'), /当前单体不在结果/);
   assert.equal(await p.locator('#card iframe').getAttribute('src'), './foguang.html?mini');
+  await p.locator('#card .mini-poster.decoded').waitFor({ state: 'attached' });
+  await p.click('#card [data-tab="photo"]');
+  await p.keyboard.press('ArrowRight');
+  assert.equal(await p.locator('#card [data-tab="3d"]').getAttribute('aria-selected'), 'true');
   await p.click('[data-hall="wenshudian"]');
   assert.equal(await p.locator('#card .gallery, #card iframe').count(), 0);
   await p.click('[data-hall="unit"]');
