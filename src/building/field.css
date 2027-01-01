@@ -1,0 +1,91 @@
+/* Motion Prompt #068 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#068 */
+/* Motion Prompt #049-072 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#049 */
+/* 保留编号，只有读者主动勾选才着色。横向溢出只滚动编号，方位图入口留在手边。 */
+.fd-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 20px 8px;
+  min-width: 0;
+}
+.fd-track .fd-dots { flex: 1; gap: 0; padding: 0; scroll-snap-type: x mandatory; }
+.fd-track li { position: relative; flex: none; display: grid; place-items: center; width: var(--fd-step, 44px); height: 44px; scroll-snap-align: start; }
+.fd-track li:not(:last-child)::before, .fd-track li:not(:last-child)::after {
+  content: ''; position: absolute; top: calc(50% - 1px); left: 50%; width: 100%; height: 2px;
+  pointer-events: none; background: var(--line-strong);
+}
+.fd-track li:not(:last-child)::after {
+  background: var(--accent);
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform var(--motion-normal) cubic-bezier(.65,0,.35,1);
+}
+.fd-track li:has(.seen)::after { transform: scaleX(1); }
+.fd-track .fd-dots button {
+  position: relative; z-index: 1; width: 32px; height: 32px;
+  font-size: var(--fs-sm); transition: background-color var(--motion-fast);
+}
+.fd-track .fd-dots button::before { content: ''; position: absolute; inset: -6px; }
+.fd-track .fd-dots button[aria-current] { box-shadow: 0 0 0 4px var(--return-halo); }
+.fd-track button.seen::after {
+  content: '✓'; position: absolute; top: -6px; right: -6px; width: 15px; border-radius: 50%;
+  background: var(--surface); color: var(--accent); font: bold var(--fs-2xs)/15px var(--font-ui); box-shadow: var(--shadow-1);
+}
+.fd-locate {
+  flex: none; color: var(--accent); border: 1px solid var(--line-strong); background: var(--surface);
+  padding: 0 14px; height: 36px; border-radius: var(--r-btn); font: var(--fs-ui)/1 var(--font-ui); cursor: pointer;
+}
+.fd-locate[aria-pressed=true],.fd-locate:hover { border-color: var(--accent); background: var(--accent-tint); }
+.fd-body { overscroll-behavior: contain; }
+.fd-photo-open, .fd-text { touch-action: pan-y pinch-zoom; }
+.fd-photo { touch-action: auto; }
+.fd-photo-open { position: relative; isolation: isolate; }
+.fd-photo-open::after {
+  content: '放大 ↗'; position: absolute; bottom: 10px; right: 10px;
+  border-radius: var(--r-sm); padding: 5px 9px; background: var(--surface);
+  font: var(--fs-sm)/1.4 var(--font-ui); color: var(--ink); box-shadow: var(--shadow-1);
+}
+.fd-photo-open img.fd-out { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fd-map .plan .mk:not(.on,.seen) circle { fill: var(--surface); stroke: var(--accent); stroke-width: .07; }
+.fd-map .plan .mk:not(.on,.seen) text { fill: var(--accent-deep); }
+.fd-map .plan .mk.on circle { fill: var(--accent); }
+.fd-map .mk:focus-visible, .fd-map .mk:hover { outline: 2px solid var(--accent-deep); outline-offset: 2px; }
+.fd-foot button { min-width: 0; }
+.fd-foot small {
+  font-size: var(--fs-xs); display: block; text-overflow: ellipsis; white-space: nowrap;
+  color: var(--muted); overflow: hidden;
+}
+.fd-foot .fd-seen[aria-pressed=false] { border-color: var(--accent); background: var(--accent); color: var(--on-dark); }
+.fd-foot .fd-seen[aria-pressed=false]:hover { background: var(--accent-deep); }
+.fd-body.fd-large-map > .fd-map { order: 0; overflow-y: auto; }
+.fd-body.fd-large-map .fd-map .plan { max-height: clamp(220px, calc(100dvh - 300px), 70dvh); }
+.fd-large-map .fd-photo { flex: none; order: 0; }
+.fd-large-map .fd-offline { order: 2; }
+.fd-large-map .fd-photo-open { flex: none; aspect-ratio: 4 / 3; }
+@media (min-width:761px) {
+  .fd-body:not(.fd-large-map) > .fd-photo { overflow-y: auto; }
+  .fd-photo-open:has(.is-part) { flex: 1; }
+  .fd-photo img.is-part { height: 100%; }
+}
+@media (max-width:760px) {
+  .fd-track { padding: 0 10px 6px; gap: 6px; }
+  .fd-locate { padding: 0 10px; height: 40px; }
+  .fd-head .fd-count span { display: inline; }
+  .fd-body.fd-large-map .fd-map .plan { max-height: 47dvh; }
+  .fd-foot button { padding-inline: 3px; font-size: var(--fs-body); }
+  .fd-foot small { display: none; }
+}
+@media (max-height:500px) and (orientation:landscape) {
+  .fd-track { grid-area: 1 / 2; padding: 0 6px; gap: 4px; }
+  .fd-locate { padding: 0 8px; height: 34px; }
+  .fd-head .fd-count span, .fd-foot small { display: none; }
+  .fd-title { max-width: 25vw; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+  .fd-body.fd-large-map .fd-map .plan { max-height: 60dvh; }
+  .fd-photo-open:has(.is-part) { flex: 1; }
+  .fd-photo img.is-part { height: 100%; }
+  .fd-foot button { min-height: 44px; }
+  .fd-note:not([hidden]) { max-height: 22dvh; overflow-y: auto; padding-block: 4px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fd-track li::after,.fd-track .fd-dots button,.fd-map .plan .mk circle { transition: none; }
+}

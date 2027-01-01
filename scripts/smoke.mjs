@@ -599,6 +599,53 @@ try {
     }
   }
 
+  // npm run smoke -- exploration。同一个浏览器分别记录阅读章节、参观标记和现场看点。
+  if (pick('exploration')) {
+    const where = '我的探索和现场模式';
+    const page = await browser.newPage({ viewport: { width: 375, height: 667 }, isMobile: true, hasTouch: true, serviceWorkers: 'block', reducedMotion: 'reduce' });
+    const errors = [];
+    watch(page, errors);
+    try {
+      await page.goto(base + 'buildings.html');
+      const want = page.locator('.bl-grid [data-id="foguang"] [data-visit="want"]');
+      await want.click();
+      if (await want.getAttribute('aria-pressed') !== 'true') fail(where, '图录未标记想去');
+      await page.goto(base + 'building-foguang.html#stories');
+      await page.waitForFunction(() => JSON.parse(localStorage.getItem('guanjin-reading'))?.[0]?.chapter === 'stories');
+
+      await page.goto(base + 'building-foguang.html?field=1');
+      const point = k => page.locator(`.fd-dots [data-k="${k}"][aria-current="step"]`);
+      await point(0).waitFor();
+      await page.click('.fd-seen');
+      await point(1).waitFor();
+      await page.click('.fd-locate');
+      await page.locator('.fd-large-map .mk.on[data-n="2"]').waitFor();
+      await page.keyboard.press('Escape');
+      await page.click('.fd-photo-open');
+      await page.locator('.lightbox').waitFor();
+      await page.goBack();
+      await page.locator('.lightbox').waitFor({ state: 'detached' });
+      await point(1).waitFor();
+      if (new URL(page.url()).searchParams.get('field') !== '2') fail(where, '大图返回时丢失看点');
+      await page.reload();
+      await point(1).waitFor();
+      await page.locator('.fd-dots .seen[data-k="0"]').waitFor({ state: 'attached' });
+
+      await page.goto(base + 'buildings.html#records');
+      await page.locator('.ex-drawer[open] a[href$="building-foguang.html#stories"]').waitFor();
+      await page.click('.ex-foot button');
+      await page.click('.ex-foot button');
+      await page.locator('.ex-body li').waitFor({ state: 'detached' });
+      await page.keyboard.press('Escape');
+      if (await want.getAttribute('aria-pressed') !== 'true') fail(where, '清空阅读记录影响了参观标记');
+    } catch (e) {
+      fail(where, String(e).slice(0, 400));
+    } finally {
+      for (const e of errors) fail(where, e.slice(0, 200));
+      await page.close();
+    }
+  }
+
   // npm run smoke -- journey。路线中的阅读位置要能回到地图，独立页的构件选择要能跨视角。
   if (pick('journey')) {
     const where = '路线、接着读和逐层拆看';

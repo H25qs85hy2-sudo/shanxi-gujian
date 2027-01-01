@@ -25,6 +25,14 @@ const EMBED = document.body.classList.contains('roof-embed');
 if (TOUCH) $('.hint').textContent = '拖动旋转 · 双指缩放';
 
 const stage = createStage($<HTMLCanvasElement>('#stage'));
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// 长页里的屋顶变形器滚出视野就停画。保留相机和滑块，回来前一小段提前唤醒。
+if (EMBED && window.top !== window && 'IntersectionObserver' in window) {
+  // 嵌入框刚撑高时，同批可能先报屏外再报可见，只认最后一条。
+  new IntersectionObserver(entries => stage.setRunning(entries[entries.length - 1].isIntersecting), {
+    rootMargin: '160px 0px',
+  }).observe(stage.renderer.domElement);
+}
 /** 整页要往下滚的时候（嵌在长页面里、手机上画面在上操作在下），滚轮、手指上下划留给页面 */
 function pageScrolls() {
   if (TOUCH) stage.controls.enablePan = false;
@@ -234,7 +242,7 @@ function animate(owner: object, duration: number, step: (k: number) => void) {
   running.set(owner, token);
   const tick = (now: number) => {
     if (running.get(owner) !== token) return;
-    const k = Math.min(1, (now - start) / duration);
+    const k = reduced.matches ? 1 : THREE.MathUtils.clamp((now - start) / duration, 0, 1);
     step(ease(k));
     requestRender();
     if (k < 1) requestAnimationFrame(tick);
@@ -249,6 +257,7 @@ function stopSlide(slider: HTMLInputElement) {
 /** 滑块平滑地滑到某个值，让人看到变形的过程。距离越远用时越长 */
 function slideTo(slider: HTMLInputElement, value: number) {
   const from = Number(slider.value);
+  if (value === from) return stopSlide(slider);
   const span = Number(slider.max) - Number(slider.min);
   const duration = 300 + 500 * Math.min(1, Math.abs(value - from) / span);
   animate(slider, duration, (k) => (slider.value = String(from + (value - from) * k)));

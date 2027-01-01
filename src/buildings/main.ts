@@ -9,7 +9,9 @@ import { CATEGORIES, commonQueries, crossLink, hitsFor, matchingHalls, RANK_GROU
 import { matchedItem, page, type Item } from './group';
 import list from 'virtual:catalog';
 import routesJson from '../../data/routes.json';
-import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, type Mark } from '../marks';
+import { allMarks, MARK_LABELS, MARKS_KEY, marksAvailable, setMark, getMark, type Mark } from '../marks';
+import { exploration } from './exploration';
+import { LOG_KEY } from '../reading-log';
 import { reveal } from '../reveal';
 import { createReflow } from './reflow';
 
@@ -48,7 +50,8 @@ const card = (b: Item, stop?: number) => `<li data-id="${esc(b.id)}" data-unit="
       ${b.model ? `<span class="bl-tag">可拆 3D · ${esc([...new Set(b.models.map((id) => precision.get(id)))].join('、'))}</span>` : ''}
       <span class="bl-tier">${esc(tierNames[b.tier] ?? `${b.tier} 级`)}</span>
     </span>
-  </a></li>`;
+  </a>${marksAvailable() ? `<div class="ex-quick" role="group" aria-label="${esc(b.unitName)}参观标记">${markOptions.map(m =>
+      `<button type="button" data-visit="${m}" aria-pressed="false">${MARK_LABELS[m]}</button>`).join('')}</div>` : ''}</li>`;
 
 root.innerHTML = `
   <header class="bl-head">
@@ -301,6 +304,8 @@ function filterCards() {
       const m = marked[item.unitId];
       badge.hidden = !m;
       badge.textContent = m ? MARK_LABELS[m] : '';
+      for (const btn of li.querySelectorAll<HTMLButtonElement>('[data-visit]'))
+        btn.setAttribute('aria-pressed', String(m === btn.dataset.visit));
     }
     sec.hidden = !n;
     sec.querySelector('.bl-region-head > span')!.textContent = n === rows.length ? `${n} 处` : `${n} / ${rows.length} 处`;
@@ -324,7 +329,20 @@ function filterCards() {
   arrange?.();
 }
 
+const renderRecords = exploration(root, refreshMarks);
+photoBox.addEventListener('click', e => {
+  const button = (e.target as Element).closest<HTMLButtonElement>('[data-visit]');
+  if (!button) return;
+  const row = button.closest<HTMLElement>('li')!;
+  const id = row.dataset.unit!;
+  const m = button.dataset.visit as Mark;
+  setMark(id, getMark(id) === m ? null : m);
+  refreshMarks();
+  if (row.hidden) (markGroup.querySelector<HTMLButtonElement>('[aria-pressed=true]') ?? q).focus();
+});
+
 function refreshMarks() {
+  renderRecords();
   marked = marksAvailable() ? allMarks() : {};
   markGroup.hidden = !marksAvailable() || !(pickedMarks.size ? units : pages).some((u) => marked[u.id]);
   if (markGroup.hidden) pickedMarks.clear();
@@ -340,7 +358,7 @@ root.addEventListener('click', (e) => {
   if ((e.target as Element).closest('.bl-card, #bl-found a, #bl-atlas a')) rememberResult();
 });
 window.addEventListener('keydown', (e) => {
-  if (e.key !== '/' || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('input,textarea,select,[contenteditable]')) return;
+  if (document.querySelector('.ex-drawer[open]') || e.key !== '/' || e.isComposing || e.ctrlKey || e.metaKey || e.altKey || (e.target as Element).closest('input,textarea,select,[contenteditable]')) return;
   e.preventDefault();
   q.focus();
   q.select();
@@ -373,6 +391,7 @@ for (const button of markButtons) {
 }
 window.addEventListener('storage', (e) => {
   if (e.key === MARKS_KEY || e.key === null) refreshMarks();
+  else if (e.key === LOG_KEY) renderRecords();
 });
 window.addEventListener('pageshow', refreshMarks);
 refreshMarks();

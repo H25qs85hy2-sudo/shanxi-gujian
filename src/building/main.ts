@@ -23,6 +23,7 @@ import { reveal } from '../reveal';
 import { nearby } from '../map/geo';
 import { wireShare } from '../share/ui';
 import { MARKS_KEY, marksBlock, wireMarks } from '../marks';
+import { trackReading } from '../reading-log';
 import { COMPARE_MODEL_IDS } from '../compare/ids';
 import { citationKind, createCitations, sectionNumber, type Citation } from '../cite';
 import { timelineBlock, wireTimeline } from './timeline';
@@ -604,6 +605,7 @@ function render(p: Page) {
     page: { id: p.id, review: p.review },
   });
   if (['foguang', 'nanchan', 'muta', 'shengmudian', 'huayansi', 'shanhuasi', 'yonglegong', 'jiwangmiao'].includes(p.id)) readPosition(root);
+  trackReading(root, p.id);
   const jump = wireScrolly(topics);
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -611,8 +613,11 @@ function render(p: Page) {
   } else wireTerms(root, unit.id, topics, jump);
   if (fp?.marks.length && fph && k.form) wirePhotoReading(root, fp, k.form.text);
   wireGallery(root);
-  const direct = new URLSearchParams(location.search).get('guide');
-  wire(unit, thumb?.state, (p.id === 'shengmudian' || p.id === 'muta') && topics.some(t => t.guideId === direct));
+  const query = new URLSearchParams(location.search);
+  const field = os ? query.get('field') : null;
+  let waitingForField = field !== null;
+  if (!waitingForField) upgradeBanner(query.has('guide') || !!location.hash);
+  wire(unit, thumb?.state);
 
   // 现场模式（2026-12-15，外部评估 10.2）：按钮在“到现场必看”开头；网址带 ?field=看点号 时直接打开
   if (os) {
@@ -650,12 +655,16 @@ function render(p: Page) {
         onClose: (n) => {
           label();
           guide.restore(n);
+          // 现场模式会盖住整页。退出并定位到看点后，才开始观察头图是否靠近视口。
+          if (waitingForField) {
+            waitingForField = false;
+            upgradeBanner(true);
+          }
         },
       });
     const guide = wireOnsite(root, open);
     fieldBtn.addEventListener('click', () => open(guide.selected()));
-    const q = new URLSearchParams(location.search).get('field');
-    if (q !== null) open(Number(q) || undefined);
+    if (field !== null) open(Number(field) || undefined);
   }
 }
 
@@ -686,7 +695,29 @@ async function printQr() {
   banner.insertAdjacentHTML('beforeend', `<div class="bp-print-qr" aria-hidden="true">${qr.createSvgTag({ cellSize: 1, margin: 0, scalable: true })}<span>扫码看这一页</span></div>`);
 }
 
-function wire(unit: Unit, thumbState: MorphState | undefined, directGuide: boolean) {
+// 直达章节、导读或现场看点时先保留中图，把带宽让给正在看的内容。
+function upgradeBanner(whenNear: boolean) {
+  const img = root.querySelector<HTMLImageElement>('.bp-banner-img[data-big]');
+  if (!img) return;
+  const enlarge = () => {
+    const big = new Image();
+    big.onload = () => {
+      if (img.isConnected) img.src = big.src;
+    };
+    big.src = img.dataset.big!;
+  };
+  if (!whenNear) return enlarge();
+  void document.fonts.ready.then(() => requestAnimationFrame(() => {
+    const near = new IntersectionObserver(entries => {
+      if (!entries.some(e => e.isIntersecting)) return;
+      near.disconnect();
+      enlarge();
+    }, { rootMargin: '800px 0px' });
+    near.observe(img);
+  }));
+}
+
+function wire(unit: Unit, thumbState: MorphState | undefined) {
   const print = root.querySelector<HTMLButtonElement>('.bp-print-trigger');
   // 用浏览器菜单打印的不经过按钮，空下来先备好
   if (print) (window.requestIdleCallback ?? ((f: () => void) => setTimeout(f, 3000)))(() => void printQr());
@@ -700,29 +731,6 @@ function wire(unit: Unit, thumbState: MorphState | undefined, directGuide: boole
       print.disabled = false;
     }
   });
-
-  // 头图先放中图（几十 KB，很快出来），大图下载好再悄悄换上
-  const bannerImg = root.querySelector<HTMLImageElement>('.bp-banner-img[data-big]');
-  if (bannerImg) {
-    const enlarge = () => {
-      const big = new Image();
-      big.onload = () => {
-        if (bannerImg.isConnected) bannerImg.src = big.src;
-      };
-      big.src = bannerImg.dataset.big!;
-    };
-    // 直达导读时中图已在页首，等读者回到附近再换高清，先把带宽留给模型。
-    if (directGuide) {
-      void document.fonts.ready.then(() => requestAnimationFrame(() => {
-        const near = new IntersectionObserver(entries => {
-          if (!entries.some(e => e.isIntersecting)) return;
-          near.disconnect();
-          enlarge();
-        }, {rootMargin: '800px 0px'});
-        near.observe(bannerImg);
-      }));
-    } else enlarge();
-  }
 
   // 头图：滚动时照片比文字走得慢一点（视差）；系统要求减少动效时不动
   const media = root.querySelector<HTMLElement>('.bp-banner-media');

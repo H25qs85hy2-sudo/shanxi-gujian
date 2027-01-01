@@ -1,0 +1,97 @@
+/* Motion Prompt #049-072 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#049 */
+/* Motion Prompt #061 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#061 */
+.ex-heading { display:flex; align-items:center; flex-wrap:wrap; gap:8px 18px; margin-bottom:14px; }
+.ex-heading h1 { margin:0 auto 0 0; }
+.ex-heading.ex-disabled :is(button,a), .bl-head:has(.ex-disabled) ~ .bl-photo .ex-quick { display:none; }
+.ex-last, .ex-open, .ex-quick button, .ex-drawer button {
+  font:var(--fs-sm)/1.55 var(--font-ui); color:var(--ink-2);
+  border:none; background:none; padding:0; cursor:pointer;
+}
+.ex-last { text-decoration:none; color:var(--accent); }
+.ex-last:hover { text-decoration:underline; }
+.ex-open {
+  display:inline-flex; gap:7px; align-items:center; padding:7px 13px;
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--r-btn);
+}
+.ex-open:hover { color:var(--accent); border-color:currentColor; }
+.bl-grid > li { position:relative; container-type:inline-size; }
+.ex-quick {
+  position:absolute; top:calc(125cqw - 11px); left:9px; transform:translateY(-100%);
+  display:flex; gap:2px; background:var(--panel); border-radius:var(--r-btn); padding:2px;
+  box-shadow:var(--shadow-1);
+}
+.ex-quick button { min-width:44px; min-height:30px; padding-inline:5px; border-radius:var(--r-xs); }
+.ex-quick button[aria-pressed=true], .ex-quick button:hover { background:var(--accent-tint); color:var(--accent); }
+.ex-quick button[aria-pressed=true] { font-weight:600; }
+.ex-quick button::before, .bl-marks button::before {
+  content:'✓'; overflow:hidden; vertical-align:bottom; display:inline-block; opacity:0; width:0;
+  transition:opacity .15s ease-out, width .15s cubic-bezier(.33333,1,.66667,1);
+}
+.ex-quick button[aria-pressed=true]::before, .bl-marks button[aria-pressed=true]::before { opacity:1; width:16px; }
+@media (hover:hover) and (pointer:fine) {
+  .ex-quick { opacity:0; pointer-events:none; transition:opacity .15s ease-out; }
+  .bl-grid li:is(:hover,:focus-within) .ex-quick { opacity:1; pointer-events:auto; }
+  .bl-grid li:is(:hover,:focus-within) .bl-mark { visibility:hidden; }
+}
+@media (max-width:760px) {
+  .ex-last { order:1; flex-basis:100%; }
+}
+/* 触屏没有悬停，操作常驻在卡片底边，不叠在照片与竖题签上。 */
+@media (hover:none), (pointer:coarse), (max-width:760px) {
+  .bl-grid li:has(.ex-quick) .bl-mark { visibility:hidden; }
+  .bl-grid li:has(.ex-quick) .bl-card { padding-bottom:44px; }
+  .ex-quick {
+    top:auto; bottom:1px; inset-inline:1px; transform:none; opacity:1; pointer-events:auto;
+    border-top:1px solid var(--line-soft); padding:0; gap:0; box-shadow:none;
+    border-radius:0 0 var(--r-sm) var(--r-sm); overflow:hidden;
+  }
+  .ex-quick button { flex:1; min-height:43px; font-size:var(--fs-sm); padding:0; border-radius:0; }
+  .ex-quick button + button { border-left:1px solid var(--line-soft); }
+  .ex-quick button:focus-visible { outline-offset:-3px; }
+}
+/* Motion Prompt #050 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#050 */
+html:has(.ex-drawer[open]) { overflow:hidden; }
+.ex-drawer {
+  position:fixed; inset:0 auto 0 0; margin:0; padding:0 clamp(16px,4vw,28px);
+  width:min(420px,100%); max-width:100%; border:0; height:100dvh; max-height:100%;
+  color:var(--ink); background:var(--panel); box-shadow:var(--shadow-3); overscroll-behavior:contain;
+}
+.ex-drawer[open] { display:flex; flex-direction:column; }
+.ex-drawer::backdrop { background:rgb(33 26 21 / .36); }
+@media (prefers-reduced-motion:no-preference) {
+  .ex-drawer, .ex-drawer::backdrop {
+    transition:transform .35s cubic-bezier(.65,0,.35,1), opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete;
+  }
+  .ex-drawer[open], .ex-drawer[open]::backdrop { transition-duration:.38s; transition-timing-function:cubic-bezier(.33333,1,.66667,1); }
+  .ex-drawer:not([open]) { transform:translateX(-100%); }
+  .ex-drawer:not([open])::backdrop { opacity:0; }
+  @starting-style {
+    .ex-drawer[open] { transform:translateX(-100%); }
+    .ex-drawer[open]::backdrop { opacity:0; }
+  }
+}
+.ex-top,.ex-foot,.ex-drawer li { display:flex; align-items:center; justify-content:space-between; gap:6px; }
+.ex-top { padding:clamp(8px,3vh,24px) 0 8px; }
+.ex-top h2 { margin:0; font-size:var(--fs-xl); letter-spacing:.1em; }
+.ex-top button,.ex-drawer li button { width:38px; height:40px; flex:none; color:var(--muted); }
+.ex-top .icon { font-size:20px; }
+.ex-drawer button:hover, .ex-drawer a:hover { color:var(--accent); }
+.ex-body { flex:1; overflow:auto; overscroll-behavior:contain; padding-top:6px; }
+.ex-body p { margin:28px 0; color:var(--muted); font-size:var(--fs-sm); }
+.ex-body ul { margin:0; padding:0; }
+.ex-drawer li { border-bottom:1px solid var(--line-soft); }
+.ex-body a { flex:1; display:flex; align-items:center; padding:16px 0; gap:14px; color:var(--ink); text-decoration:none; }
+.ex-body small { display:block; color:var(--accent); font:var(--fs-sm)/1.5 var(--font-ui); margin-top:5px; }
+.ex-pic { display:grid; place-items:center; width:68px; height:68px; flex:none; background:var(--paper-2); border-radius:var(--r-sm); overflow:hidden; }
+.ex-pic img { width:100%; height:100%; object-fit:cover; filter:var(--photo-filter); }
+.ex-foot { flex-wrap:wrap; padding:12px 0 max(12px,env(safe-area-inset-bottom)); border-top:1px solid var(--line); font:var(--fs-xs)/1.5 var(--font-ui); color:var(--muted); }
+.ex-foot button { color:var(--accent); padding-block:6px; }
+/* Motion Prompt #057 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#057 */
+.ex-tabs { display:flex; position:relative; border-bottom:1px solid var(--line); }
+.ex-tabs button { flex:1; padding:12px 0; font-variant-numeric:tabular-nums; }
+.ex-tabs button[aria-pressed=true] { font-weight:600; color:var(--accent); }
+.ex-tabs::after { content:''; position:absolute; height:2px; bottom:-1px; width:33.333%; background:var(--accent);
+  transform:translateX(var(--ex-slot)); transition:transform .25s cubic-bezier(.65,0,.35,1); }
+@media (prefers-reduced-motion:reduce) {
+  .ex-tabs::after,.ex-quick,.ex-quick button::before,.bl-marks button::before { transition:none; }
+}

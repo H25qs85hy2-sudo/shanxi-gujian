@@ -1,30 +1,52 @@
-// 滚到眼前再渐显：给选中的元素加 .reveal，进到画面里再加 .in（样式在 src/style.css 的“动效”一节）。
-// 同一批进画面的错开一点先后；一打开就在第一屏里的直接显示。系统要求减少动效时什么都不做，元素直接显示。
+// Motion Prompt #074 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#074
+// 同排一起渐入。先让正文可读，只在下沿接住自然滚入的内容；直达、返回都不等动效。
 export function reveal(root: ParentNode, selector: string) {
-  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !('IntersectionObserver' in window)) return;
-  const els = [...root.querySelectorAll<HTMLElement>(selector)];
-  const io = new IntersectionObserver(
-    (entries) => {
-      let k = 0;
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        const el = e.target as HTMLElement;
-        el.style.setProperty('--reveal-delay', `${Math.min(k++, 5) * 0.07}s`);
-        el.classList.add('in');
-        io.unobserve(el);
-        // 动画放完把类去掉，免得 translate 留在元素上影响里面的 sticky、弹层定位
-        el.addEventListener('transitionend', () => {
-          el.classList.remove('reveal', 'in');
-          el.style.removeProperty('--reveal-delay');
-        }, { once: true });
-      }
-    },
-    { rootMargin: '0px 0px -6% 0px' },
-  );
-  for (const el of els) {
-    // 一打开就在第一屏里的不藏：读者一眼就能看到，不等它渐显
-    if (el.getBoundingClientRect().top < innerHeight) continue;
-    el.classList.add('reveal');
-    io.observe(el);
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  if (reduced.matches || navigation?.type === 'back_forward' || !('IntersectionObserver' in window)) return;
+
+  // 只看正在进入的几项。按观察器给出的位置记下越过阅读线时的滚动量，不逐帧量元素。
+  const entering = new Map<HTMLElement, number>();
+  function finish(el: HTMLElement) {
+    entering.delete(el);
+    el.classList.remove('reveal');
+    el.style.removeProperty('--reveal-progress');
+    if (!entering.size) window.removeEventListener('scroll', catchUp);
   }
+  function catchUp() {
+    const y = scrollY;
+    for (const [el, end] of entering) if (y >= end) finish(el);
+  }
+  const stop = () => entering.forEach((_, el) => finish(el));
+  window.addEventListener('pagehide', stop);
+  window.addEventListener('resize', stop);
+  reduced.addEventListener('change', stop);
+
+  let first = true;
+  const io = new IntersectionObserver(entries => {
+    const h = innerHeight, y = scrollY;
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const el = e.target as HTMLElement;
+      io.unobserve(el);
+      const top = e.boundingClientRect.top;
+      if (first || top <= h * 0.85 || reduced.matches || el.matches(':focus-within, :target') || document.hidden) continue;
+      // 一帧已滚过一部分时，从相应进度接续，避免整段从透明重新出现。
+      const fraction = Math.max(0, (h - top) / (h * 0.15));
+      entering.set(el, y + top - h * 0.85);
+      el.style.setProperty('--reveal-progress', String(fraction));
+      el.classList.add('reveal');
+      const onEnd = (event: AnimationEvent) => {
+        if (event.target !== el || event.animationName !== 'reading-in') return;
+        finish(el);
+        el.removeEventListener('animationend', onEnd);
+        el.removeEventListener('animationcancel', onEnd);
+      };
+      el.addEventListener('animationend', onEnd);
+      el.addEventListener('animationcancel', onEnd);
+    }
+    first = false;
+    if (entering.size) window.addEventListener('scroll', catchUp, { passive: true });
+  }, { rootMargin: '0px 0px 16px 0px' });
+  root.querySelectorAll(selector).forEach(el => io.observe(el));
 }
