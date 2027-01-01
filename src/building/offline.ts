@@ -23,11 +23,16 @@ const META = '__bundle-meta';
 const HEADERS = { 'x-guanjin-bundle': '1' };
 let manifest: Promise<Manifest | null> | null = null;
 
-function getManifest() {
-  manifest ??= fetch(new URL('offline.json', location.href), { cache: 'no-cache', headers: HEADERS })
-    .then((r) => (r.ok ? (r.json() as Promise<Manifest>) : null))
-    .catch(() => null);
-  return manifest;
+// 成功的清单可以复用。超时、请求失败或当前页缺项时，允许同页再次请求。
+async function getManifest(id: string) {
+  const request = manifest ??= fetch(new URL('offline.json', location.href), {
+    cache: 'no-cache', headers: HEADERS, signal: AbortSignal.timeout?.(12000),
+  }).then((r) => (r.ok ? (r.json() as Promise<Manifest>) : null)).catch(() => null);
+  const m = await request;
+  const entry = m?.bundles?.[id];
+  if (m?.version && entry && Array.isArray(entry.urls) && entry.urls.length && entry.bytes > 0) return m;
+  if (manifest === request) manifest = null;
+  return null;
 }
 
 async function cacheName(id: string) {
@@ -50,7 +55,7 @@ const photoCount = (urls: string[]) => urls.filter((u) => /^photos\/.+\/\d+\.jpg
 
 export async function bundleState(id: string): Promise<BundleState> {
   if (!offlineSupported()) return { unsupported: true, saved: false, bytes: 0, photos: 0 };
-  const [meta, m] = await Promise.all([readMeta(id).catch(() => null), getManifest()]);
+  const [meta, m] = await Promise.all([readMeta(id).catch(() => null), getManifest(id)]);
   const bytes = m?.bundles[id]?.bytes ?? meta?.bytes ?? 0;
   const photos = m ? photoCount(m.bundles[id]?.urls ?? []) : meta?.photos ?? 0;
   if (!meta) return { saved: false, bytes, photos };
@@ -60,7 +65,7 @@ export async function bundleState(id: string): Promise<BundleState> {
 
 /** 存下（或把旧版换成新版）。onProgress(已完成, 总数)；返回 false 是没存全 */
 export async function saveBundle(id: string, onProgress: (done: number, total: number) => void, signal?: AbortSignal): Promise<boolean> {
-  const m = await getManifest();
+  const m = await getManifest(id);
   const entry = m?.bundles[id];
   if (!m || !entry) return false;
   // 请浏览器别在空间紧时先清掉这些（Chrome 按网站的使用情况自己决定，Safari 会问读者）
@@ -73,6 +78,8 @@ export async function saveBundle(id: string, onProgress: (done: number, total: n
   let done = want.length - todo.length;
   onProgress(done, want.length);
   let failed = 0;
+  // 更新时最后才写页面，断网或停下时，旧 HTML 仍能找到配套的旧脚本。
+  const pages = new Map<string, Response>();
   // 同时下 4 个，不占满带宽
   const queue = [...todo];
   await Promise.all(
@@ -82,7 +89,8 @@ export async function saveBundle(id: string, onProgress: (done: number, total: n
         try {
           const r = await fetch(u, { cache: 'no-cache', headers: HEADERS, signal });
           if (!r.ok) throw new Error(String(r.status));
-          await c.put(u, r);
+          if (/\.html$/.test(new URL(u).pathname)) pages.set(u, r);
+          else await c.put(u, r);
         } catch {
           failed++;
         }
@@ -91,10 +99,11 @@ export async function saveBundle(id: string, onProgress: (done: number, total: n
     }),
   );
   if (signal?.aborted || failed) return false;
-  // 清单里已经没有的旧文件（上一版的脚本）删掉
+  for (const [url, response] of pages) await c.put(url, response);
+  await c.put(META, new Response(JSON.stringify({ version: m.version, bytes: entry.bytes, savedAt: Date.now(), photos: photoCount(entry.urls) }), { headers: { 'content-type': 'application/json' } }));
+  // 新页面和对应版本都已经存好，才清理上一版的脚本。
   const keep = new Set(want);
   await Promise.all((await c.keys()).filter((r) => !keep.has(r.url) && !r.url.endsWith(META)).map((r) => c.delete(r)));
-  await c.put(META, new Response(JSON.stringify({ version: m.version, bytes: entry.bytes, savedAt: Date.now(), photos: photoCount(entry.urls) }), { headers: { 'content-type': 'application/json' } }));
   return true;
 }
 
@@ -105,61 +114,120 @@ export async function removeBundle(id: string) {
 
 export const mb = (bytes: number) => `${Math.max(0.1, bytes / 1e6).toFixed(bytes < 1e7 ? 1 : 0)}&nbsp;MB`;
 
-// ---------- 页面上的一块：状态、存下、删除（建筑页“到现场必看”和现场模式共用，改了互相通知） ----------
-const EVENT = 'guanjin-bundle';
-let running: { id: string; done: number; total: number; ctl: AbortController } | null = null;
+// 建筑页和现场模式共用一次读取、同一份进度和重试状态。不在进度更新时反复查询缓存。
+type Options = { name: string; threeD: string };
+const controls = new Map<string, (el: HTMLElement) => void>();
+const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 
 /** threeD：这一页的 3D 叫什么（模型 / 示意 3D），没有就空串 */
-export function mountOffline(el: HTMLElement, id: string, opts: { name: string; threeD: string }) {
-  let failed = false;
-  const render = async () => {
-    if (!el.isConnected) return removeEventListener(EVENT, render);
-    const st = await bundleState(id);
+export function mountOffline(el: HTMLElement, id: string, opts: Options) {
+  if (import.meta.env.DEV || !('caches' in window) || !navigator.serviceWorker) {
+    el.innerHTML = '<p><b>离线资料包</b>这个浏览器（或开发预览）存不了，到现场要有网络。</p>';
+    return;
+  }
+  if (!controls.has(id)) controls.set(id, makeControl(id, opts));
+  controls.get(id)!(el);
+}
+
+function makeControl(id: string, opts: Options) {
+  const sw = navigator.serviceWorker;
+  const note = '<small>只存在这个浏览器里；清理浏览器数据会删掉。</small>';
+  const retry = '<button type="button" class="bp-offline-save" data-act="retry">重试</button>';
+  let html = '';
+  let timer = 0;
+  let checking = false;
+  let running: AbortController | null = null;
+  const panels = () => document.querySelectorAll<HTMLElement>(`[data-offline-id="${CSS.escape(id)}"]`);
+
+  function display(next: string) {
+    html = next;
+    for (const el of panels()) el.innerHTML = html;
+  }
+
+  function render(st: BundleState, failed = false) {
+    if (!st.saved && !st.bytes) {
+      display(`<p><b>离线资料包</b>${navigator.onLine ? '暂时没读到资料清单，请重试。' : '网络已断开，联网后再存资料包。'}</p>${retry}`);
+      return;
+    }
     const td = opts.threeD && opts.threeD + (/\w$/.test(opts.threeD) ? ' ' : '');
     // 没有照片的单位（稷王庙、开化寺）不写“0 张照片”
     const what = st.photos ? `这一页、${td}${td ? '和 ' : ''}${st.photos} 张照片`.replace('  ', ' ') : `这一页${td && `和${/^\w/.test(td) ? ' ' : ''}${td}`}`;
-    const note = '<small>只存在这个浏览器里；清理浏览器数据会删掉。</small>';
-    if (st.unsupported) {
-      el.innerHTML = `<p><b>离线资料包</b>这个浏览器（或开发预览）存不了，到现场要有网络。</p>`;
-      return;
-    }
-    if (running?.id === id) {
-      el.innerHTML = `<p><b>离线资料包</b>正在存 ${running.done} / ${running.total} 个文件……</p><div class="bp-offline-bar"><i style="width:${((running.done / Math.max(1, running.total)) * 100).toFixed(1)}%"></i></div><button type="button" class="chip" data-act="stop">停下</button>`;
-    } else if (st.saved && !failed) {
+    if (st.saved) {
       const day = st.savedAt ? new Date(st.savedAt).toLocaleDateString('zh-CN') : '';
-      el.innerHTML = `<p><b>离线资料包已存下</b>${esc(opts.name)}的${what}（约 ${mb(st.bytes)}${day ? `，${day}` : ''}）。到现场没信号也能打开这一页${opts.threeD ? `、转${opts.threeD}` : ''}${st.photos ? '、看照片' : ''}。${st.stale ? '网站后来更新过，有网时打开这一页会自动换成新版。' : ''}</p><button type="button" class="chip" data-act="remove">删掉资料包</button>${note}`;
+      const update = failed ? '更新没存全，可以重试。' : st.stale ? '网站后来更新过，有网时打开这一页会自动换成新版。' : '';
+      display(`<p><b>离线资料包已存下</b>${esc(opts.name)}的${what}（约 ${mb(st.bytes)}${day ? `，${day}` : ''}）。到现场没信号也能打开这一页${opts.threeD ? `、转${opts.threeD}` : ''}${st.photos ? '、看照片' : ''}。${update}</p>${failed ? retry : ''}<button type="button" class="chip" data-act="remove">删掉资料包</button>${note}`);
     } else {
-      el.innerHTML = `<p><b>离线资料包</b>${failed ? '上次没存全（网断了？），已存的留着，再点一次接着存。' : `把${what}存进本机，约 ${mb(st.bytes)}，到现场没信号也能看。建议连着无线网存。`}</p><button type="button" class="bp-offline-save" data-act="save">${failed ? '接着存' : '存下离线资料包'}</button>${note}`;
+      display(`<p><b>离线资料包</b>${failed ? '上次没存全（网断了？），已存的留着，再点一次接着存。' : `把${what}存进本机，约 ${mb(st.bytes)}，到现场没信号也能看。建议连着无线网存。`}</p><button type="button" class="bp-offline-save" data-act="save">${failed ? '接着存' : '存下离线资料包'}</button>${note}`);
     }
-    el.querySelector<HTMLButtonElement>('[data-act="save"]')?.addEventListener('click', () => start());
-    el.querySelector<HTMLButtonElement>('[data-act="stop"]')?.addEventListener('click', () => running?.ctl.abort());
-    el.querySelector<HTMLButtonElement>('[data-act="remove"]')?.addEventListener('click', async () => {
-      await removeBundle(id);
-      dispatchEvent(new Event(EVENT));
-    });
-  };
-  const start = async (quiet = false) => {
-    if (running) return;
+  }
+
+  async function refresh(autoUpdate = true, failed = false) {
+    if (checking || running || !sw.controller) return;
+    clearTimeout(timer);
+    checking = true;
+    display('<p><b>离线资料包</b>正在核对本机资料……</p>');
+    const st = await bundleState(id);
+    checking = false;
+    render(st, failed);
+    if (autoUpdate && st.saved && st.stale && navigator.onLine) void start(true);
+  }
+
+  async function start(updating = false) {
+    if (running || checking) return;
     const ctl = new AbortController();
-    running = { id, done: 0, total: 0, ctl };
-    let last = 0;
+    running = ctl;
+    const label = updating ? '已存下，正在更新' : '正在存';
+    display(`<p><b>离线资料包</b>${label} <span></span>……</p><div class="bp-offline-bar"><i></i></div><button type="button" class="chip" data-act="stop">停下</button>`);
+    let last = -Infinity;
     const ok = await saveBundle(id, (done, total) => {
-      running = { id, done, total, ctl };
-      // 进度最多每 200 毫秒刷一次
-      if (!quiet && performance.now() - last > 200) {
-        last = performance.now();
-        dispatchEvent(new Event(EVENT));
+      if (performance.now() - last < 200) return;
+      last = performance.now();
+      // 保留停下按钮及其焦点，现场模式中途打开也能沿用最新进度。
+      for (const el of panels()) {
+        el.querySelector('span')!.textContent = `${done} / ${total} 个文件`;
+        el.querySelector('i')!.style.width = `${(done / total * 100).toFixed(1)}%`;
+        html = el.innerHTML;
       }
     }, ctl.signal).catch(() => false);
     running = null;
-    failed = !ok && !ctl.signal.aborted;
-    dispatchEvent(new Event(EVENT));
+    await refresh(false, !ok && !ctl.signal.aborted);
+  }
+
+  // 首访在 load 后才注册，clients.claim() 接管时再读。网络异常超时后仍监听接管事件。
+  function prepare(register = false) {
+    if (sw.controller) return void refresh();
+    clearTimeout(timer);
+    display('<p><b>离线资料包</b>正在准备离线功能……</p>');
+    const unavailable = () => {
+      if (!sw.controller) display(`<p><b>离线资料包</b>离线功能暂未就绪，请联网后重试。</p>${retry}`);
+    };
+    timer = window.setTimeout(unavailable, 10000);
+    if (register) void sw.register('./sw.js').catch(unavailable);
+  }
+  sw.addEventListener('controllerchange', () => prepare());
+  window.addEventListener('online', () => prepare(true));
+  prepare();
+
+  return (el: HTMLElement) => {
+    el.dataset.offlineId = id;
+    el.innerHTML = html;
+    el.addEventListener('click', async (event) => {
+      const action = (event.target as Element).closest('button')?.dataset.act;
+      if (action === 'retry') prepare(true);
+      if (action === 'save') void start();
+      if (action === 'stop') running?.abort();
+      if (action === 'remove' && !running && !checking) {
+        checking = true;
+        display('<p><b>离线资料包</b>正在删除……</p>');
+        try {
+          await removeBundle(id);
+          checking = false;
+          void refresh();
+        } catch {
+          checking = false;
+          display(`<p><b>离线资料包</b>没能删掉资料包，请重新检查本机资料。</p>${retry}`);
+        }
+      }
+    });
   };
-  addEventListener(EVENT, render);
-  void render().then(async () => {
-    // 存过旧版、现在有网：后台换成新版
-    const st = await bundleState(id);
-    if (st.saved && st.stale && navigator.onLine) void start(true);
-  });
 }
-const esc = (t: string) => t.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);

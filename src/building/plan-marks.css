@@ -1,0 +1,27 @@
+@media screen {
+  .plan .mk {
+    translate: var(--mark-offset, none);
+  }
+  .fd-map .mk > * {
+    scale: var(--os-scale, 1);
+  }
+}
+
+.plan-leaders {
+  pointer-events: none;
+  fill: var(--accent);
+}
+.plan-leaders path,
+.plan-leaders circle {
+  vector-effect: non-scaling-stroke;
+  stroke: var(--accent);
+  stroke-width: 1.2px;
+}
+.plan-leaders circle {
+  stroke: var(--surface);
+}
+@media print {
+  .plan-leaders {
+    display: none;
+  }
+}

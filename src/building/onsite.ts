@@ -1,6 +1,7 @@
 // Motion Prompt #150 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#150
 // 阅读线只在没固定编号时接管。位置直接取自原图，编号之间不连虚构的参观路线。
 import './onsite.css';
+import { observePlanMarks } from './plan-marks';
 
 export function wireOnsite(root: HTMLElement, open: (n: number) => void) {
   const panel = root.querySelector<HTMLElement>('.bp-onsite')!;
@@ -186,16 +187,7 @@ export function wireOnsite(root: HTMLElement, open: (n: number) => void) {
       plan.style.setProperty('--os-space', Math.ceil(space) + 'px');
     };
     new ResizeObserver(fit).observe(plan);
-    // 短屏和小图只放大编号，柱网和看点的真实坐标不移动。
-    const fitMarks = new ResizeObserver((entries) => {
-      for (const { target } of entries) {
-        const mark = target.querySelector<SVGGElement>('.mk');
-        const scale = mark?.getScreenCTM()?.a;
-        if (!scale) continue;
-        (target as SVGSVGElement).style.setProperty('--os-scale', String(Math.max(1, 22 / (1.24 * scale))));
-      }
-    });
-    plan.querySelectorAll('.plan').forEach((svg) => fitMarks.observe(svg));
+    observePlanMarks(plan);
   }
   render();
   // 看点随建筑资料异步生成，浏览器初次打开时可能已经跳过了锚点。

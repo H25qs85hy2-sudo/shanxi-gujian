@@ -4,6 +4,7 @@
 // 不另写内容：全用建筑页 JSON 的 onsite.items、方位图和 photos.json。方位一句只是把 at 的坐标换成方向和米数，
 // 没有 at 的看点不编站位。不用 GPS。离线：和建筑页共用离线资料包那一块（offline.ts），一次存下这一页、模型和全部照片。
 import './field.css';
+import { observePlanMarks } from './plan-marks';
 import { mountOffline } from './offline';
 import { holdFocus } from '../modal';
 import { focusPos, openPhoto, sourceLink, type Photo } from '../map/photos';
@@ -178,25 +179,12 @@ export function openField(o: FieldOptions) {
     largeMap = !largeMap;
     placeMap();
     body.scrollTop = side.scrollTop = photoBox.scrollTop = 0;
-    fitMarks();
     if (!reduce.matches) map?.animate([{ opacity: .6 }, { opacity: 1 }], 180);
   }
   locate?.addEventListener('click', switchMap);
   for (const svg of el.querySelectorAll('.fd-map .plan')) svg.setAttribute('role', 'group');
 
-  // 方位图上的编号：图再小，圆点也不小于 22 像素（和建筑页上差不多大，认得清、点得准）
-  const fitMarks = () => {
-    for (const svg of el.querySelectorAll<SVGSVGElement>('.fd-sheet:not([hidden]) .plan')) {
-      const r = svg.getBoundingClientRect();
-      const px = Math.min(r.width / svg.viewBox.baseVal.width, r.height / svg.viewBox.baseVal.height);
-      if (!px) continue;
-      for (const m of svg.querySelectorAll<SVGGElement>('.mk')) {
-        m.dataset.s ??= /scale\(([\d.]+)\)/.exec(m.getAttribute('transform')!)![1];
-        const s = Math.max(Number(m.dataset.s), 22 / (1.24 * px));
-        m.setAttribute('transform', m.getAttribute('transform')!.replace(/scale\([\d.]+\)/, `scale(${s.toFixed(3)})`));
-      }
-    }
-  };
+  const planMarks = map && observePlanMarks(map);
   // 一屏露出整数个可点编号，横竖屏切换后当前编号仍在视野中。
   const strip = $<HTMLElement>('.fd-dots');
   const resized = new ResizeObserver(entries => {
@@ -205,11 +193,9 @@ export function openField(o: FieldOptions) {
       strip.style.setProperty('--fd-step', 100 / n + '%');
       dots[i].scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
     }
-    fitMarks();
   });
   strip.style.maxWidth = dots.length * 44 + 'px';
   resized.observe(strip);
-  if (map) resized.observe(map);
 
   // 漏看的翻回去时说一声；全部看过了给出下一站
   let next: Awaited<ReturnType<NonNullable<FieldOptions['next']>>>;
@@ -223,25 +209,51 @@ export function openField(o: FieldOptions) {
     next = n;
     if (items.every((it) => seen.has(it.n))) showNote();
   });
-  // Motion Prompt #058 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#058
-  // 两张实拍在同一窗口接力。下一张解码后才切，快翻时只保留上一张可见的图。
-  function slidePhoto(from: HTMLImageElement, to: HTMLImageElement, step: number) {
-    from.getAnimations().forEach(a => a.cancel());
-    from.classList.add('fd-out');
-    from.alt = '';
-    to.before(from);
-    to.style.visibility = 'hidden';
-    const reveal = () => {
-      if (!to.isConnected) return;
-      to.style.visibility = '';
-      if (reduce.matches || !to.naturalWidth) { from.remove(); return; }
-      const motion = { duration: 340, easing: 'cubic-bezier(.65,0,.35,1)' };
-      const offset = `calc(${step * 100}% + ${step * 12}px)`;
-      const exit = `calc(${-step * 100}% - ${step * 12}px)`;
-      to.animate([{ transform: `translateX(${offset})` }, { transform: 'translateX(0)' }], motion);
-      from.animate([{ transform: 'translateX(0)' }, { transform: `translateX(${exit})` }], motion).onfinish = () => from.remove();
+  // 每个看点有独立的画框。旧请求即使晚到，也不能替换当前照片和署名。
+  function loadPhoto(ph: Photo, step: number) {
+    const open = $<HTMLButtonElement>('.fd-photo-open');
+    const image = open.querySelector('img')!;
+    const status = $<HTMLElement>('.fd-photo-state');
+    const load = async (direction: number) => {
+      open.setAttribute('aria-disabled', 'true');
+      status.textContent = '正在加载照片…';
+      open.setAttribute('aria-label', status.textContent);
+      image.src = mid(ph.file);
+      try {
+        await image.decode();
+      } catch {
+        if (!open.isConnected) return;
+        open.removeAttribute('aria-disabled');
+        status.textContent = '照片加载失败，点此重试';
+        open.setAttribute('aria-label', status.textContent);
+        return;
+      }
+      if (!open.isConnected) return;
+      open.removeAttribute('aria-disabled');
+      open.classList.remove('fd-pending');
+      open.setAttribute('aria-label', '全屏看照片');
+      status.textContent = '';
+      // Motion Prompt #058 · MIT License (c) 2026 Shohei Ohtaki · https://showheyohtaki.github.io/motion-prompt/#058
+      if (direction && !largeMap && !reduce.matches) {
+        image.animate(
+          [{ transform: `translateX(${direction * 12}%)`, opacity: .45 }, { transform: 'none', opacity: 1 }],
+          { duration: 340, easing: 'cubic-bezier(.65,0,.35,1)' },
+        );
+      }
     };
-    void to.decode().then(reveal, reveal);
+    void load(step);
+    open.addEventListener('click', () => {
+      if (suppressClick || open.hasAttribute('aria-disabled')) return;
+      if (open.classList.contains('fd-pending')) {
+        void load(0);
+        return;
+      }
+      openPhoto(o.unitId, ph.file, () => {
+        if (!open.isConnected) return;
+        open.focus({ preventScroll: true });
+        if (!reduce.matches) open.animate([{boxShadow:'0 0 0 2px var(--accent)'}, {boxShadow:'0 0 0 2px transparent'}], 450);
+      });
+    });
   }
   const show = (k: number, step = 0, missed = false) => {
     const was = i;
@@ -250,11 +262,11 @@ export function openField(o: FieldOptions) {
     const ph = it.photo ? o.photos.find((p) => p.file === it.photo) : undefined;
     // 没照片的看点：方位图挪到左边大栏，不空着一大块
     if (map?.parentElement === photoBox) side.prepend(map);
-    const previousPhoto = photoBox.querySelector<HTMLImageElement>('.fd-photo-open img:not(.fd-out)');
+    const refocus = photoBox.contains(document.activeElement) || text.contains(document.activeElement);
     photoBox.classList.toggle('fd-empty', !ph);
     $('.fd-body').classList.toggle('fd-single', !ph && !map);
     photoBox.innerHTML = ph
-      ? `<button type="button" class="fd-photo-open" aria-label="全屏看照片"><img draggable="false" src="${mid(ph.file)}" alt="${esc(ph.caption)}"${it.photoPart ? ` class="is-part" style="object-position:${focusPos(it.photoPart)}"` : ''} /></button>
+      ? `<button type="button" class="fd-photo-open fd-pending"><img draggable="false" alt="${esc(ph.caption)}"${it.photoPart ? ` class="is-part" style="object-position:${focusPos(it.photoPart)}"` : ''} /><span class="fd-photo-state" role="status"></span></button>
          <figcaption>${esc(ph.caption)}<span>照片：${esc(ph.author)} · ${esc(ph.license)}${sourceLink(ph, '原图')}</span></figcaption>`
       : `<p>${
           it.links?.length
@@ -262,20 +274,8 @@ export function openField(o: FieldOptions) {
             : '这一处没有照片'
         }</p>`;
     placeMap();
-    if (ph) {
-      const open = $<HTMLButtonElement>('.fd-photo-open');
-      const image = open.querySelector('img')!;
-      if (previousPhoto?.naturalWidth && previousPhoto.src !== image.src && !largeMap && !reduce.matches && step && was !== i)
-        slidePhoto(previousPhoto, image, step);
-      open.addEventListener('click', () => {
-        if (suppressClick) return;
-        openPhoto(o.unitId, ph.file, () => {
-          if (!open.isConnected) return;
-          open.focus({ preventScroll: true });
-          if (!reduce.matches) open.animate([{boxShadow:'0 0 0 2px var(--accent)'}, {boxShadow:'0 0 0 2px transparent'}], 450);
-        });
-      });
-    }
+    if (ph) loadPhoto(ph, items[was].photo === ph.file ? 0 : step);
+    if (refocus) (ph ? $<HTMLButtonElement>('.fd-photo-open') : dots[i]).focus({ preventScroll: true });
     const match = ph && o.matchHref?.(ph.file);
     text.innerHTML = `<h3><b class="n">${it.n}</b>${esc(it.title)}</h3>
       <p>${o.kindTag(it)}${esc(it.text)}</p>
@@ -292,12 +292,10 @@ export function openField(o: FieldOptions) {
     for (const m of el.querySelectorAll<SVGGElement>('.fd-map .mk')) {
       const n = Number(m.dataset.n);
       m.classList.toggle('on', n === it.n);
-      if (n === it.n) m.parentNode!.append(m); // 挨得近时这一处压在上面
       m.classList.toggle('seen', seen.has(n) && n !== it.n);
       m.setAttribute('aria-pressed', String(n === it.n));
       m.setAttribute('tabindex', '0');
     }
-    fitMarks();
     showNote(missed ? it.n : undefined);
     if (dir) dir.textContent = it.at ? `方位图上第 ${it.n} 处，${direction(it.at, o.origin)}（按图上的位置算）` : it.far ? '这一处不在方位图范围内' : '这一处没有在方位图上标位置';
     for (const [k, d] of dots.entries()) {
@@ -332,6 +330,7 @@ export function openField(o: FieldOptions) {
   const close = (fromPop = false) => {
     el.remove();
     resized.disconnect();
+    planMarks?.disconnect();
     document.documentElement.classList.remove('fd-open');
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('popstate', onPop);

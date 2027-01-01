@@ -45,11 +45,34 @@
   border-radius: var(--r-sm); padding: 5px 9px; background: var(--surface);
   font: var(--fs-sm)/1.4 var(--font-ui); color: var(--ink); box-shadow: var(--shadow-1);
 }
-.fd-photo-open img.fd-out { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* 图、图注和模型链接保留版面，等当前照片解码好再一起露出。 */
+.fd-photo-open.fd-pending img,
+.fd-photo-open.fd-pending + figcaption,
+.fd-body:has(.fd-pending) .fd-text .bp-go { visibility: hidden; }
+.fd-photo-open.fd-pending::after { content: none; }
+.fd-photo-open.fd-pending { cursor: pointer; }
+.fd-photo-open[aria-disabled] { cursor: progress; }
+.fd-photo-state:not(:empty) {
+  position: absolute; inset: 0; display: grid; place-items: center;
+  font: var(--fs-ui)/1.5 var(--font-ui); color: var(--accent);
+}
+.fd-photo-open[aria-disabled] .fd-photo-state { color: var(--muted); }
 .fd-map .plan .mk:not(.on,.seen) circle { fill: var(--surface); stroke: var(--accent); stroke-width: .07; }
 .fd-map .plan .mk:not(.on,.seen) text { fill: var(--accent-deep); }
 .fd-map .plan .mk.on circle { fill: var(--accent); }
-.fd-map .mk:focus-visible, .fd-map .mk:hover { outline: 2px solid var(--accent-deep); outline-offset: 2px; }
+/* SVG 组上的 outline 会随图幅放大，触摸后还可能停留。只描圆边，笔画按屏幕像素算。 */
+.fd-map .plan .mk[data-n]:focus-visible circle {
+  vector-effect: non-scaling-stroke;
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+@media (hover: hover) {
+  .fd-map .plan .mk[data-n]:hover:not(:focus-visible) circle {
+    vector-effect: non-scaling-stroke;
+    stroke: var(--accent-deep);
+    stroke-width: 2px;
+  }
+}
 .fd-foot button { min-width: 0; }
 .fd-foot small {
   font-size: var(--fs-xs); display: block; text-overflow: ellipsis; white-space: nowrap;
