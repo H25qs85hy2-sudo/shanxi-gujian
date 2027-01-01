@@ -6,6 +6,7 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { COMPARE_MODEL_IDS as order } from '../src/compare/ids.ts';
 import { sealSvg } from './seal.mjs';
 
 const ROOT = new URL('..', import.meta.url).pathname;
@@ -88,7 +89,6 @@ export function catalog() {
 export function modelList(list = catalog()) {
   const curated = read('data/curated.json').units;
   // 从早到晚的顺序只在 src/compare/ids.ts 一处写
-  const order = [...readFileSync(join(ROOT, 'src/compare/ids.ts'), 'utf8').matchAll(/'(\w+)'/g)].map((m) => m[1]);
   return list.flatMap((b) =>
     b.models.map((id) => {
       const name = read(`data/models/${id}.json`).building;

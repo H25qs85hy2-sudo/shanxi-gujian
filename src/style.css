@@ -705,6 +705,24 @@ main {
   transition: none; /* 藏起时不渐隐，免得那 0.4 秒里透出黑剪影；只在露出时渐显 */
 }
 
+.model-start {
+  margin: 36svh auto 0;
+  text-align: center;
+  color: var(--ink-2);
+  font-size: var(--fs-ui);
+}
+.model-start:not(:has(button)) {
+  animation: shape-note var(--motion-panel) 1.2s both;
+}
+.model-start button {
+  font: inherit;
+  padding: 10px 14px;
+  border-radius: var(--r-btn);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--accent);
+}
+
 /* 模型读好之前先立着这座的剪影（scripts/catalog.mjs 的 shapeWait），颜色和模型总页的一样；网慢等过两秒半才写一句 */
 .shape-wait {
   position: absolute;

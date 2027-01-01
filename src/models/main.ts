@@ -5,7 +5,7 @@ import '../style.css';
 import './models.css';
 import models from 'virtual:models';
 import sizes from '../../data/model-shapes.json';
-import { prefetchModel } from '../map/prefetch';
+import { prefetchModel, stopPrefetch } from '../map/prefetch';
 import { touches } from '../model/hull';
 import { SIZE_NOTE, TOWER_NOTE, formatMeters, PERSON, PERSON_BODY, PERSON_WIDTH } from '../compare/layout';
 
@@ -26,7 +26,10 @@ const shapeUrl = (id: Id) => `url(${new URL(`./shapes/${id}.webp`, document.base
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 root.innerHTML = `
-  <div class="md-stage" id="stage"><div class="md-ghost" id="ghost" aria-hidden="true"></div><p class="md-wait" aria-hidden="true">正在读入模型…</p></div>
+  <div class="md-stage" id="stage">
+    <div class="md-ghost" id="ghost" aria-hidden="true"></div>
+    <div class="md-wait"><span role="status"></span><button type="button" class="md-retry" hidden>重试</button></div>
+  </div>
   <div class="md-mist" aria-hidden="true"></div>
   <div class="md-title">
     <h1 id="name" aria-live="polite"></h1>
@@ -55,6 +58,9 @@ root.innerHTML = `
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const stage = $('stage');
 const ghost = $('ghost');
+const status = stage.querySelector<HTMLElement>('.md-wait')!;
+const notice = status.querySelector('span')!;
+const retry = stage.querySelector<HTMLButtonElement>('.md-retry')!;
 const row = $('row');
 const linkOf = (id: Id) => row.querySelector<HTMLAnchorElement>(`[data-id="${id}"]`)!;
 
@@ -99,7 +105,10 @@ function guess(id: Id): Box {
   const { w, h } = sizes[id];
   const i = insets();
   const s = stage.getBoundingClientRect();
-  const [aw, ah] = [s.width - i.left - i.right, s.height - i.top - i.bottom];
+  if (LYING.matches) i.top = header.offsetHeight;
+  // 慢网时给提示留出一行，别把剪影下方的台基盖住。
+  const bottom = notice.textContent ? Math.max(i.bottom, s.bottom - status.getBoundingClientRect().top + 6) : i.bottom;
+  const [aw, ah] = [s.width - i.left - i.right, Math.max(1, s.height - i.top - bottom)];
   // 四边让出的比例、上下富余怎么分，和模型的取景一致（viewer.ts 的 safeEdges、fitPlinth）
   const [side, foot] = NARROW.matches && !LYING.matches ? [0.94, 0.05] : [0.98, 0.02];
   const room = ah * (1 - foot - 0.015);
@@ -114,7 +123,7 @@ function place(b: Box) {
 
 let frame: HTMLIFrameElement | null = null;
 let current: Id | null = null;
-let turn = 0;
+let cancelLoad: (() => void) | undefined;
 let partner: Id;
 let lastDisplayed: Id | null = null;
 const params = new URLSearchParams(location.search);
@@ -205,7 +214,6 @@ function show(id: Id) {
   markAngle();
   linkComparison(id);
   if (!first) remember();
-  const my = ++turn;
   const m = LIST.find((x) => x.id === id)!;
   const { w, h } = sizes[id];
   $('name').textContent = m.name;
@@ -227,38 +235,94 @@ function show(id: Id) {
   linkOf(id).scrollIntoView({ block: 'nearest', inline: 'center', behavior: first || STILL ? 'auto' : 'smooth' });
   if (!STILL && !first) for (const el of [$('name'), $('era'), $('facts')]) el.animate([{ opacity: 0, translate: '0 6px' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'ease-out' });
 
-  // 旧的一座先淡出，再从页面上拿掉，显存里只留一座
-  const old = frame;
+  load(id, first);
+}
+
+// 重试只换台上的 iframe，剪影不重复升起，参照建筑与视角均沿用。
+retry.onclick = () => {
+  if (current && !retry.hidden) load(current, false, true);
+};
+
+function message(text = '', canRetry = false) {
+  if (!canRetry && document.activeElement === retry) linkOf(current!).focus({ preventScroll: true });
+  notice.textContent = text;
+  retry.hidden = !canRetry;
+  if (text && current) {
+    ghost.classList.add('moving');
+    place(guess(current));
+  }
+}
+
+function load(id: Id, first: boolean, retrying = false) {
+  cancelLoad?.();
+  clearTimeout(hover);
+  stopPrefetch(true);
+  message();
+  stage.classList.remove('failed');
+  stage.classList.add('loading');
+  // 只给真正显示过的模型留淡出时间。还在等回复的旧请求立即停止。
+  const old = stage.querySelector<HTMLIFrameElement>('.md-frame');
+  const fade = old?.classList.contains('on') && !STILL;
   hull = [];
-  giveWay();
   old?.classList.remove('on');
-  if (old) setTimeout(() => old.remove(), STILL ? 0 : 260);
-  const up = rise(id);
+  if (old && fade) setTimeout(() => old.remove(), 260);
+  else old?.remove();
+  giveWay();
+  const up = retrying ? undefined : rise(id);
   const f = document.createElement('iframe');
   frame = f;
-  f.title = `${m.name}三维模型`;
+  f.title = `${$('name').textContent}三维模型`;
   f.className = 'md-frame';
+  f.inert = true;
   f.src = `./${id}.html?bare&plinth&look=museum`;
-  setTimeout(() => my === turn && stage.prepend(f), old && !STILL ? 265 : 0);
-  stage.classList.add('loading');
-
-  const send = (msg: Record<string, unknown>) => f.contentWindow?.postMessage(msg, location.origin);
-  addEventListener('message', async function ok(e) {
-    if (my !== turn) return removeEventListener('message', ok);
+  const start = window.setTimeout(() => stage.prepend(f), fade ? 265 : 0);
+  const hint = window.setTimeout(() => message('正在读入模型…'), 2500);
+  // 贴图慢时仍允许原请求继续，避免超时自动重载导致慢网永远等不到。
+  const slow = window.setTimeout(() => message('模型仍在读入…', true), 12000);
+  cancelLoad = () => {
+    clearTimeout(start);
+    clearTimeout(hint);
+    clearTimeout(slow);
+    f.removeEventListener('load', check);
+    removeEventListener('message', onModel);
+    cancelLoad = undefined;
+  };
+  function fail() {
+    if (frame !== f) return;
+    cancelLoad?.();
+    frame = null;
+    f.remove();
+    stage.classList.remove('loading');
+    stage.classList.add('failed');
+    message('模型未能读入', true);
+  }
+  // 文档、入口模块请求失败也会触发 iframe 的 load，却没有 model-failed 消息。
+  // 正常启动的查看器此时正在分段建模，或已经进入陈列模式。
+  function check() {
+    if (!f.contentDocument?.querySelector('.stage-wrap.stage-loading, body.plinth, .no3d')) fail();
+  }
+  f.addEventListener('load', check, { once: true });
+  addEventListener('message', onModel);
+  async function onModel(e: MessageEvent) {
+    if (frame !== f) return;
     if (e.source !== f.contentWindow || e.origin !== location.origin) return;
+    if (e.data?.type !== 'model-failed' && e.data?.type !== 'model-ready') return;
+    cancelLoad?.();
+    message();
     if (e.data?.type === 'model-failed') {
-      removeEventListener('message', ok);
+      if (!f.contentDocument?.querySelector('.no3d')) return fail();
       angleBar.hidden = true;
       stage.classList.remove('loading');
       ghost.classList.add('gone');
+      f.inert = false;
       f.classList.add('on');
+      return;
     }
-    if (e.data?.type !== 'model-ready') return;
-    removeEventListener('message', ok);
+    const send = (msg: Record<string, unknown>) => f.contentWindow?.postMessage(msg, location.origin);
     send({ cmd: 'inset', ...insets() });
     send({ cmd: 'view', view: STILL ? angle : 'front', now: true });
     await Promise.all([up, wait(80)]);
-    if (my !== turn) return;
+    if (frame !== f) return;
     // 剪影对准模型正面，模型在同一处显出来，再慢慢转到斜角
     const q = (f.contentWindow as unknown as { __guanjinFrame?: () => { x0: number; x1: number; y0: number; y1: number; w: number; h: number } }).__guanjinFrame?.();
     if (q) {
@@ -266,8 +330,9 @@ function show(id: Id) {
       place({ x: ((q.x0 + 1) / 2) * q.w, y: ((1 - q.y1) / 2) * q.h, w: ((q.x1 - q.x0) / 2) * q.w, h: ((q.y1 - q.y0) / 2) * q.h });
       await wait(STILL ? 0 : 320);
     }
-    if (my !== turn) return;
+    if (frame !== f) return;
     stage.classList.remove('loading');
+    f.inert = false;
     f.classList.add('on');
     ghost.classList.add('gone');
     giveWay();
@@ -275,17 +340,17 @@ function show(id: Id) {
     // 读者在淡入时已拖动镜头，就交还给读者。
     const canvas = f.contentDocument?.querySelector('canvas');
     const takeOver = () => {
-      if (my !== turn || moved) return;
+      if (frame !== f || moved) return;
       moved = true;
       markAngle();
     };
     canvas?.addEventListener('pointermove', e => { if (e.buttons) takeOver(); });
     canvas?.addEventListener('wheel', takeOver, {passive: true});
     if (!STILL) await wait(340);
-    if (my !== turn) return;
+    if (frame !== f) return;
     ready = true;
     if (!moved && (STILL || angle !== 'front')) aim(first ? 1250 : 780);
-  });
+  }
 }
 
 addEventListener('message', (e) => {
@@ -306,7 +371,7 @@ let hover = 0;
 row.addEventListener('pointerover', (e) => {
   const id = (e.target as HTMLElement).closest<HTMLElement>('a[data-id]')?.dataset.id;
   clearTimeout(hover);
-  if (id && id !== current && e.pointerType === 'mouse') hover = window.setTimeout(() => void prefetchModel(id, false), 120);
+  if (ready && id && id !== current && e.pointerType === 'mouse') hover = window.setTimeout(() => void prefetchModel(id, false), 120);
 });
 // 左右方向键换前后一座（焦点在那一排里时）
 row.addEventListener('keydown', (e) => {
@@ -321,7 +386,7 @@ let settle = 0;
 addEventListener('resize', () => {
   headerHeight();
   if (current) trackChoice(current, false);
-  if (current && stage.classList.contains('loading')) place(guess(current));
+  if (current && !ghost.classList.contains('gone')) place(guess(current));
   clearTimeout(settle);
   settle = window.setTimeout(() => frame?.contentWindow?.postMessage({ cmd: 'inset', ...insets() }, location.origin), 120);
 });

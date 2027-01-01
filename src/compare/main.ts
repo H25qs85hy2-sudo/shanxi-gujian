@@ -5,21 +5,19 @@ import * as THREE from 'three';
 import '../style.css';
 import './compare.css';
 import catalog from 'virtual:catalog';
-import { units } from '../map/data';
-import type { ModelTable } from '../model/kit';
+import models from 'virtual:models';
 import { wireImageDialog } from '../share/ui';
 import { weather } from '../model/weathering';
 import { holdPhotos, photosReady, releasePhotos } from '../roof/textures';
-import { COMPARE_MODEL_IDS } from './ids';
+import { COMPARE_MODEL_IDS, DEFAULT } from './ids';
 import { ENTRIES, type Entry, type ModelId } from './entries';
-import { failText } from '../no3d';
+import { failText, has3d } from '../no3d';
 import { reportEmbedHeight } from '../embed-height';
 import { dimensionsOf, renderSilhouette } from './silhouette';
 import { arrange, SIZE_NOTE, TOWER_NOTE, formatMeters, PERSON, tintFor, type Dimensions, type Mode, type Shape, type Side } from './layout';
 import { splitView } from './split';
 import { createScene, type Piece } from './scene';
 
-const DEFAULT: ModelId[] = ['nanchan', 'foguang', 'shengmudian', 'muta'];
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]!);
 const root = document.getElementById('page')!;
 
@@ -32,23 +30,18 @@ interface Info {
   /** 排序用 */
   year: number;
   precision: string;
-  unitId: string;
-  page?: string;
+  page: string;
 }
-async function infoOf(e: Entry): Promise<Info> {
-  const t = (await e.table()) as ModelTable & { building: string; unitId: string; precision: string };
-  const u = units.find((x) => x.id === t.unitId)!;
-  const b = u.curated?.buildings?.find((x) => x.id === e.buildingId);
-  return {
-    e,
-    name: t.building,
-    era: b?.year ? b.year.label : `名录作“${u.record.era}”`,
-    year: b?.year?.value ?? u.litYear,
-    precision: t.precision,
-    unitId: t.unitId,
-    page: catalog.find((c) => c.unitId === t.unitId)?.id,
-  };
-}
+// 选择栏只读打包时生成的模型名录。保留单体的完整年代（含括注），
+// 不为显示九个名字加载所有参数表、地图名录和模型生成程序。
+const infos: Info[] = COMPARE_MODEL_IDS.map(id => {
+  const e = { id, ...ENTRIES[id] };
+  const { name, precision, page, era } = models.find(m => m.id === id)!;
+  const { halls } = catalog.find(b => b.id === page)!;
+  const hall = halls.find(h => h.id === e.buildingId);
+  const year = hall?.year ?? Math.min(...halls.flatMap(h => h.year ?? []));
+  return { e, name, precision, page, year, era: hall?.era || era };
+}).sort((a, b) => a.year - b.year);
 
 interface Model {
   group: THREE.Group;
@@ -168,7 +161,8 @@ root.innerHTML = `
       <button type="button" class="share-trigger" id="save-comparison" disabled>保存对比图</button>
     </div>
   </header>
-  <figure class="cmp-stage" id="cmp-stage"><div class="cmp-flat" id="cmp-flat"></div></figure>
+  <figure class="cmp-stage" id="cmp-stage" tabindex="-1" aria-label="建筑对比画面"><div class="cmp-flat" id="cmp-flat"></div></figure>
+  <div class="cmp-recovery" aria-live="polite"></div>
   <div class="cmp-picks" id="picks" role="group" aria-label="选哪几座"><span class="cmp-picks-label">换几座来比</span></div>
   <ol class="cmp-legend" id="legend"></ol>
   <p class="cmp-note">剪影是直接拿模型照出来的，所以只和模型一样准：“依据图纸复原”的按已发表的测绘尺寸做，“示意”的有不少是推测，看个大概。</p>
@@ -181,33 +175,57 @@ const flat = document.getElementById('cmp-flat')!;
 const split = splitView(stage, qs, syncUrl);
 const legend = document.getElementById('legend')!;
 const save = document.querySelector<HTMLButtonElement>('#save-comparison')!;
-let infos: Info[] = [];
+const recovery = root.querySelector<HTMLElement>('.cmp-recovery')!;
+const failed = new Set<ModelId>();
+
 const selected = () => infos.filter((i) => state.picked.has(i.e.id));
 
-Promise.all(COMPARE_MODEL_IDS.map((id) => infoOf({ id, ...ENTRIES[id] }))).then((list) => {
-  infos = list.sort((a, b) => a.year - b.year);
-  picksEl.insertAdjacentHTML('beforeend', infos
-    .map(
-      (i) =>
-        `<button type="button" class="chip" data-id="${i.e.id}" aria-pressed="${state.picked.has(i.e.id)}">${esc(i.name)}<span class="n">${esc(i.precision === '示意' ? '示意' : String(i.year))}</span></button>`,
-    )
-    .join(''));
-  for (const b of picksEl.querySelectorAll<HTMLButtonElement>('[data-id]')) {
-    b.addEventListener('click', () => {
-      const id = b.dataset.id as ModelId;
-      if (state.picked.has(id)) {
-        if (state.picked.size === 1) return; // 至少留一座
-        state.picked.delete(id);
-      } else state.picked.add(id);
-      b.setAttribute('aria-pressed', String(state.picked.has(id)));
-      syncButtons();
-      syncUrl();
-      draw();
-    });
+picksEl.insertAdjacentHTML('beforeend', infos.map(i =>
+  `<button type="button" class="chip" data-id="${i.e.id}" aria-pressed="${state.picked.has(i.e.id)}">${esc(i.name)}<span class="n">${esc(i.precision === '示意' ? '示意' : String(i.year))}</span></button>`,
+).join(''));
+for (const b of picksEl.querySelectorAll<HTMLButtonElement>('[data-id]')) {
+  b.addEventListener('click', () => {
+    const id = b.dataset.id as ModelId;
+    if (state.picked.has(id)) {
+      if (state.picked.size === 1) return; // 至少留一座
+      state.picked.delete(id);
+      failed.delete(id);
+    } else state.picked.add(id);
+    b.setAttribute('aria-pressed', String(state.picked.has(id)));
+    syncButtons();
+    syncUrl();
+    draw();
+  });
+}
+
+function focusStage() {
+  stage.focus({ preventScroll: true });
+  // 短屏滚到重试按钮时，画面上半部可能已在屏外。
+  if (!EMBED && stage.getBoundingClientRect().top < 0) {
+    stage.scrollIntoView({ block: 'nearest', behavior: STILL ? 'instant' : 'smooth' });
   }
-  save.disabled = false;
-  draw();
-});
+}
+
+// 失败项与选择栏分开。专题里只留画面的 &solo 也能单独补读。
+function showFailures() {
+  for (const btn of recovery.querySelectorAll<HTMLButtonElement>('[data-retry]')) {
+    const id = btn.dataset.retry as ModelId;
+    if (!failed.has(id)) btn.remove();
+  }
+  for (const { e, name } of selected()) {
+    if (!failed.has(e.id) || recovery.querySelector(`[data-retry="${e.id}"]`)) continue;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.retry = e.id;
+    btn.textContent = `${name}未读入 · 重试`;
+    btn.onclick = () => {
+      failed.delete(e.id);
+      focusStage();
+      draw();
+    };
+    recovery.append(btn);
+  }
+}
 
 wireImageDialog(save, {
   title: '对比图',
@@ -289,97 +307,184 @@ function fitRow(pieces: Piece[]) {
 }
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-// 剪影用不上贴图，切到 3D 再读；要用的生成程序先一起取来，免得一座座等。人先站出来
-if (state.look === 'flat') {
-  holdPhotos();
-  paint([], 0);
-}
-for (const id of state.picked) ENTRIES[id].load().catch(() => {}); // 取不到时 draw 里会再试、再报
+// 只有所选建筑参与下载。等待另一座时仍可调整当前画面，失败项留在选择里，直到明确重试或取消。
+if (state.look === 'flat') holdPhotos();
+paint([], 0);
 
 let opened = false;
 let drawing = 0;
 let told = false;
+type Loaded = { i: Info; m: Model };
+type Silhouette = Piece & { i: Info };
+
+function presentFlat(pieces: Silhouette[], list: Info[], move: number) {
+  hide3d();
+  // 临时缺少指定的一边时，只展示已到的剪影。不能擅自拿第三座配对、覆盖 pair 和 cut。
+  const compare = effectiveMode() === 'split'
+    && split.pair(list.map(i => i.e)).every(e => pieces.some(p => p.id === e.id));
+  flat.hidden = compare;
+  split.box.hidden = !compare;
+  if (compare) {
+    shown = pieces;
+    split.show(pieces);
+    syncUrl();
+  } else paint(pieces, move);
+  fillLegend(pieces, true);
+}
+
+function empty(text: string) {
+  hide3d();
+  stage.style.height = '';
+  flat.hidden = false;
+  split.box.hidden = true;
+  shown = [];
+  scene = null;
+  flat.innerHTML = `<p class="cmp-wait">${esc(text)}</p>`;
+  legend.replaceChildren();
+}
+
 async function draw() {
-  if (!infos.length) return;
   const ticket = ++drawing;
   const list = selected();
   const { side, look } = state;
-  tintsOf(list);
-  const label = look === '3d' ? '正在读入模型' : '正在按模型画剪影';
-  // 第一次画：先只有一个人，读好一座立起一座
   const opening = look === 'flat' && !opened && effectiveMode() !== 'split';
   opened = true;
-  let last = performance.now() - BEAT / 2;
+  tintsOf(list);
+  save.disabled = true;
+  recovery.querySelector('.cmp-retry-3d')?.remove();
+  showFailures();
+  if (look === '3d') releasePhotos();
+  const label = look === '3d' ? '正在读入模型' : '正在按模型画剪影';
   stage.classList.add('loading');
-  try {
-    const loaded: { i: Info; m: Model }[] = [];
-    const silhouettes: (Piece & { i: Info })[] = [];
-    for (const [k, i] of list.entries()) {
-      stage.dataset.wait = `${label}（${k + 1} / ${list.length}）……`;
-      const m = await model(i.e);
-      if (ticket !== drawing) return; // 读的时候又换了选择
-      if (look === '3d') loaded.push({ i, m });
-      else {
-        silhouettes.push({ i, id: i.e.id, name: i.name, precision: i.precision, s: shapeOf(i.e, m, side), tint: tintOf(i.e.id) });
-        if (!opening) continue;
-        const wait = last + BEAT - performance.now();
-        if (wait > 0 && !STILL) await pause(wait);
-        if (ticket !== drawing) return;
-        last = performance.now();
-        paint([...silhouettes], STEP);
-        if (k < list.length - 1 && !STILL) await pause(SETTLE);
-        if (ticket !== drawing) return;
-      }
-    }
-    if (look === '3d') {
-      releasePhotos();
-      stage.dataset.wait = '正在读入贴图……';
-      await Promise.race([photosReady(), pause(15000)]);
+  stage.setAttribute('aria-busy', 'true');
+  const loaded: Loaded[] = [];
+  const silhouettes: Silhouette[] = [];
+  // 下载并发，建模串行。先到的先画，位置、颜色和图例仍按原顺序。
+  const pending = new Map(list.filter(i => !failed.has(i.e.id)).map(i => [
+    i, (built.get(i.e.id) ?? i.e.load()).then(() => ({ i, ok: true }), () => ({ i, ok: false })),
+  ]));
+  if (pending.size && !scene) paint([], 0);
+  // 舞台和模型同时取，剪影模式不提前读入舞台。
+  const stageModule = look === '3d' && !stage3d ? import('../stage').catch(() => null) : null;
+  // 请求还挂着时再次 import 不会重发；保留当前画面，文件晚到也要补齐。
+  const timeout = window.setTimeout(() => {
+    if (ticket === drawing) stage.dataset.wait = '仍在读入，请稍候…';
+  }, 20000);
+  const count = () => loaded.length + silhouettes.length;
+  const progress = () => {
+    stage.dataset.wait = `${label}（${count()} / ${list.length}）…`;
+  };
+  let last = performance.now() - BEAT / 2;
+  let presented = 0;
+  async function present() {
+    if (look === 'flat') {
+      presentFlat(silhouettes.slice(), list, opening ? STEP : SLIDE);
+    } else {
+      // 素色底图已按每份贴图的平均色调过。贴图若慢，先展示模型，纹理到位后自动补上。
+      stage.dataset.wait = '正在准备 3D 画面…';
+      const [mod] = await Promise.all([stageModule, Promise.race([photosReady(), pause(700)])]);
       if (ticket !== drawing) return;
       if (!stage3d) {
-        const { createStage } = await import('../stage');
-        if (ticket !== drawing) return;
-        stage3d = make3d(createStage);
+        if (!mod) {
+          // 仅舞台脚本失败，退回原剪影和拉线位置。所有已建的模型继续复用。
+          state.look = 'flat';
+          syncButtons();
+          syncUrl();
+          draw();
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cmp-retry-3d';
+          btn.textContent = '3D 暂未读入 · 重试';
+          btn.onclick = () => {
+            focusStage();
+            root.querySelector<HTMLButtonElement>('[data-look="3d"]')!.click();
+          };
+          recovery.append(btn);
+          return;
+        }
+        stage3d = make3d(mod.createStage);
       }
-      stage.style.height = ''; // 收矮过的（fitRow）放回来
+      const entering = !flat.hidden || !split.box.hidden;
+      stage.style.height = '';
       split.box.hidden = true;
       flat.hidden = true;
       stage3d.box.hidden = false;
       stage3d.st.setRunning(true);
       stage3d.place(loaded, side);
+      if (entering) stage3d.st.drawOnce();
       fillLegend(loaded.map(({ i, m }) => ({ i, s: dimensionsOf(m.box, side) })), false);
-    } else {
-      hide3d();
-      flat.hidden = effectiveMode() === 'split';
-      split.box.hidden = !flat.hidden;
-      if (flat.hidden) {
-        shown = silhouettes;
-        split.show(shown);
-        syncUrl();
-      } else paint(silhouettes, SLIDE);
-      fillLegend(silhouettes, true);
     }
-  } catch (error) {
-    if (ticket !== drawing) return;
-    hide3d();
-    flat.hidden = false;
-    split.box.hidden = true;
-    scene = null;
-    flat.innerHTML = `<p class="cmp-wait">${failText('对比内容读入失败，请切换选项后重试。')}</p>`;
-    legend.replaceChildren();
-    console.error('同比例对比读入失败', error);
-  } finally {
-    if (ticket === drawing) stage.classList.remove('loading');
-    // 名目都写出来了再报高度，外面的框只变一次
+    presented = count();
     if (EMBED && !told) reportEmbedHeight();
     told = true;
+  }
+  try {
+    while (pending.size) {
+      progress();
+      // 热缓存时整组一次切换。若慢的一座尚未到，先交付能看的部分。
+      const next = Promise.race(pending.values());
+      if (count() > presented && (await Promise.race([next, pause(300)])) === undefined) {
+        if (ticket !== drawing) return;
+        await present();
+        if (ticket !== drawing) return;
+        progress();
+      }
+      const { i, ok } = await next;
+      if (ticket !== drawing) return;
+      pending.delete(i);
+      try {
+        if (!ok) throw new Error('模型文件未读入');
+        const m = await model(i.e);
+        if (ticket !== drawing) return;
+        if (look === '3d') {
+          loaded.push({ i, m });
+          loaded.sort((a, b) => list.indexOf(a.i) - list.indexOf(b.i));
+        } else {
+          silhouettes.push({ i, id: i.e.id, name: i.name, precision: i.precision, s: shapeOf(i.e, m, side), tint: tintOf(i.e.id) });
+          silhouettes.sort((a, b) => list.indexOf(a.i) - list.indexOf(b.i));
+        }
+      } catch (error) {
+        if (ticket !== drawing) return;
+        if (ok && !has3d()) throw error;
+        failed.add(i.e.id);
+        showFailures();
+        continue;
+      }
+      if (opening) {
+        const wait = last + BEAT - performance.now();
+        if (wait > 0 && !STILL) await pause(wait);
+        if (ticket !== drawing) return;
+        last = performance.now();
+        await present();
+        if (pending.size && !STILL) await pause(SETTLE);
+        if (ticket !== drawing) return;
+      }
+    }
+    if (count() > presented) await present();
+    if (ticket !== drawing) return;
+    if (!count()) empty('模型暂未读入，请在下方重试。');
+    // 图里不能少掉读者选中的建筑。
+    save.disabled = count() !== list.length;
+  } catch {
+    if (ticket !== drawing) return;
+    empty(failText('对比内容读入失败，请切换选项后重试。'));
+  } finally {
+    clearTimeout(timeout);
+    if (ticket === drawing) {
+      stage.classList.remove('loading');
+      delete stage.dataset.wait;
+      stage.setAttribute('aria-busy', 'false');
+      showFailures();
+      if (EMBED && !told) reportEmbedHeight();
+      told = true;
+    }
   }
 }
 
 function fillLegend(got: { i: Info; s: Dimensions }[], hasTints: boolean) {
   legend.innerHTML = got
     .map(
-      ({ i, s }) => `<li>
+      ({ i, s }) => `<li data-model="${i.e.id}">
         ${hasTints ? `<i class="sw" style="background:var(${tintOf(i.e.id)})"></i>` : ''}
         <b>${esc(i.name)}</b><span class="era">${esc(i.era)}</span>
         <span class="tag${i.precision === '示意' ? '' : ' tag-model'}">${esc(i.precision)}</span>
@@ -415,9 +520,13 @@ function make3d(createStage: typeof import('../stage').createStage) {
   let arc: ((now: number) => void) | undefined;
   let lastGroup = '';
   let lastSide: Side | undefined;
+  let manual = false;
+  let fitDistance = 0;
+  let fitY = 0;
   const stop = () => { arc = undefined; };
-  st.controls.addEventListener('start', stop);
-  box.addEventListener('wheel', stop, {passive: true});
+  const grab = () => { manual = true; stop(); };
+  st.controls.addEventListener('start', grab);
+  box.addEventListener('wheel', grab, {passive: true});
   st.beforeRender.push(() => arc?.(performance.now()));
   let rowAngle = 0;
   function orbit(to: THREE.Vector3, dir: THREE.Vector3, dist: number, animate: boolean, angle: number, layout: (angle:number) => number) {
@@ -435,7 +544,7 @@ function make3d(createStage: typeof import('../stage').createStage) {
       const pathDistance = layout(rowAngle);
       st.controls.target.lerpVectors(from, to, f);
       st.camera.position.setFromSphericalCoords(
-        THREE.MathUtils.lerp(start.radius, dist, f) + Math.sin(f * Math.PI) * Math.max(0, pathDistance - dist),
+        THREE.MathUtils.lerp(start.radius, dist, f) + (oldAngle === angle ? 0 : Math.sin(f * Math.PI) * Math.max(0, pathDistance - dist)),
         THREE.MathUtils.lerp(start.phi, end.phi, f),
         start.theta + delta*f,
       ).add(st.controls.target);
@@ -473,7 +582,8 @@ function make3d(createStage: typeof import('../stage').createStage) {
       const same = groupKey === lastGroup;
       // 剪影往返时保留读者手调的相机。换方向时只转镜头，模型和标签都复用。
       if (same && side === lastSide) return;
-      const animate = same && !!lastGroup;
+      const animate = !!lastGroup;
+      if (side !== lastSide) manual = false;
       lastGroup = groupKey;
       lastSide = side;
       if (!same) holder.clear();
@@ -534,8 +644,19 @@ function make3d(createStage: typeof import('../stage').createStage) {
       st.camera.far = dist * 6;
       st.camera.updateProjectionMatrix();
       st.controls.maxDistance = dist * 2;
+      // 局部补齐时保留已拖动的方向、相对缩放和平移，不强制回到预设机位。
+      const to = new THREE.Vector3(0, H * 0.35, 0);
       const dir = side === 'front' ? new THREE.Vector3(0.18, 0.22, 1) : new THREE.Vector3(1, 0.22, 0.12);
-      orbit(new THREE.Vector3(0, H * 0.35, 0), dir, dist, animate, angle, layout);
+      let zoom = 1;
+      if (manual && fitDistance) {
+        dir.subVectors(cam.position, st.controls.target);
+        zoom = dir.length() / fitDistance;
+        to.copy(st.controls.target);
+        to.y += H * 0.35 - fitY;
+      }
+      fitDistance = dist;
+      fitY = H * 0.35;
+      orbit(to, dir, dist * zoom, animate, angle, layout);
     },
   };
 }
@@ -558,3 +679,5 @@ window.addEventListener('resize', () => {
     lastWidth = window.innerWidth;
   }, 100);
 });
+
+draw();

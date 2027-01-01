@@ -148,22 +148,64 @@ main.cmp .cmp-stage {
 
 .cmp-wait {
   margin: auto;
-  padding: 0 24px;
+  padding: 16px;
+  text-align: center;
   color: var(--muted);
 }
 
-.cmp-stage.is-3d.loading > * {
-  opacity: 0.35;
-  transition: opacity var(--dur) var(--ease);
+/* 没有可画的模型时，提示紧挨各座重试按钮，短屏也能看到。 */
+main.cmp .cmp-stage:has(.cmp-flat:not([hidden]) .cmp-wait) {
+  height: auto;
+  min-height: 72px;
+  display: grid;
 }
 
+.cmp #save-comparison:disabled {
+  color: var(--muted);
+  border-color: var(--line);
+  cursor: not-allowed;
+}
+
+/* 换画法时保留已经读好的画面，不给整组剪影蒙白。 */
 .cmp-stage.loading::after {
   content: attr(data-wait);
   position: absolute;
-  top: 10px;
-  right: 14px;
+  top: 4px;
+  right: 6px;
+  z-index: 10;
+  pointer-events: none;
+  padding: 2px 8px;
+  border-radius: var(--r-xs);
+  background: var(--surface);
   font-size: var(--fs-xs);
   color: var(--muted);
+}
+
+.cmp-stage.loading:has(.cmp-split:not([hidden]))::after {
+  top: 58px;
+}
+
+.cmp-recovery:not(:empty) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.cmp-recovery button {
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  color: var(--accent);
+  font: inherit;
+  font-size: var(--fs-ui);
+  cursor: pointer;
+}
+
+.cmp-recovery button:hover {
+  background: var(--accent-tint);
+  border-color: var(--accent);
 }
 
 /* ---------- 剪影（scene.ts） ----------
@@ -678,9 +720,9 @@ body.solo :is(.cmp-head, .cmp-picks, .cmp-note) {
 .cs-note { background: var(--paper); padding-block: 10px; }
 .cs-note strong { color: var(--accent); }
 @media (max-width: 630px) {
-  .cs-titles { padding: 9px 8px 0; }
+  .cs-titles { padding: 9px 8px 0; align-items: flex-start; }
   .cs-titles select { font-size: var(--fs-xs); }
-  .cs-titles small { font-size: var(--fs-2xs); }
+  .cs-titles small { font-size: var(--fs-2xs); word-break: keep-all; text-wrap: balance; }
   .cs-note { padding: 5px; flex-direction: column; font-size: var(--fs-xs); }
   .cmp .seg button { padding-inline: 8px; }
 }

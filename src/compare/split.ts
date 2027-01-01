@@ -52,12 +52,6 @@ export function splitView(stage: HTMLElement, qs: URLSearchParams, change: () =>
     ids = got.map(p => p.id);
     const {spanW, spanH} = arrange(got.map(p => p.s), true);
     const w = Math.max(...got.map(p => p.s.w));
-    const k = Math.min((field.clientWidth - 40) / spanW, (field.clientHeight - 10) / spanH);
-    field.style.setProperty('--cw', w*k + 'px');
-    field.style.setProperty('--ch', spanH*k + 'px');
-    field.style.setProperty('--px', (field.clientWidth - spanW*k) / 2 + 'px');
-    field.style.setProperty('--ph', PERSON*k + 'px');
-    field.style.setProperty('--pw', PERSON_WIDTH*k + 'px');
     got.forEach((p,n) => {
       const sel = picks[n];
       sel.replaceChildren(...items.map(i => new Option(i.name, i.id, false, i === p)));
@@ -76,6 +70,13 @@ export function splitView(stage: HTMLElement, qs: URLSearchParams, change: () =>
     // 用屏幕上显示的一位小数作差，避免独立四舍五入后相差 0.1 米。
     const diff = (prop: 'w'|'h') => formatMeters(Math.abs(Number(formatMeters(got[0].s[prop])) - Number(formatMeters(got[1].s[prop]))));
     box.querySelector('strong')!.textContent = `模型宽差约 ${diff('w')} 米 · 高差约 ${diff('h')} 米`;
+    // 重试补齐后，窄屏的尺寸或精度说明会换行。先更新文字，再量两座共用的取景区域。
+    const k = Math.min((field.clientWidth - 40) / spanW, (field.clientHeight - 10) / spanH);
+    field.style.setProperty('--cw', w*k + 'px');
+    field.style.setProperty('--ch', spanH*k + 'px');
+    field.style.setProperty('--px', (field.clientWidth - spanW*k) / 2 + 'px');
+    field.style.setProperty('--ph', PERSON*k + 'px');
+    field.style.setProperty('--pw', PERSON_WIDTH*k + 'px');
     move();
   }
   return {

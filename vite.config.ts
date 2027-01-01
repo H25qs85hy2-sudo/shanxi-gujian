@@ -5,6 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { defineConfig, type Plugin } from 'vite';
 import { catalog, earlyBannerScript, shapeWait, siteHeader, modelList } from './scripts/catalog.mjs';
 import { MEDIA } from './src/mq.ts';
+import { DEFAULT as defaultComparison } from './src/compare/ids.ts';
 import { buildingPages, sitemap, withShareMeta } from './scripts/share-meta.mjs';
 
 // 封面首屏沿用地图的省界和地形范围。只把简化轮廓写入首页，不把地图数据整包内联。
@@ -23,6 +24,18 @@ window.addEventListener('load', () => {
     navigator.serviceWorker.register('./sw.js').catch((error) => console.warn('离线缓存注册失败', error));
   }
 }, { once: true });`;
+
+// 两页的入口模块会同步替换占位。只有入口本身未启动时才需要重新打开整页，
+// 单体和贴图的失败由已启动的页面就地处理。
+const MODEL_START = `
+document.addEventListener('DOMContentLoaded', () => {
+  const note = document.querySelector('.model-start');
+  if (!note) return;
+  const retry = document.createElement('button');
+  retry.textContent = '重新打开';
+  retry.onclick = () => location.reload();
+  note.replaceChildren('页面未能读入 ', retry);
+});`;
 
 // 路径模式沿用当前页面的源。相对路径会跟着部署目录走，查询串也能匹配。
 const SPECULATION_RULES = {
@@ -97,6 +110,7 @@ function site(): Plugin {
       });
       // 建筑页：页面脚本还在路上时先摆出头图照片、名字和年代签（见 scripts/catalog.mjs 的 earlyBannerScript）
       const early = page === 'building' ? [{ tag: 'script', children: earlyBannerScript(), injectTo: 'body' as const }] : [];
+      if (page === 'compare' || page === 'models') early.push({ tag: 'script', children: MODEL_START, injectTo: 'body' });
       if (ctx.server) return { html: withIcon, tags: early };
       return {
         html: withShareMeta(withIcon, page),
@@ -123,6 +137,7 @@ function site(): Plugin {
       for (const [fileName, source] of Object.entries(buildingPages(page.source))) this.emitFile({ type: 'asset', fileName, source });
       this.emitFile({ type: 'asset', fileName: 'sitemap.xml', source: sitemap() });
       earlyModelFiles(bundle as unknown as Out);
+      earlyComparison(bundle as unknown as Out);
       this.emitFile({ type: 'asset', fileName: 'offline.json', source: JSON.stringify(offlineManifest(bundle as unknown as Out, version)) });
     } },
   };
@@ -166,10 +181,43 @@ function earlyModelFiles(bundle: Out) {
   add('models', `const F=${JSON.stringify(files)};let id=new URLSearchParams(location.search).get('m');if(!Object.hasOwn(F,id))id='muta';g('./shapes/'+id+'.webp','high');[...F[id],'./${worker}'].forEach((u)=>g(u));late(id);`);
 }
 
+type Out = Record<string, { type: 'chunk' | 'asset'; fileName: string; imports?: string[]; dynamicImports?: string[]; facadeModuleId?: string | null; moduleIds?: string[]; code?: string; source?: string | Uint8Array; viteMetadata?: { importedCss: Set<string>; importedAssets: Set<string> } }>;
+
+// 对比页等 three.js 下载完再请求单体，弱网下会多等一轮。只预读已选模型的
+// 生成程序和参数表，不提前执行。modulepreload 和后续 import 共用模块缓存。
+function earlyComparison(bundle: Out) {
+  const page = bundle['compare.html'];
+  if (typeof page?.source !== 'string') return;
+  const chunk = (path: string) => Object.values(bundle).find(o =>
+    o.type === 'chunk' && o.moduleIds?.some(id => id.replace(/\\/g, '/').endsWith('/' + path)))?.fileName;
+  const files: Record<string, string[]> = {};
+  const initial = new Set([...page.source.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.js)"/g)].map(m => m[1]));
+  for (const { id } of modelList()) {
+    const deps = new Set<string>();
+    const visit = (file?: string) => {
+      if (!file || initial.has(file) || deps.has(file) || !bundle[file]) return;
+      deps.add(file);
+      bundle[file].imports?.forEach(visit);
+    };
+    visit(chunk(`src/${id}/model.ts`) ?? chunk('src/wudian/hall.ts'));
+    visit(chunk(`data/models/${id}.json`));
+    files[id] = [...deps];
+  }
+  const script = `<script>{
+    const files=${JSON.stringify(files)};
+    const ids=(new URLSearchParams(location.search).get('ids')||'').split(',').filter(id=>Object.hasOwn(files,id));
+    for(const file of new Set((ids.length?ids:${JSON.stringify(defaultComparison)}).flatMap(id=>files[id]||[]))){
+      const link=document.createElement('link');
+      link.rel='modulepreload';link.crossOrigin='';link.href='./'+file;document.head.append(link);
+    }
+  }</script>`;
+  // 放在第一份样式之前，避免内联脚本被慢 CSS 挡住。
+  page.source = page.source.replace('<link rel="stylesheet"', script + '\n    <link rel="stylesheet"');
+}
+
 // ---------- 离线资料包的清单（2026-12-16，src/building/offline.ts） ----------
 // 每座建筑页一份：这一页和它读到的全部脚本、样式、字体，这一座的 JSON，模型页（没有模型的是屋顶变形器的示意 3D）
 // 和它的脚本、贴图，这个单位的全部照片（大、中、小图）。路径相对网站根，带字节数，页面上据此写“约多少 MB”。
-type Out = Record<string, { type: 'chunk' | 'asset'; fileName: string; imports?: string[]; dynamicImports?: string[]; facadeModuleId?: string | null; moduleIds?: string[]; code?: string; source?: string | Uint8Array; viteMetadata?: { importedCss: Set<string>; importedAssets: Set<string> } }>;
 function offlineManifest(bundle: Out, version: string) {
   const size = (f: string) => {
     const o = bundle[f];
