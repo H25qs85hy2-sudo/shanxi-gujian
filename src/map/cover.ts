@@ -254,7 +254,8 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
     const bottom = show ? cy + Math.max(0, (detail ? lhOf(p, true) : lh) - 4) : cy;
     const box: Box = [cx - Math.max(aw, lw) / 2, cy - ah, cx + Math.max(aw, lw) / 2, bottom];
     const seg: Seg = [p.gx, p.gy, cx, bottom];
-    const name: Box | null = show ? [cx - lw / 2, cy, cx + lw / 2, bottom] : null;
+    // CSS 里的名字签扣住图片下沿 4 像素，定格避让也按签实际占的高度算。
+    const name: Box | null = show ? [cx - lw / 2, cy - (final ? 4 : 0), cx + lw / 2, bottom] : null;
     return { cx, cy, box, seg, name };
   }
   const overlap = (a: Box, b: Box) => Math.max(0, Math.min(a[2], b[2]) - Math.max(a[0], b[0])) * Math.max(0, Math.min(a[3], b[3]) - Math.max(a[1], b[1]));
@@ -457,11 +458,11 @@ export function createCover({ main, wrap, setYear, maxYear, eraOfYear, onLayout,
   type CandGeom = ReturnType<typeof geom> & { out: number; far: number; kx: number; ky: number };
   let geomCache: Map<Pin, CandGeom[]> | null = null;
   /**
-   * 手机上排到屏外的图，画的时候会收回屏内（placePins 的 fitShift）：计分也按收回以后的位置算（kx、ky 是收了多少）。
+   * 手机或定格排布时，画在屏外的图会被收回（placePins 的 fitShift）。计分也要用相同的位置。
    * 原来按屏外的位置算，320 宽的屏上华严寺排在上沿以外、收回来正好压着标题，整座被收起（2026-12-22，npm run visual 查出）
    */
   const withOut = (g: ReturnType<typeof geom>): CandGeom => {
-    const [kx, ky] = narrow.matches ? fitShift(g.box) : [0, 0];
+    const [kx, ky] = final || narrow.matches ? fitShift(g.box) : [0, 0];
     if (!kx && !ky) return { ...g, ...outside(g.box), kx, ky };
     const mv = (b: Box): Box => [b[0] + kx, b[1] + ky, b[2] + kx, b[3] + ky];
     const seg: Seg = [g.seg[0], g.seg[1], g.seg[2] + kx, g.seg[3] + ky];

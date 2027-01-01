@@ -14,6 +14,7 @@ import { exploration } from './exploration';
 import { LOG_KEY } from '../reading-log';
 import { reveal } from '../reveal';
 import { createReflow } from './reflow';
+import { icon } from '../icons';
 
 const filters = readFilters(new URLSearchParams(location.search));
 const precision = new Map(models.map((m) => [m.id, m.precision]));
@@ -58,18 +59,23 @@ root.innerHTML = `
     <h1>建筑</h1>
     <p class="bl-lead">已整理 ${list.length} 处建筑页，含旗舰 ${count('S')} 处和标准 ${count('A')} 处。按四个片区分组，有站号的卡片按本项目建议的路线顺序排。到<a href="./?map" data-discovery>地图</a>看各站之间的直线距离和其余国保单位。</p>
     <div class="bl-tools">
-      <input list="bl-options" class="bl-q" id="bl-q" type="search" placeholder="名称、县市、朝代、看点，如 壁画" autocomplete="off" enterkeyhint="search" aria-label="筛选建筑" />
+      <div class="bl-search">
+        ${icon('search')}
+        <input list="bl-options" class="bl-q" id="bl-q" type="search" placeholder="名称、县市、朝代、看点，如 壁画" autocomplete="off" enterkeyhint="search" aria-label="筛选建筑" />
+      </div>
       <datalist id="bl-options"></datalist>
       <button type="button" id="bl-clear-recent" hidden>清空最近搜索</button>
       <nav class="bl-jump" aria-label="片区">${REGIONS.map((r) => `<a href="#${r}">${r}<span>${list.filter((b) => b.region === r).length}</span></a>`).join('')}</nav>
       <div class="bl-marks" role="group" aria-label="按参观标记筛选" hidden>${markOptions.map((m) => `<button type="button" data-mark="${m}" aria-pressed="false">${MARK_LABELS[m]} 0</button>`).join('')}</div>
-      <div class="bl-rank" role="group" aria-label="快速切换层级">
-        ${['', ...RANK_GROUPS.slice(0, 2)].map(t => `<button type="button" data-tier="${t}" aria-label="${t ? '仅看' + t : '全部层级'}">${t || '全部'} <span></span></button>`).join('')}
-      </div>
-      <div class="bl-selection">
-        <details class="bl-filters"><summary>更多筛选</summary></details>
-        <div class="bl-active" hidden></div>
-        <p class="bl-found" id="bl-found" role="status" hidden></p>
+      <div class="bl-controls">
+        <div class="bl-rank" role="group" aria-label="快速切换层级">
+          ${['', ...RANK_GROUPS.slice(0, 2)].map(t => `<button type="button" data-tier="${t}" aria-label="${t ? '仅看' + t : '全部层级'}">${t || '全部'} <span></span></button>`).join('')}
+        </div>
+        <div class="bl-selection">
+          <details class="bl-filters"><summary>更多筛选</summary></details>
+          <div class="bl-active" hidden></div>
+          <p class="bl-found" id="bl-found" role="status" hidden></p>
+        </div>
       </div>
     </div>
     <div class="bl-views" role="group" aria-label="怎么看这一组">${VIEWS.map(([v, label, sub]) => `<button type="button" data-view="${v}" aria-pressed="false"><b>${label}</b><small>${sub}</small></button>`).join('')}</div>
@@ -133,6 +139,23 @@ const buttons = sections.flatMap(([key, label, values]) => {
     };
     return { set, value, button, single: { ...filters, [key]: new Set([value]) } };
   });
+});
+// 长筛选面板末尾也能回到结果，不必向上翻找开关。
+const seeResults = document.createElement('button');
+seeResults.type = 'button';
+seeResults.className = 'bl-results';
+facets.append(seeResults);
+seeResults.onclick = () => {
+  facets.open = false;
+  const start = found.hidden ? root.querySelector<HTMLElement>('.bl-views')! : found;
+  const focus = root.querySelector<HTMLButtonElement>('.bl-views [aria-pressed="true"]')!;
+  focus.focus({ preventScroll: true });
+  start.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+};
+facets.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || !facets.open) return;
+  facets.open = false;
+  facets.querySelector('summary')!.focus();
 });
 let marked: ReturnType<typeof allMarks> = {};
 
@@ -316,8 +339,9 @@ function filterCards() {
     jump.hidden = !n;
     jump.querySelector('span')!.textContent = String(n);
   }
+  seeResults.textContent = total ? `查看 ${total} 处建筑` : '收起筛选';
   found.hidden = !q.value.trim() && !pickedMarks.size && !chips.length;
-  found.innerHTML = found.hidden ? '' : `${total ? `找到 <b>${total}</b> 处建筑页` : '没有符合的建筑页'} · ${all ? `<a href="./?map">地图名录 ${all} 条&nbsp;→</a>` : '名录也无匹配'} <button type="button">清除全部条件</button>`;
+  found.innerHTML = found.hidden ? '' : `<span>${total ? `找到 <b>${total}</b> 处建筑页` : '没有符合的建筑页'}</span><span class="bl-dot"> · </span>${all ? `<a href="./?map">地图名录 ${all} 条&nbsp;→</a>` : '<span>名录也无匹配</span>'} <button type="button">清除全部条件</button>`;
   const clear = found.querySelector('button');
   if (clear) clear.onclick = () => {
     for (const set of Object.values(filters)) set.clear();

@@ -1,3 +1,4 @@
+import { galleryMotion } from './photo-return';
 // 实拍照片：名片里的轮播和全屏看图。
 // 照片来自维基共享资源和 Flickr，授权允许转载（公有领域、CC0、CC BY、CC BY-SA），缩小后存在 public/photos/。
 // CC BY / BY-SA 要求署名：名片里不占位置，全屏看图时在说明里小字写。清单和授权由 scripts/check-data.mjs 检查。
@@ -208,7 +209,8 @@ export function wireGallery(root: HTMLElement) {
   fig.querySelector('.g-prev')!.addEventListener('click', () => show(i - 1));
   fig.querySelector('.g-next')!.addEventListener('click', () => show(i + 1));
   for (const b of strip) b.addEventListener('click', () => show(Number(b.dataset.i)));
-  fig.querySelector('.g-open')!.addEventListener('click', () => openLightbox(list, i, show));
+  const trigger = fig.querySelector<HTMLElement>('.g-open')!;
+  trigger.addEventListener('click', () => openLightbox(list, i, show, undefined, undefined, trigger));
   show(Number(fig.dataset.start ?? 0));
 }
 
@@ -220,7 +222,7 @@ export function registerPhotoLayer(file: string, install: PhotoLayer) {
   layers.set(file, install);
 }
 let box: HTMLElement | null = null;
-function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void, after?: () => void, requestClose?: () => void) {
+function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void, after?: () => void, requestClose?: () => void, trigger?: HTMLElement) {
   if (box) return; // 已经开着
   const el = document.createElement('div');
   box = el;
@@ -235,8 +237,9 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     <button type="button" class="lb-close" aria-label="关闭（Esc）">×</button>
     <div class="lb-cap"><p class="lb-title"></p><p class="lb-credit"></p></div>`;
   document.body.append(el);
-  const release = holdFocus(el);
+  const release = holdFocus(el, trigger);
   const img = el.querySelector('img')!;
+  const motion = trigger && galleryMotion(el, img, trigger);
   let i = start;
   let token = 0;
   let resize = () => {};
@@ -261,6 +264,7 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
       frame();
       // 小图 → 大图不重复挂载，放大和选中位置不会被重置。
       clearLayer ??= layers.get(p.file)?.(el, img, p);
+      motion?.arrive();
     }).then((shown) => {
       if (mine !== token) return;
       if (!shown) {
@@ -278,6 +282,8 @@ function openLightbox(list: Photo[], start: number, onIndex: (i: number) => void
     onIndex(i);
   }
   function hide() {
+    if (!el.isConnected) return;
+    motion?.leave();
     token++;
     clearLayer?.();
     el.remove();

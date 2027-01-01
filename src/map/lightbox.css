@@ -104,3 +104,6 @@
 .lb-credit a {
   color: inherit;
 }
+
+.gallery-leaving { position: fixed; inset: 0; z-index: 101; pointer-events: none; }
+html:has(.lightbox) { overflow: hidden; }

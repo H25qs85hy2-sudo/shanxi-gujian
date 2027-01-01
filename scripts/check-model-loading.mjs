@@ -120,6 +120,8 @@ async function hall(p) {
     await p.locator('.md-wait').waitFor();
     await p.waitForFunction(() => Number(getComputedStyle(document.querySelector('.md-wait')).opacity) > .5);
     await p.locator('.md-ghost:not(.gone)').waitFor();
+    assert.match(await p.innerText('.md-wait [role=status]'), /视角/);
+    assert.equal(await p.isVisible('.md-retry'), false);
     await p.tap('[data-angle=top]');
   } finally {
     hold.resolve();
@@ -127,6 +129,8 @@ async function hall(p) {
   const retry = p.locator('.md-retry');
   await retry.waitFor();
   await p.locator('.md-ghost:not(.gone)').waitFor();
+  assert.match(await p.innerText('.md-wait [role=status]'), /重试/);
+  assert.ok((await retry.boundingBox()).height >= 44);
   await p.unroute(slow);
   await retry.tap();
   await p.locator('.md-frame.on[src*="nanchan"]').waitFor();

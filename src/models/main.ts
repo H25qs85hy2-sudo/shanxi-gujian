@@ -28,7 +28,16 @@ const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 root.innerHTML = `
   <div class="md-stage" id="stage">
     <div class="md-ghost" id="ghost" aria-hidden="true"></div>
-    <div class="md-wait"><span role="status"></span><button type="button" class="md-retry" hidden>重试</button></div>
+    <div class="md-wait">
+      <svg class="md-cube" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 2 22 7.25v9.5L12 22 2 16.75v-9.5L12 2ZM2 7.25 12 12.5 22 7.25M12 12.5V22"/>
+      </svg>
+      <span role="status" aria-atomic="true"><b></b><small></small></span>
+      <button type="button" class="md-retry" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10a9 9 0 1 1 1.6 7M3 4v6h6"/></svg>
+        重试
+      </button>
+    </div>
   </div>
   <div class="md-mist" aria-hidden="true"></div>
   <div class="md-title">
@@ -59,7 +68,8 @@ const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as 
 const stage = $('stage');
 const ghost = $('ghost');
 const status = stage.querySelector<HTMLElement>('.md-wait')!;
-const notice = status.querySelector('span')!;
+const notice = status.querySelector('b')!;
+const guidance = status.querySelector('small')!;
 const retry = stage.querySelector<HTMLButtonElement>('.md-retry')!;
 const row = $('row');
 const linkOf = (id: Id) => row.querySelector<HTMLAnchorElement>(`[data-id="${id}"]`)!;
@@ -107,7 +117,7 @@ function guess(id: Id): Box {
   const s = stage.getBoundingClientRect();
   if (LYING.matches) i.top = header.offsetHeight;
   // 慢网时给提示留出一行，别把剪影下方的台基盖住。
-  const bottom = notice.textContent ? Math.max(i.bottom, s.bottom - status.getBoundingClientRect().top + 6) : i.bottom;
+  const bottom = status.classList.contains('visible') ? Math.max(i.bottom, s.bottom - status.getBoundingClientRect().top + 6) : i.bottom;
   const [aw, ah] = [s.width - i.left - i.right, Math.max(1, s.height - i.top - bottom)];
   // 四边让出的比例、上下富余怎么分，和模型的取景一致（viewer.ts 的 safeEdges、fitPlinth）
   const [side, foot] = NARROW.matches && !LYING.matches ? [0.94, 0.05] : [0.98, 0.02];
@@ -240,14 +250,19 @@ function show(id: Id) {
 
 // 重试只换台上的 iframe，剪影不重复升起，参照建筑与视角均沿用。
 retry.onclick = () => {
-  if (current && !retry.hidden) load(current, false, true);
+  if (current && !status.inert && !retry.hidden) load(current, false, true);
 };
 
-function message(text = '', canRetry = false) {
+function message(text = '', detail = '', canRetry = false) {
   if (!canRetry && document.activeElement === retry) linkOf(current!).focus({ preventScroll: true });
+  // 收起时保留排版到淡出结束，避免重试按钮先消失、留下一块空白。
+  status.inert = !text;
+  status.classList.toggle('visible', !!text);
+  if (!text) return;
   notice.textContent = text;
+  guidance.textContent = detail;
   retry.hidden = !canRetry;
-  if (text && current) {
+  if (current) {
     ghost.classList.add('moving');
     place(guess(current));
   }
@@ -257,9 +272,10 @@ function load(id: Id, first: boolean, retrying = false) {
   cancelLoad?.();
   clearTimeout(hover);
   stopPrefetch(true);
-  message();
   stage.classList.remove('failed');
   stage.classList.add('loading');
+  if (retrying) message('正在重新载入模型', '已保留视角和对比对象');
+  else message();
   // 只给真正显示过的模型留淡出时间。还在等回复的旧请求立即停止。
   const old = stage.querySelector<HTMLIFrameElement>('.md-frame');
   const fade = old?.classList.contains('on') && !STILL;
@@ -276,9 +292,9 @@ function load(id: Id, first: boolean, retrying = false) {
   f.inert = true;
   f.src = `./${id}.html?bare&plinth&look=museum`;
   const start = window.setTimeout(() => stage.prepend(f), fade ? 265 : 0);
-  const hint = window.setTimeout(() => message('正在读入模型…'), 2500);
+  const hint = retrying ? 0 : window.setTimeout(() => message('正在载入三维模型', '可先选好视角，或换一座看'), 2500);
   // 贴图慢时仍允许原请求继续，避免超时自动重载导致慢网永远等不到。
-  const slow = window.setTimeout(() => message('模型仍在读入…', true), 12000);
+  const slow = window.setTimeout(() => message('模型仍在载入', '可继续等待，也可重试', true), 12000);
   cancelLoad = () => {
     clearTimeout(start);
     clearTimeout(hint);
@@ -294,7 +310,7 @@ function load(id: Id, first: boolean, retrying = false) {
     f.remove();
     stage.classList.remove('loading');
     stage.classList.add('failed');
-    message('模型未能读入', true);
+    message('三维模型未能载入', '重试会保留当前视角', true);
   }
   // 文档、入口模块请求失败也会触发 iframe 的 load，却没有 model-failed 消息。
   // 正常启动的查看器此时正在分段建模，或已经进入陈列模式。

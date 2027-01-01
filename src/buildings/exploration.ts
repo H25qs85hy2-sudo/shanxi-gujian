@@ -139,12 +139,16 @@ export function exploration(root: HTMLElement, refresh: () => void) {
       if (drawer.open) return;
       const saved = history.state?.records;
       if (saved && tabs.includes(saved.tab)) current = saved.tab;
+      open.getAnimations().forEach(a => a.cancel());
       drawer.showModal();
       render();
       body.scrollTop = saved?.top ?? 0;
     } else if (drawer.open) {
       drawer.close();
       open.focus({ preventScroll: true });
+      if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        open.animate([{backgroundColor:'var(--accent-tint)',borderColor:'var(--accent)'},{backgroundColor:'var(--panel)',borderColor:'var(--line)'}],{duration:680,delay:180,easing:'ease-out'});
+      }
     }
   }
   function show() {

@@ -135,13 +135,16 @@ const measureCover = (opts) =>
     }
     const out = [];
     if (o.inView) for (const q of parts) if (q.r.left < -2 || q.r.right > innerWidth + 2 || q.r.bottom > innerHeight + 2) out.push(`${q.name}的${q.what}出了窗口`);
-    // 名字签的位置（相对各自的小印），稳定检查用
+    // 名字签以顶部中点定位。点名时多一行年代，签宽变化不应算作平移。
     const spots = {};
     // 手机上旗舰压到字会整座收起：定格后有收起的就是没排好
     const hidden = o.labels ? [...document.querySelectorAll('.cover-pin.on.veiled')].map((p) => p.querySelector('.pin-name b')?.textContent ?? p.dataset.id) : [];
     for (const p of pins) {
       const n = p.querySelector('.pin-name');
-      if (n && vis(n)) spots[p.dataset.id] = [rect(n).left, rect(n).top];
+      if (n && vis(n)) {
+        const r = rect(n);
+        spots[p.dataset.id] = [r.left + r.width / 2, r.top];
+      }
     }
     const picked = document.querySelector('.cover-pin.picked .pin-name b')?.textContent ?? null;
     return { hidden, clash, overlap, minor, out, spots, count: pins.length, picked, scrollX: document.documentElement.scrollWidth > innerWidth };
@@ -233,9 +236,10 @@ async function coverRun(w, h, mobile, still) {
       if (ns[1]) moveTo(ns[1], ns[0].getBoundingClientRect().left + 10, ns[0].getBoundingClientRect().top);
     });
   if (process.env.VISUAL_SELFTEST) await page.waitForTimeout(900); // 等过渡走完
-  const settled = await check('4-settled', '定格', { labels: true, inView: true });
+  await check('4-settled', '定格', { labels: true, inView: true });
   // 稳定：连着量十次，名字签不该在相邻两次之间跳位置（缓缓浮动 1 像素、点名放大不算）
-  let prev = settled.spots;
+  // 截图编码在慢设备上可能耗时数秒。截图后重新取起点，避免把长时间漂移当成两次相邻采样。
+  let prev = (await page.evaluate(measureCover, {})).spots;
   let jumps = 0;
   for (let i = 0; i < 10; i++) {
     await page.waitForTimeout(120);

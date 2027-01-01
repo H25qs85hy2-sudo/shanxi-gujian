@@ -60,9 +60,9 @@ html:has(.ex-drawer[open]) { overflow:hidden; }
 .ex-drawer::backdrop { background:rgb(33 26 21 / .36); }
 @media (prefers-reduced-motion:no-preference) {
   .ex-drawer, .ex-drawer::backdrop {
-    transition:transform .35s cubic-bezier(.65,0,.35,1), opacity .35s, display .35s allow-discrete, overlay .35s allow-discrete;
+    transition:transform .24s cubic-bezier(.4,0,.45,1), opacity .24s, display .24s allow-discrete, overlay .24s allow-discrete;
   }
-  .ex-drawer[open], .ex-drawer[open]::backdrop { transition-duration:.38s; transition-timing-function:cubic-bezier(.33333,1,.66667,1); }
+  .ex-drawer[open], .ex-drawer[open]::backdrop { transition-duration:.32s; transition-timing-function:cubic-bezier(.22,.8,.24,1); }
   .ex-drawer:not([open]) { transform:translateX(-100%); }
   .ex-drawer:not([open])::backdrop { opacity:0; }
   @starting-style {
@@ -73,7 +73,7 @@ html:has(.ex-drawer[open]) { overflow:hidden; }
 .ex-top,.ex-foot,.ex-drawer li { display:flex; align-items:center; justify-content:space-between; gap:6px; }
 .ex-top { padding:clamp(8px,3vh,24px) 0 8px; }
 .ex-top h2 { margin:0; font-size:var(--fs-xl); letter-spacing:.1em; }
-.ex-top button,.ex-drawer li button { width:38px; height:40px; flex:none; color:var(--muted); }
+.ex-top button,.ex-drawer li button { width:44px; height:44px; flex:none; color:var(--muted); }
 .ex-top .icon { font-size:20px; }
 .ex-drawer button:hover, .ex-drawer a:hover { color:var(--accent); }
 .ex-body { flex:1; overflow:auto; overscroll-behavior:contain; padding-top:6px; }
