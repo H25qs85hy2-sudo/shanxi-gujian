@@ -1,4 +1,5 @@
 import './entry-hero.css';
+import { photosOf } from '../map/photos';
 import { icon } from '../icons';
 
 /** 封面与形制实拍为同一张照片时，复用原文的坐标、原图和大图识读。 */
@@ -11,6 +12,8 @@ export function wireHero(root: HTMLElement) {
     return nanchanHero(root, banner, media, img);
   if (banner && media && img && root.classList.contains('entry-mt') && file === 'yingxian/02.jpg')
     return towerHero(root, banner, media, img);
+  if (banner && media && img && root.classList.contains('entry-jc') && file === 'jinci/01.jpg')
+    return jinHero(banner, media, img);
   const real = root.querySelector<HTMLButtonElement>('.bp-real-img');
   if (!banner || !media || !img || !file || !real || real.dataset.openPhoto !== file) return;
   const marks = [...real.querySelectorAll<HTMLElement>('.bp-mark')];
@@ -375,4 +378,94 @@ function towerHero(root: HTMLElement, banner: HTMLElement, media: HTMLElement, i
   }
   if (img.naturalWidth) start();
   else img.addEventListener('load', start, { once: true });
+}
+
+// 晋祠的全景、柱头近照和廊下视角分别来自三张实拍。锚点按原片比例取，前廊两端标在廊柱和殿门上。
+function jinHero(banner: HTMLElement, media: HTMLElement, cover: HTMLImageElement) {
+  const photos = photosOf('1-0085-3-038');
+  const files = ['jinci/01.jpg','jinci/05.jpg','jinci/04.jpg'];
+  if (!files.every(file => photos.some(p => p.file === file))) return;
+  const credit = banner.querySelector<HTMLButtonElement>('.bp-banner-credit')!;
+  const rail = document.createElement('div');
+  rail.className = 'eh-switch';
+  rail.setAttribute('role', 'group');
+  rail.setAttribute('aria-label', '看晋祠圣母殿实拍');
+  rail.innerHTML = icon('view');
+  const shots = files.map((file, i) => {
+    const photo = photos.find(p => p.file === file)!;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = ['全貌', '盘龙柱', '前廊'][i];
+    b.tabIndex = i ? -1 : 0;
+    b.setAttribute('aria-pressed', String(!i));
+    b.onclick = () => void choose(i);
+    rail.append(b);
+    if (!i) return { photo, b, layer: cover, img: cover };
+    const layer = document.createElement('div');
+    layer.className = 'jc-shot';
+    layer.inert = true;
+    const img = new Image();
+    img.alt = photo.caption;
+    const view = document.createElement('div');
+    view.className = 'jc-detail';
+    const label = document.createElement('button');
+    label.type = 'button';
+    label.className = 'eh-label ' + (i === 1 ? 'jc-dragon' : 'jc-depth');
+    label.textContent = (i === 1 ? '木雕盘龙' : '前廊深两间') + ' ↗';
+    label.setAttribute('aria-label', '放大看' + photo.caption);
+    label.onclick = () => credit.click();
+    if (i === 2) {
+      const line = document.createElement('span');
+      line.className = 'jc-measure';
+      view.append(line);
+    }
+    view.append(img, label);
+    layer.append(view);
+    media.append(layer);
+    return {photo, b, layer, img};
+  });
+  let current = 0, requested = 0;
+  async function choose(n: number) {
+    requested = n;
+    const { photo, img, b, layer } = shots[n];
+    if (current === n) return;
+    // 选中才取大图，等待期间保留上一幅和署名。快切时旧请求不能覆盖新选择。
+    if (n && !layer.style.getPropertyValue('--shot')) {
+      b.setAttribute('aria-busy', 'true');
+      if (!img.src || (img.complete && !img.naturalWidth)) img.src = import.meta.env.BASE_URL + 'photos/' + photo.file;
+      try { await img.decode(); }
+      catch {
+        b.title = '实拍未加载，点击重试';
+        if (requested === n) requested = current;
+        return;
+      } finally { b.removeAttribute('aria-busy'); }
+      b.removeAttribute('title');
+      if (requested !== n) return;
+      layer.style.setProperty('--shot', 'url("' + img.src + '")');
+    }
+    current = n;
+    shots.forEach((s,i) => {
+      s.b.tabIndex = i === n ? 0 : -1;
+      s.b.setAttribute('aria-pressed', String(i === n));
+      s.layer.inert = i !== n;
+    });
+    credit.dataset.photo = photo.file;
+    credit.querySelector('i')!.textContent = photo.caption;
+    credit.querySelector('span')!.textContent = '\u00a0· ' + photo.author + ' · ' + photo.license;
+  }
+  banner.addEventListener('keydown', e => {
+    if (e.defaultPrevented) return;
+    const i = shots.findIndex(s => s.b === e.target);
+    if (e.key === 'Escape' && (current || requested)) {
+      shots[0].b.focus({preventScroll:true});
+      void choose(0);
+    } else if (i >= 0 && ['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) {
+      e.preventDefault();
+      const next = e.key === 'Home' ? 0 : e.key === 'End' ? 2 : (i + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+      shots[next].b.focus({preventScroll:true});
+      void choose(next);
+    }
+  });
+  banner.classList.add('eh-banner');
+  media.before(rail);
 }

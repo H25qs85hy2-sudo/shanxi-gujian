@@ -161,6 +161,31 @@ try {
   assert.deepEqual(errors, []);
   console.log('应县木塔首屏、始建争议节点与测绘故事往返通过');
 
+  await goto('building-shengmudian.html');
+  await views.first().press('ArrowRight');
+  await p.locator('.jc-shot:not([inert]) .jc-dragon').waitFor();
+  assert.equal(await p.getAttribute('.bp-banner-credit', 'data-photo'), 'jinci/05.jpg');
+  await views.nth(1).press('End');
+  await p.locator('.jc-shot:not([inert]) .jc-depth').waitFor();
+  assert.equal(await p.getAttribute('.bp-banner-credit', 'data-photo'), 'jinci/04.jpg');
+  await p.keyboard.press('Escape');
+  assert.equal(await p.locator('.fg-approach').count(), 0);
+  await p.locator('#card-year-1102').press('Enter');
+  await p.locator('.bp-tl .et-back:focus').press('Enter');
+  await p.locator('#card-year-1102:focus').waitFor();
+  await p.locator('.et-stamp').filter({ hasText: '1935' }).press('Enter');
+  await p.locator('.bp-tl .history-link:focus').press('Enter');
+  await p.locator('.jc-glimpse .history-link:focus').waitFor();
+  const cues = p.locator('.jc-glimpse .story-cues button');
+  await cues.first().press('ArrowRight');
+  assert.equal(await p.locator('.jc-prints > div:not([inert]) img').count(), 2);
+  await cues.nth(1).press('End');
+  await p.locator('.jc-glimpse[data-view="2"]').waitFor();
+  await p.locator('.jc-glimpse .history-link').press('Enter');
+  await p.locator('.bp-tl .history-link:focus').waitFor();
+  assert.deepEqual(errors, []);
+  console.log('晋祠盘龙柱与前廊实拍、大修题记和刊文故事往返通过');
+
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;
@@ -465,6 +490,28 @@ try {
   await sequence('columns', rings, true);
   assert.deepEqual(errors, []);
   console.log('木塔九层、四道暗层斜撑与首层柱圈正反向定位通过');
+
+  await goto('building-shengmudian.html?guide=porch');
+  await hall.waitFor({ timeout: 60000 });
+  const tour = [
+    ['porch', ['depth', 'langfu', 'tongzhu']],
+    ['ang', ['eave', 'pingang', 'ang']],
+    ['columns', ['voids', 'short', 'inner']],
+  ].flatMap(([guide, parts]) => parts.map((part, i) => ({ guide, part, fraction: i / (parts.length - 1) })));
+  const jinci = p.frameLocator('.bp-stage-frame.open iframe');
+  for (const { guide, part, fraction } of [...tour, ...tour.slice(0,-1).reverse()]) {
+    const card = p.locator('.bp-step[data-jc="' + guide + '"]');
+    await card.evaluate((el, k) => {
+      const rail = el.closest('.sh-sequence').getBoundingClientRect();
+      const h = el.offsetHeight;
+      scrollBy({ top: rail.top + h / 2 + k * (rail.height - h) - innerHeight / 2, behavior: 'instant' });
+    }, fraction);
+    await p.locator('.bp-step.on[data-jc="' + guide + '"][data-focus="' + part + '"]').waitFor();
+    if (part === 'pingang') await jinci.getByText('上层平昂', { exact: true }).waitFor();
+    if (part === 'ang') await jinci.getByText('昂尾挑起', { exact: true }).waitFor();
+  }
+  assert.deepEqual(errors, []);
+  console.log('晋祠前廊、下昂和减柱九项正反向滚动通过');
 
   // 单测新增加的单体名片，站内完整模型与屋顶页的降级由 smoke.mjs 另测。
   const plain = await chromium.launch({ channel: 'chrome', headless: true, args: ['--disable-3d-apis'] });

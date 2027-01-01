@@ -614,6 +614,7 @@ function render(p: Page) {
   if (p.id === 'foguang') root.classList.add('entry-fg');
   if (p.id === 'nanchan') root.classList.add('entry-nc');
   if (p.id === 'muta') root.classList.add('entry-mt');
+  if (p.id === 'shengmudian') root.classList.add('entry-jc');
   const jump = wireScrolly(topics);
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -626,7 +627,7 @@ function render(p: Page) {
   let waitingForField = field !== null;
   if (!waitingForField) upgradeBanner(query.has('guide') || !!location.hash);
   wire(unit, thumb?.state);
-  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta') {
+  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta' || p.id === 'shengmudian') {
     wireHero(root);
     wireStory(root, unit.id);
     wireCamera(root);
@@ -1108,7 +1109,9 @@ function wireScrolly(topics: StudyTopic[]) {
   const hallSequence = shown === 'sanqing' || shown === 'jiwang';
   const beams = shown === 'nanchan';
   const towerSequence = shown === 'muta';
-  const hasSequence = towerSequence || hallSequence || shown === 'shanhuadian' || beams;
+  const jinSequence = shown === 'shengmudian';
+  let jinProgress: number | undefined;
+  const hasSequence = jinSequence || towerSequence || hallSequence || shown === 'shanhuadian' || beams;
   const beamIndex = beams ? topics.findIndex(t => t.guideId === 'braces') : -1;
   const beamParts = beamIndex < 0 ? [] : (topics[beamIndex].comparison?.items ?? [])
     .flatMap(mark => mark.part ? [mark.part] : []).reverse();
@@ -1253,7 +1256,7 @@ function wireScrolly(topics: StudyTopic[]) {
     // 右上角的名字签、精度签也压着画面，构件标签别摆到它们底下
     const tr = topBox.getBoundingClientRect();
     const sr = stage.getBoundingClientRect();
-    const lowBadge = (id === 'nanchan' || id === 'muta') && tr.top > sr.top + sr.height / 3;
+    const lowBadge = (id === 'nanchan' || id === 'muta' || id === 'shengmudian') && tr.top > sr.top + sr.height / 3;
     send(id, { cmd: 'inset', ...inset, badge: lowBadge ? [0, 0] : [sr.right - tr.left, tr.bottom - sr.top] });
     if (hallSequence && card) {
       send(id, { cmd: 'study-detail', mode: hallModeOf(card), ms, now: now || still });
@@ -1406,9 +1409,9 @@ function wireScrolly(topics: StudyTopic[]) {
         current = JSON.parse(best.dataset.scene!);
         apply(current, false, best, timing?.move);
       }
-      if (hallSequence && previous !== best.dataset.focus && best.classList.contains('on')) apply(current, false, best, timing?.move);
+      if ((hallSequence || jinSequence) && previous !== best.dataset.focus && best.classList.contains('on')) apply(current, false, best, timing?.move);
     }
-    if (sequential && !towerSequence && !hallSequence && !beams && best && !still) {
+    if (sequential && !jinSequence && !towerSequence && !hallSequence && !beams && best && !still) {
       fadeCards(steps, steps.map(s => s.getBoundingClientRect()), line, !!inset.bottom);
       const last = blend;
       blend = betweenCards(steps, rects, best, line);
@@ -1428,7 +1431,23 @@ function wireScrolly(topics: StudyTopic[]) {
     if (follow && best && !box.classList.contains('no-model')) {
       fadeCards(steps, visibleRects, line, !!inset.bottom);
       const adjacent = betweenCards(steps, rects, best, line);
-      if ((hallSequence || beams) && adjacent) readSequence(adjacent.neighbor, line);
+      if ((jinSequence || hallSequence || beams) && adjacent) readSequence(adjacent.neighbor, line);
+      if (jinSequence) {
+        // 读到子项时让镜头停稳。两个子项交界处用相同的半程姿态，倒退也按原路走。
+        const parts = topics[steps.indexOf(best) - 1]?.details;
+        if (parts && progress !== undefined && !adjacent && ready.has(shown)) {
+          const at = Math.round(progress);
+          const dir = Math.sign(progress - at);
+          const u = Math.max(0, (Math.abs(progress - at) - .15) / .70);
+          const weight = u * u * (3 - 2 * u);
+          const position = at + dir * weight;
+          if (seeking || (position !== jinProgress && (weight || (jinProgress !== undefined && !Number.isInteger(jinProgress))))) {
+            send(shown, {cmd: 'jc-flow', mode: parts[at].id, next: parts[at + dir].id, weight, ms: timing?.track});
+          }
+          jinProgress = position;
+          seeking = false;
+        } else jinProgress = undefined;
+      }
       if (towerSequence) {
         const ids = towerKeys[best.dataset.tower!];
         if (ids && progress !== undefined && !adjacent && ready.has(shown)) {
@@ -1505,6 +1524,7 @@ function wireScrolly(topics: StudyTopic[]) {
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
     if (beams) beamProgress = undefined;
+    if (jinSequence) jinProgress = undefined;
     if (towerSequence) towerPosition = '';
     if (shown === 'nanchan' && !still && !dest.classList.contains('on')) {
       const old = steps.find(s => s.classList.contains('on'));

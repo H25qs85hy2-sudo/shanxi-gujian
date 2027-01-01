@@ -65,7 +65,7 @@ export function wireDetails(
   page: string,
 ) {
   const query = new URLSearchParams(location.search);
-  const hallSequence = page === 'yonglegong' || page === 'jiwangmiao';
+  const hallSequence = page === 'shengmudian' || page === 'yonglegong' || page === 'jiwangmiao';
   const term: Record<string, string> = page === 'jiwangmiao' ? { 斗拱: 'bay', 五铺作: 'post' }
     : page === 'yonglegong' ? { 六铺作: 'ang', 斗拱: 'between' }
     : page === 'shanhuasi' ? shanhuaTerms : page === 'huayansi' ? huayanTerms : jinciTerms;
@@ -122,11 +122,14 @@ export function wireDetails(
       legend.append(seat);
       bar.after(legend);
     }
+    const seats = new Map<string, string>();
     function select(key: string, send = true, pin = grid ? card.dataset.seat ?? '' : '') {
       const index = modes.findIndex((m) => m.id === key);
       const k = Math.max(0, index);
       card.dataset.focus = modes[k].id;
       if (plan) {
+        if (!send && !pin) pin = seats.get(key) ?? '';
+        if (pin || send) seats.set(key, pin);
         const valid = key === 'short' ? /^B[3-6]$/ : key === 'inner' ? /^[DE][3-6]$/ : null;
         const value = valid?.test(pin) ? pin : '';
         if (value) card.dataset.seat = value;

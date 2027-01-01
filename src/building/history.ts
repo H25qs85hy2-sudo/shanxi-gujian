@@ -5,6 +5,7 @@ import './history.css';
 // 跳过约数、年段、一年多条等可能产生歧义的时间轴节点。
 export function wireHistory(root: HTMLElement) {
   const nanchan = root.classList.contains('entry-nc');
+  const jinci = root.classList.contains('entry-jc');
   const years = new Map<string, HTMLElement | null>();
   for (const row of root.querySelectorAll<HTMLElement>('.bp-tl > li')) {
     const year = /^(\d{3,4})\s*年$/.exec(row.querySelector('time')!.textContent.trim())?.[1];
@@ -40,6 +41,12 @@ export function wireHistory(root: HTMLElement) {
       const pos = target.getBoundingClientRect();
       // 典故标题和目标段落能一起读时，把标题一起带上。短屏优先显示目标段落。
       const head = text?.getBoundingClientRect().top ?? pos.top;
+      // 短竖屏上图版与年份栏同时吸顶。让标题跟在年份栏下面，避免两者叠在一起。
+      if (text?.closest('.jc-glimpse') && number && innerWidth <= 760) {
+        const belowPhoto = numberEnd - number.offsetHeight - 10;
+        if (belowPhoto > 0 && pos.bottom - head < innerHeight - belowPhoto - 8)
+          return scrollY + head - belowPhoto;
+      }
       // 木塔的 1933 年在故事末段。让它靠近下沿，短横屏也能同时看到上方的旧影。
       if (letter) {
         const opening = head - margin;
@@ -84,27 +91,38 @@ export function wireHistory(root: HTMLElement) {
     const nav = document.createElement('span');
     nav.className = 'history-years';
     nav.textContent = '时间轴';
-    const seen = new Set<string>();
+    const seen = new Set<HTMLElement>();
     story.querySelectorAll<HTMLElement>('p:not(.bp-story-n)').forEach((para, j) => {
+      const pair = (row: HTMLElement | null | undefined, date: string, clue: string) => {
+        if (!row || seen.has(row)) return;
+        seen.add(row);
+        para.id = 'story-' + (i + 1) + '-p' + (j + 1);
+        const down = connect(row.querySelector('div')!, para.id, '读故事 · ' + title, clue + '《' + title + '》');
+        const up = connect(nav, row.id, date, '回到时间轴 ' + date);
+        onFollow(down, () => visit(para, up, para));
+        onFollow(up, () => visit(row, down, row.querySelector('p')!));
+      };
       const excerpt = para.cloneNode(true) as HTMLElement;
       excerpt.querySelectorAll('.cite-ref').forEach((ref) => ref.remove());
       // 南禅寺题记用年号，名片和年表均明确给出建中三年对应 782 年。只匹配这句引文。
       const dates = nanchan ? excerpt.textContent.replace('大唐建中三年', '782 年') : excerpt.textContent;
       for (const [, year] of dates.matchAll(/(?<![\d前约–—-])(\d{3,4})(?=\s*年|）)/g)) {
-        const row = years.get(year);
-        if (!row || seen.has(year)) continue;
-        seen.add(year);
-        para.id = 'story-' + (i + 1) + '-p' + (j + 1);
-        const down = connect(row.querySelector('div')!, para.id, '读故事 · ' + title, year + ' 年也见于故事《' + title + '》');
-        const up = connect(nav, row.id, year + ' 年', '回到时间轴 ' + year + ' 年');
-        onFollow(down, () => visit(para, up, para));
-        onFollow(up, () => visit(row, down, row.querySelector('p')!));
+        pair(years.get(year), year + ' 年', year + ' 年也见于故事');
+      }
+      // 晋祠按同一条记载关联，不把封号年段、文章刊年当作始建或考察的确切年份。
+      if (jinci && excerpt.textContent.includes('熙宁时封为')) {
+        const row = [...root.querySelectorAll<HTMLElement>('.bp-tl > li')]
+          .find(el => el.querySelector('p')?.textContent.includes('宋熙宁年间'));
+        pair(row, '熙宁年间', '圣母封号见故事');
+      }
+      if (jinci && title === '车窗外的一瞥' && j === 0) {
+        pair(years.get('1935'), '1935 年刊文', '读《晋汾古建筑预查纪略》中的故事');
       }
     });
     if (seen.size) story.querySelector('.bp-story-n')!.append(nav);
   });
 
-  if (nanchan || root.matches('.entry-fg, .entry-mt')) wireTime(root, years, visit, onFollow);
+  if (nanchan || root.matches('.entry-fg, .entry-mt, .entry-jc')) wireTime(root, years, visit, onFollow);
 
   // 异步生成的段落可能赶不上浏览器首次处理网址锚点。仅补上尚未定位的首次打开。
   const anchor = location.hash;

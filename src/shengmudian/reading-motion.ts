@@ -29,7 +29,12 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
     const group = detail(s === 'pingang' ? 'col' : 'bu');
     group.position.copy(origin(s));
     group.visible = false;
-    return fade(group,true);
+    const blend = fade(group,true);
+    return (alpha: number) => {
+      blend(alpha);
+      // 整殿先铺底，半透明特写最后叠上；否则近景会提前写入深度、露出纸色背景。
+      if (alpha > 0 && alpha < 1) group.renderOrder = 30;
+    };
   });
   const cut = createCut(stage,model,still,[],true);
   const bounds = new THREE.Box3().setFromObject(model.group);
@@ -68,10 +73,17 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
       weights.push(+(s==='pingang'),+(s==='ang'));
       return {p,t,fov,clips,weights};
     };
-    if (!s) return look(new V(0,H+2,0),new V(.44,1,.65),Wo*3.4,Wo*2.95,32);
-    if (plan(s)) return look(new V(0,H,0), oblique?new V(.43,1,.71):new V(0,1,.045),Wo*(oblique?2.93:2.41),Wo*(oblique?2.40:2.15),16);
+    if (s==='facade') return look(new V(0,farY*(bottom && h < 300 ? .66 : .49),0),new V(.16,.037,1),farX*(bottom && h < 300 ? 3.04 : 2.57),farY*1.23,29);
+    if (s==='dragon') return look(new V(bay*.89,H+base*.71,ZS.A),new V(.40,-.09,1),6.65,base*1.03,33);
+    if (!s) return look(new V(0,H+2,bottom && h < 300 ? -Wo*.12 : 0),new V(.44,1,.65),Wo*3.4,Wo*(bottom && h < 300 ? 3.18 : 3.10),32);
+    const tiny = bottom && h < 300;
+    const centerZ = tiny ? -Wo*.18 : 0;
+    if (s==='short') return look(new V(0,H,centerZ+ZS.B*.07),oblique?new V(.34,1,.69):new V(0,1,.27),Wo*2.35,Wo*(tiny ? 2.35 : 2.17),18);
+    if (s==='inner') return look(new V(0,H,centerZ-.035*Wo),oblique?new V(.52,1,.62):new V(0,1,.065),Wo*2.27,Wo*(tiny ? 2.38 : 2.13),16);
+    if (plan(s)) return look(new V(0,H,centerZ), oblique?new V(.43,1,.71):new V(0,1,.045),Wo*(oblique?2.93:2.41),Wo*(oblique?2.54:tiny?2.48:2.28),16);
     if (close(s)) return look(origin(s).add(new V(0,H+base+.74,0)),oblique?new V(.86,.52,.95):new V(1,.24,.33),4.55,3.05,23);
     if (s==='eave') return look(new V(bay*.5,H+base+.45,ZS.A), oblique?new V(.72,-.33,1):new V(.25,-.35,1),6.65,4.5,36);
+    if (s==='tongzhu') return look(new V(bay,H+base+1.18,ZS.B),oblique?new V(1,.13,.49):new V(1,.04,-.09),8.92,6.78);
     const full=s==='depth';
     const t=full?new V(bay,H+4.3,(ZS.A+ZS.C)/2):new V(bay,H+6.12,ZS.B);
     return look(t,oblique?new V(1,.19,.65):new V(1,full?.06:.025,.15),full?15.6:11.85,full?13.7:8.35);
@@ -101,7 +113,10 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
       const keep = i >= 2 ? 1 - smoothstep(detailWeight,.23,.72) : 1;
       set(keep * visible * smoothstep(frame.weights[i],.05,.84));
     });
-    parts.forEach((set,i) => set(smoothstep(frame.weights[LAYERS.length+i],.03,.72)));
+    // 从檐下接近时，先在原位完成材质交接，再淡出殿身。两朵特写互换仍按原节奏。
+    const assembled = smoothstep(frame.weights[LAYERS.indexOf('铺作')],.1,.55);
+    const handover = lerp(.72,.22,assembled);
+    parts.forEach((set,i) => set(smoothstep(frame.weights[LAYERS.length+i],.03,handover)));
     controls.update();
     camera.updateMatrixWorld();
   }
@@ -109,9 +124,10 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
     const flow=next!==undefined;
     if (!cut.axis) cut.set('x',.5);
     const goal=shot(s,oblique);
-    home.copy(goal.p);
-    tolerance=goal.p.distanceToSquared(goal.t)*1e-8;
     const target=flow?between(goal,shot(next,nextAngle),weight):goal;
+    // 在两站之间停下也属于正常滚动，只有读者拖开相机才提示恢复。
+    home.copy(target.p);
+    tolerance=target.p.distanceToSquared(target.t)*1e-8;
     if (!flight) {
       const damping=controls.enableDamping;
       controls.enableDamping=false;

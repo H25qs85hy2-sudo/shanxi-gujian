@@ -3,6 +3,7 @@ import './entry-story.css';
 import { openPhoto, photosOf } from '../map/photos';
 
 export function wireStory(root: HTMLElement, unitId: string) {
+  if (root.classList.contains('entry-jc')) return wireGlimpse(root, unitId);
   if (root.classList.contains('entry-mt')) return wireLetter(root, unitId);
   if (root.classList.contains('entry-nc')) return wireInk(root);
   const article = root.querySelector<HTMLElement>('#stories .bp-stories article:first-child');
@@ -356,4 +357,121 @@ function wireLetter(root: HTMLElement, unitId: string) {
       show(2);
     }
   }).observe(paras[2], {attributes:true, attributeFilter:['class']});
+}
+
+// 晋祠第三则。按原文的观察顺序看今景，前廊与盘龙柱两幅竖照均可单独放大。
+function wireGlimpse(root: HTMLElement, unitId: string) {
+  const bridge = root.querySelector<HTMLButtonElement>('#stories .bp-story-img [data-open-photo="jinci/07.jpg"]');
+  const figure = bridge?.closest('figure');
+  const article = figure?.closest('article');
+  const paragraph = article?.querySelector<HTMLElement>('.bp-story-text p:not(.bp-story-n)');
+  const note = figure?.querySelector('figcaption')?.lastChild;
+  const list = photosOf(unitId);
+  const [hall, porch, dragon, pool] = ['02', '04', '05', '07'].map(id => list.find(p => p.file === 'jinci/' + id + '.jpg'));
+  if (!bridge || !figure || !article || !paragraph || !note || !hall || !porch || !dragon || !pool) return;
+
+  const clues = ['望见了正殿', '前廊“异常空敞”', '殿前的飞梁'].map(phrase => {
+    const node = [...paragraph.childNodes].find(n => n instanceof Text && n.data.includes(phrase));
+    if (!(node instanceof Text)) return;
+    const text = node.splitText(node.data.indexOf(phrase));
+    text.splitText(phrase.length);
+    const span = document.createElement('span');
+    span.className = 'story-clue';
+    text.replaceWith(span);
+    span.append(text);
+    return span;
+  });
+
+  article.classList.add('story-pair', 'jc-glimpse');
+  const stage = document.createElement('div');
+  stage.className = 'jc-prints';
+  bridge.replaceWith(stage);
+  const pair = document.createElement('div');
+  const rail = document.createElement('div');
+  rail.className = 'story-cues';
+  rail.setAttribute('role', 'group');
+  rail.setAttribute('aria-label', '按故事顺序看今日实拍，可手动切换');
+  const buttons = ['望正殿', '入前廊', '看飞梁'].map((label, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.onclick = () => show(i);
+    rail.append(b);
+    return b;
+  });
+  figure.append(rail);
+  const [front, depth, post] = [hall, porch, dragon].map(photo => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.title = bridge.title;
+    b.onclick = () => openPhoto(unitId, photo.file, () => b.focus({ preventScroll: true }));
+    const image = new Image();
+    image.alt = photo.caption;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.onerror = () => {
+      // 配图加载失败时仍能看原有的飞梁照片与完整故事。
+      rail.hidden = true;
+      show(2);
+    };
+    image.src = import.meta.env.BASE_URL + 'photos/' + photo.file.replace('.jpg', '-m.jpg');
+    b.append(image);
+    return b;
+  });
+  pair.append(depth, post);
+  stage.append(front, pair, bridge);
+  const views = [front, pair, bridge];
+  const captions = [hall.caption, '前廊与盘龙柱', pool.caption];
+  function show(index: number) {
+    const i = rail.hidden ? 2 : index;
+    article!.dataset.view = String(i);
+    note!.textContent = pool!.date + ' 年 · ' + captions[i];
+    buttons.forEach((b, j) => {
+      views[j].inert = j !== i;
+      b.setAttribute('aria-pressed', String(i === j));
+      clues[j]?.classList.toggle('jc-reading', i === j && !rail.hidden);
+    });
+  }
+  rail.addEventListener('keydown', e => {
+    const i = buttons.indexOf(e.target as HTMLButtonElement);
+    if (i < 0 || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 0 : e.key === 'End' ? 2 : (i + (e.key === 'ArrowLeft' ? 2 : 1)) % 3;
+    buttons[next].focus({ preventScroll: true });
+    show(next);
+  });
+
+  // 这则只有一段，以卡片经过阅读区的距离分三步，不依赖偶然的换行，不接管滚动。
+  const small = matchMedia('(max-width: 760px)');
+  function step() {
+    const y = article!.getBoundingClientRect().top;
+    if (small.matches && innerHeight <= 520) return y > 60 ? 0 : y > -42 ? 1 : 2;
+    return y > 76 ? 0 : y > (small.matches ? -18 : -56) ? 1 : 2;
+  }
+  let frame = 0, reading = -1;
+  const schedule = () => {
+    if (!frame) frame = requestAnimationFrame(() => {
+      frame = 0;
+      const next = step();
+      if (next !== reading) show(next);
+      reading = next;
+    });
+  };
+  show(0);
+  new ResizeObserver(() => {
+    article.style.setProperty('--story-photo-h', figure.offsetHeight + 'px');
+    schedule();
+  }).observe(figure);
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting) {
+      window.addEventListener('scroll', schedule, { passive: true });
+      schedule();
+    } else window.removeEventListener('scroll', schedule);
+  }).observe(article);
+  new MutationObserver(() => {
+    if (paragraph.classList.contains('history-mark')) {
+      reading = step();
+      show(0);
+    }
+  }).observe(paragraph, { attributes: true, attributeFilter: ['class'] });
 }

@@ -71,7 +71,7 @@
 
 /* 横握时「接着读」的目录在普通文章上方，但不应浮在模型的讲解卡前。 */
 @media (min-width:761px) and (max-height:540px) {
-  .bp-scrolly:has(.bp-stage-frame:is([data-model="foguang"], [data-model="nanchan"], [data-model="muta"])) { position: relative; z-index: 6; }
+  .bp-scrolly:has(.bp-stage-frame:is([data-model="foguang"], [data-model="nanchan"], [data-model="muta"], [data-model="shengmudian"])) { position: relative; z-index: 6; }
 }
 @media (max-width:520px) {
   .bp-scrolly:has(.bp-stage-frame:is([data-model="foguang"], [data-model="nanchan"])):not(:has(.fg-jumps.on, .nc-beams.on)) .bp-stage-top {
@@ -89,29 +89,29 @@
 
 /* 鼠标操作的矮窗口也要给大殿留足高度。佛光寺和南禅寺沿用手机横握时的左右排布。 */
 @media (min-width: 540px) and (max-width: 900px) and (max-height: 510px) {
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-scrolly { --card: clamp(210px, 34vw, 300px); --gut: 12px; }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-stage-lane {
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-scrolly { --card: clamp(210px, 34vw, 300px); --gut: 12px; }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-stage-lane {
     inset: 0 auto 0 0;
     width: calc(var(--gut) + var(--card) + 12px);
     height: auto;
     pointer-events: none;
   }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-steps { width: var(--card); margin: 0 0 0 var(--gut); padding: 36vh 0; }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-step {
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-steps { width: var(--card); margin: 0 0 0 var(--gut); padding: 36vh 0; }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-step {
     max-width: none;
     margin: 0 0 60vh;
     padding: 10px 12px 10px 14px;
     font-size: var(--fs-ui);
   }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-step .bp-lead { font-size: var(--fs-ui); }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-step.past { opacity: 0; }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-stage-cap {
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-step .bp-lead { font-size: var(--fs-ui); }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-step.past { opacity: 0; }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-stage-cap {
     bottom: 8px;
     left: calc(var(--gut) + var(--card) + 12px);
     max-width: calc(100% - var(--gut) - var(--card) - 220px);
   }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-stage-links { right: 8px; bottom: 8px; }
-  :is(.entry-fg, .entry-nc, .entry-mt) .bp-stage-top { top: 8px; right: 8px; }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-stage-links { right: 8px; bottom: 8px; }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-stage-top { top: 8px; right: 8px; }
 }
 
 /* 完整殿身还未剖开时不显示「正在讲：梁架层」，横剖完成再与导读卡一起出现。 */
@@ -124,4 +124,31 @@
     position: absolute; left: calc(100vw - 136px); white-space: nowrap;
     top: calc(58svh - 174px);
   }
+}
+
+/* 推到廊柱前，文字后面是深色梁架。沿用讲解卡的纸色，让三个机位始终可读。 */
+.entry-jc .fg-approach { height: 102svh; }
+.entry-jc .fg-approach-rail {
+  padding: 12px 12px 3px;
+  border-radius: 8px;
+  background: rgba(255,252,246,.94);
+  box-shadow: 0 3px 16px #45341f14;
+}
+.entry-jc .fg-approach-rail strong { font-size: var(--fs-lg); }
+@media (max-width: 900px), (max-height: 510px) {
+  .entry-jc .fg-approach-rail { padding: 9px 10px 2px; }
+  .entry-jc .fg-approach-rail strong { font-size: var(--fs-md); margin:0; }
+}
+@media (max-width: 520px) {
+  .entry-jc .bp-scrolly:has(.fg-approach + .bp-step.on) .bp-stage-top {
+    left: 8px;
+    right: 8px;
+    top: calc(58svh - 125px);
+    flex-direction:row;
+    justify-content:flex-start;
+  }
+  .entry-jc .bp-stage-top span {font-size: var(--fs-2xs); padding: 2px 6px;}
+}
+@media (max-height: 510px) and (min-width:540px) {
+  .entry-jc .fg-approach-rail { top: 9svh; }
 }

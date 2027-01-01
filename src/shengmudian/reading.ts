@@ -73,7 +73,11 @@ export function jinciGuide(
       mat.clippingPlanes = null;
       mat.color.set(0xb3a490).multiplyScalar(1.54);
       mat.emissive.set(0x554e42);
-      m.material = active ? lit : mat;
+      // 特写与整殿的同一朵铺作共面。只调整导读材质的深度优先级，昂与耍头再分一级。
+      const surface = active ? lit : mat;
+      surface.polygonOffset = true;
+      surface.polygonOffsetUnits = active ? -16 : -8;
+      m.material = surface;
       m.castShadow = true;
       m.receiveShadow = true;
       group.add(m);
@@ -130,6 +134,13 @@ export function jinciGuide(
     if (opts.next !== undefined) {
       if (next !== mode || !initialized) return;
       const w = opts.weight ?? 0;
+      if (!mode && opts.next === 'approach') {
+        fade = THREE.MathUtils.smoothstep(w,.90,.99);
+        const k = w * 2;
+        motion.move(k < 1 ? 'facade' : 'dragon', false, !!opts.now, k < 1 ? 'dragon' : '',
+          THREE.MathUtils.smoothstep(k < 1 ? k : k - 1, .06, .94), false, opts.ms);
+        return;
+      }
       fade = 1-THREE.MathUtils.smoothstep(w,.045,.32);
       motion.move(mode,tilted(mode),false,opts.next,w,tilted(opts.next),opts.ms);
       return;

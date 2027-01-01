@@ -143,3 +143,15 @@
 .jc-art .vacant:focus-visible {outline:2px solid var(--accent);outline-offset:4px}
 
 .jc-lines circle.hit {pointer-events:all;cursor:pointer;fill:transparent;stroke:none}
+
+.stage-wrap:has(.jc-art) .nc-guide-note {
+  width: fit-content;
+  max-width: calc((100% - var(--in-left, 0px)) * .47);
+  right: auto;
+  text-align: left;
+  line-height: 1.65;
+  background: rgba(255,252,246,.92);
+  color: var(--ink-2);
+  padding: 4px 10px;
+  border-radius: 6px;
+}

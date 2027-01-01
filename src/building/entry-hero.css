@@ -270,3 +270,59 @@
   .entry-mt .mt-rule button { left:10px;padding:8px; }
   .entry-mt .mt-rule b { font-size:19px; }
 }
+
+/* 晋祠的竖幅实拍保留廊柱的纵深，宽屏用同幅虚化衬在题名下。 */
+@media screen {
+  .entry-jc .eh-banner .bp-banner-img { object-fit:cover; }
+  .entry-jc .eh-switch { z-index:1; }
+  .entry-jc .eh-switch button[aria-busy] { cursor:progress; }
+  .jc-shot { position:absolute;inset:0;overflow:hidden; }
+  .jc-shot::before {
+    content:'';position:absolute;inset:-32px;
+    background:var(--shot) center / cover;
+    filter:blur(22px) brightness(.72);
+  }
+  .jc-detail {
+    position:absolute;left:62%;top:39%;width:min(81%, 1300px);
+    aspect-ratio:1049 / 1400;
+    translate:-50% -46%;
+  }
+  .jc-detail:has(.jc-dragon) { translate:-40% -25%; }
+  .jc-detail img {
+    width:100%;height:100%;filter:var(--photo-filter);
+    mask-image:linear-gradient(90deg, transparent, #000 12%, #000 92%, transparent),linear-gradient(transparent,#000 7%,#000 94%,transparent);
+    mask-composite:intersect;
+  }
+  .jc-dragon { left:35%;top:25%; }
+  .jc-depth { left:45%;top:46%;translate:-50% -50%; }
+  .jc-depth::before,.jc-depth::after { display:none; }
+  .jc-measure {
+    position:absolute;left:13%;width:64%;top:46%;z-index:1;
+    height:1px;background:var(--paper);pointer-events:none;box-shadow:0 1px 4px #30220f;
+  }
+  .jc-measure::before,.jc-measure::after {
+    content:'';position:absolute;top:50%;left:0;translate:-50% -50%;width:9px;height:9px;
+    background:var(--accent);border-radius:50%;border:2px solid var(--paper);box-shadow:var(--shadow-1);
+  }
+  .jc-measure::after { left:100%; }
+  .jc-detail .eh-label { z-index:2; }
+  .jc-shot[inert] { opacity:0;pointer-events:none; }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .jc-shot { transition:opacity var(--motion-panel) var(--ease); }
+  .jc-shot:not([inert]) .jc-detail { animation:eh-arrive var(--motion-scene) var(--ease); }
+  .jc-shot:not([inert]) :is(.eh-label,.jc-measure) { animation:nc-read-in var(--motion-panel) var(--ease) 220ms backwards; }
+}
+@media screen and (max-width:760px) {
+  .entry-jc .eh-banner { min-height:460px; }
+  .entry-jc .eh-banner .bp-banner-meta { grid-column:1 / -1; padding-left:0;border:0;width:100%; }
+  .entry-jc .eh-banner .bp-banner-in { padding-bottom:18px; }
+  .entry-jc .eh-banner .bp-sub { font-size:var(--fs-sm); }
+  .entry-jc .eh-banner .bp-kicker { font-size:var(--fs-xs); }
+  .entry-jc .eh-banner h1 { font-size:min(var(--fs-3xl),calc((var(--banner-h) - 176px) / 6)); }
+  .entry-jc .eh-banner .bp-banner-actions { justify-content:flex-start;gap:4px; }
+  .entry-jc .eh-banner .visit-mark { padding-inline:6px;min-height:36px; }
+  .entry-jc .eh-banner .visit-marks { gap:4px; }
+  .jc-detail { width:116%;left:62%;top:40%; }
+  .jc-detail:has(.jc-dragon) { translate:-35% -25%;left:49%;width:max(115%,456px);top:min(37%,max(150px,38vw)); }
+}

@@ -2801,8 +2801,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (detailGuide && e.source === parent && d.cmd === 'jc-flow') {
       const {mode, next, weight} = e.data;
       const recede = cfg.name === 'shanhuadian' && next === 'recede';
-      if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= (recede ? 1 : .5))
-        detailGuide(mode, {next, weight, ms: guideMs, now: recede && !!d.now});
+      const approach = cfg.name === 'shengmudian' && next === 'approach' && mode === '';
+      if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= (recede || approach ? 1 : .5))
+        detailGuide(mode, {next, weight, ms: guideMs, now: (recede || approach) && !!d.now});
       return;
     }
     if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {

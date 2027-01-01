@@ -207,3 +207,38 @@
   .entry-mt .mt-prints { max-width: max(235px, calc((100svh - 130px) * 1.52)); margin-inline: auto; }
   .entry-mt .mt-letter .bp-story-n:has(.history-years) { top: 8px; }
 }
+
+/* 晋祠。两幅竖照并排看前廊的纵深和柱身，原文和相册顺序保持不变。 */
+.entry-jc .jc-prints {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 1.5;
+  border-radius: var(--r-sm);
+  background: var(--paper-2);
+}
+.entry-jc .jc-prints > * {
+  position: absolute;
+  inset: 0;
+  transition: opacity var(--motion-panel) var(--ease);
+}
+.entry-jc .jc-prints > div {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 3px;
+  background: var(--panel);
+}
+.entry-jc .bp-stories .jc-prints button { border-radius: 0; }
+.entry-jc .jc-prints button:focus-visible { outline-offset: -3px; }
+.entry-jc .jc-prints > [inert]:not(:first-child) { opacity: 0; }
+.entry-jc .bp-stories .jc-prints img { height: 100%; max-height: none; }
+.entry-jc .jc-glimpse .story-clue:not(.jc-reading) { color: inherit; background-size: 0 .45em; }
+.entry-jc .jc-glimpse .story-clue.jc-reading { color: var(--accent-deep); background-size: 100% .45em; }
+@media screen and (min-width: 761px) {
+  .entry-jc .jc-glimpse .bp-story-text { position: sticky; top: 0; }
+}
+@media (max-width: 760px) {
+  .entry-jc .jc-prints { max-width: 44svh; margin-inline: auto; border-radius: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .entry-jc .jc-prints > * { transition: none; }
+}
