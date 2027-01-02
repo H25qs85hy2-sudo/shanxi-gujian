@@ -5,7 +5,7 @@ import { type BuiltModel, type Layer } from './kit';
 // 取景、点选、线稿始终按目标层计算，退出的构件只参与过渡帧的绘制。
 export function fadeReadingLayers(model: BuiltModel, scene: THREE.Scene) {
   type Change = {
-    start: number;
+    start: number | null;
     from: number;
     to: number;
     value: number;
@@ -21,7 +21,7 @@ export function fadeReadingLayers(model: BuiltModel, scene: THREE.Scene) {
     const now = performance.now();
     for (const [key, change] of changes) {
       const group = model.layers[key];
-      const u = THREE.MathUtils.smoothstep(now - change.start, 0, 290);
+      const u = change.start === null ? 0 : THREE.MathUtils.smoothstep(now - change.start, 0, 290);
       change.value = THREE.MathUtils.lerp(change.from, change.to, u);
       if (u === 1) {
         change.reset();
@@ -40,15 +40,22 @@ export function fadeReadingLayers(model: BuiltModel, scene: THREE.Scene) {
     }
     after.call(this, ...args);
   };
-  return (key: Layer, visible: boolean) => {
+  // 滚动直接给出当前透明度，停手时不再按时钟推进。点选从这一帧接续原有缓动。
+  return (key: Layer, visible: boolean, alpha?: number) => {
     const group = model.layers[key];
     const last = changes.get(key);
+    if (alpha === 0 || alpha === 1) {
+      last?.reset();
+      changes.delete(key);
+      return;
+    }
     if (last) {
-      last.from = last.value;
-      last.start = performance.now();
+      last.from = last.value = alpha ?? last.value;
+      last.start = alpha === undefined ? performance.now() : null;
       last.to = Number(visible);
       return;
     }
+    if (alpha === undefined && group.visible === visible) return;
     const originals = new Set<THREE.Material>();
     group.traverse((node) => {
       if (node instanceof THREE.Mesh) for (const m of [node.material].flat()) if (!m.transparent) originals.add(m);
@@ -62,9 +69,9 @@ export function fadeReadingLayers(model: BuiltModel, scene: THREE.Scene) {
       return () => Object.assign(m, { blending, blendSrc, blendDst, blendAlpha });
     });
     changes.set(key, {
-      start: performance.now(),
-      from: Number(group.visible),
-      value: Number(group.visible),
+      start: alpha === undefined ? performance.now() : null,
+      from: alpha ?? Number(group.visible),
+      value: alpha ?? Number(group.visible),
       to: Number(visible),
       order: group.renderOrder,
       mats,

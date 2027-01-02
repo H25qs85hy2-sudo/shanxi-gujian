@@ -33,6 +33,7 @@ export function towerLink(url: URL, card: HTMLElement, title: string) {
 export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Photo[], unitId: string, jump: (index: number, focus?: boolean) => void) {
   const q = new URLSearchParams(location.search);
   const frame = () => document.querySelector<HTMLIFrameElement>('.bp-stage-frame iframe')?.contentWindow;
+  const follow = !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const send = (c: HTMLElement) => {
     const { tower: topic, level, ring, outside, brace } = c.dataset;
     if (c.classList.contains('on')) frame()?.postMessage({ cmd: 'tower-study', topic, level, ring, outside, brace }, location.origin);
@@ -97,7 +98,7 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
     down.disabled = k === 1;
     up.disabled = k === 9;
     if (!scrolling) align(c);
-    send(c);
+    if (!scrolling || !follow) send(c);
   };
   braceButtons.forEach((b,i) => b.onclick = () => {
     change(2 * (i + 1));
@@ -146,7 +147,7 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
     r.dataset.focus = r.dataset.ring = key;
     rings.querySelectorAll('button').forEach((b, i) => (b.ariaPressed = String(keys[i] === key)));
     if (!scrolling) align(r);
-    send(r);
+    if (!scrolling || !follow) send(r);
   };
   rings.querySelectorAll('button').forEach((b, i) => (b.onclick = () => select(keys[i])));
   select(keys.find((key) => q.get('ring') === key) || keys[0]);
@@ -158,7 +159,7 @@ export function wireTower(cards: HTMLElement[], topics: StudyTopic[], photos: Ph
     // 浏览斜撑并不改写读者选择的楼层。主动点选才联动。
     braces.dataset.focus = braces.dataset.brace = id;
     braceButtons.forEach((b,i) => b.ariaPressed = String(+id === (i + 1) * 2));
-    send(braces);
+    if (!follow) send(braces);
   });
   card('bracing')
     .querySelector('.bp-guide')!

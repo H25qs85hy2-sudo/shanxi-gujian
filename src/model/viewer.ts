@@ -1016,7 +1016,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     setCut(null, cutK);
     if (held) goBack();
   }
-  const makeCut = () => createCut(stage, model, STILL, cfg.cutFrameSkip, !!tower);
+  const makeCut = () => createCut(stage, model, STILL, cfg.cutFrameSkip, !!tower, fgReader && !tower);
   /** 剖切时画面上下被压着的地方：上面剖法那一条，下面退出按钮（滑轨横在底下时更高，见 nanchan.css 的 .nc-exits）。嵌在别的页面里没有这些 */
   function cutRoom() {
     const h = canvas.clientHeight - stage.inset.top - stage.inset.bottom;
@@ -1566,7 +1566,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   // 讲内柱、檐柱时两类各标一根，读者看得出哪几根是内柱。标签往画面外侧放，免得两个挤在一起
   type Tag = { el: HTMLElement; line: SVGLineElement; dot: SVGCircleElement; text: HTMLElement; obj: THREE.Mesh; local: THREE.Vector3; /** 标签摆在构件的哪边、多高 */ at?: [number, number] };
   let tags: Tag[] = [];
-  function setTags(list: { part?: unknown; col?: unknown }[]) {
+  function setTags(list: { part?: unknown; col?: unknown }[], tagPlane?: number | null) {
     for (const t of tags) t.el.remove();
     tags = [];
     autoTag = null;
@@ -1582,7 +1582,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       let local = new THREE.Vector3((bb.min.x + bb.max.x) / 2, bb.min.y + (bb.max.y - bb.min.y) * 0.66, (bb.min.z + bb.max.z) / 2);
       // 剖开时：同一类构件合成一块，包围盒中心常落在剖掉的那边或半空。改取剖面后面 4 米内这类构件的顶点，
       // 找离它们重心最近的那个顶点（落在构件上），标的就是剖面上露出来的那一榀
-      if (cut?.axis) {
+      // 快滚跨卡时当前剖面可能还在上一处。按目标卡的剖面选取引线落点。
+      if (cut && (tagPlane === undefined ? cut.axis : tagPlane !== null)) {
+        const x = typeof tagPlane === 'number' ? cut.coordinate('x', tagPlane) : undefined;
         const pos = obj.geometry.getAttribute('position');
         const w = new THREE.Vector3();
         const near: THREE.Vector3[] = [];
@@ -1590,7 +1592,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
         for (let i = 0; i < pos.count; i += 3) {
           w.fromBufferAttribute(pos, i);
           obj.localToWorld(w);
-          if (cut.contains(w) && cut.depth(w) < 4) near.push(new THREE.Vector3().fromBufferAttribute(pos, i));
+          const nearPlane = x === undefined ? cut.contains(w) && cut.depth(w) < 4 : w.x <= x && x - w.x < 4;
+          if (nearPlane) near.push(new THREE.Vector3().fromBufferAttribute(pos, i));
         }
         if (near.length) {
           const middle = (list: THREE.Vector3[]) => {
@@ -1600,13 +1603,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
           const all = middle(near);
           local = all.at;
           // 取前半根叉手的中点，避开两根叉手相交处的脊槫标签。
-          const brace = cfg.name === 'nanchan' && cut.axis === 'x' && part === 'chashou';
+          const brace = cfg.name === 'nanchan' && (x !== undefined || cut.axis === 'x') && part === 'chashou';
           if (brace) {
             const slope = near.filter(v => v.z > 0);
             if (slope.length) local = new THREE.Box3().setFromPoints(slope).getCenter(new THREE.Vector3());
           }
           // 前后各有一根的（稷王庙的乳栿），重心落在两根中间的空处，最近的点在梁头、压着柱子：只取前面那一根再找
-          const across = cut.axis === 'x' ? 'z' : 'x';
+          const across = (x !== undefined || cut.axis === 'x') ? 'z' : 'x';
           if (!brace && Math.abs(all.at[across] - all.c[across]) > 0.8) {
             const front = near.filter((v) => v[across] > all.c[across]);
             if (front.length) local = middle(front).at;
@@ -1632,7 +1635,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   stage.beforeRender.push(() => {
     if (!autoTag || autoTag.done) return;
     // 快滚经过暗层时，卡片中央也可能有几帧没有 flight。此时还在滚，别急着读回标注小图。
-    if ((tower && outerScrolling()) || flight || ramp || photoOn || performance.now() - autoTag.since < 120) return;
+    if ((fgReader && outerScrolling()) || flight || ramp || photoOn || performance.now() - autoTag.since < 120) return;
     autoTag.done = true;
     // 镜头刚到位的这一帧，朝向要等轨道控制稍后更新，先摆正再找
     camera.lookAt(controls.target);
@@ -1773,17 +1776,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   const jumpLabel = cfg.jumps?.length ? createJumpLabel(wrapEl, stage, () => !!photoOn, cfg.jumps.length) : null;
   let lastJump: { k: number; playing: boolean } | undefined;
   let jumpTimer = 0, index = 1, playing = !STILL;
-  function showJump() {
+  function showJump(align = false) {
     clearTimeout(jumpTimer);
     const seq = cfg.jumps;
     if (!seq?.length || !jumpLabel) return;
     const full = index === seq.length;
     lightJumps(index);
     jumpLabel.show(seq[index-1], index, playing);
-    tell('jump-state', { k: index, playing });
+    tell('jump-state', { k: index, playing, align });
     if (playing) jumpTimer = window.setTimeout(() => {
       index = full ? 1 : index + 1;
-      showJump();
+      showJump(true);
     }, full ? 4500 : 3600);
   }
   function jumpAction(key: string) {
@@ -1797,7 +1800,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       else if (key === 'next') index = index % n + 1;
       else if (Number.isInteger(+key) && +key > 0 && +key <= n) index = Number(key);
     }
-    showJump();
+    showJump(key !== 'pause' && key !== 'resume');
   }
   wrapEl.addEventListener('jump-action', e => jumpAction((e as CustomEvent).detail));
   /** 亮到第 k 跳：第 k 跳全亮，前面几跳褪一半；0 是关掉 */
@@ -1810,18 +1813,18 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       }, k);
   };
   /** near：镜头离这一朵多近，1 是模型登记的距离 */
-  function setJumps(on: boolean, near = 1) {
+  function setJumps(on: boolean, near = 1, scrub = false, step?: number) {
     clearTimeout(jumpTimer);
     const seq = cfg.jumps ?? [];
     if (!jumpLabel) return;
     if (!on || !seq.length) {
       if (!jumpLabel.active()) return;
-      if (ncReading) lastJump = { k: index, playing };
+      if (fgReader) lastJump = { k: index, playing };
       jumpLabel.hide();
       lightJumps(0);
       // 逐跳的镜头凑在一朵斗拱跟前；关掉时还剖着（佛光寺讲解下一条接着横剖看梁架），剖切方向没变不会自己挪镜头，
       // 这里飞回正对剖面的位置（2026-12-16 整条路径对比时看出来的：读到梁架那条，画面还停在斗拱特写）
-      if (cut?.axis && cfg.jumpsPose) {
+      if (!scrub && cut?.axis && cfg.jumpsPose) {
         const { p, t, fov } = cut.pose(cut.axis, cutRoom(), cutTilt);
         flyTo(p, t, fov, true);
       }
@@ -1830,13 +1833,17 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     lightLayer(null);
     showPart(null, null);
     const fresh = !jumpLabel.active();
-    if (fresh && cfg.jumpsPose) {
+    if (!scrub && fresh && cfg.jumpsPose) {
       const ps = cfg.jumpsPose();
       flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? (fgReader ? pose('corner').fov ?? 32 : camera.fov), true);
     }
     if (fresh) {
       index = lastJump?.k ?? (STILL ? seq.length : 1);
-      playing = lastJump?.playing ?? !STILL;
+      playing = lastJump?.playing ?? (!fgReader && !STILL);
+    }
+    if (step && Number.isInteger(step) && step >= 1 && step <= seq.length) {
+      index = step;
+      if (fresh) playing = false;
     }
     showJump();
   }
@@ -2443,10 +2450,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     canvas.addEventListener('webglcontextrestored', wake);
   }
   // 同一座殿的五个停靠点。复用原始取景函数，只在首次遇到该机位或画幅改变时量取。
-  type ReadingShot = { part?: string; view?: View; hide?: Layer[]; jumps?: boolean; cut?: { k: number } };
+  type ReadingShot = { step?: number; layer?: Layer; part?: string; view?: View; hide?: Layer[]; jumps?: boolean; cut?: { k: number } };
   type Stop = Required<Pick<Pose, 'p' | 't' | 'fov'>>;
   const stops = new Map<string, Stop>();
-  const fadeLayer = fgReader ? fadeReadingLayers(model, scene) : null;
+  const fadeLayer = fgReader && !tower ? fadeReadingLayers(model, scene) : null;
   let firstScene = true;
   let lineReset = 0;
   if (fgReader) {
@@ -2485,7 +2492,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     else if (sc.jumps && cfg.jumpsPose) {
       const j = cfg.jumpsPose();
       shot = { ...j, fov: j.fov ?? pose('corner').fov ?? 32 };
-    } else if (sc.cut && (cut?.axis === 'x' || ncReading)) {
+    } else if (sc.cut) {
       cut ??= makeCut();
       cut.prepareBounds();
       shot = cut.pose('x', cutRoom());
@@ -2535,46 +2542,79 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     shot.p.setFromSpherical(delta).add(shot.t);
     return shot;
   }
-  function followReading(a: ReadingShot, b: ReadingShot, w: number, ms = 168) {
-    const start = stopFor(a),
-      end = stopFor(b);
+  // 唐殿导读中几何、聚光与剖切共用同一滚动进度。切到手动视角或点选时仍可使用原来的缓动。
+  const readingSun = fadeLayer && scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight && o.castShadow);
+  const shadowStrength = readingSun?.shadow.intensity ?? 1;
+  function readLayersAt(alpha: (layer: Layer) => number) {
+    let partial = 0;
+    for (const layer of LAYERS) {
+      const value = alpha(layer);
+      const visible = value > 0;
+      fadeLayer?.(layer, visible, value);
+      if (model.layers[layer].visible !== visible) setLayerVisible(layer, visible);
+      if (layer === '屋面') model.layers[layer].userData.aoReveal = value;
+      partial = Math.max(partial, 4 * value * (1 - value));
+    }
+    if (readingSun) readingSun.shadow.intensity = shadowStrength * (1 - .88 * partial);
+    firstScene = false;
+  }
+  const lit = (s: ReadingShot) => !!(s.jumps || s.layer || s.part);
+  function lightReading(a: ReadingShot, b: ReadingShot, w: number) {
+    const k = a.step || b.step || (jumpLabel?.active() ? index : lastJump?.k ?? 1);
+    const step = a.step && b.step ? THREE.MathUtils.lerp(a.step, b.step, w) : k;
+    const level = (s: ReadingShot, m: THREE.Object3D) => {
+      const { part, jump } = m.userData;
+      if (s.jumps) {
+        const at = s.step || k;
+        return !jump || jump > at ? 0 : jump === at ? 1 : .5;
+      }
+      if (s.part) return Number(s.part === part);
+      return Number(!s.layer || MODEL.parts[part]?.layer === s.layer);
+    };
+    const strength = THREE.MathUtils.lerp(+lit(a), +lit(b), w);
+    spot.set(strength ? m => THREE.MathUtils.lerp(level(a,m), level(b,m), w) : null,
+      a.jumps || b.jumps ? step : 0, strength, a.jumps ? 1-w : b.jumps ? w : 0);
+    spot.tick(true);
+  }
+  function followReading(a: ReadingShot, b: ReadingShot, w: number) {
+    if (a.jumps && a.step && cfg.jumps?.[a.step - 1] && (index !== a.step || (playing && w > 0))) {
+      index = a.step;
+      playing = false;
+      showJump();
+    }
+    const start = stopFor(a), end = stopFor(b);
     if (!start || !end) return;
+    const { lerp, smoothstep } = THREE.MathUtils;
     const from = new THREE.Spherical().setFromVector3(start.p.clone().sub(start.t));
     const to = new THREE.Spherical().setFromVector3(end.p.clone().sub(end.t));
     controls.maxDistance = Math.max(controls.maxDistance, from.radius * 1.02, to.radius * 1.02);
-    const section = ncReading && a.cut && b.cut && !!a.jumps !== !!b.jumps;
-    if (section) {
-      const shot = readingSection(from, to, start.t, end.t, start.fov, end.fov, w);
-      flyTo(shot.p, shot.t, shot.fov, true);
-    } else {
-      const turn = to.theta - from.theta;
-      const theta = from.theta + w * Math.atan2(Math.sin(turn), Math.cos(turn));
-      const mix = (a: number, b: number) => THREE.MathUtils.lerp(a, b, w);
-      const t = start.t.clone().lerp(end.t, w);
-      const p = new THREE.Vector3().setFromSphericalCoords(mix(from.radius, to.radius), mix(from.phi, to.phi), theta).add(t);
-      flyTo(p, t, mix(start.fov, end.fov), true);
-    }
-    // 滚轮连续发指令时每帧从当前相机继续，给离散的滚轮步进留一点缓冲。
-    if (flight) {
-      flight.tracking = true;
-      flight.ms = ms;
-      flight.start -= 12;
-    }
-    // 横剖退镜时，等梁架标签的落点进入视窗再露出，不能停在两卡之间就悬在边缘。
+    const section = a.cut && b.cut && !!a.jumps !== !!b.jumps;
+    const shot = (section ? readingSection : sectionPose)(from, to, start.t, end.t, start.fov, end.fov, w);
+    // 从殿外沿横向剖到目标柱头。两端的剖面取自各自的讲解，不在卡片分界硬切。
+    const plane = lerp(a.cut?.k ?? 1, b.cut?.k ?? 1, w);
+    if (plane < 1) {
+      cut ??= makeCut();
+      cut.set('x', cutK = plane);
+    } else if (cut?.axis) cut.set(null, 1);
+    cutAt = null;
+    lastView = w || a.cut ? null : a.view ?? null;
+    userMoved = false;
+    // 由下到上合拢，反向先揭瓦再见梁，避免全殿同时半透明。
+    readLayersAt(layer => {
+      const reveal = lerp(Number(!a.hide?.includes(layer)), Number(!b.hide?.includes(layer)), w);
+      const order = LAYERS.indexOf(layer) / (LAYERS.length - 1);
+      return smoothstep(reveal, .04 + .42 * order, .54 + .42 * order);
+    });
+    lightReading(a, b, w);
+    placeCamera(shot.p, shot.t, shot.fov);
     const withinBeams = ncReading && a.part && b.part && a.cut && b.cut;
-    const lineAlpha = withinBeams ? 1 : section
-      ? 1 - THREE.MathUtils.smoothstep(w, .09, a.jumps ? .34 : .22)
-      : Math.max(0, Math.min(1, (0.46 - w) * 3.6));
-    wrapEl.style.setProperty('--fg-lines', String(lineAlpha));
+    const lineAlpha = a.jumps && b.jumps ? 1 : withinBeams ? 1 - smoothstep(w, .24, .48)
+      : 1 - smoothstep(w, .09, section ? (a.jumps ? .34 : .22) : .45);
     clearTimeout(lineReset);
-    // 停在剖面过渡正中时，避免尚未入画的构件冒出标注。
-    if (w && !section && !withinBeams)
-      lineReset = window.setTimeout(() => {
-        wrapEl.style.setProperty('--fg-lines', '1');
-      }, 300);
+    wrapEl.style.setProperty('--fg-lines', String(lineAlpha));
   }
   // 从西北角抬高，绕至正面时见梁架，再接原有的俯瞰机位。
-  // 首次读入在当前位置直接摆好。之后每次从眼前的相机续走，包括逆滚、快速折返。
+  // 滚动直接取景，原地点击入口按钮时从当前相机续走。
   const entryLayers = [
     ['屋面', .22], ['椽', .25], ['槫', .32], ['梁架', .61], ['铺作', .65], ['额枋', .70],
   ] as const;
@@ -2597,12 +2637,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     controls.maxDistance = Math.max(controls.maxDistance, radius * 1.02);
     clearTimeout(lineReset);
     wrapEl.style.setProperty('--fg-lines', String(smoothstep(k, .82, 1)));
-    for (const [layer, at] of entryLayers) {
-      const show = k < at;
-      if (model.layers[layer].visible === show) continue;
-      if (!now) fadeLayer?.(layer, show);
-      setLayerVisible(layer, show);
-    }
+    if (cut?.axis) cut.set(null, 1);
+    readLayersAt(layer => {
+      const step = entryLayers.find(([name]) => name === layer);
+      return step ? 1 - smoothstep(k, step[1] - .07, step[1] + .09) : 1;
+    });
+    spot.set(null);
+    spot.tick(true);
     lastView = k === 1 ? 'top' : null;
     userMoved = false;
     if (now) placeCamera(p, t, fov);
@@ -2619,7 +2660,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   // 前半段把同一个剖面留在殿外，免得来回滚动时反复编译剖切材质。
   let enteringNanchan = false;
   function approachNanchan(k: number, now: boolean, ms: number) {
-    if (cut?.axis !== 'x') return;
+    cut ??= makeCut();
+    if (cut.axis !== 'x') cut.set('x', 1);
+    readLayersAt(() => 1);
     enteringNanchan = k < 1;
     const front = stopFor({view: 'front'});
     const corner = stopFor({view: 'corner'});
@@ -2643,10 +2686,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     const light = k >= .83 ? '梁架' : null;
     if (highlightedLayer !== light) {
       highlightedLayer = light;
-      lightLayer(light);
       syncDraw();
-      if (now) spot.tick(true);
     }
+    lightReading({}, {layer:'梁架'}, smoothstep(k, .72, .96));
     clearTimeout(lineReset);
     wrapEl.style.setProperty('--fg-lines', String(smoothstep(k,.88,.99)));
     lastView = null;
@@ -2715,7 +2757,13 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     const to = new THREE.Spherical().setFromVector3(end.p.clone().sub(end.t));
     const goal = sectionPose(from,to,start.t,end.t,start.fov,end.fov,weight);
     const limits = start.limits.clone().lerp(end.limits,weight);
-    if (b) {
+    if (b && a.topic === 'bracing' && b.topic === 'bracing') {
+      // 先让相邻暗层进入剖面，再收起上一层。线性移动一条薄切片会在两层之间切空。
+      const upper = THREE.MathUtils.smoothstep(weight, 0, .45);
+      const lower = THREE.MathUtils.smoothstep(weight, .55, 1);
+      limits.y = THREE.MathUtils.lerp(start.limits.y, end.limits.y, start.limits.y < end.limits.y ? upper : lower);
+      limits.z = THREE.MathUtils.lerp(start.limits.z, end.limits.z, start.limits.z > end.limits.z ? upper : lower);
+    } else if (b) {
       const slice = start.limits.z > end.limits.z ? THREE.MathUtils.smoothstep(weight,0,.60) : THREE.MathUtils.smoothstep(weight,.40,1);
       limits.z = THREE.MathUtils.lerp(start.limits.z,end.limits.z,slice);
     }
@@ -2729,6 +2777,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       placeCamera(goal.p,goal.t,goal.fov);
       cut?.slice(towerLimits.copy(limits));
       blend(1);
+      if (b) tower.light(a, b, weight);
     } else {
       flyTo(goal.p,goal.t,goal.fov,true);
       if (flight) {
@@ -2740,7 +2789,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
         if (b) flight.start -= 12;
       }
     }
-    const opacity = immediate || b?.topic === a.topic ? 1 : b ? THREE.MathUtils.clamp((.33-weight)*4.4,0,1) : 0;
+    // 柱圈和斜撑的定位线必须落在所选构件上。只在两端显示，楼层文字则随同一纵剖连续移动。
+    const sameSection = b?.topic === a.topic && (a.topic === 'levels' || (a.ring === b?.ring && a.brace === b?.brace));
+    const opacity = !b ? Number(immediate) : sameSection ? 1 : 1 - THREE.MathUtils.smoothstep(weight, .1, .42);
     wrapEl.classList.toggle('mt-muted', opacity === 0 && !!b);
     wrapEl.style.setProperty('--fg-lines',String(opacity));
     if (!immediate && !b) lineReset = window.setTimeout(() => wrapEl.style.setProperty('--fg-lines','1'), ms ? ms * 0.75 : 600);
@@ -2748,8 +2799,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
   // 首次进入导读就快滚时，线稿读回和大贴图传入显卡都让当前镜头先走。
   // 用短期限，避免画布离开视口暂停渲染后，后台工作一直等不到结束。
   let guideBusyUntil = 0;
-  if (tower) {
-    stage.paceCutShadows(() => !!flight?.slices && outerScrolling());
+  if (fgReader) {
+    stage.paceCutShadows(() => (!tower || !!flight?.slices || towerScrub) && outerScrolling());
     // 滚轮事件早于父页的滚动位置变化，先给新镜头留出时间。
     wrapEl.addEventListener('wheel', () => {
       guideBusyUntil = Math.max(guideBusyUntil, performance.now() + 300);
@@ -2761,6 +2812,8 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (e.origin !== location.origin || !e.data || typeof e.data.cmd !== 'string') return;
     const d = e.data as { cmd: string; k?: number; layer?: Layer | null; part?: string | null; view?: View; now?: boolean; ms?: number; layers?: Layer[]; axis?: unknown; tilt?: unknown; on?: boolean; tags?: unknown; names?: unknown; id?: unknown; split?: boolean; left?: unknown; right?: unknown; top?: unknown; bottom?: unknown; badge?: unknown; corner?: unknown; near?: unknown };
     const guideMs = LAYERMAP && e.source === parent && typeof d.ms === 'number' && d.ms >= 50 && d.ms <= 600 ? d.ms : undefined;
+    if (fgReader && ['fg-flow','fg-approach','tower-flow','tower-approach'].includes(d.cmd))
+      guideBusyUntil = Math.max(guideBusyUntil, performance.now() + 200);
     if (guideMs) guideBusyUntil = Math.max(guideBusyUntil, performance.now() + guideMs + 100);
     // 从入口直接点到任意讲解时也要恢复引线，避免继承空置的入场画面。
     if (enteringNanchan && !directSection && e.source === parent && d.cmd === 'inset') {
@@ -2780,7 +2833,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     }
     if (fgReader && e.source === parent && d.cmd === 'fg-flow') {
       const { a, b, weight } = e.data;
-      if (a && b && typeof weight === 'number' && weight >= 0 && weight <= 0.5) followReading(a, b, weight, guideMs);
+      if (a && b && typeof weight === 'number' && weight >= 0 && weight <= 0.5) followReading(a, b, weight);
+      return;
+    }
+    if (fadeLayer && e.source === parent && d.cmd === 'fg-release') {
+      clearTimeout(lineReset);
+      wrapEl.style.setProperty('--fg-lines', '1');
       return;
     }
     if (d.cmd === 'hall-blend' && LAYERMAP && e.source === parent) {
@@ -2854,9 +2912,14 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (tower && e.source === parent && !STILL && d.cmd === 'tower-flow') {
       const {a,b,weight} = e.data;
       if (a && b && Number.isFinite(weight) && weight >= 0 && weight <= .5) {
+        const stop = [a.topic,a.outside,a.brace,a.level,a.ring].join('/');
+        const changed = towerStop !== stop;
+        towerState = a;
+        if (changed) tower.select(a);
+        towerStop = stop;
         towerScrub = weight > 0;
-        goTower(a, b, weight, false, undefined, guideMs);
-        if (a.topic === 'bracing' && autoTag?.done) tagPart('xiecheng');
+        goTower(a, b, weight, !!d.now, undefined, guideMs);
+        if (a.topic === 'bracing' && (changed || autoTag?.done)) tagPart('xiecheng');
       }
       return;
     }
@@ -2914,10 +2977,12 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       const off = new Set(d.layers ?? []);
       if (focus) endFocus(false);
       for (const layer of LAYERS) {
-        if (fgReader && model.layers[layer].visible === !off.has(layer)) continue;
         if (!firstScene) fadeLayer?.(layer, !off.has(layer));
+        if (fgReader && model.layers[layer].visible === !off.has(layer)) continue;
         setLayerVisible(layer, !off.has(layer));
       }
+      if (readingSun) readingSun.shadow.intensity = shadowStrength;
+      if (fadeLayer) delete model.layers['屋面'].userData.aoReveal;
       firstScene = false;
     } else if (d.cmd === 'cut' && !MINI && (d.axis === null || readCutAxis(d.axis))) {
       const k = typeof d.k === 'number' && Number.isFinite(d.k) ? THREE.MathUtils.clamp(d.k, 0, 1) : cutK;
@@ -2951,10 +3016,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     }
     else if (d.cmd === 'tags') {
       const list = Array.isArray(d.tags) ? d.tags : [];
-      if (list.length || !autoTag) setTags(list);
+      if (list.length || !autoTag) setTags(list, e.data.tagPlane);
     }
     else if (d.cmd === 'jumps') {
-      setJumps(!!d.on, typeof d.near === 'number' && d.near > 0 ? d.near : 1);
+      setJumps(!!d.on, typeof d.near === 'number' && d.near > 0 ? d.near : 1, e.data.scrub === true, e.data.step);
       if (ncReading && cut?.axis === 'x' && d.part && e.source === parent) {
         const beam = stopFor({ part: d.part, cut: { k: cutK } });
         if (beam) {
@@ -3007,7 +3072,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       (t) => stage.renderer.initTexture(t),
       async () => {
         do await new Promise((r) => setTimeout(r, 60));
-        while ((entering && !entering.done) || performance.now() < guideBusyUntil || (tower && outerScrolling()));
+        while ((entering && !entering.done) || performance.now() < guideBusyUntil || (fgReader && outerScrolling()));
       },
     );
     // 给自动检查用：换完了
@@ -3022,6 +3087,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       if (tower) {
         cut = makeCut();
         cut.set('z', 1);
+      }
+      if (fadeLayer) {
+        cut = makeCut();
+        cut.set('x', 1);
+        cut.set(null, 1);
       }
       return stage.warmUp();
     })

@@ -95,7 +95,6 @@
 }
 .fg-continuous .mt-labels {
   opacity: var(--fg-lines, 1);
-  transition: opacity 135ms linear;
 }
 .mt-muted .mt-labels button {pointer-events:none}
 .mt-away :is(.mt-labels,.nc-tag,.nc-guide-note,.nc-guides){display:none}

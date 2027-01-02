@@ -14,25 +14,34 @@ const THICK = ['qiang', 'gongyan', 'fotan'];
  * 背面往镜头这边让 4 毫米，断面就总在前面。
  * solid 为假的是本来就两面都看得见的薄片（瓦面、望板、槅扇），背面仍是它自己的颜色
  */
-const paint = (solid: boolean, { near, far }: THREE.PerspectiveCamera): THREE.Material['onBeforeCompile'] => (shader) => {
+const paint = (solid: boolean, { near, far }: THREE.PerspectiveCamera, section?: { value: number }, single = false): THREE.Material['onBeforeCompile'] => (shader) => {
   const perMetre = ((far * near) / (far - near)).toExponential(6);
   // 在顶点里按面的朝向挪深度，不在片元里写 gl_FragDepth：那样每个像素只剩一个深度，椽子、格扇的边全是锯齿
   if (solid)
     shader.vertexShader = shader.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
     if (dot(transformedNormal, mvPosition.xyz) > 0.0) gl_Position.z -= 0.008 * ${perMetre} / gl_Position.w + 3e-7 * gl_Position.w;`);
+  if (section) {
+    shader.uniforms.sectionMix = section;
+    shader.fragmentShader = 'uniform float sectionMix;\n' + shader.fragmentShader;
+  }
   shader.fragmentShader = shader.fragmentShader.replace('#include <colorspace_fragment>', `
+    ${section && single ? 'if (sectionMix == 0.0 && !gl_FrontFacing) discard;' : ''}
+    ${section ? 'vec3 outsideColor = gl_FragColor.rgb;' : ''}
     if (${solid ? '!gl_FrontFacing' : 'false'}) gl_FragColor.rgb = vec3(${FACE}) + totalEmissiveRadiance * 0.2;
     else {
       float cutDim = 1.0 - smoothstep(0.02, 0.2, dot(gl_FragColor.rgb, vec3(0.2126, 0.7152, 0.0722)));
       gl_FragColor.rgb = gl_FragColor.rgb * (1.0 + 1.5 * cutDim) + diffuseColor.rgb * 0.06 * cutDim;
     }
+    ${section ? 'gl_FragColor.rgb = mix(outsideColor, gl_FragColor.rgb, sectionMix);' : ''}
     #include <colorspace_fragment>
   `);
 };
 
 /** frameSkip：取景时不算进去的构件（圣母殿殿前的飞梁，算进去殿就缩得很小），剖切面位置仍按整座算 */
-export function createCut({ camera, renderer, scene, recompile }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean, frameSkip: string[] = [], tower = false) {
+export function createCut({ camera, renderer, scene, recompile }: ReturnType<typeof createStage>, model: BuiltModel, reducedMotion: boolean, frameSkip: string[] = [], tower = false, continuous = false) {
   const plane = new THREE.Plane();
+  // 唐殿滚动讲解贯穿完整外观和横剖。移到殿外时停用断面着色，保留已编译的剖切程序。
+  const section = { value: 0 };
   // 木塔导读始终使用同一组裁剪面，不在横、纵剖切换时反复重编译材质。
   const ceiling = new THREE.Plane(new THREE.Vector3(0, -1, 0), 1e4);
   const floor = new THREE.Plane(new THREE.Vector3(0, 1, 0), 1e4);
@@ -111,6 +120,7 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
 
   function set(next: CutAxis | null, position: number) {
     k = position;
+    section.value = next ? THREE.MathUtils.smoothstep(1 - k, 0, .18) : 0;
     if (axis === next) {
       updatePlane();
       return;
@@ -119,6 +129,10 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
     stopFade();
     if (guide) guide.visible = false;
     if (!axis) {
+      if (continuous && restoreMaterials) {
+        plane.constant = bounds.max.x + 1;
+        return;
+      }
       restoreMaterials?.();
       restoreMaterials = undefined;
       renderer.localClippingEnabled = false;
@@ -139,9 +153,9 @@ export function createCut({ camera, renderer, scene, recompile }: ReturnType<typ
         // 接着材质原有的补丁（屋面、木构质感 weathering.ts）再填断面，不把它冲掉
         const both: THREE.Material['onBeforeCompile'] = (sh, r) => {
           onBeforeCompile.call(mat, sh, r);
-          paint(solid, camera)(sh, r);
+          paint(solid, camera, continuous ? section : undefined, side === THREE.FrontSide)(sh, r);
         };
-        const key = () => `${customProgramCacheKey.call(mat)}|cut${solid ? 1 : 0}`;
+        const key = () => `${customProgramCacheKey.call(mat)}|cut${solid ? 1 : 0}${continuous ? 'guide' + side : ''}`;
         Object.assign(mat, { side: THREE.DoubleSide, clippingPlanes: planes, clipShadows: true, onBeforeCompile: both, customProgramCacheKey: key, needsUpdate: true });
         // 平剖往下看，红墙的底面和下面砖脚的顶面重合，两边抢着显示成断续的细线：让墙身靠前一点（砖脚是单面材质）
         if (upper) Object.assign(mat, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -8 });

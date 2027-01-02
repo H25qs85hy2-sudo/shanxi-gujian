@@ -869,10 +869,15 @@ try {
           const next = rail ? start + rail.offsetHeight - card.offsetHeight
             : start + card.nextElementSibling.nextElementSibling.getBoundingClientRect().top
               + card.nextElementSibling.nextElementSibling.offsetHeight / 2 - innerHeight / 2;
-          if (['huayandian', 'shengmudian'].includes(frame.parentElement.dataset.model)) {
+          const modelId = frame.parentElement.dataset.model;
+          if (['huayandian', 'shengmudian', 'foguang', 'nanchan', 'muta'].includes(modelId)) {
+            // 两座唐殿从开间跨到下一卡，木塔只走第一明层到第一暗层。
+            const a = rail ? start : start + card.getBoundingClientRect().bottom - innerHeight / 2;
+            const b = rail ? start + (next - start) / (modelId === 'muta' ? 8 : 2)
+              : start + card.nextElementSibling.getBoundingClientRect().top - innerHeight / 2;
             const samples = [];
             for (const k of [.4, .54, .4]) {
-              move(start + (next - start) * k / 2);
+              move(a + (b - a) * k);
               await wait(150);
               const still = pose();
               await wait(300);
@@ -893,6 +898,20 @@ try {
           await wait(1200);
           if (!card.classList.contains('on') || part !== card.dataset.focus || pose() !== home)
             throw new Error('折返后卡片、子项或相机没有复位');
+          if (modelId === 'foguang' || modelId === 'nanchan') {
+            const jump = document.querySelector('.bp-step.fg-jumps');
+            const track = jump.closest('.sh-sequence');
+            const n = modelId === 'foguang' ? 4 : 2;
+            const step = (track.offsetHeight - jump.offsetHeight) / (n - 1);
+            const first = scrollY + track.getBoundingClientRect().top + jump.offsetHeight / 2 - innerHeight / 2;
+            for (const i of [...Array.from({length:n}, (_,k) => k), n - 2, 0]) {
+              move(first + step * i);
+              await wait(240);
+              const label = frame.contentDocument.querySelector('.fg-player [aria-pressed=true]');
+              if (jump.dataset.focus !== String(i + 1) || label?.dataset.k !== jump.dataset.focus)
+                throw new Error('逐跳滚动与模型高亮不一致，第' + (i + 1) + '跳');
+            }
+          }
         });
       } catch (e) {
         fail(where, String(e).slice(0, 250));

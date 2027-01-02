@@ -55,8 +55,8 @@ export function wireCamera(root: HTMLElement) {
       heading.textContent = titles[active];
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === active)));
     }
-    if (ready && lead!.classList.contains('on') && (k < 1 || (last >= 0 && last < 1))) {
-      approach(k, timing?.track, now || sh || yl || hy || jc);
+    if (ready && lead!.classList.contains('on') && (k < 1 || (last >= 0 && last < 1 && !lead!.hasAttribute('data-leaving')))) {
+      approach(k, timing?.track, now || !jw);
     }
     last = k;
   }
@@ -66,7 +66,7 @@ export function wireCamera(root: HTMLElement) {
     const r = box.getBoundingClientRect();
     const top = parseFloat(getComputedStyle(stage).top) || 0;
     const delta = r.top - top + i * .5 * distance();
-    if ((nc || mt || jc || hy || sh || yl || jw) && Math.abs(delta) < 1 && ready && lead.classList.contains('on')) {
+    if (Math.abs(delta) < 1 && ready && lead.classList.contains('on')) {
       // 读者刚拖过模型，同一个按钮也能回到选中的机位。
       approach(i * .5, 420);
       return;

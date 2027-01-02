@@ -1119,11 +1119,12 @@ function wireScrolly(topics: StudyTopic[]) {
   const towerSequence = shown === 'muta';
   const detailSequence = shown === 'shengmudian' || huayan;
   let detailProgress: number | undefined;
-  const hasSequence = detailSequence || towerSequence || hallSequence || shown === 'shanhuadian' || beams;
+  const jumpSequence = follow && (beams || shown === 'foguang');
+  const hasSequence = jumpSequence || detailSequence || towerSequence || hallSequence || shown === 'shanhuadian' || beams;
   const beamIndex = beams ? topics.findIndex(t => t.guideId === 'braces') : -1;
   const beamParts = beamIndex < 0 ? [] : (topics[beamIndex].comparison?.items ?? [])
     .flatMap(mark => mark.part ? [mark.part] : []).reverse();
-  let beamProgress: number | undefined;
+  let partProgress: number | undefined;
   // 与数两跳相邻的永远是四椽栿。之后由梁架卡自己的滚动进度接手。
   if (beamIndex >= 0 && follow) scenes[beamIndex + 1].part = beamParts[0];
   const hallModeOf = (el: HTMLElement) => el.dataset.focus || el.dataset.station || 'overview';
@@ -1263,9 +1264,8 @@ function wireScrolly(topics: StudyTopic[]) {
       ring: topic === 'columns' ? focus ?? ring : ring,
       brace: topic === 'bracing' ? focus ?? brace : brace };
   };
-  let towerPosition = '';
 
-  const apply = (sc: Scene, now = false, card = steps.find(s => s.classList.contains('on')), ms?: number) => {
+  const apply = (sc: Scene, now = false, card = steps.find(s => s.classList.contains('on')), ms?: number, scrub = false) => {
     const id = sc.model ?? shown;
     if (id !== shown) {
       if (huayan) {
@@ -1317,19 +1317,19 @@ function wireScrolly(topics: StudyTopic[]) {
       send(id, { cmd: 'study-detail', mode: card?.dataset.focus, ms, seat: card?.dataset.seat, now: now || still });
       return;
     }
-    if (id !== 'muta') send(id, { cmd: 'hide', layers: sc.hide ?? [] });
-    send(id, { cmd: 'explode', k: sc.explode ?? 0 });
+    if (!scrub && id !== 'muta') send(id, { cmd: 'hide', layers: sc.hide ?? [] });
+    if (!scrub) send(id, { cmd: 'explode', k: sc.explode ?? 0 });
     // 剖开看时镜头由剖切自己摆到正对剖面处，不另换视角
-    if (id !== 'muta') {
+    if (!scrub && id !== 'muta') {
       send(id, { cmd: 'cut', axis: sc.cut?.axis ?? null, k: sc.cut?.k, tilt: sc.cut?.tilt });
       if (sc.view && !sc.cut) send(id, { cmd: 'view', view: sc.view, now: now || still });
     }
     if (sc.part) send(id, { cmd: 'part', part: sc.part });
     else send(id, { cmd: 'layer', layer: sc.layer ?? null });
-    send(id, { cmd: 'tags', tags: sc.tags ?? [] });
+    send(id, { cmd: 'tags', tags: sc.tags ?? [], tagPlane: scrub && jumpSequence ? sc.cut?.k ?? null : undefined });
     send(id, { cmd: 'guides', names: sc.guides ?? [] });
-    send(id, { cmd: 'jumps', on: !!sc.jumps, ms, ...(beams && card?.classList.contains('nc-beams') ? { part: sc.part, now } : {}) });
-    if (id === 'muta') {
+    send(id, { cmd: 'jumps', on: !!sc.jumps, step: sc.jumps ? Number(card?.dataset.focus) : undefined, ms, scrub, ...(!scrub && beams && card?.classList.contains('nc-beams') ? { part: sc.part, now } : {}) });
+    if (!scrub && id === 'muta') {
       if (card) send(id, {cmd: 'tower-study', ...towerShot(card), ms, now: now || still});
     }
   };
@@ -1377,6 +1377,11 @@ function wireScrolly(topics: StudyTopic[]) {
       seeking = true;
       // 华严寺换殿还要切换可操作的画框、殿名与加载状态。
       if (huayan && current.model !== shown) apply(current, true, el, ms);
+    }
+    else if (fromScroll) {
+      // 唐殿和木塔只切换讲解、引线及选择状态，机位与显隐由同一帧的滚动位置给出。
+      seeking = true;
+      apply(current, false, el, ms, true);
     }
     else if (huayan || hasSequence || follow) apply(current, false, el, ms);
     else settle = window.setTimeout(() => apply(current), ready.has(shown) ? 90 : 0);
@@ -1438,7 +1443,7 @@ function wireScrolly(topics: StudyTopic[]) {
   const pace = guidePace();
   let measuredWidth = innerWidth, measuredHeight = stage.clientHeight;
   let pinnedStep: HTMLElement | undefined;
-  function detailSegment(parts: { id: string }[], progress: number, topic?: string) {
+  function segmentAt(progress: number, topic?: string) {
     const at = Math.round(progress);
     const dir = Math.sign(progress - at);
     const rest = .09;
@@ -1446,7 +1451,11 @@ function wireScrolly(topics: StudyTopic[]) {
     // 稷王庙两朵铺作之间的中间机位已经分段缓动，保留输入的线性进度。
     const glide = shown === 'jiwang' && ((topic === 'brackets' && progress > 1) || (topic === 'ends' && progress < 1));
     const weight = glide ? u : u * u * (3 - 2 * u);
-    return { from: parts[at].id, to: parts[at + dir].id, weight, position: at + dir * weight };
+    return { at, next: at + dir, weight, position: at + dir * weight };
+  }
+  function detailSegment(parts: { id: string }[], progress: number, topic?: string) {
+    const { at, next, weight, position } = segmentAt(progress, topic);
+    return { from: parts[at].id, to: parts[next].id, weight, position };
   }
   const pick = () => {
     const timing = still ? undefined : pace.read();
@@ -1471,9 +1480,10 @@ function wireScrolly(topics: StudyTopic[]) {
     let progress: number | undefined;
     if (sequential && best) {
       progress = readSequence(best, line);
-      if (beams && previous !== best.dataset.focus && best.classList.contains('on')) {
+      if (beams && best.classList.contains('nc-beams') && previous !== best.dataset.focus && best.classList.contains('on')) {
         current = JSON.parse(best.dataset.scene!);
-        apply(current, false, best, timing?.move);
+        apply(current, false, best, timing?.move, follow);
+        if (follow) seeking = true;
       }
       if (!scrubHall && (hallSequence || detailSequence) && previous !== best.dataset.focus && best.classList.contains('on')) apply(current, false, best, timing?.move);
     }
@@ -1491,6 +1501,8 @@ function wireScrolly(topics: StudyTopic[]) {
       detailProgress = scrub?.position;
     }
     const adjacent = follow && best && !box.classList.contains('no-model') ? betweenCards(steps, rects, best, line) : undefined;
+    // 快速从入场越过首卡时，不能再由入场终点覆盖已经开始的跨卡镜头。
+    if (best === steps[0]) best.toggleAttribute('data-leaving', !!adjacent);
     if (huayan && follow && best) {
       if (!best.classList.contains('on') || adjacent) stage.classList.add('hy-scrubbing');
       if (adjacent && scenes[steps.indexOf(best)].model !== scenes[steps.indexOf(adjacent.neighbor)].model) {
@@ -1498,7 +1510,7 @@ function wireScrolly(topics: StudyTopic[]) {
         prepareCrossing();
       } else leaveHalls();
     }
-    if (best) activate(best, timing?.move, scrubHall && sequential);
+    if (best) activate(best, timing?.move, follow && !box.classList.contains('no-model'));
     if (crossing) revealHalls();
     // 避让属于布局。开启减少动效时也要避开进入画面的卡片。
     const visibleRects = hasSequence ? steps.map(s => s.getBoundingClientRect()) : rects;
@@ -1509,7 +1521,7 @@ function wireScrolly(topics: StudyTopic[]) {
     } else links.classList.remove('jc-covered');
     if (follow && best && !box.classList.contains('no-model')) {
       fadeCards(steps, visibleRects, line, !!inset.bottom);
-      if ((detailSequence || hallSequence || beams) && adjacent) readSequence(adjacent.neighbor, line);
+      if (hasSequence && adjacent) readSequence(adjacent.neighbor, line);
       if (scrubHall) {
         // 读到子项时让镜头停稳。两个子项交界处用相同的半程姿态，倒退也按原路走。
         if (segment && !adjacent && ready.has(shown)) {
@@ -1521,39 +1533,22 @@ function wireScrolly(topics: StudyTopic[]) {
           seeking = false;
         } else detailProgress = undefined;
       }
-      if (towerSequence) {
-        const ids = towerKeys[best.dataset.tower!];
-        if (ids && progress !== undefined && !adjacent && ready.has(shown)) {
-          // 同一层中部留出阅读区。往下逐层上升，沿暗层斜撑回到首层，再逐圈读柱网。
-          const at = Math.round(progress);
-          const next = at + Math.sign(progress - at);
-          const t = Math.max(0, (Math.abs(progress - at) - .12) / .76);
-          const weight = t * t * (3 - 2 * t);
-          const key = best.dataset.tower + '/' + (at + Math.sign(progress - at) * weight).toFixed(4);
-          if (seeking || (towerPosition !== key && (weight > 0 || towerPosition))) {
-            send(shown, { cmd: 'tower-flow', a: towerShot(best, ids[at]), b: towerShot(best, ids[next]), weight, ms: timing?.track });
+      // 两座唐殿的逐跳、梁架和木塔的三组子项都在停留区让出视角控制权。
+      if ((towerSequence || jumpSequence) && progress !== undefined && !adjacent && ready.has(shown)) {
+        const { at, next, weight, position } = segmentAt(progress);
+        if (seeking || previous !== best.dataset.focus ||
+            (position !== partProgress && (weight > 0 || partProgress !== undefined))) {
+          if (towerSequence) {
+            const ids = towerKeys[best.dataset.tower!];
+            send(shown, { cmd: 'tower-flow', now: true, a: towerShot(best, ids[at]), b: towerShot(best, ids[next]), weight, ms: timing?.track });
+          } else {
+            const part = (n: number) => current.jumps ? { ...current, step: n + 1 } : { ...current, part: beamParts[n] };
+            send(shown, { cmd: 'fg-flow', a: part(at), b: part(next), weight });
           }
-          towerPosition = key;
-          seeking = false;
-        } else towerPosition = '';
-      }
-      if (beams) {
-        // 每个构件前后留出一段稳定的阅读区。滚过两卡的间隙后，直接接手当前构件，
-        // 避免快滚到平梁或叉手时又被上一段镜头拉回四椽栿。
-        if (progress !== undefined && !adjacent && ready.has(shown)) {
-          const at = Math.round(progress);
-          const u = Math.max(0, (Math.abs(progress - at) - .14) / .72);
-          const weight = u * u * (3 - 2 * u);
-          const position = at + Math.sign(progress - at) * weight;
-          if (seeking || (position !== beamProgress && (weight > 0 || (beamProgress !== undefined && !Number.isInteger(beamProgress))))) {
-            const next = at + Math.sign(progress - at);
-            send(shown, { cmd: 'fg-flow', a: { ...current, part: beamParts[at] }, b: { ...current, part: beamParts[next] },
-              weight, ms: timing?.track });
-          }
-          beamProgress = position;
-          seeking = false;
-        } else beamProgress = undefined;
-      }
+        }
+        partProgress = position;
+        seeking = false;
+      } else partProgress = undefined;
       const i = steps.indexOf(best);
       if ((adjacent || seeking) && ready.has(shown)) {
         const j = adjacent ? steps.indexOf(adjacent.neighbor) : i;
@@ -1567,8 +1562,11 @@ function wireScrolly(topics: StudyTopic[]) {
             track.weight = adjacent.linear;
           send(shown, { cmd: 'jc-flow', mode: mode(best), next: mode(steps[j]), ...track,
             seat: best.dataset.seat, rows: best.dataset.rows, now: true });
-        } else if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(best), b: towerShot(steps[j]), ...track });
-        else send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], ...track });
+        } else if (shown === 'muta') send(shown, { cmd: 'tower-flow', now: true, a: towerShot(best), b: towerShot(steps[j]), ...track });
+        else {
+          const shot = (n: number) => scenes[n].jumps ? { ...scenes[n], step: Number(steps[n].dataset.focus) } : scenes[n];
+          send(shown, { cmd: 'fg-flow', a: shot(i), b: shot(j), ...track });
+        }
         seeking = !!adjacent;
       }
     }
@@ -1590,6 +1588,7 @@ function wireScrolly(topics: StudyTopic[]) {
     measuredWidth = innerWidth;
     measuredHeight = stage.clientHeight;
     if (changed && crossing) leaveHalls();
+    if (changed) partProgress = undefined;
     if (changed || shown === 'muta') apply(current, true);
     onScroll();
   });
@@ -1605,10 +1604,9 @@ function wireScrolly(topics: StudyTopic[]) {
       stage.classList.remove('hy-scrubbing');
       leaveHalls();
     }
-    if (beams) beamProgress = undefined;
+    partProgress = undefined;
     const resetLayers = shown === 'shanhuadian' && (blend || detailProgress !== undefined);
     detailProgress = undefined;
-    if (towerSequence) towerPosition = '';
     if (shown === 'nanchan' && !still && !dest.classList.contains('on')) {
       const old = steps.find(s => s.classList.contains('on'));
       if ((old?.matches('.fg-jumps') && dest.matches('.nc-beams')) || (old?.matches('.nc-beams') && dest.matches('.fg-jumps'))) {
@@ -1617,7 +1615,8 @@ function wireScrolly(topics: StudyTopic[]) {
     }
     if (follow && seeking) {
       seeking = false;
-      if (!huayan && !hallSequence && shown !== 'muta' && shown !== 'shengmudian') send(shown, { cmd: 'fg-flow', a: scenes[index], b: scenes[index], weight: 0 });
+      if (beams || shown === 'foguang') send(shown, { cmd: 'fg-release' });
+      if ((towerSequence || beams || shown === 'foguang') && dest.classList.contains('on')) apply(current, false, dest);
     }
     if (resetLayers) {
       blend = undefined;

@@ -90,7 +90,16 @@ export function wireReading(
     const n = Number(query.get('jump'));
     k = query.get('guide') === 'brackets' && ['post', 'between'].includes(query.get('part') ?? '') && [1, 2].includes(n) ? n : 0;
   }
-  let playing = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const jumpCard = (page.id === 'foguang' || nanchan) && !matchMedia('(prefers-reduced-motion: reduce)').matches
+    ? cards[topics.findIndex(t => t.guideId === 'jumps') + 1] : undefined;
+  if (jumpCard) {
+    const requested = Number(query.get('jump'));
+    if (query.get('guide') === 'jumps' && Number.isInteger(requested) && requested > 0 && requested <= total) k = requested;
+    jumpCard.dataset.focus = String(k);
+    mountSequence(jumpCard, Array.from({length: total}, (_, i) => ({ id: String(i + 1), text: '' })),
+      id => { jumpCard.dataset.focus = id; });
+  }
+  let playing = !jumpCard && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   let pending: number | undefined;
   let locked = false;
   window.addEventListener('message', (e) => {
@@ -100,6 +109,11 @@ export function wireReading(
     if (e.data?.type !== 'jump-state') return;
     k = e.data.k;
     playing = e.data.playing;
+    // 只有按钮、实拍返回和读者主动播放会反向定位正文，滚动回执不能再推动页面。
+    if (jumpCard && e.data.align && jumpCard.classList.contains('on') && !locked) {
+      jumpCard.dataset.focus = String(k);
+      jump(cards.indexOf(jumpCard));
+    }
     if (pending) {
       control(pending);
       pending = undefined;
@@ -255,7 +269,7 @@ export function wireReading(
     void document.fonts.ready.then(() =>
       requestAnimationFrame(() => {
         const n = Number(query.get('jump'));
-        if (topics[selected].guideId === 'jumps' && Number.isInteger(n) && n > 0 && n <= total) pending = n;
+        if (!jumpCard && topics[selected].guideId === 'jumps' && Number.isInteger(n) && n > 0 && n <= total) pending = n;
         jump(selected + 1, false);
       }),
     );

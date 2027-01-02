@@ -23,6 +23,7 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
   // 每个网格的材质是自己的一份（kit.ts），各带一个 0–1 的量：0 原样，1 完全退后
   const lamp = { value: 0 };
   const step = { value: 0 };
+  const jumpWeight = { value: 1 };
   const off = { value: 0 };
   let lampTo = 0;
   const items = model.meshes.map((mesh) => {
@@ -40,9 +41,10 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
         // 南禅寺的华栱合并在一个网格里，按顶点跳号区分当前跳、上一跳和其他构件。
         if (grouped) {
           shader.uniforms.selectedJump = step;
+          shader.uniforms.jumpWeight = jumpWeight;
           shader.vertexShader = 'attribute float jumpIndex; varying float vJump;\n' +
             shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvJump = jumpIndex;');
-          shader.fragmentShader = 'varying float vJump; uniform float selectedJump;\n' + shader.fragmentShader;
+          shader.fragmentShader = 'varying float vJump; uniform float selectedJump, jumpWeight;\n' + shader.fragmentShader;
         }
         shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float recede;\nuniform float lamp;').replace(
           '#include <metalnessmap_fragment>',
@@ -56,8 +58,11 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
           ${LAMP}
           float fade = recede;
           ${grouped ? `if (selectedJump > 0.5) {
-            fade = vJump > 0.5 && vJump < selectedJump ? 0.5 : 1.0;
-            if (abs(vJump - selectedJump) < 0.25) fade = 0.0;
+            float lo = floor(selectedJump);
+            float hi = ceil(selectedJump);
+            float a = abs(vJump - lo) < 0.25 ? 0.0 : (vJump > 0.5 && vJump < lo ? 0.5 : 1.0);
+            float b = abs(vJump - hi) < 0.25 ? 0.0 : (vJump > 0.5 && vJump < hi ? 0.5 : 1.0);
+            fade += jumpWeight * (mix(a, b, fract(selectedJump)) - 1.0);
           }` : ''}
           diffuseColor.rgb = mix(litC, clay, fade);`,
         );
@@ -71,7 +76,8 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
   let moving = false;
   return {
     /** 每个网格留几成（1 原样，0 完全退后）；null 全部原样 */
-    set(level: ((mesh: THREE.Object3D) => number) | null, k = 0, strength = 1) {
+    set(level: ((mesh: THREE.Object3D) => number) | null, k = 0, strength = 1, jumpMix = 1) {
+      jumpWeight.value = jumpMix;
       step.value = k;
       for (const it of items) it.to = level ? 1 - level(it.mesh) : 0;
       lampTo = level ? strength : 0;

@@ -2383,13 +2383,12 @@ body:not(.bare) .nc-split-tag {
 
 .fg-continuous :is(.nc-guides,.nc-jump-note,.nc-jump-line,.nc-tag) {
   opacity:var(--fg-lines,1);
-  transition:opacity 105ms linear;
 }
 
 /* 南禅寺剖面切换，分层小图与构件引线同步淡入，避免在镜头中途突然出现。 */
 .nc-continuous .nc-draw-inset {
   opacity: var(--fg-lines, 1);
-  transition: opacity 135ms linear, transform 200ms var(--ease);
+  transition: transform 200ms var(--ease);
 }
 .nc-continuous .nc-draw-inset.idle {
   opacity: calc(.55 * var(--fg-lines, 1));

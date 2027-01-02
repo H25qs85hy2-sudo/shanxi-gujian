@@ -1,4 +1,4 @@
-import { Vector3, Mesh, CustomBlending, ConstantAlphaFactor, OneMinusConstantAlphaFactor, MathUtils, type Material } from 'three';
+import { DirectionalLight, type Object3D, Vector3, Mesh, CustomBlending, ConstantAlphaFactor, OneMinusConstantAlphaFactor, MathUtils, type Material } from 'three';
 import { LAYERS, type BuiltModel } from '../model/kit';
 import type { createStage } from '../stage';
 import type { createSpotlight } from '../model/spotlight';
@@ -148,10 +148,15 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
     const goal = start.map((alpha,i)=>MathUtils.lerp(alpha,end[i],weight));
     const initial = [...current];
     return (progress:number) => {
+      let partial = 0;
       layers.forEach((set,i) => {
         current[i] = MathUtils.lerp(initial[i],goal[i],progress);
-        set(MathUtils.smoothstep(current[i],.09,.92));
+        const order = i / (LAYERS.length - 1);
+        const value = MathUtils.smoothstep(current[i], .04 + .42 * order, .54 + .42 * order);
+        partial = Math.max(partial, 4 * value * (1 - value));
+        set(value);
       });
+      if (sun) sun.shadow.intensity = shadow * (1 - .8 * partial);
     };
   }
   function shot(s: Reading) {
@@ -231,13 +236,26 @@ export function towerGuide(wrap: HTMLElement, stage: ReturnType<typeof createSta
       contour.removeAttribute('d');
       reference.removeAttribute('d');
     }
-    if (s.topic === 'bracing') {
-      spot.set(m => Number(m.userData.part === 'xiecheng' && m.userData.tier === Number(s.brace)));
-    } else if (overview) spot.set(null);
-    else if (on)
-      spot.set((m) =>
-        col ? Number(m.userData.tier === 1 && m.userData.part === s.ring) : Number(m.userData.tier === Number(s.level)),
-      );
+    spot.set(focus(s));
   }
-  return {select,shot,mix};
+  // 先计算两端的强调对象。剖切从一层走到下一层时，木色与素色也按同一权重交接。
+  function focus(s: Reading) {
+    const level = Number(s.level), brace = Number(s.brace);
+    switch (s.topic) {
+      case 'bracing': return (m: Object3D) => Number(m.userData.part === 'xiecheng' && m.userData.tier === brace);
+      case 'columns': return (m: Object3D) => Number(m.userData.tier === 1 && m.userData.part === s.ring);
+      case 'levels': return (m: Object3D) => Number(m.userData.tier === level);
+      case 'stack': return (m: Object3D) => Number(m.parent === model.layers['柱']);
+      default: return null;
+    }
+  }
+  const sun = stage.scene.children.find((o): o is DirectionalLight => o instanceof DirectionalLight && o.castShadow);
+  const shadow = sun?.shadow.intensity ?? 1;
+  function light(a: Reading, b: Reading, weight: number) {
+    const from = focus(a), to = focus(b);
+    spot.set(from || to ? m => MathUtils.lerp(from?.(m) ?? 1, to?.(m) ?? 1, weight) : null,
+      0, MathUtils.lerp(Number(!!from), Number(!!to), weight));
+    spot.tick(true);
+  }
+  return {select,shot,mix,light};
 }
