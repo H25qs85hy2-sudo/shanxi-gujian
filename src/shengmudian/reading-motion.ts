@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { LAYERS, type BuiltModel } from '../model/kit';
 import { createCut } from '../model/cut';
 import { sectionPose } from '../model/section-pose';
+import type { createSpotlight } from '../model/spotlight';
 import type { createStage } from '../stage';
 import { XS, ZS, SIZES, col, Wo } from './params';
 
@@ -21,7 +22,7 @@ export function origin(s: string) {
 }
 export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createStage>, model: BuiltModel,
   place: (p: THREE.Vector3,t: THREE.Vector3,f: number) => void,
-  detail: (kind:'col'|'bu') => THREE.Group) {
+  detail: (kind:'col'|'bu') => THREE.Group, spot: ReturnType<typeof createSpotlight>) {
   const {camera,controls} = stage;
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const layers = LAYERS.map(key => fade(model.layers[key]));
@@ -71,7 +72,9 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
         return 1;
       });
       weights.push(+(s==='pingang'),+(s==='ang'));
-      return {p,t,fov,clips,weights};
+      const focus = ['depth','langfu','tongzhu','eave','pingang','ang'].map(name => +(s===name));
+      focus.push(+plan(s));
+      return {p,t,fov,clips,weights,focus};
     };
     if (s==='facade') return look(new V(0,farY*(bottom && h < 300 ? .66 : .49),0),new V(.16,.037,1),farX*(bottom && h < 300 ? 3.04 : 2.57),farY*1.23,29);
     if (s==='dragon') return look(new V(bay*.89,H+base*.71,ZS.A),new V(.40,-.09,1),6.65,base*1.03,33);
@@ -92,15 +95,47 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
   function between(a: Shot,b: Shot,k: number): Shot {
     if (k >= 1) return b;
     if (k <= 0) return a;
-    const angle = (v:Shot) => new THREE.Spherical().setFromVector3(v.p.clone().sub(v.t));
+    const angle = (v:Pick<Shot,'p'|'t'>) => new THREE.Spherical().setFromVector3(v.p.clone().sub(v.t));
     const pose = sectionPose(angle(a),angle(b),a.t,b.t,a.fov,b.fov,k);
+    // 两朵原位铺作沿面阔相邻。侧面平移会让昂尾相互穿插，中途绕向前檐，同时把两朵收入画面。
+    const n = LAYERS.length;
+    const pair = (a.weights[n]-b.weights[n])*(b.weights[n+1]-a.weights[n+1]);
+    if (pair > 0) {
+      const arc = 4*k*(1-k)*pair;
+      const side = angle(pose);
+      side.theta = lerp(side.theta,.19,arc);
+      side.radius *= 1+.23*arc;
+      pose.p.setFromSpherical(side).add(pose.t);
+    }
     const clips = a.clips.clone().lerp(b.clips,k);
-    return {...pose,clips,weights:a.weights.map((v,i)=>lerp(v,b.weights[i],k))};
+    const mix = (x: number[],y: number[]) => x.map((v,i)=>lerp(v,y[i],k));
+    return {...pose,clips,weights:mix(a.weights,b.weights),focus:mix(a.focus,b.focus)};
   }
   let active: Shot | undefined;
   let flight: {a:Shot;b:Shot;start:number;duration:number;flow:boolean} | undefined;
   const home = new V();
   let tolerance=0;
+  // 灯光和构件强调也属于机位。停在两个构件之间时，保留此处的着色比例。
+  const sun = stage.scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight && o.castShadow);
+  const shadow = sun?.shadow.intensity ?? 1;
+  let previous: number[] = [];
+  function light(focus:number[]) {
+    if (focus.every((v,i)=>v===previous[i])) return;
+    previous=focus;
+    const [depth,beam,post,eave,flat,ang,columns] = focus;
+    const strength = focus.reduce((v,w)=>v+w,0);
+    spot.set(strength ? mesh => {
+      const {part,col} = mesh.userData;
+      const main = part==='langfu' || part==='tongzhu';
+      const loss = (main || col==='A4' || col==='C4' ? 0 : .9*depth)
+        + (main ? .55*(part==='langfu'?post:beam) : .94*(post+beam))
+        + (part==='pingang'||part==='ang'?0:.87*eave)
+        + (part==='pingang'?0:.88*flat) + (part==='ang'?0:.88*ang)
+        + (part==='zhu'?0:.78*columns);
+      return 1-loss;
+    } : null,0,strength);
+    spot.tick(true);
+  }
   function present(frame: Shot) {
     active=frame;
     place(frame.p,frame.t,frame.fov);
@@ -108,14 +143,23 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
     // 向柱网俯转时先让出屋面，逆向沿同一条轨迹复原。
     const toPlan = 1-smoothstep(frame.clips.y,low,farY);
     const detailWeight = Math.max(frame.weights[LAYERS.length],frame.weights[LAYERS.length+1]);
+    light(frame.focus);
     layers.forEach((set,i) => {
       const visible = i>=6 ? 1-smoothstep(toPlan,.005,.31) : i>=2 ? 1-smoothstep(toPlan,.08,.82) : 1;
-      const keep = i >= 2 ? 1 - smoothstep(detailWeight,.23,.72) : 1;
-      set(keep * visible * smoothstep(frame.weights[i],.05,.84));
+      // 特写进出时各层已有独立权重；避免重复淡出令整殿在数帧内骤然变白。
+      const layer = smoothstep(frame.weights[i],.05,.84);
+      const opacity = visible * lerp(layer,Math.sqrt(layer),smoothstep(detailWeight,0,.26));
+      set(opacity);
+      if (LAYERS[i]==='屋面') {
+        // 屋面、墙体淡入时的遮蔽随不透明度变化，避免第一片瓦出现就遮住整座殿。
+        model.layers['屋面'].userData.aoReveal = smoothstep(opacity,.33,.92) * smoothstep(frame.weights[2],.1,.78);
+        if (sun) sun.shadow.intensity = shadow*(1-smoothstep(opacity,0,.19)+smoothstep(opacity,.31,.91));
+      }
     });
-    // 从檐下接近时，先在原位完成材质交接，再淡出殿身。两朵特写互换仍按原节奏。
+    // 从檐下接近时，先在原位完成材质交接，再淡出殿身。两朵特写互换时让它们在中间一同显现。
     const assembled = smoothstep(frame.weights[LAYERS.indexOf('铺作')],.1,.55);
-    const handover = lerp(.72,.22,assembled);
+    const both = Math.min(frame.weights[LAYERS.length], frame.weights[LAYERS.length+1]);
+    const handover = lerp(lerp(.72,.38,smoothstep(both,0,.36)),.22,assembled);
     parts.forEach((set,i) => set(smoothstep(frame.weights[LAYERS.length+i],.03,handover)));
     controls.update();
     camera.updateMatrixWorld();

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { board, V, type Guide } from '../model/huayan';
+import { board, hallLight, V, type Guide } from '../model/huayan';
+import type { Shot } from '../model/huayan-motion';
 import { Collector } from '../model/kit';
 import { outerSet } from './model';
 import { col, Db, MODEL, F, PU_TOP, T, Wb, PINGQI } from './params';
@@ -41,13 +42,14 @@ export const lower: Guide = (...args) => {
   const base = wood.clone();
   base.color.set(0x876345);
   // 每跳保留自己的材质，淡入淡出时不替换网格材质。
-  const arms: { jump: number; mat: THREE.MeshStandardMaterial }[] = [];
+  const arms: { jump: number; mat: THREE.MeshStandardMaterial; grain: { value: number } }[] = [];
   for (const [k, b] of [...c.buckets])
     if (b.part === 'huagong') {
       c.buckets.delete(k);
       b.geos.forEach((g, i) => c.buckets.set(k + i, { ...b, geos: [g], jump: i + 1 }));
     }
   details.userData.inPlace = true;
+  details.userData.scrub = true;
   for (const mesh of c.build(mats)) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -56,36 +58,55 @@ export const lower: Guide = (...args) => {
     if (jump) {
       const mat = wood.clone();
       mesh.material = mat;
-      arms.push({ jump, mat });
+      // 退成素色的华栱只淡去木纹，不在滚动分界切换贴图、重新编译材质。
+      const grain = { value: 1 };
+      mat.onBeforeCompile = shader => {
+        shader.uniforms.grain = grain;
+        shader.fragmentShader = 'uniform float grain;\n' + shader.fragmentShader.replace(
+          '#include <map_fragment>',
+          'vec4 plainWood = diffuseColor;\n#include <map_fragment>\ndiffuseColor = mix(plainWood, diffuseColor, grain);',
+        );
+      };
+      arms.push({ jump, mat, grain });
     } else if (part === 'ludou') mesh.material = base;
     const surface = mesh.material as THREE.MeshStandardMaterial;
     surface.polygonOffset = true;
     surface.polygonOffsetUnits = jump ? -8 * (4 - jump) : -8;
   }
-  function change() {
-    if (mode() === 'lean' || mode() === 'ceiling') {
-      const part = mode() === 'lean' ? 'zhu' : 'pingqi';
-      spot.set((m) => (m.userData.part === part ? 1 : 0));
-    } else if (mode() === 'locate') {
-      spot.set((m) =>
-        m.userData.col === A.id || ['ludou', 'huagong', 'dou', 'henggong', 'shuatou', 'timu'].includes(m.userData.part)
-          ? 1
-          : 0.18,
-      );
-    } else {
-      const step = mode() === 'first' ? 1 : mode() === 'second' ? 2 : 0;
-      for (const { jump, mat } of arms) {
-        const target = !step ? wood : step === jump ? red : plain;
-        mat.color.copy(target.color);
-        mat.emissive.copy(target.emissive);
-        if (mat.map !== target.map) {
-          mat.map = target.map;
-          mat.needsUpdate = true;
+  const light = hallLight(args, details);
+  const bracketParts = new Set(['ludou', 'huagong', 'dou', 'henggong', 'shuatou', 'timu']);
+  let previous: number[] = [];
+  function arrange(_: number, shot: Shot) {
+    light(shot);
+    const focus = shot.focus!;
+    const [lean, bracket, ceiling, first, second] = focus;
+    if (focus.some((v, i) => i < 3 && v !== previous[i])) {
+      spot.set(m => {
+        const { part, col } = m.userData;
+        const inSet = col === A.id || bracketParts.has(part);
+        return (part === 'zhu' ? lean : 0) + (inSet ? 1 : .18) * bracket + (part === 'pingqi' ? ceiling : 0);
+      });
+      spot.tick(true);
+    }
+    if (first !== previous[3] || second !== previous[4]) {
+      for (const { jump, mat, grain } of arms) {
+        const hot = jump === 1 ? first : second;
+        const muted = first + second - hot;
+        grain.value = 1 - muted;
+        for (const key of ['color', 'emissive'] as const) {
+          mat[key].copy(wood[key]).lerp(red[key], grain.value > 0 ? hot / grain.value : 0)
+            .lerp(plain[key], muted);
         }
       }
     }
+    previous = focus;
   }
-  function pose(s: string, tilted: boolean) {
+  function pose(s: string, tilted: boolean): Shot {
+    const shot = cameraShot(s, tilted);
+    return { ...shot, focus: [+(s === 'lean'), +(s !== 'lean' && s !== 'ceiling'),
+      +(s === 'ceiling'), +(s === 'first'), +(s === 'second')] };
+  }
+  function cameraShot(s: string, tilted: boolean) {
     if (s === 'lean') return frame(pt(0, 5.3, 0), new V(0, -0.045, 1), Wb * 3.05, 16.8, 32, 0, 0, 1);
     if (s === 'ceiling') return frame(pt(0, PINGQI[1] - 0.65, -Db * 0.32), new V(0.09, -0.37, 1), 14, 11, 65);
     if (s === 'locate')
@@ -158,5 +179,5 @@ export const lower: Guide = (...args) => {
       mark('栌斗', 0.78, 0.76, O(0, (F.ludou[3] * 0.65) / 1000));
     }
   }
-  return start(pose, draw, change);
+  return start(pose, draw, () => {}, arrange);
 };

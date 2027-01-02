@@ -56,7 +56,7 @@ export function wireCamera(root: HTMLElement) {
       buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(i === active)));
     }
     if (ready && lead!.classList.contains('on') && (k < 1 || (last >= 0 && last < 1))) {
-      approach(k, timing?.track, now || sh || yl);
+      approach(k, timing?.track, now || sh || yl || hy || jc);
     }
     last = k;
   }

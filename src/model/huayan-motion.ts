@@ -72,7 +72,7 @@ export function hallMotion(
       const walls = reveal ? reveal(LAYERS[i], s.open) : i === 2 || i >= roof ? 1 - smoothstep(s.open, 0.05, 0.68) : 1;
       fade(hall * plan * walls);
     });
-    const opacity = smoothstep(s.detail, .04, details.userData.inPlace ? .2 : .65);
+    const opacity = smoothstep(s.detail, .04, details.userData.detailEnd ?? (details.userData.inPlace ? .2 : .65));
     close(opacity);
     if (details.userData.inPlace && opacity > 0 && opacity < 1) details.renderOrder = 30;
     controls.update();

@@ -2806,7 +2806,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
       const recede = cfg.name === 'shanhuadian' && next === 'recede';
       const approach = next === 'approach' && ((cfg.name === 'shengmudian' && mode === '') || ((cfg.name === 'huayandian' || cfg.name === 'shanhuadian' || cfg.name === 'sanqing' || cfg.name === 'jiwang') && mode === 'overview'));
       if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= (recede || approach ? 1 : .5))
-        detailGuide(mode, {next, weight, ms: guideMs, now: (approach || cfg.name === 'jiwang' || cfg.name === 'sanqing' || cfg.name === 'shanhuadian') && !!d.now});
+        detailGuide(mode, { next, weight, seat: e.data.seat, rows: e.data.rows, ms: guideMs, now: !!d.now });
       return;
     }
     if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {

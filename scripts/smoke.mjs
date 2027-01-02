@@ -160,9 +160,9 @@ try {
           const label = text => model.locator('.hy-tag').filter({ hasText: text });
           const choose = name => tap(card.getByRole('button', { name, exact: true }));
           await label('尽间 · 六柱').waitFor({ timeout: 60000 });
-          // 停在上下寺分界两侧再折返。每一帧都有完整底图，换殿无需继续滚动才能结束。
+          // 在上下寺交界处停手、越界、折返。底图始终不透明，遮罩和两幅画面一起停在对应位置。
           await page.locator('[data-model="bojia"].open:not(.loading)').waitFor({ state: 'attached', timeout: 60000 });
-          for (const [fraction, expected] of [[.47, 'huayandian'], [.51, 'bojia'], [.49, 'huayandian']]) {
+          for (const [fraction, expected] of [[.4, 'huayandian'], [.54, 'bojia'], [.4, 'huayandian'], [1, 'bojia'], [0, 'huayandian']]) {
             const valid = await page.evaluate(async ([k, hall]) => {
               const a = document.querySelector('[data-station="base"]').getBoundingClientRect().bottom;
               const b = document.querySelector('[data-station="lean"]').getBoundingClientRect().top;
@@ -171,14 +171,22 @@ try {
               const lower = stage.querySelector('[data-model="bojia"]');
               scrollBy({top: a + (b - a) * k - innerHeight / 2, behavior: 'instant'});
               const start = performance.now();
+              const t = Math.max(0, Math.min(1, (k - .08) / .84));
+              const expectedMask = t * t * (3 - 2 * t) * 100;
+              const sample = () => [getComputedStyle(lower).maskPosition, ...frames.map(f =>
+                getComputedStyle(f.querySelector('iframe')).translate)].join('/');
               while (performance.now() - start < 3000) {
                 await new Promise(requestAnimationFrame);
                 if (frames.some(f => getComputedStyle(f).opacity !== '1')) return false;
                 const station = hall === 'bojia' ? 'lean' : 'base';
+                const pos = parseFloat(getComputedStyle(lower).maskPosition.split(' ')[1]);
                 if (document.querySelector('.bp-step.on')?.dataset.station !== station ||
-                    stage.dataset.hall !== hall || lower.getAnimations().length) continue;
-                if (frames.every(f => f.inert === (f.dataset.model !== hall)) &&
-                    parseFloat(getComputedStyle(lower).maskPosition.split(' ')[1]) === (hall === 'bojia' ? 100 : 0)) return true;
+                    stage.dataset.hall !== hall || lower.getAnimations().length ||
+                    !Number.isFinite(pos) || Math.abs(pos - expectedMask) > 1) continue;
+                if (!frames.every(f => f.inert === (f.dataset.model !== hall))) continue;
+                const held = sample();
+                await new Promise(resolve => setTimeout(resolve, 240));
+                return sample() === held;
               }
               return false;
             }, [fraction, expected]);
@@ -861,6 +869,19 @@ try {
           const next = rail ? start + rail.offsetHeight - card.offsetHeight
             : start + card.nextElementSibling.nextElementSibling.getBoundingClientRect().top
               + card.nextElementSibling.nextElementSibling.offsetHeight / 2 - innerHeight / 2;
+          if (['huayandian', 'shengmudian'].includes(frame.parentElement.dataset.model)) {
+            const samples = [];
+            for (const k of [.4, .54, .4]) {
+              move(start + (next - start) * k / 2);
+              await wait(150);
+              const still = pose();
+              await wait(300);
+              if (pose() !== still) throw new Error('停手后镜头仍在移动');
+              samples.push(still);
+            }
+            if (samples[0] === home || samples[0] === samples[1] || samples[0] !== samples[2])
+              throw new Error('子项中途没有按滚动位置取景或未原路返回');
+          }
           move(next);
           // 等真实镜头开始走，避免把机器编译着色器的时间算作响应延迟。
           const until = performance.now() + 3000;

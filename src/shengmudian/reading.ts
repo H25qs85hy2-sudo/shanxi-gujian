@@ -86,7 +86,7 @@ export function jinciGuide(
     sets.set(kind, group);
     return group;
   }
-  const motion = jinciMotion(wrap,stage,model,place,detail);
+  const motion = jinciMotion(wrap,stage,model,place,detail,spot);
   const pick = (target: SVGElement) => {
     const area = target.dataset.area ?? target.dataset.hit;
     const pin = target.dataset.pin ?? target.dataset.target;
@@ -107,21 +107,22 @@ export function jinciGuide(
       h = wrap.clientHeight - top - bottom;
     return { left, top, w, h };
   };
-  const fit = (now=false, ms?: number) => {
+  const fit = (now=false, ms?: number, next?: string, weight=0) => {
     const {w,h} = room();
     size = w+':'+h;
     const angle = tilted(mode);
-    views[0].textContent = isPlan()?'俯视':detached()?'侧看':mode==='eave'?'檐下':'侧剖';
-    views.forEach((b,i)=>b.ariaPressed=String(!!i===angle));
-    fade = 1;
-    motion.move(mode,angle,now,undefined,0,false,ms);
+    const title = isPlan()?'俯视':detached()?'侧看':mode==='eave'?'檐下':'侧剖';
+    if (views[0].textContent!==title) views[0].textContent=title;
+    if (views[1].ariaPressed!==String(angle)) views.forEach((b,i)=>b.ariaPressed=String(!!i===angle));
+    fade = 1 - THREE.MathUtils.smoothstep(weight,.045,.32);
+    motion.move(mode,angle,now,next,weight,next !== undefined && tilted(next),ms);
     // 换主题的第一帧就收起引线，画面和标签到位前不可点。
     if (motion.moving) {
       lines.inert = true;
       lines.style.visibility = 'hidden';
       priorAlpha = -1;
     }
-    home.hidden = true;
+    if (!home.hidden) home.hidden = true;
     last = '';
   };
   views.forEach((b,i)=>b.onclick=()=>{
@@ -131,37 +132,33 @@ export function jinciGuide(
   });
   home.onclick = () => fit();
   function enter(next:string, opts: {seat?:string;now?:boolean;next?:string;weight?:number;ms?:number} = {}) {
-    if (opts.next !== undefined) {
-      if (next !== mode || !initialized) return;
+    const pin = opts.seat ?? '';
+    const selected = (next === 'inner' && /^[DE][3-6]$/.test(pin)) || (next === 'short' && /^B[3-6]$/.test(pin)) ? pin : '';
+    const update = !initialized || mode !== next || seat !== selected;
+    mode = next;
+    seat = selected;
+    initialized = true;
+    // 滚动切换构件时直接在本帧换讲解。机位只计算一次，不经过当前子项的终点。
+    if (update) updateLabels();
+    if (!mode && opts.next === 'approach') {
       const w = opts.weight ?? 0;
-      if (!mode && opts.next === 'approach') {
-        fade = THREE.MathUtils.smoothstep(w,.90,.99);
-        const k = w * 2;
-        motion.move(k < 1 ? 'facade' : 'dragon', false, !!opts.now, k < 1 ? 'dragon' : '',
-          THREE.MathUtils.smoothstep(k < 1 ? k : k - 1, .06, .94), false, opts.ms);
-        return;
-      }
-      fade = 1-THREE.MathUtils.smoothstep(w,.045,.32);
-      motion.move(mode,tilted(mode),false,opts.next,w,tilted(opts.next),opts.ms);
+      fade = THREE.MathUtils.smoothstep(w,.90,.99);
+      const k = w * 2;
+      motion.move(k < 1 ? 'facade' : 'dragon', false, !!opts.now, k < 1 ? 'dragon' : '',
+        THREE.MathUtils.smoothstep(k < 1 ? k : k - 1, .06, .94), false, opts.ms);
       return;
     }
-    mode = next;
-    initialized = true;
-    const pin = opts.seat ?? '';
-    seat = (mode === 'inner' && /^[DE][3-6]$/.test(pin)) || (mode === 'short' && /^B[3-6]$/.test(pin)) ? pin : '';
+    fit(opts.now, opts.ms, opts.next, opts.weight);
+  }
+  function updateLabels() {
     art.hidden = !mode;
     wrap.classList.toggle('jc-focus', !!mode);
     labels = [];
     const inFront = point(bay, col('A4').top * 0.54, ZS.A);
     const an = point(bay, base + (T(1) + 0.35 * F.cai) / 1000, ZS.A + (F.low[1] + F.tip[2] * 0.52) / 1000);
     const tip = (k: number) => point(0, base + (T(k) + 0.27 * F.cai) / 1000, (F.low[k] + F.tip[2] * 0.58) / 1000);
-    if (!mode) {
-      spot.set(null);
-      fit(opts.now, opts.ms);
-      return;
-    }
+    if (!mode) return;
     if (detached()) {
-      spot.set(m => m.userData.part === mode ? 1 : .12);
       if (mode === 'pingang')
         labels = [
           ['上层平昂', tip(1), 0.15, 0.34],
@@ -175,26 +172,11 @@ export function jinciGuide(
         ];
       }
     } else if (mode === 'eave') {
-      spot.set((m) => (['pingang', 'ang'].includes(m.userData.part) ? 1 : 0.13));
       labels = [
         ['柱头铺作', an, 0.2, 0.72, 'pingang'],
         ['补间铺作', point(0, base + (T(2) - 93 - F.cai * 0.68) / 1000, ZS.A + F.low[1] / 1000), 0.78, 0.72, 'ang'],
       ];
-    } else if (isPlan()) {
-      spot.set((m) => (m.userData.part === 'zhu' ? 1 : 0.22));
-    } else {
-      const main = ['langfu', 'tongzhu'];
-      spot.set((m) =>
-        mode === 'depth'
-          ? main.includes(m.userData.part) || m.userData.col === 'A4' || m.userData.col === 'C4'
-            ? 1
-            : 0.1
-          : m.userData.part === mode
-            ? 1
-            : main.includes(m.userData.part)
-              ? 0.45
-              : 0.06,
-      );
+    } else if (!isPlan()) {
       const a: Label = ['童柱', point(bay, (post.foot + post.top) / 2, ZS.B), 0.73, 0.2, 'tongzhu'];
       const b: Label = ['四椽栿', point(bay, beam.top - beam.h * 0.5, (ZS.C + ZS.B) / 2), 0.79, 0.49, 'langfu'];
       labels = [a, b];
@@ -215,7 +197,6 @@ export function jinciGuide(
       lines.append(tag);
       return tag;
     });
-    fit(opts.now, opts.ms);
   }
   const v = new V();
   let priorAlpha = -1;
@@ -224,7 +205,7 @@ export function jinciGuide(
     const { w, h, left, top } = room();
     // 从宽窗切到手机时，父页的新占位可能晚一帧到，不能拿负的可用宽度算柱圈。
     if (w < 10 || h < 10) return;
-    if (size !== w + ':' + h) fit(true);
+    if (size !== w + ':' + h && mode) fit(true);
     const alpha = fade * motion.tick();
     wrap.classList.toggle('jc-moving', motion.moving);
     if (priorAlpha !== alpha) {
@@ -235,7 +216,7 @@ export function jinciGuide(
     }
     const hide = !motion.away || fade < 1;
     if (home.hidden !== hide) home.hidden = hide;
-    if (!mode) return;
+    if (!mode || lines.inert) return;
     const sig = [w, h, left, top, hide, ...badge, ...stage.camera.matrixWorld.elements, ...stage.camera.projectionMatrix.elements].join();
     if (last === sig) return;
     last = sig;

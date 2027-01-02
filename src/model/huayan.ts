@@ -3,10 +3,32 @@ import * as THREE from 'three';
 import type { DetailGuide } from './viewer';
 import './huayan.css';
 import { icon } from '../icons';
-import { hallMotion } from './huayan-motion';
+import { hallMotion, type Shot } from './huayan-motion';
 export type Guide = DetailGuide;
 export type XY = [number, number];
 export const V = THREE.Vector3;
+// 华严寺两殿拆解时，整殿与近景使用同一份光照进度。整层隐藏前先收回它投下的阴影。
+export function hallLight([, stage, model]: Parameters<Guide>, details: THREE.Group) {
+  // 预热时即使用与过渡帧相同的混合程序，避免第一次拆出斗拱时同步编译。
+  details.traverse(node => {
+    if (!(node instanceof THREE.Mesh)) return;
+    for (const m of [node.material].flat()) {
+      m.blending = THREE.CustomBlending;
+      m.blendSrc = THREE.ConstantAlphaFactor;
+      m.blendDst = THREE.OneMinusConstantAlphaFactor;
+      m.blendAlpha = 1;
+    }
+  });
+  const sun = stage.scene.children.find((o): o is THREE.DirectionalLight => o instanceof THREE.DirectionalLight && o.castShadow);
+  const intensity = sun?.shadow.intensity ?? 1;
+  const { smoothstep } = THREE.MathUtils;
+  return ({ plan, detail, open }: Shot) => {
+    const roof = (1 - smoothstep(plan, .02, .4)) * (1 - smoothstep(detail, .08, .55));
+    model.layers['屋面'].userData.aoReveal = roof * (1 - smoothstep(open, .05, .64));
+    if (sun) sun.shadow.intensity = intensity * (roof + smoothstep(detail, .65, 1));
+  };
+}
+
 /** 庑殿共用的细看舞台。引线随相机投影，切换子项后按可用画幅重新取景。 */
 export function board(...args: Parameters<Guide>) {
   const [wrap, stage, model, spot, , badge] = args;
@@ -152,6 +174,7 @@ export function board(...args: Parameters<Guide>) {
     customView = options?.view;
     const motion = hallMotion(args, details, arrange, retreat ? '槫' : options?.openFrom, options?.reveal);
     let departure: ReturnType<typeof shotFrame> | undefined;
+    let selectedRows: string | undefined;
     let fade = 1,
       priorAlpha = -1;
     const via = (a: string, b: string) => {
@@ -252,7 +275,10 @@ export function board(...args: Parameters<Guide>) {
     });
     return (next, opts = {}) => {
       if (!next) return;
-      if (opts.next !== undefined && mode === next) {
+      // 同一项内改选柱位时，下一次滚动仍从卡片给出的两缝和柱位取景。
+      const changedPin = (opts.seat !== undefined && opts.seat !== seat) ||
+        (opts.rows !== undefined && opts.rows !== selectedRows);
+      if (opts.next !== undefined && mode === next && !changedPin) {
         move(!!opts.now, opts.next, opts.weight, mode, opts.ms);
         return;
       }
@@ -266,7 +292,8 @@ export function board(...args: Parameters<Guide>) {
       wrap.classList.toggle('hy-active', !['overview', 'base', 'lean', 'ceiling'].includes(mode));
       seat = opts.seat ?? '';
       last = '';
-      change(opts.rows);
+      selectedRows = opts.rows;
+      change(selectedRows);
       if (opts.now) spot.tick(true);
       move(opts.now, opts.next, opts.weight, previous, opts.ms);
     };

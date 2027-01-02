@@ -1165,6 +1165,35 @@ function wireScrolly(topics: StudyTopic[]) {
   // shown 跟随讲解，data-hall 记录已经画好的殿。慢加载时保留上一帧，
   // 只在新机位绘制完成后交接，快速折返时忽略已经过期的回执。
   let handoff = 0;
+  // 上寺柱础、下寺檐柱分别定格在交界机位。两个画布都画好后才移动柔边。
+  let lowerProgress: number | undefined;
+  let crossing: Set<string> | undefined;
+  function revealHalls() {
+    if (!crossing || crossing.size || lowerProgress === undefined) return;
+    stage.dataset.hall = shown;
+    stage.classList.add('hy-crossing');
+    stage.style.setProperty('--hy-lower', String(lowerProgress));
+  }
+  function prepareCrossing() {
+    if (crossing || lowerProgress === undefined || ready.size !== frames.size) return;
+    crossing = new Set(frames.keys());
+    ++handoff;
+    for (const id of crossing) {
+      send(id, { cmd: 'study-covered', on: true });
+      send(id, { cmd: 'inset', ...inset });
+      send(id, { cmd: 'study-detail', mode: hallModeOf(boundary(id)), now: true, handoff });
+    }
+  }
+  function leaveHalls() {
+    lowerProgress = undefined;
+    if (!crossing) return;
+    crossing = undefined;
+    ++handoff;
+    stage.classList.remove('hy-crossing');
+    stage.style.removeProperty('--hy-lower');
+    stage.dataset.hall = shown;
+    send(shown, { cmd: 'study-covered', on: false });
+  }
   // 铺满窗口宽：正文左边还有目录一栏，往左挪多少要量；宽度不含滚动条
   const stage = box.querySelector<HTMLElement>('.bp-stage')!;
   const lane = box.querySelector<HTMLElement>('.bp-stage-lane')!;
@@ -1241,7 +1270,7 @@ function wireScrolly(topics: StudyTopic[]) {
     if (id !== shown) {
       if (huayan) {
         send(shown, { cmd: 'study-covered', on: true });
-        ++handoff;
+        if (!crossing) ++handoff;
       }
       shown = id;
       for (const [k, f] of frames) {
@@ -1273,6 +1302,7 @@ function wireScrolly(topics: StudyTopic[]) {
       return;
     }
     if (huayan && card) {
+      if (crossing) return;
       const switching = !!stage.dataset.hall && stage.dataset.hall !== id;
       send(id, { cmd: 'study-covered', on: false, hideLabels: switching });
       send(id, {
@@ -1343,7 +1373,11 @@ function wireScrolly(topics: StudyTopic[]) {
     // 一口气滚过好几条时只摆最后停下的那条，镜头不跟着乱跳
     clearTimeout(settle);
     // 同一画布跨卡时由本帧的 jc-flow 一次摆好机位。先发整卡终点会让中途出现一帧跳切。
-    if (fromScroll && hallSequence) seeking = true;
+    if (fromScroll && (hallSequence || detailSequence)) {
+      seeking = true;
+      // 华严寺换殿还要切换可操作的画框、殿名与加载状态。
+      if (huayan && current.model !== shown) apply(current, true, el, ms);
+    }
     else if (huayan || hasSequence || follow) apply(current, false, el, ms);
     else settle = window.setTimeout(() => apply(current), ready.has(shown) ? 90 : 0);
   };
@@ -1355,7 +1389,13 @@ function wireScrolly(topics: StudyTopic[]) {
     const d = e.data as { type: string; precision?: string; name?: string | null; layer?: string | null };
     if (huayan && d.type === 'hall-painted') {
       const ticket = e.data.handoff;
-      if (id !== shown || ticket !== handoff) return;
+      if (ticket !== handoff) return;
+      if (crossing) {
+        crossing.delete(id);
+        revealHalls();
+        return;
+      }
+      if (id !== shown) return;
       stage.dataset.hall = id;
       // 等遮罩完全经过构件，才显示新标注。反向切换会取消上一次过渡。
       const wipe = frames.get('bojia')!.getAnimations();
@@ -1366,6 +1406,8 @@ function wireScrolly(topics: StudyTopic[]) {
       ready.add(id);
       shownUp(id);
       if (d.precision) precision.set(id, `精度：${d.precision}`);
+      // 慢加载时直接进入当前交接进度，不先显示整座新殿再退回分界线。
+      if (huayan) prepareCrossing();
       if (id === shown) {
         apply(current, true);
         if (huayan && !saveData) whenStill(() => {
@@ -1374,7 +1416,7 @@ function wireScrolly(topics: StudyTopic[]) {
         });
         if (follow) onScroll();
       } else if (huayan) {
-        prepareHall(id, boundary(id));
+        if (!crossing) prepareHall(id, boundary(id));
         if (follow) onScroll();
       }
     } else if (d.type === 'model-failed') {
@@ -1399,7 +1441,7 @@ function wireScrolly(topics: StudyTopic[]) {
   function detailSegment(parts: { id: string }[], progress: number, topic?: string) {
     const at = Math.round(progress);
     const dir = Math.sign(progress - at);
-    const rest = detailSequence ? .15 : .09;
+    const rest = .09;
     const u = Math.min(.5, Math.max(0, (Math.abs(progress - at) - rest) / (1 - 2 * rest)));
     // 稷王庙两朵铺作之间的中间机位已经分段缓动，保留输入的线性进度。
     const glide = shown === 'jiwang' && ((topic === 'brackets' && progress > 1) || (topic === 'ends' && progress < 1));
@@ -1424,7 +1466,7 @@ function wireScrolly(topics: StudyTopic[]) {
       if (away < least) [least, best] = [away, s];
     }
     // 同殿各节共用一条可逆轨迹。越过子项分界只换讲解，不另起定时动画。
-    const scrubHall = follow && hallSequence;
+    const scrubHall = follow && (hallSequence || detailSequence);
     const previous = best.dataset.focus;
     let progress: number | undefined;
     if (sequential && best) {
@@ -1448,7 +1490,16 @@ function wireScrolly(topics: StudyTopic[]) {
       }
       detailProgress = scrub?.position;
     }
+    const adjacent = follow && best && !box.classList.contains('no-model') ? betweenCards(steps, rects, best, line) : undefined;
+    if (huayan && follow && best) {
+      if (!best.classList.contains('on') || adjacent) stage.classList.add('hy-scrubbing');
+      if (adjacent && scenes[steps.indexOf(best)].model !== scenes[steps.indexOf(adjacent.neighbor)].model) {
+        lowerProgress = best.dataset.station === 'lean' ? 1 - adjacent.weight : adjacent.weight;
+        prepareCrossing();
+      } else leaveHalls();
+    }
     if (best) activate(best, timing?.move, scrubHall && sequential);
+    if (crossing) revealHalls();
     // 避让属于布局。开启减少动效时也要避开进入画面的卡片。
     const visibleRects = hasSequence ? steps.map(s => s.getBoundingClientRect()) : rects;
     if (inset.bottom && !box.classList.contains('no-model')) {
@@ -1458,14 +1509,13 @@ function wireScrolly(topics: StudyTopic[]) {
     } else links.classList.remove('jc-covered');
     if (follow && best && !box.classList.contains('no-model')) {
       fadeCards(steps, visibleRects, line, !!inset.bottom);
-      const adjacent = betweenCards(steps, rects, best, line);
       if ((detailSequence || hallSequence || beams) && adjacent) readSequence(adjacent.neighbor, line);
-      if (detailSequence || scrubHall) {
+      if (scrubHall) {
         // 读到子项时让镜头停稳。两个子项交界处用相同的半程姿态，倒退也按原路走。
         if (segment && !adjacent && ready.has(shown)) {
           const { from, to, weight, position } = segment;
-          if (seeking || (scrubHall && previous !== best.dataset.focus) || (position !== detailProgress && (weight || (detailProgress !== undefined && !Number.isInteger(detailProgress))))) {
-            send(shown, {cmd: 'jc-flow', mode: from, next: to, weight, ms: timing?.track, now: scrubHall});
+          if (seeking || previous !== best.dataset.focus || (position !== detailProgress && (weight || (detailProgress !== undefined && !Number.isInteger(detailProgress))))) {
+            send(shown, {cmd: 'jc-flow', mode: from, next: to, weight, seat: best.dataset.seat, rows: best.dataset.rows, now: true});
           }
           detailProgress = position;
           seeking = false;
@@ -1512,7 +1562,11 @@ function wireScrolly(topics: StudyTopic[]) {
           if (!saveData) load(scenes[j].model!);
         } else if (huayan || hallSequence || shown === 'shengmudian') {
           const mode = shown === 'shengmudian' ? (s: HTMLElement) => s.dataset.focus ?? '' : hallModeOf;
-          send(shown, { cmd: 'jc-flow', mode: mode(best), next: mode(steps[j]), ...track, now: scrubHall });
+          // 柱头退回前檐、出跳退回檐下时已有两段缓动，避免中间机位停得过久。
+          if (huayan && adjacent && ['height', 'brackets'].includes(steps[Math.min(i, j)].dataset.station!))
+            track.weight = adjacent.linear;
+          send(shown, { cmd: 'jc-flow', mode: mode(best), next: mode(steps[j]), ...track,
+            seat: best.dataset.seat, rows: best.dataset.rows, now: true });
         } else if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(best), b: towerShot(steps[j]), ...track });
         else send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], ...track });
         seeking = !!adjacent;
@@ -1535,6 +1589,7 @@ function wireScrolly(topics: StudyTopic[]) {
     pace.reset();
     measuredWidth = innerWidth;
     measuredHeight = stage.clientHeight;
+    if (changed && crossing) leaveHalls();
     if (changed || shown === 'muta') apply(current, true);
     onScroll();
   });
@@ -1546,6 +1601,10 @@ function wireScrolly(topics: StudyTopic[]) {
   // 也能从页首释义直达讲解，此时舞台还没贴顶，按贴顶后的阅读线定位。
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
+    if (huayan) {
+      stage.classList.remove('hy-scrubbing');
+      leaveHalls();
+    }
     if (beams) beamProgress = undefined;
     const resetLayers = shown === 'shanhuadian' && (blend || detailProgress !== undefined);
     detailProgress = undefined;

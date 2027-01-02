@@ -209,8 +209,7 @@
   pointer-events:none;
 }
 .hy-reading .bp-stage-frame iframe {animation:none}
-/* 上寺始终铺底，下寺从下方接入。只让交界处一条窄带柔化，
-   切换自行走完，读者停在卡片正中间也不会留下两座半透明的殿。 */
+/* 上寺始终铺底，下寺从下方接入。只柔化交界处，滚动时遮罩逐帧定位，点选时保留缓动。 */
 .hy-reading .bp-stage-frame {transition:none}
 .hy-reading .bp-stage:not([data-hall]) .bp-stage-frame[hidden] {opacity:0}
 .hy-reading .bp-stage:not([data-hall]) [data-model="bojia"]:not([hidden]) {mask-position:0 100%}
@@ -224,9 +223,24 @@
 }
 .hy-reading .bp-stage[data-hall="bojia"] [data-model="bojia"] {mask-position:0 100%}
 @media (prefers-reduced-motion:no-preference) {
-  .hy-reading .bp-stage[data-hall] [data-model="bojia"] {
+  .hy-reading .bp-stage[data-hall]:not(.hy-scrubbing) [data-model="bojia"] {
     transition:mask-position .48s ease-in-out;
   }
+}
+/* 柱础向上退出，檐柱从下方入画。只移动画布，遮罩按同一进度在可见模型区内交接。 */
+.hy-reading .bp-stage.hy-crossing iframe {pointer-events:none}
+.hy-reading .bp-stage.hy-crossing [data-model="bojia"] {
+  --k: var(--hy-lower);
+  /* 遮罩高 214%。换殿时旧卡已上移，新卡还没到位，借用约一半卡片区。 */
+  mask-position: 0 calc(100% * var(--k) - .56 * (1 - var(--k)) * var(--in-bottom, 0px));
+}
+.hy-reading .bp-stage.hy-crossing [data-model="huayandian"] iframe {
+  translate: 0 calc(-.68 * var(--hy-lower) * (100% - var(--in-bottom, 0px)));
+}
+.hy-reading .bp-stage.hy-crossing [data-model="bojia"] iframe {
+  translate: 0 calc(.66 * (1 - var(--k)) * (100% - .35 * var(--in-bottom, 0px)));
+  /* 临近终点画布上沿会进入柔边，收窄虚化范围直至整幅显现。 */
+  mask-image:linear-gradient(transparent, black min(6%, (1 - var(--k)) * 50%));
 }
 .hy-reading .bp-stage-links {transition:opacity .12s linear}
 .hy-selection:has(button[hidden]) {display:none}

@@ -1,7 +1,7 @@
 import type { GuidePace } from './guide-pace';
 
 // 只在两张卡片间的空隙里混合。两侧各留一点稳定区，阅读线进入卡片时画面已经停稳。
-export type Blend = { neighbor: HTMLElement; weight: number };
+export type Blend = { neighbor: HTMLElement; weight: number; linear: number };
 export function betweenCards(
   cards: HTMLElement[],
   rects: DOMRect[],
@@ -18,7 +18,7 @@ export function betweenCards(
   const distance = down ? line - here.bottom : here.top - line;
   const t = Math.min(0.5, (distance / gap - 0.08) / 0.84);
   if (t <= 0) return;
-  return { neighbor: cards[j], weight: t * t * (3 - 2 * t) };
+  return { neighbor: cards[j], linear: t, weight: t * t * (3 - 2 * t) };
 }
 
 function isHall(mode = '') {

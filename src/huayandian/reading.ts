@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { board, V, type Guide } from '../model/huayan';
+import { board, hallLight, V, type Guide } from '../model/huayan';
+import type { Shot } from '../model/huayan-motion';
 import { derive } from '../wudian/hall';
 import table from '../../data/models/huayandian.json';
 import type { ModelTable } from '../model/kit';
@@ -44,15 +45,35 @@ export const upper: Guide = (...args) => {
     details.add(mesh);
     return mesh;
   });
+  details.userData.scrub = true;
+  // 前檐退去前先显出两根柱，过渡中段仍能看清柱身。
+  details.userData.detailEnd = .48;
+  const light = hallLight(args, details);
   function change(rows?: string) {
-    if (plan()) {
-      [side, middle] = (rows && /^[29]-[3-8]$/.test(rows) ? rows : '2-5').split('-').map(Number);
-      spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : 0.15));
-    } else if (mode() === 'overview') spot.set(null);
-    else if (mode() === 'base') spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : 0));
-    else spot.set((m) => ([a.id, b.id].includes(m.userData.col) ? 1 : m.userData.part === 'zhu' ? 0.36 : 0.12));
+    if (plan()) [side, middle] = (rows && /^[29]-[3-8]$/.test(rows) ? rows : '2-5').split('-').map(Number);
   }
-  function pose(s: string, tilted: boolean) {
+  let previous: number[] = [];
+  function arrange(distance: number, shot: Shot) {
+    copies.forEach((m, i) => m.position.copy(aligned((i ? 1 : -1) * distance, 0)));
+    light(shot);
+    const focus = shot.focus!;
+    if (focus.every((v, i) => v === previous[i])) return;
+    previous = focus;
+    // 从柱脚移到檐柱，再回落到柱础，按同一帧的权重连续交接。
+    const [feet, columns, base] = focus;
+    const strength = feet + columns + base;
+    spot.set(strength ? m => {
+      const { part, col } = m.userData;
+      const recede = col === a.id || col === b.id ? 0 : part === 'zhu' ? .64 : .88;
+      return 1 - (part === 'zhuchu' ? 0 : .85 * feet + base) - recede * columns;
+    } : null, 0, strength);
+    spot.tick(true);
+  }
+  function pose(s: string, tilted: boolean): Shot {
+    const shot = cameraShot(s, tilted);
+    return { ...shot, focus: [+plan(s), +['frontage', 'compare', 'tops'].includes(s), +(s === 'base')] };
+  }
+  function cameraShot(s: string, tilted: boolean) {
     const { w, h, mini } = area();
     if (s === 'facade') return frame(pt(0, 8, 0), new V(0, .04, 1), Wb * 2.91, Db * 2.35, 29);
     if (s === 'overview') return frame(pt(0, 6, 0), new V(-.42, 1, .67), Wb * 2.98, Db * 3.24, 29);
@@ -198,7 +219,5 @@ export const upper: Guide = (...args) => {
       }
     }
   }
-  return start(pose, draw, change, (distance) => {
-    copies.forEach((m, i) => m.position.copy(aligned((i ? 1 : -1) * distance, 0)));
-  });
+  return start(pose, draw, change, arrange);
 };
