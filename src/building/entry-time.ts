@@ -14,10 +14,11 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
   const nanchan = root.classList.contains('entry-nc');
   const tower = root.classList.contains('entry-mt');
   const jinci = root.classList.contains('entry-jc');
-  nav.ariaLabel = jinci ? '大修与刊文' : tower ? '始建年代与测绘' : nanchan ? '题记与考察' : '名片中的年份';
+  const hy = root.classList.contains('entry-hy');
+  nav.ariaLabel = hy ? '薄伽教藏殿建成与大雄宝殿重建' : jinci ? '大修与刊文' : tower ? '始建年代与测绘' : nanchan ? '题记与考察' : '名片中的年份';
   nav.innerHTML = '<i class="et-track" aria-hidden="true"></i>';
   const stops: { link: HTMLElement, x: number }[] = [];
-  const points = jinci ? [['1102', '大修题记'], ['1935', '纪略刊行']] : tower ? [['1056', '始建一说'], ['1933', '实地测绘']] : nanchan
+  const points = hy ? [['1038', '薄伽教藏殿建成'], ['1140', '大雄宝殿重建']] : jinci ? [['1102', '大修题记'], ['1935', '纪略刊行']] : tower ? [['1056', '始建一说'], ['1933', '实地测绘']] : nanchan
     ? [['782', '梁下题记'], ['1953', '实地考察']]
     : [['857', '东大殿建成'], ['1937', '营造学社考察']];
   for (const [year, title] of points) {
@@ -36,6 +37,11 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
     label.style.setProperty('--point', x + '%');
     label.style.setProperty('--edge', (100 - x) + 'cqw');
     label.innerHTML = '<b>' + year + ' <small>年</small></b><span>' + title + '</span>';
+    if (hy && year === '1140') {
+      const lead = document.createElement('i');
+      lead.ariaHidden = 'true';
+      label.append(lead);
+    }
     label.ariaLabel = '读时间轴 ' + year + ' 年，' + title;
     nav.append(label);
     stops.push({link:label, x});

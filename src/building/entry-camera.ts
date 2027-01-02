@@ -4,17 +4,18 @@ import { guidePace } from './guide-pace';
 // 保留原来的导读起点和所有直达地址。只在第一张卡之前铺一段可逆的入殿镜头。
 export function wireCamera(root: HTMLElement) {
   const box = root.querySelector<HTMLElement>('.bp-scrolly');
+  const hy = root.classList.contains('entry-hy');
   const jc = root.classList.contains('entry-jc');
   const mt = root.classList.contains('entry-mt');
   const nc = root.classList.contains('entry-nc');
-  const frame = box?.querySelector<HTMLElement>(jc ? '.bp-stage-frame[data-model="shengmudian"]' : mt ? '.bp-stage-frame[data-model="muta"]' : nc ? '.bp-stage-frame[data-model="nanchan"]' : '.bp-stage-frame[data-model="foguang"]');
+  const frame = box?.querySelector<HTMLElement>(hy ? '.bp-stage-frame[data-model="huayandian"]' : jc ? '.bp-stage-frame[data-model="shengmudian"]' : mt ? '.bp-stage-frame[data-model="muta"]' : nc ? '.bp-stage-frame[data-model="nanchan"]' : '.bp-stage-frame[data-model="foguang"]');
   const lead = box?.querySelector<HTMLElement>('.bp-step');
   if (!box || !frame || !lead || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const stage = box.querySelector<HTMLElement>('.bp-stage')!;
   const track = document.createElement('div');
   track.className = 'fg-approach';
-  const labels = jc ? ['殿前', '盘龙柱', '俯瞰'] : mt ? ['仰望', '全塔', '纵剖'] : nc ? ['前檐', '檐角', '横剖'] : ['全殿', '梁架', '柱网'];
-  const titles = jc ? ['从殿前看重檐', '走近廊柱，看木雕盘龙', '揭去屋面，看前廊有多深'] : mt ? ['从塔下抬头看', '退后，看六道檐', '剖开看，明暗相间'] : nc
+  const labels = hy ? ['正面','殿角','俯瞰'] : jc ? ['殿前', '盘龙柱', '俯瞰'] : mt ? ['仰望', '全塔', '纵剖'] : nc ? ['前檐', '檐角', '横剖'] : ['全殿', '梁架', '柱网'];
+  const titles = hy ? ['正看大雄宝殿，数九间','绕到殿角，看庑殿顶','从上往下，准备看柱网'] : jc ? ['从殿前看重檐', '走近廊柱，看木雕盘龙', '揭去屋面，看前廊有多深'] : mt ? ['从塔下抬头看', '退后，看六道檐', '剖开看，明暗相间'] : nc
     ? ['正看前檐，数三间', '绕过檐角，看山面', '从侧面看梁架']
     : ['往下滚动，揭开屋顶', '透过梁架，看两圈柱', '俯看内槽与外槽'];
   track.innerHTML = `<div class="fg-approach-rail">
@@ -29,7 +30,7 @@ export function wireCamera(root: HTMLElement) {
   const distance = () => track.offsetHeight - (parseFloat(getComputedStyle(track).getPropertyValue('--approach-end')) || 0);
   let ready = false, last = -1, pending = 0;
   function approach(k: number, ms?: number, now = false) {
-    const message = jc ? {cmd: 'jc-flow', mode: '', next: 'approach', weight: k}
+    const message = jc || hy ? {cmd: 'jc-flow', mode: hy ? 'overview' : '', next: 'approach', weight: k}
       : {cmd: mt ? 'tower-approach' : 'fg-approach', k};
     frame!.querySelector('iframe')?.contentWindow?.postMessage({...message, ms, now}, location.origin);
   }
@@ -62,7 +63,7 @@ export function wireCamera(root: HTMLElement) {
     const r = box.getBoundingClientRect();
     const top = parseFloat(getComputedStyle(stage).top) || 0;
     const delta = r.top - top + i * .5 * distance();
-    if ((nc || mt || jc) && Math.abs(delta) < 1 && ready && lead.classList.contains('on')) {
+    if ((nc || mt || jc || hy) && Math.abs(delta) < 1 && ready && lead.classList.contains('on')) {
       // 读者刚拖过模型，同一个按钮也能回到选中的机位。
       approach(i * .5, 420);
       return;

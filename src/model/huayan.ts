@@ -189,6 +189,14 @@ export function board(...args: Parameters<Guide>) {
         return;
       }
       departure = undefined;
+      if (mode === 'overview' && next === 'approach') {
+        const k = weight * 2;
+        fade = 1;
+        bar.hidden = true;
+        motion.move(shot(k < 1 ? 'facade' : 'corner'), now, shot(k < 1 ? 'corner' : 'overview'),
+          THREE.MathUtils.smoothstep(k < 1 ? k : k - 1, .04, .96), undefined, ms);
+        return;
+      }
       fade = 1 - THREE.MathUtils.smoothstep(weight, 0.055, 0.33);
       motion.move(shot(mode), now, next ? shot(next) : undefined, weight, via(mode, next ?? previous), ms);
       const key = retreat ? '' : viewKey(mode);

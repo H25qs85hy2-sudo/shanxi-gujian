@@ -1,4 +1,4 @@
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-three .et-date {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .bp-three .et-date {
   font-weight: 600;
   color: var(--accent);
   text-decoration: underline 1px;
@@ -6,14 +6,14 @@
   text-decoration-color: color-mix(in srgb, var(--accent) 54%, transparent);
   scroll-margin-top: clamp(96px, 30vh, 248px);
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .et-date:hover { text-decoration-color: var(--accent); }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-tl .et-back {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .et-date:hover { text-decoration-color: var(--accent); }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .bp-tl .et-back {
   margin-left: 1em; display: inline-block;
   font-size: var(--fs-sm); color: var(--muted);
   text-decoration: none;
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .et-back:is(:hover,:focus,.history-lit) { color: var(--accent); }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .et-years {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .et-back:is(:hover,:focus,.history-lit) { color: var(--accent); }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .et-years {
   position: relative;
   container-type:inline-size;
   height: 64px;
@@ -26,7 +26,7 @@
   content: ''; display: block; height: 100%; background: var(--accent);
   transform-origin:left; transform:scaleX(var(--trace)); opacity:.75;
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .et-years .et-stamp {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .et-years .et-stamp {
   position: absolute; top:0; left:var(--point);
   display: flex; flex-direction: column; gap: 0;
   align-items: center; white-space: nowrap;
@@ -35,7 +35,7 @@
   padding: 10px 4px 2px; line-height:1.45;
   transform:translateX(-50%); font-size:var(--fs-sm);
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .et-years .et-stamp:last-child { left:auto;right:0;transform:none;align-items:center;--dot:calc(100% - var(--edge)) }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .et-years .et-stamp:last-child { left:auto;right:0;transform:none;align-items:center;--dot:calc(100% - var(--edge)) }
 .et-stamp::before {
   content: ''; width: 11px; height:11px; position:absolute; left:var(--dot,50%); top:0;
   translate:-50% -50%;border-radius:50%; border:1px solid var(--accent); background: var(--panel);
@@ -46,11 +46,11 @@
 }
 .et-stamp[data-uncertain]::after { display:none; }
 /* 1056 年靠近朝代带左端。文字在边缘停下，圆点仍对准真实刻度。 */
-.entry-mt .et-years .et-stamp:first-of-type {
+:is(.entry-mt, .entry-hy) .et-years .et-stamp:first-of-type {
   transform: translateX(max(-50%, var(--edge) - 100cqw));
   --dot: min(50%, 100cqw - var(--edge));
 }
-:is(.entry-mt, .entry-jc) .et-years .et-stamp:last-child {
+:is(.entry-mt, .entry-jc, .entry-hy) .et-years .et-stamp:last-child {
   transform: translateX(min(0px, 50% - var(--edge)));
   --dot: max(50%, 100% - var(--edge));
 }
@@ -60,9 +60,20 @@
 .et-stamp span::after { content: ' ↓';color:var(--accent); }
 .et-stamp:is(:hover,:focus-visible) span { text-decoration: underline; text-underline-offset:4px; color:var(--accent); }
 .et-stamp > * { opacity:calc(.78 + .22 * var(--passed)); translate:calc(5px * (1 - var(--passed))) 0; }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-path-list { grid-template-columns: repeat(2, minmax(0,1fr)) }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .bp-path-list { grid-template-columns: repeat(2, minmax(0,1fr)) }
 @media (max-width:760px) {
-  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-path-list { grid-template-columns:minmax(0,1fr) }
-  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc) .bp-tl .et-back { margin-left:.65em }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .bp-path-list { grid-template-columns:minmax(0,1fr) }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy) .bp-tl .et-back { margin-left:.65em }
 }
 @media print { .et-years, .et-back { display:none!important } }
+/* 1038 与 1140 的刻度相近，窄屏只让第二个标签右移，仍指向实际年份。 */
+.entry-hy .et-years .et-stamp:last-child {
+  left:var(--point); right:auto; transform:none;--dot:0px;
+  padding-left:max(4px, calc(138px - 100cqw + var(--edge)));
+}
+
+.entry-hy .et-stamp:last-child i {
+  position:absolute;left:5px;top:2px;height:1px;
+  width:max(0px,calc(128px - 100cqw + var(--edge)));background:var(--accent);
+  transform-origin:left;transform:rotate(8deg);
+}

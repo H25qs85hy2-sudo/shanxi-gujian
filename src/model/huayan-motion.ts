@@ -64,7 +64,9 @@ export function hallMotion(
       const walls = i === 2 || i >= roof ? 1 - smoothstep(s.open, 0.05, 0.68) : 1;
       fade(hall * plan * walls);
     });
-    close(smoothstep(s.detail, 0.04, 0.65));
+    const opacity = smoothstep(s.detail, .04, details.userData.inPlace ? .2 : .65);
+    close(opacity);
+    if (details.userData.inPlace && opacity > 0 && opacity < 1) details.renderOrder = 30;
     controls.update();
     camera.updateMatrixWorld();
   }
@@ -81,8 +83,8 @@ export function hallMotion(
       present(between(from, to, weight));
     },
     move(goal: Shot, now: boolean, next?: Shot, weight = 0, via?: Shot, ms?: number) {
-      home = goal;
       const target = next ? route(goal, next, weight, via) : goal;
+      home = target;
       if (!flight) {
         const damping = controls.enableDamping;
         controls.enableDamping = false;

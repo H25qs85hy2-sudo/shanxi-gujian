@@ -47,6 +47,7 @@ export const lower: Guide = (...args) => {
       c.buckets.delete(k);
       b.geos.forEach((g, i) => c.buckets.set(k + i, { ...b, geos: [g], jump: i + 1 }));
     }
+  details.userData.inPlace = true;
   for (const mesh of c.build(mats)) {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
@@ -57,6 +58,9 @@ export const lower: Guide = (...args) => {
       mesh.material = mat;
       arms.push({ jump, mat });
     } else if (part === 'ludou') mesh.material = base;
+    const surface = mesh.material as THREE.MeshStandardMaterial;
+    surface.polygonOffset = true;
+    surface.polygonOffsetUnits = jump ? -8 * (4 - jump) : -8;
   }
   function change() {
     if (mode() === 'lean' || mode() === 'ceiling') {
@@ -93,10 +97,10 @@ export const lower: Guide = (...args) => {
         31,
       );
     return frame(
-      pt(A.x, PU_TOP + 0.69, Db + 0.1),
+      pt(A.x, PU_TOP + (s === 'second' ? .82 : .69), Db + (s === 'first' ? .05 : s === 'second' ? .36 : .1)),
       tilted ? new V(0.96, 0.32, 0.68) : new V(1, 0.13, 0.27),
-      4.2,
-      2.83,
+      s === 'first' ? 3.95 : s === 'second' ? 3.72 : 4.2,
+      s === 'first' ? 2.66 : s === 'second' ? 2.5 : 2.83,
       23,
       0,
       1,

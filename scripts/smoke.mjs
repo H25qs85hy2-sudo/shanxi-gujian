@@ -181,7 +181,17 @@ try {
             }, [fraction, expected]);
             if (!valid) fail(where, '两殿交接时画布变淡或停在错误机位 ' + expected);
           }
-          await page.locator('[data-station="columns"]').evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+          // 从下往上进入固定的减柱卡，先经过最后一项，再滚到第一项。
+          const columnStep = index => page.locator('[data-station="columns"]').evaluate((el,i) => {
+            const rail = el.closest('.sh-sequence').getBoundingClientRect();
+            const h = el.getBoundingClientRect().height;
+            scrollBy({top:rail.top + h/2 + i*(rail.height-h)/2 - innerHeight/2,behavior:'instant'});
+          },index);
+          await columnStep(2);
+          await label('12 根').waitFor();
+          await columnStep(1);
+          await label('内柱 2 根').waitFor();
+          await columnStep(0);
           await label('尽间 · 六柱').waitFor();
           await tap(model.locator('[data-pin="9-3"]'));
           await tap(model.locator('[data-pin="7-2"]'));

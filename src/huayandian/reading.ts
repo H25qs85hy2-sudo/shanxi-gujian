@@ -54,7 +54,9 @@ export const upper: Guide = (...args) => {
   }
   function pose(s: string, tilted: boolean) {
     const { w, h, mini } = area();
-    if (s === 'overview') return frame(pt(0, 7, 0), new V(-0.85, 0.27, 1), Wb * 3.2, Db * 3.4, 32);
+    if (s === 'facade') return frame(pt(0, 8, 0), new V(0, .04, 1), Wb * 2.91, Db * 2.35, 29);
+    if (s === 'overview') return frame(pt(0, 6, 0), new V(-.42, 1, .67), Wb * 2.98, Db * 3.24, 29);
+    if (s === 'corner') return frame(pt(0, 7, 0), new V(-0.85, 0.27, 1), Wb * 3.2, Db * 3.4, 32);
     if (s === 'base') return frame(pt(a.x, 0.58, Db), new V(0.48, 0.31, 1), 6.8, 4.1, 33);
     if (plan(s)) {
       // 上方留出视角条和两枚引线标签，下方只需留前檐文字。
@@ -63,7 +65,7 @@ export const upper: Guide = (...args) => {
       const top = mini ? 102 : 133;
       const bottom = mini ? 38 : 52;
       const depth = 2 * Db + (tilted ? 7 : 1);
-      const span = Math.max(width * h / w, 2 * Db + 17, depth * h / Math.max(h * .48, h - top - bottom));
+      const span = (s === 'total' ? 1.095 : s === 'pair' ? 1.045 : 1) * Math.max(width * h / w, 2 * Db + 17, depth * h / Math.max(h * .48, h - top - bottom));
       const shift = Math.max(0, top + (depth * h / span - h) / 2);
       return frame(pt(0, 0, -shift * span / h), tilted ? new V(.14, 1, .62) : new V(0, 1, .006), width, span, 24, 1);
     }

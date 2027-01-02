@@ -1,5 +1,5 @@
 import './entry-hero.css';
-import { photosOf } from '../map/photos';
+import { photosOf, openPhoto } from '../map/photos';
 import { icon } from '../icons';
 
 /** 封面与形制实拍为同一张照片时，复用原文的坐标、原图和大图识读。 */
@@ -14,6 +14,8 @@ export function wireHero(root: HTMLElement) {
     return towerHero(root, banner, media, img);
   if (banner && media && img && root.classList.contains('entry-jc') && file === 'jinci/01.jpg')
     return jinHero(banner, media, img);
+  if (banner && media && img && root.classList.contains('entry-hy') && file === 'huayan/02.jpg')
+    return huayanHero(banner, media, img);
   const real = root.querySelector<HTMLButtonElement>('.bp-real-img');
   if (!banner || !media || !img || !file || !real || real.dataset.openPhoto !== file) return;
   const marks = [...real.querySelectorAll<HTMLElement>('.bp-mark')];
@@ -468,4 +470,86 @@ function jinHero(banner: HTMLElement, media: HTMLElement, cover: HTMLImageElemen
   });
   banner.classList.add('eh-banner');
   media.before(rail);
+}
+
+function huayanHero(banner: HTMLElement, media: HTMLElement, cover: HTMLImageElement) {
+  const id = '1-0091-3-044';
+  const list = photosOf(id);
+  const upper = list.find(p => p.file === 'huayan/02.jpg');
+  const lower = list.find(p => p.file === 'huayan/03.jpg');
+  const credit = banner.querySelector<HTMLButtonElement>('.bp-banner-credit');
+  if (!upper || !lower || !credit) return;
+  const layer = document.createElement('div');
+  layer.className = 'hy-lower';
+  const img = new Image();
+  img.alt = lower.caption;
+  layer.append(img);
+  media.append(layer);
+  const rail = document.createElement('div');
+  rail.className = 'eh-switch';
+  rail.setAttribute('role', 'group');
+  rail.ariaLabel = '华严寺两殿实拍';
+  rail.innerHTML = icon('view');
+  const other = credit.cloneNode(true) as HTMLButtonElement;
+  other.dataset.photo = lower.file;
+  other.querySelector('i')!.textContent = lower.caption;
+  other.querySelector('span')!.textContent = ' · ' + lower.author + ' · ' + lower.license;
+  other.onclick = () => openPhoto(id, lower.file, () => other.focus({preventScroll:true}));
+  credit.after(other);
+  credit.querySelector("span")!.dataset.sign = upper.author + " · " + upper.license;
+  other.querySelector("span")!.dataset.sign = lower.author + " · " + lower.license;
+  const labels = [upper, lower].map((p,i) => {
+    const label = document.createElement('button');
+    label.type = 'button';
+    label.className = 'hy-caption';
+    label.textContent = (i ? '下寺 · 薄伽教藏殿' : '上寺 · 大雄宝殿') + ' ↗';
+    label.onclick = () => openPhoto(id,p.file, () => label.focus({preventScroll:true}));
+    banner.append(label);
+    return label;
+  });
+  let requested = 0, current = -1, decoded = false;
+  const buttons = ['上寺','下寺','两殿对照'].map((name,i) => {
+    const b = document.createElement('button');
+    b.textContent = name;
+    b.type = 'button';
+    rail.append(b);
+    b.onclick = () => void choose(i);
+    return b;
+  });
+  async function choose(n:number) {
+    requested = n;
+    if (current === n) return;
+    if (n && !decoded) {
+      const b = buttons[n];
+      b.setAttribute('aria-busy','true');
+      if (!img.src || img.complete) img.src = import.meta.env.BASE_URL + 'photos/' + lower!.file;
+      try { await img.decode(); decoded = true; }
+      catch { b.title = '实拍未加载，点击重试'; return; }
+      finally { b.removeAttribute('aria-busy'); }
+      if (requested !== n) return;
+    }
+    current = n;
+    buttons.forEach((b,i) => {
+      b.tabIndex = i === n ? 0 : -1;
+      b.setAttribute('aria-pressed',String(n === i));
+      b.removeAttribute('title');
+    });
+    banner.dataset.hall = ['upper','lower','both'][n];
+    labels.forEach((label,i) => label.hidden = n !== 2 && i !== n);
+    credit!.hidden = n === 1;
+    other.hidden = n === 0;
+    layer.inert = n === 0;
+    cover.inert = n === 1;
+  }
+  rail.addEventListener('keydown', e => {
+    const i = buttons.indexOf(e.target as HTMLButtonElement);
+    if (i < 0 || !['ArrowLeft','ArrowRight','Home','End','Escape'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'End' ? 2 : e.key === 'Home' || e.key === 'Escape' ? 0 : (i + (e.key === 'ArrowRight' ? 1 : 2)) % 3;
+    buttons[next].focus({preventScroll:true});
+    void choose(next);
+  });
+  banner.classList.add('eh-banner');
+  media.before(rail);
+  void choose(0);
 }

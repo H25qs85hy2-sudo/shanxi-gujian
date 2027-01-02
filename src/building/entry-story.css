@@ -209,36 +209,50 @@
 }
 
 /* 晋祠。两幅竖照并排看前廊的纵深和柱身，原文和相册顺序保持不变。 */
-.entry-jc .jc-prints {
+:is(.entry-jc,.entry-hy) .jc-prints {
   position: relative;
   overflow: hidden;
   aspect-ratio: 1.5;
   border-radius: var(--r-sm);
   background: var(--paper-2);
 }
-.entry-jc .jc-prints > * {
+:is(.entry-jc,.entry-hy) .jc-prints > * {
   position: absolute;
   inset: 0;
   transition: opacity var(--motion-panel) var(--ease);
 }
-.entry-jc .jc-prints > div {
+:is(.entry-jc,.entry-hy) .jc-prints > div {
   display: grid;
   grid-template-columns: repeat(2,minmax(0,1fr));
   gap: 3px;
   background: var(--panel);
 }
-.entry-jc .bp-stories .jc-prints button { border-radius: 0; }
-.entry-jc .jc-prints button:focus-visible { outline-offset: -3px; }
-.entry-jc .jc-prints > [inert]:not(:first-child) { opacity: 0; }
-.entry-jc .bp-stories .jc-prints img { height: 100%; max-height: none; }
-.entry-jc .jc-glimpse .story-clue:not(.jc-reading) { color: inherit; background-size: 0 .45em; }
-.entry-jc .jc-glimpse .story-clue.jc-reading { color: var(--accent-deep); background-size: 100% .45em; }
+:is(.entry-jc,.entry-hy) .bp-stories .jc-prints button { border-radius: 0; }
+:is(.entry-jc,.entry-hy) .jc-prints button:focus-visible { outline-offset: -3px; }
+:is(.entry-jc,.entry-hy) .jc-prints > [inert]:not(:first-child) { opacity: 0; }
+:is(.entry-jc,.entry-hy) .bp-stories .jc-prints img { height: 100%; max-height: none; }
+:is(.entry-jc,.entry-hy) .jc-glimpse .story-clue:not(.jc-reading) { color: inherit; background-size: 0 .45em; }
+:is(.entry-jc,.entry-hy) .jc-glimpse .story-clue.jc-reading { color: var(--accent-deep); background-size: 100% .45em; }
 @media screen and (min-width: 761px) {
-  .entry-jc .jc-glimpse .bp-story-text { position: sticky; top: 0; }
+  :is(.entry-jc,.entry-hy) .jc-glimpse .bp-story-text { position: sticky; top: 0; }
 }
 @media (max-width: 760px) {
-  .entry-jc .jc-prints { max-width: 44svh; margin-inline: auto; border-radius: 0; }
+  :is(.entry-jc,.entry-hy) .jc-prints { max-width: 44svh; margin-inline: auto; border-radius: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .entry-jc .jc-prints > * { transition: none; }
+  :is(.entry-jc,.entry-hy) .jc-prints > * { transition: none; }
+}
+.entry-hy .jc-prints {aspect-ratio:4/3}
+.entry-hy .jc-prints > button:last-child img {object-position:50% 8%}
+.entry-hy .jc-prints > button:last-child img {transform:scale(1.64);transform-origin:56% 33%}
+.entry-hy .jc-prints > button {overflow:hidden}
+.entry-hy .jc-glimpse .story-clue {white-space:nowrap}
+@media screen and (max-width:760px){
+  .entry-hy .jc-glimpse .bp-story-img {position:static}
+}
+.entry-hy .hy-passage {grid-column:1 / -1}
+@media screen and (prefers-reduced-motion:no-preference) {
+  .entry-hy .hy-passage.hold::after {content:'';display:block;height:246px}
+  .entry-hy .hy-passage.hold article {position:sticky;top:52px}
+  .entry-hy .hy-passage.hold .bp-story-text,.entry-hy .hy-passage.hold .bp-story-img {position:static}
 }

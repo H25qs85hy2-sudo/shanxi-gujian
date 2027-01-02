@@ -273,9 +273,9 @@
 
 /* 晋祠的竖幅实拍保留廊柱的纵深，宽屏用同幅虚化衬在题名下。 */
 @media screen {
-  .entry-jc .eh-banner .bp-banner-img { object-fit:cover; }
-  .entry-jc .eh-switch { z-index:1; }
-  .entry-jc .eh-switch button[aria-busy] { cursor:progress; }
+  :is(.entry-jc,.entry-hy) .eh-banner .bp-banner-img { object-fit:cover; }
+  :is(.entry-jc,.entry-hy) .eh-switch { z-index:1; }
+  :is(.entry-jc,.entry-hy) .eh-switch button[aria-busy] { cursor:progress; }
   .jc-shot { position:absolute;inset:0;overflow:hidden; }
   .jc-shot::before {
     content:'';position:absolute;inset:-32px;
@@ -314,15 +314,50 @@
   .jc-shot:not([inert]) :is(.eh-label,.jc-measure) { animation:nc-read-in var(--motion-panel) var(--ease) 220ms backwards; }
 }
 @media screen and (max-width:760px) {
-  .entry-jc .eh-banner { min-height:460px; }
-  .entry-jc .eh-banner .bp-banner-meta { grid-column:1 / -1; padding-left:0;border:0;width:100%; }
-  .entry-jc .eh-banner .bp-banner-in { padding-bottom:18px; }
-  .entry-jc .eh-banner .bp-sub { font-size:var(--fs-sm); }
-  .entry-jc .eh-banner .bp-kicker { font-size:var(--fs-xs); }
-  .entry-jc .eh-banner h1 { font-size:min(var(--fs-3xl),calc((var(--banner-h) - 176px) / 6)); }
-  .entry-jc .eh-banner .bp-banner-actions { justify-content:flex-start;gap:4px; }
-  .entry-jc .eh-banner .visit-mark { padding-inline:6px;min-height:36px; }
-  .entry-jc .eh-banner .visit-marks { gap:4px; }
+  :is(.entry-jc,.entry-hy) .eh-banner { min-height:460px; }
+  :is(.entry-jc,.entry-hy) .eh-banner .bp-banner-meta { grid-column:1 / -1; padding-left:0;border:0;width:100%; }
+  :is(.entry-jc,.entry-hy) .eh-banner .bp-banner-in { padding-bottom:18px; }
+  :is(.entry-jc,.entry-hy) .eh-banner .bp-sub { font-size:var(--fs-sm); }
+  :is(.entry-jc,.entry-hy) .eh-banner .bp-kicker { font-size:var(--fs-xs); }
+  :is(.entry-jc,.entry-hy) .eh-banner h1 { font-size:min(var(--fs-3xl),calc((var(--banner-h) - 176px) / 6)); }
+  :is(.entry-jc,.entry-hy) .eh-banner .bp-banner-actions { justify-content:flex-start;gap:4px; }
+  :is(.entry-jc,.entry-hy) .eh-banner .visit-mark { padding-inline:6px;min-height:36px; }
+  :is(.entry-jc,.entry-hy) .eh-banner .visit-marks { gap:4px; }
   .jc-detail { width:116%;left:62%;top:40%; }
   .jc-detail:has(.jc-dragon) { translate:-35% -25%;left:49%;width:max(115%,456px);top:min(37%,max(150px,38vw)); }
+}
+
+.entry-hy .hy-lower, .entry-hy .hy-lower img {position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:var(--photo-filter)}
+.entry-hy .hy-lower {filter:none;clip-path:inset(0);opacity:1}
+.entry-hy [data-hall=upper] .hy-lower {opacity:0}
+.entry-hy [data-hall=both] .hy-lower {clip-path:inset(0 0 0 50%)}
+.entry-hy [data-hall=both] .bp-banner-img {translate:-20% 0}
+.entry-hy [data-hall=both] .hy-lower img {translate:24% 0}
+.entry-hy [data-hall=both] .hy-lower::after {content:'';position:absolute;left:50%;height:100%;border-left:1px solid #fff9}
+.entry-hy .hy-caption {position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);border:1px solid #fff5;background:#1f160db8;color:var(--on-dark);font:500 var(--fs-ui)/1.4 var(--font-ui);white-space:nowrap;letter-spacing:.04em;border-radius:var(--r-sm);padding:6px 11px;cursor:zoom-in;backdrop-filter:blur(10px)}
+.entry-hy .hy-caption:hover {color:var(--accent);background:var(--paper)}
+.entry-hy [data-hall=both] .hy-caption {left:29%}
+.entry-hy [data-hall=both] .hy-caption + .hy-caption {left:75%}
+.entry-hy [data-hall=both] .bp-banner-credit:has(+ .bp-banner-credit) {right:51%}
+.entry-hy .bp-banner-credit[hidden] {display:none}
+@media (prefers-reduced-motion:no-preference) {
+  .entry-hy .hy-lower, .entry-hy .hy-lower img, .entry-hy .bp-banner-img {transition:translate var(--motion-scene) var(--ease), opacity var(--motion-panel) var(--ease),clip-path var(--motion-scene) var(--ease)}
+}
+@media screen and (max-width:760px){
+  .entry-hy .eh-banner .bp-banner-in {padding-bottom:42px}
+  .entry-hy .hy-caption {top:44%;left:59%;font-size:var(--fs-xs);padding:6px}
+  .entry-hy [data-hall=both] .hy-caption {left:25%;top:57%}
+  .entry-hy [data-hall=both] .bp-banner-credit {max-width:49%;right:1%;font-size:10px;padding-inline:4px}
+  .entry-hy [data-hall=both] .bp-banner-credit i {display:none}
+}
+@media screen and (max-width:760px) {
+ .entry-hy .eh-banner h1 {font-size:min(36px,9vw)}
+ .entry-hy .eh-banner .bp-banner-in {padding-bottom:25px}
+ .entry-hy .eh-banner[data-hall=both] .bp-banner-credit span {font-size:0}
+ .entry-hy .eh-banner[data-hall=both] .bp-banner-credit span::after {content:attr(data-sign);font-size:10px}
+}
+@media screen and (min-width:761px) {
+  .entry-hy [data-hall=lower] .hy-caption {left:68%;top:44%}
+  .entry-hy [data-hall=both] .hy-caption + .hy-caption {left:81%;top:44%}
+  .entry-hy [data-hall=both] .hy-caption {top:44%}
 }

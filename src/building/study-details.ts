@@ -65,7 +65,7 @@ export function wireDetails(
   page: string,
 ) {
   const query = new URLSearchParams(location.search);
-  const hallSequence = page === 'shengmudian' || page === 'yonglegong' || page === 'jiwangmiao';
+  const hallSequence = page === 'huayansi' || page === 'shengmudian' || page === 'yonglegong' || page === 'jiwangmiao';
   const term: Record<string, string> = page === 'jiwangmiao' ? { 斗拱: 'bay', 五铺作: 'post' }
     : page === 'yonglegong' ? { 六铺作: 'ang', 斗拱: 'between' }
     : page === 'shanhuasi' ? shanhuaTerms : page === 'huayansi' ? huayanTerms : jinciTerms;
@@ -157,7 +157,7 @@ export function wireDetails(
       note.textContent = modes[k].text;
       card.dispatchEvent(new Event('jc-update'));
       if (send && card.classList.contains('on')) {
-        if (hallSequence || page === 'shanhuasi' || page === 'huayansi') {
+        if (hallSequence || page === 'shanhuasi') {
           // 等图解层同步可见性，再一起通知模型，避免发两套相反的指令。
           queueMicrotask(() => card.dispatchEvent(new Event('guide-part', { bubbles: true })));
         } else frame()?.postMessage({ cmd: 'study-detail', mode: modes[k].id, seat: card.dataset.seat }, location.origin);

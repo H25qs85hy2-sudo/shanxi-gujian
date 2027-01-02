@@ -186,6 +186,43 @@ try {
   assert.deepEqual(errors, []);
   console.log('晋祠盘龙柱与前廊实拍、大修题记和刊文故事往返通过');
 
+  await goto('building-huayansi.html');
+  await views.first().press('ArrowRight');
+  await p.locator('.bp-banner[data-hall="lower"]').waitFor();
+  assert.equal(await p.getAttribute('.bp-banner-credit:visible', 'data-photo'), 'huayan/03.jpg');
+  await views.nth(1).press('End');
+  await p.locator('.bp-banner[data-hall="both"]').waitFor();
+  assert.equal(await p.locator('.bp-banner-credit:visible').count(), 2);
+  await p.locator('.hy-caption').last().click();
+  await p.locator('.lightbox').waitFor();
+  await p.keyboard.press('Escape');
+  await p.locator('.bp-banner[data-hall="both"] .hy-caption:focus').waitFor();
+  assert.equal(await p.locator('.fg-approach').count(), 0);
+  for (const year of ['1140', '1038']) {
+    const date = p.locator('#card-year-' + year);
+    const row = p.locator(await date.getAttribute('href'));
+    await date.press('Enter');
+    await row.locator('.et-back:focus').waitFor();
+    assert.equal(await row.locator('time').innerText(), year + ' 年');
+    await p.keyboard.press('Enter');
+    await p.locator('#card-year-' + year + ':focus').waitFor();
+  }
+  for (const year of ['1062', '1166']) {
+    const row = p.locator('.bp-tl > li').filter({ has: p.locator('time', { hasText: year }) });
+    await row.locator('.history-link').press('Enter');
+    await p.locator('.bp-story-text .history-link:focus').press('Enter');
+    await row.locator('.history-link:focus').waitFor();
+  }
+  await p.locator('.hy-passage').scrollIntoViewIfNeeded();
+  await p.locator('.jc-prints img').first().evaluate(img => img.decode());
+  await cues.first().press('ArrowRight');
+  await p.locator('.jc-glimpse[data-view="1"]').waitFor();
+  assert.match(await text('.jc-glimpse figcaption'), /佛坛/);
+  await cues.nth(1).press('End');
+  assert.match(await text('.jc-glimpse figcaption'), /合掌露齿/);
+  assert.deepEqual(errors, []);
+  console.log('华严寺上下寺实拍对照、两殿年份与故事定位通过');
+
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;
