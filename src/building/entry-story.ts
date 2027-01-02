@@ -3,7 +3,7 @@ import './entry-story.css';
 import { openPhoto, photosOf } from '../map/photos';
 
 export function wireStory(root: HTMLElement, unitId: string) {
-  if (root.matches('.entry-jc,.entry-hy,.entry-sh')) return wireGlimpse(root, unitId);
+  if (root.matches('.entry-jc,.entry-hy,.entry-sh,.entry-yl')) return wireGlimpse(root, unitId);
   if (root.classList.contains('entry-mt')) return wireLetter(root, unitId);
   if (root.classList.contains('entry-nc')) return wireInk(root);
   const article = root.querySelector<HTMLElement>('#stories .bp-stories article:first-child');
@@ -361,21 +361,22 @@ function wireLetter(root: HTMLElement, unitId: string) {
 
 // 晋祠第三则。按原文的观察顺序看今景，前廊与盘龙柱两幅竖照均可单独放大。
 function wireGlimpse(root: HTMLElement, unitId: string) {
+  const yl = root.classList.contains('entry-yl');
   const sh = root.classList.contains('entry-sh');
-  const hy = sh || root.classList.contains('entry-hy');
-  const bridge = root.querySelector<HTMLButtonElement>(sh ? '#stories .bp-story-img [data-open-photo="shanhua/10.jpg"]' : hy ? '#stories .bp-story-img [data-open-photo="huayan/10.jpg"]' : '#stories .bp-story-img [data-open-photo="jinci/07.jpg"]');
+  const hy = yl || sh || root.classList.contains('entry-hy');
+  const bridge = root.querySelector<HTMLButtonElement>(yl ? '#stories .bp-story-img [data-open-photo="yongle/11.jpg"]' : sh ? '#stories .bp-story-img [data-open-photo="shanhua/10.jpg"]' : hy ? '#stories .bp-story-img [data-open-photo="huayan/10.jpg"]' : '#stories .bp-story-img [data-open-photo="jinci/07.jpg"]');
   const figure = bridge?.closest('figure');
   const article = figure?.closest('article');
   const paragraph = article?.querySelector<HTMLElement>('.bp-story-text p:not(.bp-story-n)');
   const note = figure?.querySelector('figcaption')?.lastChild;
   const list = photosOf(unitId);
-  const files = sh ? ['shanhua/06.jpg', 'shanhua/09.jpg', 'shanhua/10.jpg'] : hy ? ['huayan/03.jpg', 'huayan/09.jpg', 'huayan/10.jpg']
+  const files = yl ? ['yongle/03.jpg','yongle/01.jpg','yongle/11.jpg'] : sh ? ['shanhua/06.jpg', 'shanhua/09.jpg', 'shanhua/10.jpg'] : hy ? ['huayan/03.jpg', 'huayan/09.jpg', 'huayan/10.jpg']
     : ['jinci/02.jpg', 'jinci/04.jpg', 'jinci/07.jpg', 'jinci/05.jpg'];
   const [exterior, interior, detail, dragon] = files.map(file => list.find(p => p.file === file));
   if (!bridge || !figure || !article || !paragraph || !note || !exterior || !interior || !detail || (!hy && !dragon)) return;
 
-  const clues = (sh ? ['大殿两侧','二十四诸天','大吉祥功德天'] : hy ? ['薄伽教藏殿','双手合十','微微露出牙齿'] : ['望见了正殿', '前廊“异常空敞”', '殿前的飞梁']).map(phrase => {
-    const node = [...paragraph.childNodes].find(n => n instanceof Text && n.data.includes(phrase));
+  const clues = (yl ? ['整座宫','二十多公里外','原构件'] : sh ? ['大殿两侧','二十四诸天','大吉祥功德天'] : hy ? ['薄伽教藏殿','双手合十','微微露出牙齿'] : ['望见了正殿', '前廊“异常空敞”', '殿前的飞梁']).map(phrase => {
+    const node = (yl ? [...article.querySelectorAll('.bp-story-text p')].flatMap(p => [...p.childNodes]) : [...paragraph.childNodes]).find(n => n instanceof Text && n.data.includes(phrase));
     if (!(node instanceof Text)) return;
     const text = node.splitText(node.data.indexOf(phrase));
     text.splitText(phrase.length);
@@ -402,8 +403,8 @@ function wireGlimpse(root: HTMLElement, unitId: string) {
   const rail = document.createElement('div');
   rail.className = 'story-cues';
   rail.setAttribute('role', 'group');
-  rail.setAttribute('aria-label', '按故事顺序看今日实拍，可手动切换');
-  const buttons = (sh ? ['殿内','诸天像','吉祥天女'] : hy ? ['殿外','佛坛','合掌露齿'] : ['望正殿', '入前廊', '看飞梁']).map((label, i) => {
+  rail.setAttribute('aria-label', yl ? '对照原址旧图与新址实拍' : '按故事顺序看今日实拍，可手动切换');
+  const buttons = (yl ? ['原址旧图','新址月台','今日殿前'] : sh ? ['殿内','诸天像','吉祥天女'] : hy ? ['殿外','佛坛','合掌露齿'] : ['望正殿', '入前廊', '看飞梁']).map((label, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = label;
@@ -424,20 +425,21 @@ function wireGlimpse(root: HTMLElement, unitId: string) {
     image.onerror = () => {
       // 配图加载失败时仍能看原有的故事照片与完整故事。
       rail.hidden = true;
-      show(2);
+      show(yl ? 0 : 2);
     };
     image.src = import.meta.env.BASE_URL + 'photos/' + photo.file.replace('.jpg', '-m.jpg');
     b.append(image);
     return b;
   });
   if (!hy) pair.append(depth, post);
-  const views = [front, hy ? depth : pair, bridge];
+  const views = yl ? [bridge, front, depth] : [front, hy ? depth : pair, bridge];
   stage.append(...views);
-  const dates = hy ? [exterior.date, interior.date, detail.date] : [detail.date, detail.date, detail.date];
-  const captions = [exterior.caption, hy ? interior.caption : '前廊与盘龙柱', detail.caption];
+  const dates = yl ? [detail.date,exterior.date,interior.date] : hy ? [exterior.date, interior.date, detail.date] : [detail.date, detail.date, detail.date];
+  const captions = yl ? ['《蒲州府志》永乐镇原址图','新址 · 从三清殿月台望向山门','新址 · 三清殿正面'] : [exterior.caption, hy ? interior.caption : '前廊与盘龙柱', detail.caption];
   function show(index: number) {
-    const i = rail.hidden ? 2 : index;
+    const i = rail.hidden ? (yl ? 0 : 2) : index;
     article!.dataset.view = String(i);
+    if (yl) figure!.querySelector('figcaption span')?.replaceChildren(i ? '实拍' : '旧图');
     note!.textContent = dates[i] + ' 年 · ' + captions[i];
     buttons.forEach((b, j) => {
       views[j].inert = j !== i;

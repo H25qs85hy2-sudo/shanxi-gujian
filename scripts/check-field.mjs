@@ -99,12 +99,26 @@ async function offline(page) {
   console.log('首次访问、清单重试、保存同步及断网重开通过');
 }
 
+async function offlineMural(page) {
+  await page.goto(base + 'building-yonglegong.html');
+  const panel = page.locator('.bp-offline');
+  await panel.locator('[data-act="save"]').click();
+  await panel.locator('[data-act="remove"]').waitFor({ timeout: 60000 });
+  // 保存时不展开长卷，断网后首次阅读也应能从资料包解码高清图。
+  await page.context().setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.yl-read').tap();
+  await page.locator('.yl-window img[src$="/scroll.webp"]').evaluate(img => img.decode());
+  console.log('三清殿离线资料包首次展开高清长卷通过');
+}
+
 try {
   const page = await mobile('block');
   await photos(page);
   await markers(page);
   await page.close();
   await offline(await mobile('allow'));
+  await offlineMural(await mobile('allow'));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

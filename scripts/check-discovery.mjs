@@ -197,6 +197,8 @@ try {
   await p.locator('.lightbox').waitFor();
   await p.keyboard.press('Escape');
   await p.locator('.bp-banner[data-hall="both"] .hy-caption:focus').waitFor();
+  // 灯箱先释放焦点，回退完成的下一帧才恢复滚动并再次聚焦入口。
+  await p.waitForFunction(() => history.scrollRestoration === 'auto');
   assert.equal(await p.locator('.fg-approach').count(), 0);
   for (const year of ['1140', '1038']) {
     const date = p.locator('#card-year-' + year);
@@ -234,6 +236,8 @@ try {
   await p.locator('.lightbox').waitFor();
   await p.keyboard.press('Escape');
   await p.locator('[data-court="middle"] .sh-enlarge:focus').waitFor();
+  // 灯箱先释放焦点，回退完成的下一帧才恢复滚动并再次聚焦入口。
+  await p.waitForFunction(() => history.scrollRestoration === 'auto');
   assert.equal(await p.locator('.fg-approach').count(), 0);
   // 撰文和刻碑是同一条目的两件事，刻碑从名片跳入，返回时仍聚焦原年份。
   const carved = p.locator('#card-year-1176');
@@ -258,6 +262,41 @@ try {
   assert.match(await text('.jc-glimpse figcaption'), /吉祥天女/);
   assert.deepEqual(errors, []);
   console.log('善化寺三殿实拍、撰文与立碑定位、吉祥天女图文切换通过');
+
+  await goto('building-yonglegong.html');
+  await views.first().press('ArrowRight');
+  await p.locator('.bp-banner[data-court="tablet"]').waitFor();
+  assert.equal(await p.getAttribute('.bp-banner-credit', 'data-photo'), 'yongle/08.jpg');
+  await views.nth(1).press('End');
+  await p.locator('.bp-banner[data-court="mural"]').waitFor();
+  assert.ok(!await p.evaluate(() => performance.getEntriesByType('resource')
+    .some(r => r.name.endsWith('/study/yonglegong/scroll.webp'))), '打开长卷前不应下载高清全图');
+  await p.locator('.sh-enlarge').click();
+  const scrollPane = p.locator('.yl-window');
+  await scrollPane.locator('img[src$="/scroll.webp"]').evaluate(img => img.decode());
+  await p.keyboard.press('End');
+  await p.waitForFunction(() => document.querySelector('.yl-strip input')?.value === '1000');
+  await p.keyboard.press('Escape');
+  await p.locator('.sh-enlarge:focus').waitFor();
+  await p.locator('.yl-read').click();
+  await p.waitForFunction(() => {
+    const el = document.querySelector('.yl-window');
+    return el.clientWidth && el.scrollLeft > 0 && el.scrollWidth - el.clientWidth - el.scrollLeft < 2;
+  });
+  await p.keyboard.press('Escape');
+  await p.locator('.yl-read:focus').waitFor();
+  await p.locator('#card-year-1959').press('Enter');
+  await p.locator('.bp-tl .et-back:focus').waitFor();
+  await p.locator('.bp-tl .history-link').filter({ hasText: '整座宫搬家' }).press('Enter');
+  await p.locator('.jc-glimpse .history-link:focus').waitFor();
+  const currentPhoto = '.jc-prints button:not([inert]) img';
+  for (const [i, file] of ['11', '03', '01'].entries()) {
+    await cues.nth(i).press('Enter');
+    assert.ok((await p.getAttribute(currentPhoto, 'src')).endsWith('/yongle/' + file + '-m.jpg'));
+    assert.match(await text('.jc-glimpse figcaption'), i ? /2024 年 · 新址/ : /1755 年.*原址/);
+  }
+  assert.deepEqual(errors, []);
+  console.log('永乐宫匾额、长卷按需加载与续看、迁建故事原址和新址对读通过');
 
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);

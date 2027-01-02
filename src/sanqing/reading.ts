@@ -100,6 +100,11 @@ export const sanqing: Guide = (...args) => {
   panel.append(section, tiers, note);
 
   function pose(s: string, tilted: boolean) {
+    // 矮窗给视角条和模型入口留空，月台前沿也应完整入画。
+    const low = area().h < 480;
+    if (s === 'facade') return frame(pt(0, 6.9, Db * .26), new V(0, .06, 1), Wb * 3.09, Db * (low ? 4.94 : 4.15), 31);
+    if (s === 'entryCorner') return frame(pt(0, 6.8, Db * .28), new V(-.78, .32, 1), Wb * 3.34, Db * (low ? 5.26 : 4.25), 32);
+    if (s === 'overview') return frame(pt(0, 5, Db * .28), new V(-.28, 1, .49), Wb * (stage.inset.bottom ? 3.77 : 3.37), Db * (low ? 6.35 : 5.45), 31);
     if (s === 'plan') return frame(pt(0, 0), tilted ? new V(.24, 1, .52) : new V(0, 1, .001), Wb * 2.55, Db * 3.45, 24, 1);
     if (s === 'posts') return frame(pt(0, 2, -Db * .21), tilted ? new V(.31, 1, .55) : new V(0, 1, .32), Wb * 1.88, Db * 2.6, 22, .48, 0, 1);
     if (s === 'aisle') return frame(pt(0, 2.3, -1), new V(.03, .07, 1), Wb * 1.68, colH * 1.7, 45, 0, 0, 1);
@@ -192,6 +197,7 @@ export const sanqing: Guide = (...args) => {
   }
   const enter = startMotion(pose, draw, change, arrange, undefined, {
     openFrom: '槫',
+    approachCorner: 'entryCorner',
     view: s => s === 'plan' || s === 'posts' ? '俯视' : brackets(s) ? s === 'between' ? '檐下' : '侧看' : sizes.some(v => v.id === s) || s === 'shrine' ? '正面' : '',
     via(a,b) {
       if (brackets(a) !== brackets(b) && [a,b].some(s => s === 'ang' || s === 'arm')) return 'between';

@@ -144,6 +144,7 @@ export function board(...args: Parameters<Guide>) {
     options?: {
       view: (mode: string) => string;
       via: (a: string, b: string) => string | undefined;
+      approachCorner?: string;
       openFrom?: '槫' | '椽';
     },
   ): ReturnType<Guide> => {
@@ -191,9 +192,10 @@ export function board(...args: Parameters<Guide>) {
       departure = undefined;
       if (mode === 'overview' && next === 'approach') {
         const k = weight * 2;
+        const corner = options?.approachCorner ?? 'corner';
         fade = 1;
         bar.hidden = true;
-        motion.move(shot(k < 1 ? 'facade' : 'corner'), now, shot(k < 1 ? 'corner' : 'overview'),
+        motion.move(shot(k < 1 ? 'facade' : corner), now, shot(k < 1 ? corner : 'overview'),
           THREE.MathUtils.smoothstep(k < 1 ? k : k - 1, .04, .96), undefined, ms);
         return;
       }

@@ -1,4 +1,4 @@
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .bp-three .et-date {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .bp-three .et-date {
   font-weight: 600;
   color: var(--accent);
   text-decoration: underline 1px;
@@ -6,14 +6,14 @@
   text-decoration-color: color-mix(in srgb, var(--accent) 54%, transparent);
   scroll-margin-top: clamp(96px, 30vh, 248px);
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .et-date:hover { text-decoration-color: var(--accent); }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .bp-tl .et-back {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .et-date:hover { text-decoration-color: var(--accent); }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .bp-tl .et-back {
   margin-left: 1em; display: inline-block;
   font-size: var(--fs-sm); color: var(--muted);
   text-decoration: none;
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .et-back:is(:hover,:focus,.history-lit) { color: var(--accent); }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .et-years {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .et-back:is(:hover,:focus,.history-lit) { color: var(--accent); }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .et-years {
   position: relative;
   container-type:inline-size;
   height: 64px;
@@ -26,7 +26,7 @@
   content: ''; display: block; height: 100%; background: var(--accent);
   transform-origin:left; transform:scaleX(var(--trace)); opacity:.75;
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .et-years .et-stamp {
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .et-years .et-stamp {
   position: absolute; top:0; left:var(--point);
   display: flex; flex-direction: column; gap: 0;
   align-items: center; white-space: nowrap;
@@ -35,7 +35,7 @@
   padding: 10px 4px 2px; line-height:1.45;
   transform:translateX(-50%); font-size:var(--fs-sm);
 }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .et-years .et-stamp:last-child { left:auto;right:0;transform:none;align-items:center;--dot:calc(100% - var(--edge)) }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .et-years .et-stamp:last-child { left:auto;right:0;transform:none;align-items:center;--dot:calc(100% - var(--edge)) }
 .et-stamp::before {
   content: ''; width: 11px; height:11px; position:absolute; left:var(--dot,50%); top:0;
   translate:-50% -50%;border-radius:50%; border:1px solid var(--accent); background: var(--panel);
@@ -60,10 +60,10 @@
 .et-stamp span::after { content: ' ↓';color:var(--accent); }
 .et-stamp:is(:hover,:focus-visible) span { text-decoration: underline; text-underline-offset:4px; color:var(--accent); }
 .et-stamp > * { opacity:calc(.78 + .22 * var(--passed)); translate:calc(5px * (1 - var(--passed))) 0; }
-:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .bp-path-list { grid-template-columns: repeat(2, minmax(0,1fr)) }
+:is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .bp-path-list { grid-template-columns: repeat(2, minmax(0,1fr)) }
 @media (max-width:760px) {
-  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .bp-path-list { grid-template-columns:minmax(0,1fr) }
-  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh) .bp-tl .et-back { margin-left:.65em }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .bp-path-list { grid-template-columns:minmax(0,1fr) }
+  :is(.entry-fg, .entry-nc, .entry-mt, .entry-jc, .entry-hy, .entry-sh,.entry-yl) .bp-tl .et-back { margin-left:.65em }
 }
 @media print { .et-years, .et-back { display:none!important } }
 /* 1038 与 1140 的刻度相近，窄屏只让第二个标签右移，仍指向实际年份。 */
@@ -78,11 +78,11 @@
   transform-origin:left;transform:rotate(8deg);
 }
 /* 将碑记的三个事件与上方的年代尺分开。 */
-.entry-sh .bp-tl-chart .et-years {margin:16px 0 2px;height:75px}
-.entry-sh .et-years .et-track {left:16.667%;right:16.667%}
-.entry-sh .et-years .et-stamp:last-child {left:var(--point);right:auto;transform:translateX(-50%);--dot:50%}
-.entry-sh .et-years .et-stamp {padding-top:12px}
+:is(.entry-sh,.entry-yl) .bp-tl-chart .et-years {margin:16px 0 2px;height:75px}
+:is(.entry-sh,.entry-yl) .et-years .et-track {left:16.667%;right:16.667%}
+:is(.entry-sh,.entry-yl) .et-years .et-stamp:last-child {left:var(--point);right:auto;transform:translateX(-50%);--dot:50%}
+:is(.entry-sh,.entry-yl) .et-years .et-stamp {padding-top:12px}
 @media (max-width:420px) {
-  .entry-sh .et-stamp span {font-size:var(--fs-xs);letter-spacing:0}
-  .entry-sh .et-stamp b {font-size:var(--fs-md)}
+  :is(.entry-sh,.entry-yl) .et-stamp span {font-size:var(--fs-xs);letter-spacing:0}
+  :is(.entry-sh,.entry-yl) .et-stamp b {font-size:var(--fs-md)}
 }

@@ -86,6 +86,11 @@ self.addEventListener('fetch', (event) => {
   const path = url.pathname.slice(SCOPE_PATH.length);
   let kind;
   if (request.mode === 'navigate') kind = 'pages';
+  else if (path.startsWith('study/')) {
+    // 长卷等大图随建筑资料包保存，不再往普通缓存重复写一份。
+    event.respondWith(matchBundle(request).catch(() => undefined).then((hit) => hit ?? fetch(request)));
+    return;
+  }
   else if (/^assets\/.*-[\w-]{8}\.[^/]+$/.test(path)) kind = 'assets';
   else if (path.startsWith('photos/')) kind = 'photos';
   else if (/^(cutouts\/|textures\/|terrain\/|shapes\/|favicon\.svg$)/.test(path)) kind = 'media';
