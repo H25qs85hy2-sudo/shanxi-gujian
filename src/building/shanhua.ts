@@ -1,7 +1,7 @@
 import type { GuidePace } from './guide-pace';
 import { buildingUrl } from '../page-url';
 import { pairPath, pairView } from './sh-view';
-import { sceneLayers, type Blend } from './sh-motion';
+import { sceneLayers, type Blend, type ShScrub } from './sh-motion';
 import { axis } from './sh-axis';
 import { icon } from '../icons';
 import { openPhoto, type Photo } from '../map/photos';
@@ -149,7 +149,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       const run = pending;
       pending = undefined;
       run?.();
-    }, 360);
+    }, background ? 0 : 360);
   }
   // 后台线程可在本节停留期间建模。仅在只能用主线程时等滚动结束。
   addEventListener('scroll', schedule, { passive: true });
@@ -194,16 +194,20 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     layer.append(reset);
     let draw: ReturnType<typeof import('./sh-sync').getPair> | undefined;
     let ready = false;
+    let orbit: { pitch: number; plan: number; yaw: number } | undefined;
+    let needsRest = false;
     const present = async (fast: boolean) => {
       if (!wrap.isConnected || !draw) return;
       const request = version;
-      const angle = yaw;
-      const density = fast
+      // 后台建模可能在转场中途才完成。只让最新进度的画布接替预览。
+      const pose = orbit;
+      const angle = pose?.yaw ?? yaw;
+      const density = pose ? 7 : fast
         ? 6
         : Math.min(20, Math.max(15, Math.ceil((targets[0].clientWidth * devicePixelRatio) / view.width)));
-      const shown = await draw(targets, { roof, yaw: angle, density });
-      if (!shown || !wrap.isConnected || request !== version) return;
-      if (ready || angle !== view.yaw) place(angle);
+      const shown = await draw(targets, { roof, yaw: angle, density, ...pose });
+      if (!shown || !wrap.isConnected || request !== version || pose !== orbit) return;
+      if (!pose && (ready || angle !== view.yaw)) place(angle);
       if (!ready) {
         ready = true;
         wrap.tabIndex = 0;
@@ -211,7 +215,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         wrap.classList.add('sh-live', 'sh-ready');
         if (!layer.inert) caption.textContent = pairLabel(true);
       }
-      reset.hidden = Math.abs(angle - view.yaw) < 0.001;
+      if (!pose) reset.hidden = Math.abs(angle - view.yaw) < 0.001;
     };
     const redraw = (fast: boolean) => {
       cancelAnimationFrame(frame);
@@ -255,12 +259,13 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       turn(e.key === 'Home' ? view.yaw : yaw + (e.key === 'ArrowRight' ? 0.12 : -0.12));
     };
     // 首帧取自这两座模型的同一机位，贴图就绪前照常可以点选开间。
+    // 主项是柱网时，双殿仍可能在画面中。是否绘制看可见性，交互仍只交给主项。
+    const displayed = () => wrap.isConnected && (!layer.inert || (!layer.hidden && Number(layer.style.opacity) > 0));
     const start = async () => {
-      if (draw || !wrap.isConnected || layer.inert) return;
+      if (draw || !displayed()) return;
       try {
         const { getPair } = await import('./sh-sync');
-        if (!wrap.isConnected) return;
-        if (draw || layer.inert) return;
+        if (draw || !displayed()) return;
         draw = getPair();
         await present(false);
       } catch {
@@ -300,6 +305,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     };
     const finish = () => {
       travel = false;
+      orbit = undefined;
       boxes = [];
       for (const svg of grids) svg.style.removeProperty('transform');
       grids = [];
@@ -315,6 +321,8 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         }
         return;
       }
+      // 第一座殿从分界线露出即可交给后台，不必等两殿占满画面。
+      if (!draw && !pending && displayed()) defer(start);
       // 直接进入柱网无需载入模型。回到模型时沿用两个视角各自最后一次拖动的方位。
       const toRoof = current === 'roofs' || (current !== 'bays' && top > front);
       const changed = roof !== toRoof;
@@ -324,13 +332,11 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       }
       const atRest = !grid && (roof ? !front : !top);
       if (atRest) {
-        if (!travel && !changed) return;
-        if (!draw) return finish();
-        const token = ++version;
-        travel = false;
-        void present(false).then(() => {
-          if (token === version) finish();
-        });
+        if (!travel && !changed && !needsRest) return;
+        ++version;
+        needsRest = false;
+        finish();
+        if (draw) void present(false);
         return;
       }
       if (!travel) {
@@ -354,14 +360,11 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         facades[i].style.transform = transform.model;
         if (transform.grid) grids[i].style.transform = transform.grid;
       });
-      if (draw && ready) void draw(targets, { roof, pitch, plan, yaw: angle, density: 7 });
+      orbit = { pitch, plan, yaw: angle };
+      needsRest = true;
+      if (draw) void present(false);
     };
     layer.addEventListener('sh-activate', () => {
-      if (roof !== (current === 'roofs')) {
-        // 从柱网起步时两殿的初始权重都是零，首帧先切好布局。
-        switchView(current === 'roofs');
-        if (ready) void present(false);
-      }
       if (!draw) defer(start);
       else if (!ready) defer(() => void present(false));
     });
@@ -410,6 +413,9 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
   }
   let blend: Blend | undefined;
   let timing: GuidePace | undefined;
+  let scrub: ShScrub | undefined;
+  let lastScrub: ShScrub | undefined;
+  let scrolling = false;
   let initial = true;
   let landing = query.get('guide');
   let lastBlend: Blend | undefined;
@@ -417,7 +423,12 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     const card = cards.find((c) => c.classList.contains('on'));
     const m = card?.dataset.focus || '';
     const changed = initial || current !== m;
-    if (!changed && lastBlend === blend) return;
+    // 点击改选会先触发卡片观察器，再由正文定位，不能沿用上一对构件的滚动比例。
+    if (changed && !scrolling) scrub = blend = undefined;
+    const instant = scrolling;
+    scrolling = false;
+    if (!changed && lastBlend === blend && lastScrub === scrub) return;
+    lastScrub = scrub;
     lastBlend = blend;
     const previous = current;
     current = m;
@@ -427,19 +438,22 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       angle = ['locate', 'post'].includes(m);
     layer = prepare(m);
 
-    const weight = blend?.weight ?? 0;
+    const weight = scrub?.weight ?? blend?.weight ?? 0;
     const linked = !!landing && card?.dataset.jc === landing;
     if (linked) landing = null;
-    layers.show(m, blend ? (blend.neighbor.dataset.focus ?? '') : undefined, weight, initial || linked, prepare, timing);
+    const neighbor = scrub?.to ?? (blend ? (blend.neighbor.dataset.focus ?? '') : undefined);
+    if (changed) {
+      pending = undefined;
+      clearTimeout(wait);
+      wait = 0;
+    }
+    layers.show(m, neighbor, weight, initial || linked || instant, prepare, timing, scrub);
     timing = undefined;
     initial = false;
     if (scrolly.classList.contains('no-model')) modelFrame.inert = false;
     // 图注和操作只属于当前卡片，在两段交界处收起，避免两套文字叠在一起。
     bar.inert = weight > 0.35;
     if (!changed) return;
-    pending = undefined;
-    clearTimeout(wait);
-    wait = 0;
     stage.dataset.sh = m;
     stage.classList.toggle('sh-illustrated', axisMode || comparison || angle);
     caption.hidden = !m || angle;
@@ -472,8 +486,10 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     }
   }
   stage.addEventListener('sh-progress', (e) => {
-    const progress = (e as CustomEvent<{ blend?: Blend; timing?: GuidePace }>).detail;
+    const progress = (e as CustomEvent<{ blend?: Blend; timing?: GuidePace; scrub?: ShScrub; scrolling?: boolean }>).detail;
     blend = progress?.blend;
+    scrub = progress?.scrub;
+    scrolling = !!progress?.scrolling;
     timing = progress?.timing;
     // 与同一帧的卡片高亮共用一次更新。
     queueMicrotask(update);

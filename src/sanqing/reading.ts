@@ -1,5 +1,6 @@
 import { board, V, type Guide, type XY } from '../model/huayan';
-import { Group, MeshStandardMaterial, Color } from 'three';
+import { Color, DirectionalLight, Group, MathUtils, MeshStandardMaterial } from 'three';
+import type { Shot } from '../model/huayan-motion';
 import { derive, frontBracket } from '../wudian/hall';
 import table from '../../data/models/sanqing.json';
 import type { ModelTable } from '../model/kit';
@@ -26,6 +27,7 @@ export const sanqing: Guide = (...args) => {
   const origin = pt(0, 2 * colH, altarZ);
   const diagram = new Group(), set = new Group();
   details.add(diagram, set);
+  details.userData.scrub = true;
   const ceiling = ceilingStudy(diagram, origin);
   set.position.copy(model.group.position);
   const wood = frontBracket(hall, front, model).map(mesh => {
@@ -41,10 +43,45 @@ export const sanqing: Guide = (...args) => {
     mesh.material = mat;
     mesh.castShadow = mesh.receiveShadow = true;
     set.add(mesh);
-    return { mat, part, base: mat.color.clone() };
+    const plain = mat.color.clone().lerp(new Color(0xbba98d), .82);
+    const accent = mat.color.clone().lerp(new Color(0xa34b2b), .67);
+    return { mat, part, plain, accent };
   });
   const plaque = model.meshes.filter(m => m.userData.part === 'bian');
-  function arrange(gap: number) {
+  const sun = stage.scene.children.find((o): o is DirectionalLight => o instanceof DirectionalLight && o.castShadow);
+  const shadow = sun?.shadow.intensity ?? 1;
+  const { smoothstep } = MathUtils;
+  let previous: number[] = [];
+  function arrange(gap: number, shot: Shot) {
+    const focus = shot.focus!;
+    const [posts, eaves, angle, innerCorner, dougong, shrine, arm, ang] = focus;
+    // 全殿中已隐去的构件不应在第一帧淡入时就投下全黑的影子。
+    const roof = 1 - Math.max(shot.open, shot.plan, shot.detail);
+    const shadowRoof = 1 - smoothstep(roof, .04, .27) + smoothstep(roof, .37, .89);
+    if (sun) sun.shadow.intensity = shadow * shadowRoof *
+      (1 - smoothstep(shot.plan, .33, .93)) * (1 - smoothstep(shot.detail, .08, .59) + smoothstep(shot.detail, .65, 1));
+    model.layers['屋面'].userData.aoReveal = smoothstep(roof, .45, .94);
+    // 讲解卡切换不打断上一根柱或上一跳的着色，滚动停住时保留当下的混合比例。
+    if (focus.some((v, i) => i < 6 && v !== previous[i])) {
+      const strength = posts + eaves + angle + innerCorner + dougong + shrine;
+      spot.set(strength ? m => {
+        const { part, col } = m.userData;
+        const column = col === front.id ? eaves : col === corner.id ? angle : col === gold.id ? innerCorner : 0;
+        const altar = part === 'neizhu' ? 0 : part === 'fotan' ? .45 * posts : .86 * (posts + shrine);
+        const bracket = hall.table.parts[part]?.layer === '铺作' ? 0 : .85 * dougong;
+        return 1 - .9 * (eaves + angle + innerCorner - column) - altar - bracket;
+      } : null, 0, strength);
+      spot.tick(true);
+    }
+    if (arm !== previous[6] || ang !== previous[7]) {
+      for (const { mat, part, plain, accent } of wood) {
+        const lit = part === 'huagong' ? arm : part === 'ang' ? ang : 0;
+        mat.color.copy(plain).lerp(accent, lit);
+        mat.emissive.copy(mat.color).multiplyScalar(.1 + .22 * lit);
+      }
+    }
+    previous = focus;
+    details.userData.inPlace = gap < 0;
     // 斗拱留在原柱头，只有藻井教具需要做分层演示。
     stage.controls.maxPolarAngle = gap > 0 ? Math.PI - .0001 : Math.PI * .62;
     set.visible = gap < 0;
@@ -99,7 +136,17 @@ export const sanqing: Guide = (...args) => {
   note.className = 'sq-note';
   panel.append(section, tiers, note);
 
-  function pose(s: string, tilted: boolean) {
+  function pose(s: string, tilted: boolean): Shot {
+    const shot = cameraShot(s, tilted);
+    shot.focus = [
+      +['plan', 'posts', 'aisle'].includes(s), ...sizes.map(v => +(s === v.id)),
+      +(brackets(s) || s === 'innerEave'), +(s === 'shrine'), +(s === 'arm'), +(s === 'ang'),
+    ];
+    // 由神龛仰视藻井时沿两端机位的实际高度前进，避免相机拐入月台。
+    shot.keepHeight = abstract(s);
+    return shot;
+  }
+  function cameraShot(s: string, tilted: boolean): Shot {
     // 矮窗给视角条和模型入口留空，月台前沿也应完整入画。
     const low = area().h < 480;
     if (s === 'facade') return frame(pt(0, 6.9, Db * .26), new V(0, .06, 1), Wb * 3.09, Db * (low ? 4.94 : 4.15), 31);
@@ -114,10 +161,10 @@ export const sanqing: Guide = (...args) => {
       const d = s === 'corner' ? .74 : s === 'gold' ? .24 : -.2;
       return frame(pt(c.x, c.top * (stage.inset.bottom ? .43 : .31), c.z), new V(tilted ? d - .48 : d, .18, 1), width * 1.65, c.top * 1.81, 30, 0, 0, 1);
     }
-    if (s === 'between') return frame(pt(0, PU_TOP + .37, Db + .45), new V(tilted ? .52 : .025, -.26, 1), width * 1.6, 4.15, 32);
+    if (s === 'between' || s === 'innerEave') return frame(pt(0, PU_TOP + .37, Db + .45), new V(tilted ? .52 : .025, -.26, 1), width * 1.6, 4.15, 32, 0, 0, +(s === 'innerEave'));
     if (s === 'arm' || s === 'ang') {
       const q = pt(front.x, PU_TOP + T(2) / 1000, Db + F.jumps[0] / 1000);
-      return frame(q, new V(1, s === 'arm' ? -.12 : -.04, tilted ? .78 : s === 'arm' ? .32 : .03), 4.23, 2.87, 27, 0, 1, 0, -1);
+      return frame(q, new V(1, s === 'arm' ? -.12 : -.04, tilted ? .78 : s === 'arm' ? .32 : .03), 4.23, 2.87, 27, 0, 1, 1, -1);
     }
     if (s === 'shrine') return frame(pt(0, 3.3, altarZ), new V(tilted ? -.24 : 0, .045, 1), Wb * 1.62, colH * 2.06, 57, 0, 0, 1);
     if (s === 'forms') return frame(origin, new V(0, -1, .001), 7.75, 4.65, 55, 0, 1, 1, .24);
@@ -128,24 +175,12 @@ export const sanqing: Guide = (...args) => {
     const s = mode();
     // 拆结构时略去挡在铺作和神坛前的匾额，整殿外观仍按现状展示。
     for (const mesh of plaque) mesh.visible = s === 'overview';
-    if (s === 'arm' || s === 'ang') {
-      for (const { mat, part, base } of wood) {
-        const lit = part === (s === 'arm' ? 'huagong' : 'ang');
-        mat.color.copy(base).lerp(new Color(lit ? 0xa34b2b : 0xbba98d), lit ? .67 : .82);
-        mat.emissive.copy(mat.color).multiplyScalar(lit ? .32 : .1);
-      }
-    }
     section.hidden = !sizes.some(v => v.id === s);
     buttons.forEach((b, i) => b.ariaPressed = String(sizes[i].id === s));
     tiers.hidden = s !== 'tiers';
     note.textContent = abstract(s) ? '藻井形制示意 · 非实测复原' : s === 'posts' || s === 'plan' ? '金柱位置为推测' : '';
     note.hidden = !note.textContent;
     updateTiers();
-    const target = sizes.find(v => v.id === s);
-    if (target) spot.set(m => m.userData.col === target.col.id ? 1 : .1);
-    else if (brackets(s)) spot.set(m => hall.table.parts[m.userData.part]?.layer === '铺作' ? 1 : .15);
-    else if (s === 'overview' || abstract(s)) spot.set(null);
-    else spot.set(m => m.userData.part === 'neizhu' ? 1 : m.userData.part === 'fotan' ? (s === 'shrine' ? 1 : .55) : .14);
   }
   function draw() {
     const s = mode();
@@ -196,10 +231,18 @@ export const sanqing: Guide = (...args) => {
     }
   }
   const enter = startMotion(pose, draw, change, arrange, undefined, {
-    openFrom: '槫',
+    reveal(layer, open) {
+      const k = 1 - open;
+      if (layer === '墙门窗') return Math.sqrt(smoothstep(k, .08, .64));
+      if (layer === '槫' || layer === '椽') return Math.sqrt(smoothstep(k, .27, .84));
+      if (layer === '屋面') return smoothstep(k, .36, .97);
+      return 1;
+    },
     approachCorner: 'entryCorner',
     view: s => s === 'plan' || s === 'posts' ? '俯视' : brackets(s) ? s === 'between' ? '檐下' : '侧看' : sizes.some(v => v.id === s) || s === 'shrine' ? '正面' : '',
     via(a,b) {
+      // 从双下昂退回明间时保持殿身敞开，避免短暂合上屋顶和墙面。
+      if ([a,b].includes('shrine') && [a,b].some(s => s === 'ang' || s === 'arm')) return 'innerEave';
       if (brackets(a) !== brackets(b) && [a,b].some(s => s === 'ang' || s === 'arm')) return 'between';
       if (abstract(a) !== abstract(b) && ![a,b].includes('shrine')) return 'shrine';
     },

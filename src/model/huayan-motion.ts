@@ -12,8 +12,9 @@ export type Shot = {
   detail: number;
   open: number;
   gap: number;
-  // 构架、题记两处的强调强度，正反向均由镜头位置决定。
-  focus?: [number, number];
+  keepHeight?: boolean;
+  // 各殿构件的强调强度，正反向均由镜头位置决定。
+  focus?: number[];
 };
 const { lerp, smoothstep } = THREE.MathUtils;
 const orbit = (s: Shot) => new THREE.Spherical().setFromVector3(s.p.clone().sub(s.t));
@@ -22,15 +23,15 @@ function between(a: Shot, b: Shot, u: number): Shot {
   if (u <= 0) return a;
   if (u >= 1) return b;
   const camera = sectionPose(orbit(a), orbit(b), a.t, b.t, a.fov, b.fov, u);
+  // 从殿内仰望藻井时沿两端机位的实际高度前进，避免绕目标旋转时钻入月台。
+  if ((a.keepHeight || b.keepHeight) && a.detail !== b.detail) camera.p.y = lerp(a.p.y, b.p.y, u);
   return {
     ...camera,
+    keepHeight: a.keepHeight || b.keepHeight,
     plan: lerp(a.plan, b.plan, u),
     detail: lerp(a.detail, b.detail, u),
     open: lerp(a.open, b.open, u),
-    focus: a.focus || b.focus ? [
-      lerp(a.focus?.[0] ?? 0, b.focus?.[0] ?? 0, u),
-      lerp(a.focus?.[1] ?? 0, b.focus?.[1] ?? 0, u),
-    ] : undefined,
+    focus: (a.focus ?? b.focus)?.map((_, i) => lerp(a.focus?.[i] ?? 0, b.focus?.[i] ?? 0, u)),
     gap: a.gap && b.gap ? lerp(a.gap, b.gap, u) : a.gap || b.gap,
   };
 }

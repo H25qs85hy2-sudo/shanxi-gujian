@@ -52,15 +52,18 @@ async function tap(locator) {
   }
   throw new Error(`30 秒没有停稳：${locator}`);
 }
+async function scrollPart(page, section, part) {
+  await page.evaluate(([i, k]) => {
+    const rail = document.querySelectorAll('.sh-sequence')[i];
+    const r = rail.getBoundingClientRect();
+    const h = rail.querySelector('.bp-step').getBoundingClientRect().height;
+    scrollBy({ top: r.top + h / 2 + (r.height - h) * k / 2 - innerHeight / 2, behavior: 'instant' });
+  }, [section, part]);
+}
 async function scrollTour(page, tour, shanhua = false) {
   for (const mode of [...tour, ...tour.slice(0, -1).reverse()]) {
     const i = tour.indexOf(mode);
-    await page.evaluate(index => {
-      const rail = document.querySelectorAll('.sh-sequence')[Math.floor(index / 3)];
-      const r = rail.getBoundingClientRect();
-      const h = rail.querySelector('.bp-step').offsetHeight;
-      scrollBy({top: r.top + h / 2 + (r.height - h) * (index % 3) / 2 - innerHeight / 2, behavior: 'instant'});
-    }, i);
+    await scrollPart(page, Math.floor(i / 3), i % 3);
     await page.waitForFunction(({mode, index, shanhua}) => {
       const step = document.querySelector('.bp-step.on');
       return step.dataset.focus === mode && (!shanhua || document.querySelector('.bp-stage').dataset.sh === mode) &&
@@ -281,6 +284,24 @@ try {
           const choose = (label) => tap(card.getByRole('button', { name: label, exact: true }));
           await model.locator('.hy-tag').filter({ hasText: '八根金柱' }).waitFor({ timeout: 60000 });
           await scrollTour(page, ['plan', 'posts', 'aisle', 'eaves', 'corner', 'gold', 'between', 'arm', 'ang', 'shrine', 'forms', 'tiers']);
+          // 停在神龛与藻井之间，前后两次经过同一点时相机应重合，途中不钻进月台。
+          const poses = [];
+          for (const k of [.4, .54, .4]) {
+            await scrollPart(page, 3, k);
+            await page.locator(`.bp-step.on[data-focus="${k < .5 ? 'shrine' : 'forms'}"]`).waitFor();
+            const sample = () => model.locator('.stage-wrap').evaluate(() => window.sanqing.camera.position.toArray());
+            await page.waitForTimeout(120);
+            const pose = await sample();
+            await page.waitForTimeout(220);
+            if (pose[1] < 1) fail(where, '藻井镜头被月台遮挡');
+            const held = await sample();
+            if (pose.some((v, i) => Math.abs(v - held[i]) > .001)) fail(where, '藻井镜头停手后仍在移动');
+            poses.push(pose);
+          }
+          if (poses[0].some((v, i) => Math.abs(v - poses[2][i]) > .001) ||
+              poses[0].every((v, i) => Math.abs(v - poses[1][i]) < .001)) fail(where, '藻井往返未沿同一轨迹');
+          await scrollPart(page, 0, 0);
+          await page.locator('.bp-step.on[data-focus="plan"]').waitFor();
           await choose('数金柱');
           const pin = model.locator('[data-post="4"]');
           await tap(pin);
@@ -331,6 +352,11 @@ try {
             const frame = getComputedStyle(document.querySelector('.bp-stage-frame.open'));
             return frame.maskImage === 'none' && frame.opacity === '1' && getComputedStyle(document.querySelector('.sh-axis')).opacity === '0';
           });
+          // 直达柱网时不需要双殿。只滚半步，即使按钮仍在柱网，已露出的邻层也要进入三维视角。
+          await page.goto(base + path + '?guide=compare&part=grids');
+          await page.locator('.bp-stage[data-sh="grids"]').waitFor();
+          await scrollPart(page, 3, 1.4);
+          await page.locator('.sh-duo.roofs.sh-orbit.sh-live').waitFor({ timeout: 60000 });
           await page.goto(base + path + '?guide=compare');
           const card = page.locator('.bp-step.on');
           const duo = page.locator('.sh-layer:not([inert]) .sh-duo');
@@ -342,15 +368,20 @@ try {
           await duo.press('ArrowLeft');
           const reset = page.locator('.sh-layer:not([inert]) .sh-reset');
           await reset.waitFor();
+          let lastIndex = 0;
           const compareStep = async (index) => {
-            await card.evaluate((step, n) => {
-              const r = step.closest('.sh-sequence').getBoundingClientRect();
-              const h = step.offsetHeight;
-              scrollBy({top: r.top + h / 2 + (r.height - h) * n / 2 - innerHeight / 2, behavior: 'instant'});
-            }, index);
+            // 交界处必须能停住，前进和后退都不能自动播到下一个子项。
+            await scrollPart(page, 3, (lastIndex + index) / 2);
+            const orbit = page.locator('.sh-duo.sh-orbit .sh-facade').first();
+            await orbit.waitFor({state: 'attached', timeout: 4000});
+            const before = await orbit.evaluate(el => el.style.transform);
+            await page.waitForTimeout(220);
+            if (!before || before !== await orbit.evaluate(el => el.style.transform, null, {timeout: 2000}))
+              fail(where, '两寺对照停手后仍在运镜');
+            await scrollPart(page, 3, index);
             await page.locator(`.bp-stage[data-sh="${['bays', 'grids', 'roofs'][index]}"]`).waitFor();
-            await page.locator('.sh-duo.sh-orbit').waitFor({state: 'attached'});
             await page.locator('.sh-duo.sh-orbit').waitFor({state: 'detached'});
+            lastIndex = index;
           };
           await compareStep(1);
           await duo.locator('svg').first().waitFor();

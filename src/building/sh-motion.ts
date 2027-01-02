@@ -37,7 +37,8 @@ export function fadeCards(cards: HTMLElement[], rects: DOMRect[], line: number, 
   });
 }
 
-export type ShCamera = { mode: string; away: number; ms?: number };
+export type ShScrub = { from: string; to: string; weight: number };
+export type ShCamera = { mode: string; away: number; ms?: number; now?: boolean; next?: string; weight?: number };
 const smooth = (a: number, b: number, v: number) => {
   const t = Math.max(0, Math.min(1, (v - a) / (b - a)));
   return t * t * (3 - 2 * t);
@@ -75,8 +76,7 @@ export function sceneLayers(
   let activeMode = '';
   let lastCamera: ShCamera | null = null;
   let frame = 0;
-  let tracking = false;
-  function paint(prepare: (mode: string) => HTMLElement, ms?: number) {
+  function paint(prepare: (mode: string) => HTMLElement, now: boolean, ms?: number, scrub?: ShScrub) {
     const amount = (s: string) => weights.get(s) ?? 0;
     const sum = (match: (s: string) => boolean) => {
       let total = 0;
@@ -95,21 +95,34 @@ export function sceneLayers(
     const departure = 1 - focus;
     // 三圣殿和两座大雄宝殿没有共用坐标。收起上方的实拍或斜栱，
     // 下方同一位置接入双殿，停在任意进度都不让两幅影像相互透叠。
-    const crossing = duo > 0 && (fan > 0 || sum(photo) > 0);
+    const shot = sum(photo);
+    const crossing = duo > 0 && (fan > 0 || shot > 0);
     const exit = crossing ? duo : 0;
     const source = Math.max(1e-6, 1 - exit);
     const fadeOut = 1 - smooth(0.44, 0.72, exit);
     const axisWeight = sum(axisMode);
     const intro = amount('');
     const opening = axisWeight > 0 && intro > 0 && axisWeight + intro > .999;
-    const alpha = opening ? 1 : (1 - bridge) * smooth(0.22, 0.78, hall / source) * fadeOut;
+    // 三圣殿实拍与构件图沿同一柔边交接。停在中间时两幅图仍各自清晰。
+    const diagonal = fan > 0 && shot > 0 && fan + shot > .999;
+    const seam = 114 * smooth(.18, .84, fan) - 7;
+    const edgeAt = (y: number) => `calc(${y}% - var(--in-bottom, 0px) * ${y / 100})`;
+    const alpha = opening || diagonal ? 1 : (1 - bridge) * smooth(0.22, 0.78, hall / source) * fadeOut;
     // iframe 还包括下方的卡片区，裁切线须和图层在同一高度。
     const edge = `calc(${100 * exit}% + var(--in-bottom) * ${source})`;
     model.style.clipPath = crossing && alpha ? `inset(0 0 ${edge} 0)` : '';
     model.style.maskImage = crossing && alpha
       ? `linear-gradient(black calc(100% - ${edge} - 5%), transparent calc(100% - ${edge}))` : '';
-    const camera = alpha > 0 ? { mode: mode || 'overview', ms, away: smooth(0, bridge ? 0.55 : 0.72, departure) } : null;
-    if (camera?.mode !== lastCamera?.mode || camera?.away !== lastCamera?.away) {
+    if (diagonal) model.style.maskImage =
+      `linear-gradient(black ${edgeAt(seam - 6)}, transparent ${edgeAt(seam + 6)})`;
+    // 柱网和佛坛共用世界坐标，在模型内插值。不同对象之间才使用回拉机位。
+    const route = scrub && isHall(scrub.from) && isHall(scrub.to) ? scrub : undefined;
+    const camera: ShCamera | null = alpha > 0
+      ? { mode: route?.from || mode || 'overview', ms, now, away: smooth(0, bridge ? 0.55 : 0.72, departure),
+          next: route?.to, weight: route?.weight }
+      : null;
+    if (camera?.mode !== lastCamera?.mode || camera?.away !== lastCamera?.away ||
+        camera?.next !== lastCamera?.next || camera?.weight !== lastCamera?.weight) {
       lastCamera = camera;
       stage.dispatchEvent(new CustomEvent('sh-camera', { detail: camera }));
     }
@@ -128,6 +141,9 @@ export function sceneLayers(
       const toward = amount('main') - amount('gate');
       // 第一段由大殿屋脊回到中轴全图，最后一段沿相同的视线落到大雄宝殿柱网。
       const push = opening ? .53 * smooth(.03, .50, intro) : smooth(.06, .88, plan);
+      for (const name of ['gate', 'middle', 'main']) {
+        axis.style.setProperty('--sh-' + name, String(amount(name)));
+      }
       axis.style.setProperty('--sh-context', String(1 - smooth(.02, .55, push)));
       axis.style.setProperty('--sh-axis-x', -1.8 * toward - 6 * push + '%');
       axis.style.setProperty('--sh-axis-y', 2.5 * toward + 41 * push + 23 * smooth(0, .53, intro) + '%');
@@ -146,16 +162,19 @@ export function sceneLayers(
       const clip = compare ? `inset(${100 * source}% 0 0)` : `inset(0 0 ${100 * exit}% 0)`;
       // 上一画面退尽就释放整块对照区，左上角的复位按钮也能随标注一起生效。
       el.style.clipPath = crossing && part && fadeOut ? clip : '';
+      if (photo(id)) el.style.maskImage = diagonal
+        ? `linear-gradient(transparent ${seam - 6}%, black ${seam + 6}%)` : '';
       if (!part) {
         el.style.opacity = '0';
         el.classList.add('sh-dim');
         continue;
       }
-      const reveal = smooth(crossing && compare ? 0.8 : 0.69, 0.97, amount(id) + (id === 'bays' ? amount('roofs') : 0));
+      const detail = id === 'bays' ? Math.max(amount('bays'), amount('roofs')) : amount(id);
+      const reveal = smooth(crossing && compare ? 0.8 : 0.69, 0.97, detail);
       const opacity = compare
         ? (planMix ? (id === 'grids' ? ink : 1 - ink) : 1) * (crossing ? smooth(0.12, 0.45, duo) : smooth(0.22, 0.78, duo))
         : smooth(0.22, 0.78, part / source) * fadeOut;
-      el.style.opacity = String(opacity);
+      el.style.opacity = String(diagonal && photo(id) ? smooth(0.22, 0.78, part / shot) : opacity);
       el.style.setProperty('--sh-detail', String(reveal));
       el.classList.toggle('sh-dim', reveal < 0.25);
       if (compare) {
@@ -178,24 +197,21 @@ export function sceneLayers(
     immediate: boolean,
     prepare: (mode: string) => HTMLElement,
     timing?: GuidePace,
+    scrub?: ShScrub,
   ) {
     cancelAnimationFrame(frame);
     const active = prepare(mode);
     if (neighbor !== undefined) prepare(neighbor);
     const before = activeMode;
     activeMode = mode;
-    const scrub = neighbor !== undefined || tracking;
-    tracking = neighbor !== undefined;
     const same = key(before) === key(mode);
     const changeTemple = (before === 'fan') !== (mode === 'fan');
     // 同一画布内的柱网和佛坛、斜栱的两种角度交给三维相机插值。
-    const direct = same && active === model && !changeTemple && !scrub && weights.size === 1;
-    const duration =
-      immediate || reduced.matches || direct
-        ? 0
-        : scrub
-          ? timing?.track ?? 142
-          : timing?.move ?? (changeTemple || pair(before) || pair(mode) ? 1020 : 740);
+    const direct = same && active === model && !changeTemple && [...weights.keys()].every(isHall);
+    // 滚动给出的已经是当前帧；只有主动点按才按时间从眼下的位置接续。
+    const duration = immediate || reduced.matches || direct
+      ? 0
+      : timing?.move ?? (changeTemple || pair(before) || pair(mode) ? 1020 : 740);
     for (const el of mounted.values()) el.inert = el !== active;
     const start = performance.now();
     const from = weights;
@@ -203,14 +219,14 @@ export function sceneLayers(
     if (neighbor !== undefined) goal.set(neighbor, weight);
     const ids = new Set([...from.keys(), ...goal.keys()]);
     function tick(now: number) {
-      const t = duration ? Math.min(1, Math.max(0, (now - start + (scrub ? 12 : 0)) / duration)) : 1;
-      const u = scrub ? 1 - (1 - t) ** 3 : smooth(0, 1, t);
+      const t = duration ? Math.min(1, Math.max(0, (now - start) / duration)) : 1;
+      const u = smooth(0, 1, t);
       weights = new Map();
       for (const id of ids) {
         const w = (from.get(id) ?? 0) * (1 - u) + (goal.get(id) ?? 0) * u;
         if (w > 0) weights.set(id, w);
       }
-      paint(prepare, timing?.move);
+      paint(prepare, immediate, timing?.move, scrub);
       if (t < 1) frame = requestAnimationFrame(tick);
       else
         for (const [id, el] of mounted) {

@@ -120,13 +120,25 @@ export const shanhua: Guide = (...args) => {
     panel.hidden = !(isFan() || isVoid());
     toggle.textContent = isFan() ? (tilt ? '俯看方向' : '斜看构件') : filled ? '移开假设柱' : '补上内柱';
     toggle.setAttribute('aria-pressed', String(isFan() ? tilt : filled));
-    if (isPlan() || mode() === 'inside') {
-      if (isPlan()) spot.set((m) => (m.userData.part === 'zhuchu' ? 1 : m.userData.part === 'fotan' ? 0.46 : 0.18));
-      else
-        spot.set((m) =>
-          m.userData.part === 'fotan' || m.userData.part === 'neizhu' ? 1 : m.userData.part === 'zhu' ? 0.13 : 0.48,
-        );
-    } else spot.set(null);
+    if (!isPlan() && mode() !== 'inside') {
+      lastFocus = undefined;
+      spot.set(null);
+    }
+  }
+  // 俯视柱网转向殿内时，柱础、内柱与佛坛共用镜头进度。越过讲解分界不会整殿换色。
+  let lastFocus: number | undefined;
+  function lightColumns(_: number, shot: { plan: number; open: number }) {
+    if (!isPlan() && mode() !== 'inside') return;
+    const inside = Math.max(0, shot.open - shot.plan);
+    if (inside === lastFocus) return;
+    lastFocus = inside;
+    spot.set((m) => {
+      const part = m.userData.part;
+      const plan = part === 'zhuchu' ? 1 : part === 'fotan' ? 0.46 : 0.18;
+      const hall = part === 'fotan' || part === 'neizhu' ? 1 : part === 'zhu' ? 0.13 : 0.48;
+      return plan + (hall - plan) * inside;
+    });
+    spot.tick(true);
   }
   function pose(s: string) {
     if (s === 'fan') return frame(pt(0, 0.95), tilt ? new V(1.1, 1.85, 2) : new V(0, 1, 0.001), 6.8, 5.35, 18, 0, 1);
@@ -134,8 +146,9 @@ export const shanhua: Guide = (...args) => {
     if (s === 'facade') return frame(pt(0, 7), new V(0, .07, 1), Wb * 2.98, Db * 2.62, 30);
     if (s === 'overview') return frame(pt(0, 7), new V(.37, .97, .76), Wb * 3.29, Db * 3.78, 30);
     if (s === 'corner') return frame(pt(0, 7), new V(.79, .31, 1), Wb * 3.25, Db * 3.5, 32);
+    // 平面和殿内均已揭去屋顶和墙体。保持打开，避免两层显隐曲线相乘时短暂回闪。
     const gap = s === 'voids' ? 0.94 : 1;
-    return frame(pt(0, 0), new V(0, 1, 0.005), (2 * Wb + 11) * gap, (2 * Db + 19) * gap, 27, 1);
+    return frame(pt(0, 0), new V(0, 1, 0.005), (2 * Wb + 11) * gap, (2 * Db + 19) * gap, 27, 1, 0, 1);
   }
   function retreat(s: string) {
     if (s === 'overview') return frame(pt(0, 4), new V(.40, .63, 1), Wb * 3.85, Db * 4, 30);
@@ -227,7 +240,7 @@ export const shanhua: Guide = (...args) => {
       tag('中间四缝', [cx, y + 24], 'voids', 'note');
     }
   }
-  const enter = startMotion(pose, draw, change, undefined, retreat);
+  const enter = startMotion(pose, draw, change, lightColumns, retreat);
   return (mode, opts) => {
     if (['overview', 'rows', 'voids', 'inside', 'fan'].includes(mode)) enter(mode, opts);
   };

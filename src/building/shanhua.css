@@ -86,7 +86,6 @@
 }
 .sh-layer :is(.sh-duo-title, .sh-facade button, .sh-reset, .sh-shot button, .sh-shot svg, figcaption) {
   opacity: var(--sh-detail, 1);
-  transition: opacity 110ms linear;
 }
 .sh-layer.sh-dim :is(.sh-duo-title, .sh-facade button, .sh-reset, .sh-shot button, .sh-shot svg, figcaption) {
   pointer-events: none;
@@ -167,10 +166,19 @@
 }
 .sha-hall {
   cursor: pointer;
-  filter: sepia(0.17) saturate(0.5) brightness(1.11);
-  transition: filter 0.24s;
+  --dim: calc(1 - var(--ridge));
+  filter: sepia(calc(0.17 * var(--dim))) saturate(calc(1 - 0.5 * var(--dim)))
+    brightness(calc(1 + 0.11 * var(--dim))) drop-shadow(1px 6px 4px rgb(109 71 37 / calc(0.133 * var(--ridge))));
 }
-.sha-hall.active,
+.sha-hall[data-mode='gate'] {
+  --ridge: var(--sh-gate, 0);
+}
+.sha-hall[data-mode='middle'] {
+  --ridge: var(--sh-middle, 0);
+}
+.sha-hall[data-mode='main'] {
+  --ridge: var(--sh-main, 0);
+}
 .sha-hall:hover {
   filter: drop-shadow(1px 6px 4px #6d472522);
   opacity: 1;
@@ -191,8 +199,13 @@
 .sha-trace {
   display: none;
 }
-.tracing .sha-hall.active .sha-trace {
+.tracing .sha-hall .sha-trace {
   display: block;
+  opacity: var(--ridge);
+}
+.tracing .sha-trace path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: calc(1 - var(--ridge));
 }
 .sha-pin,
 .sh-pick {
@@ -324,6 +337,10 @@
 .sh-live .sh-facade img {
   opacity: 0;
   transition: opacity 0s var(--motion-fast);
+}
+/* 途中首次绘制时，斜俯视与正面预览的轮廓不同，不能透叠。 */
+.sh-live.sh-orbit .sh-facade :is(canvas, img) {
+  transition: none;
 }
 .sh-facade img,
 .sh-facade canvas {
@@ -705,7 +722,6 @@
   display: none;
 }
 .sh-layer:has(.sh-orbit) :is(.sh-reset, .sh-duo-title, .sh-facade button) {
-  visibility: hidden;
   pointer-events: none;
 }
 .sh-layer .sh-orbit .sh-facade {
@@ -718,9 +734,4 @@
     right: auto;
     left: calc(var(--in-left, 0px) + 12px);
   }
-}
-@media (prefers-reduced-motion:no-preference) {
- .entry-sh .tracing .sha-hall.active .sha-trace path {stroke-dasharray:1; animation:sh-ridges 510ms var(--ease) both}
- .entry-sh .tracing .sha-hall.active .sha-trace path:nth-child(n+3) {animation-delay:85ms}
- @keyframes sh-ridges {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
 }
