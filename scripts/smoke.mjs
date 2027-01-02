@@ -309,6 +309,28 @@ try {
       }
       if (path === 'building-shanhuasi.html' && width === 1280) {
         try {
+          // 从屋脊进入中轴图，中途两层沿同一条柔边交接。折返后模型须完整可见。
+          await page.locator('.bp-scrolly').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+          await page.locator('.bp-stage-frame.open:not(.loading) iframe').waitFor({ timeout: 60000 });
+          const entry = page.locator('.fg-approach button');
+          for (const i of [1, 2]) {
+            await tap(entry.nth(i));
+            await page.locator('.fg-approach button[aria-pressed="true"]').filter({ hasText: i === 1 ? '转角' : '屋脊' }).waitFor();
+          }
+          await page.evaluate(() => {
+            const a = document.querySelector('.fg-approach + .bp-step').getBoundingClientRect().bottom;
+            const b = document.querySelector('.sh-sequence').getBoundingClientRect().top;
+            scrollBy({ top: (a + b - innerHeight) / 2, behavior: 'instant' });
+          });
+          await page.waitForFunction(() => ['.bp-stage-frame.open', '.sh-axis.tracing'].every(sel => {
+            const el = document.querySelector(sel);
+            return el && getComputedStyle(el).maskImage.includes('linear-gradient');
+          }));
+          await page.locator('.bp-scrolly').evaluate(el => el.scrollIntoView({ behavior: 'instant' }));
+          await page.waitForFunction(() => {
+            const frame = getComputedStyle(document.querySelector('.bp-stage-frame.open'));
+            return frame.maskImage === 'none' && frame.opacity === '1' && getComputedStyle(document.querySelector('.sh-axis')).opacity === '0';
+          });
           await page.goto(base + path + '?guide=compare');
           const card = page.locator('.bp-step.on');
           const duo = page.locator('.sh-layer:not([inert]) .sh-duo');

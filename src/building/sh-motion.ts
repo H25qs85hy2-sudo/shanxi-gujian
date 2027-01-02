@@ -99,7 +99,10 @@ export function sceneLayers(
     const exit = crossing ? duo : 0;
     const source = Math.max(1e-6, 1 - exit);
     const fadeOut = 1 - smooth(0.44, 0.72, exit);
-    const alpha = (1 - bridge) * smooth(0.22, 0.78, hall / source) * fadeOut;
+    const axisWeight = sum(axisMode);
+    const intro = amount('');
+    const opening = axisWeight > 0 && intro > 0 && axisWeight + intro > .999;
+    const alpha = opening ? 1 : (1 - bridge) * smooth(0.22, 0.78, hall / source) * fadeOut;
     // iframe 还包括下方的卡片区，裁切线须和图层在同一高度。
     const edge = `calc(${100 * exit}% + var(--in-bottom) * ${source})`;
     model.style.clipPath = crossing && alpha ? `inset(0 0 ${edge} 0)` : '';
@@ -111,16 +114,24 @@ export function sceneLayers(
       stage.dispatchEvent(new CustomEvent('sh-camera', { detail: camera }));
     }
     model.style.opacity = String(alpha);
-    const axisWeight = sum(axisMode);
-    axis.style.opacity = String(smooth(0.22, 0.78, axisWeight));
+    // 从大殿实景模型沿屋面展开轴线图，共用一道柔边，避免两套屋顶透叠。
+    axis.style.opacity = opening ? '1' : String(smooth(0.22, 0.78, axisWeight));
+    if (opening) {
+      const front = 116 * smooth(.12, .88, axisWeight) - 8;
+      const start = front - 7, end = front + 7;
+      const boundary = (v: number) => 'calc(' + v + '% + var(--in-left, 0px) * ' + (1 - v / 100) + ')';
+      model.style.maskImage = 'linear-gradient(to right, transparent ' + boundary(start) + ', black ' + boundary(end) + ')';
+      axis.style.maskImage = 'linear-gradient(to right, black ' + start + '%, transparent ' + end + '%)';
+    } else axis.style.maskImage = '';
     if (axisWeight) {
       // 沿入寺方向移动图幅。临近柱网时让大雄宝殿靠近画面中央。
       const toward = amount('main') - amount('gate');
-      const push = smooth(0, 0.72, plan);
-      axis.style.setProperty('--sh-context', String(1 - smooth(0, 0.38, push)));
-      axis.style.setProperty('--sh-axis-x', -1.6 * toward - 5 * push + '%');
-      axis.style.setProperty('--sh-axis-y', 2.5 * toward + 44 * push + '%');
-      axis.style.setProperty('--sh-axis-k', String(1 + 0.024 * toward + 0.59 * push));
+      // 第一段由大殿屋脊回到中轴全图，最后一段沿相同的视线落到大雄宝殿柱网。
+      const push = opening ? .53 * smooth(.03, .50, intro) : smooth(.06, .88, plan);
+      axis.style.setProperty('--sh-context', String(1 - smooth(.02, .55, push)));
+      axis.style.setProperty('--sh-axis-x', -1.8 * toward - 6 * push + '%');
+      axis.style.setProperty('--sh-axis-y', 2.5 * toward + 41 * push + 23 * smooth(0, .53, intro) + '%');
+      axis.style.setProperty('--sh-axis-k', String(1 + .022 * toward + .65 * push));
     }
     // 两寺之间的切换共用同一条曲线。先抬镜头，临近俯视时才让柱网接住殿身。
     const grid = amount('grids');
@@ -149,11 +160,12 @@ export function sceneLayers(
       el.classList.toggle('sh-dim', reveal < 0.25);
       if (compare) {
         // 善化寺先占据视线，再让出半幅给华严寺。两殿使用相同的缩放率。
-        el.style.setProperty('--sh-approach', String(crossing ? source : 0));
+        // 新殿从下沿先露出屋脊，后随台明停稳。整段由同一个进度驱动，回滑可逆。
+        el.style.setProperty('--sh-approach', String(crossing ? source * (.93 + .07 * source) : 0));
         el.style.setProperty('--sh-second', String(crossing ? smooth(0.54, 0.94, duo) : 1));
       } else {
         el.style.setProperty('--sh-lift', String(exit));
-        el.style.setProperty('--sh-photo-k', String(crossing ? 1 - 0.95 * exit : 1 + 0.14 * (1 - part)));
+        el.style.setProperty('--sh-photo-k', String(crossing ? 1 - .69 * exit : 1 + .14 * (1 - part)));
       }
     }
     if (mounted.has('bays')) movePair(amount('bays'), amount('roofs'), grid, mounted.get('grids'));

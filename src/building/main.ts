@@ -616,6 +616,7 @@ function render(p: Page) {
   if (p.id === 'muta') root.classList.add('entry-mt');
   if (p.id === 'shengmudian') root.classList.add('entry-jc');
   if (p.id === 'huayansi') root.classList.add('entry-hy');
+  if (p.id === 'shanhuasi') root.classList.add('entry-sh');
   const jump = wireScrolly(topics);
   if (topics.some(t => t.guideId) && jump) {
     const reading = wireReading(root, p, unit.id, photosOf(unit.id), topics, jump);
@@ -628,7 +629,7 @@ function render(p: Page) {
   let waitingForField = field !== null;
   if (!waitingForField) upgradeBanner(query.has('guide') || !!location.hash);
   wire(unit, thumb?.state);
-  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta' || p.id === 'shengmudian' || p.id === 'huayansi') {
+  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta' || p.id === 'shengmudian' || p.id === 'huayansi' || p.id === 'shanhuasi') {
     wireHero(root);
     wireStory(root, unit.id);
     wireCamera(root);

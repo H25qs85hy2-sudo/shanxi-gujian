@@ -719,3 +719,8 @@
     left: calc(var(--in-left, 0px) + 12px);
   }
 }
+@media (prefers-reduced-motion:no-preference) {
+ .entry-sh .tracing .sha-hall.active .sha-trace path {stroke-dasharray:1; animation:sh-ridges 510ms var(--ease) both}
+ .entry-sh .tracing .sha-hall.active .sha-trace path:nth-child(n+3) {animation-delay:85ms}
+ @keyframes sh-ridges {from {stroke-dashoffset:1} to {stroke-dashoffset:0}}
+}

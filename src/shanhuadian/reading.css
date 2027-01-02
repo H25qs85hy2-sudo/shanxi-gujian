@@ -37,7 +37,7 @@
 .stage-wrap:has(.sh-action) .hy-home {
   transition: opacity 0.12s linear;
 }
-.hy-crossing :is(.sh-action, .hy-home) {
+.hy-crossing :is(.sh-action, .hy-home, .nc-views, .nc-gos, .nc-draw-inset) {
   opacity: 0;
   pointer-events: none;
 }

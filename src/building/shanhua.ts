@@ -98,7 +98,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
   const bay = query.get('guide') === 'compare' && compare.dataset.focus === 'bays' ? query.get('bay') : null;
   let highlight = bay && /^-?[0-4]$/.test(bay) ? Number(bay) : 0;
   let current = '';
-  let trace = false;
+  let trace = true;
   const photoZoom = { locate: false, post: true };
   const photo = photos.find((p) => p.file === 'shanhua/02.jpg')!;
   const open = (mode: string, trigger: HTMLButtonElement) =>

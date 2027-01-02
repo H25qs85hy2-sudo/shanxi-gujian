@@ -223,6 +223,42 @@ try {
   assert.deepEqual(errors, []);
   console.log('华严寺上下寺实拍对照、两殿年份与故事定位通过');
 
+  await goto('building-shanhuasi.html');
+  await views.last().press('Home');
+  await p.locator('.bp-banner[data-court="gate"]').waitFor();
+  assert.equal(await p.getAttribute('.bp-banner-credit', 'data-photo'), 'shanhua/14.jpg');
+  await views.first().press('ArrowRight');
+  await p.locator('.bp-banner[data-court="middle"]').waitFor();
+  assert.equal(await p.getAttribute('.bp-banner-credit', 'data-photo'), 'shanhua/02.jpg');
+  await p.locator('.sh-enlarge').click();
+  await p.locator('.lightbox').waitFor();
+  await p.keyboard.press('Escape');
+  await p.locator('[data-court="middle"] .sh-enlarge:focus').waitFor();
+  assert.equal(await p.locator('.fg-approach').count(), 0);
+  // 撰文和刻碑是同一条目的两件事，刻碑从名片跳入，返回时仍聚焦原年份。
+  const carved = p.locator('#card-year-1176');
+  const record = p.locator(await carved.getAttribute('href'));
+  await carved.press('Enter');
+  await record.locator('.et-back:focus').waitFor();
+  assert.match(await record.locator('time').innerText(), /1143/);
+  assert.match(await record.locator('p span').filter({ hasText: '1176' }).innerText(), /刻石立碑/);
+  await p.keyboard.press('Enter');
+  await p.locator('#card-year-1176:focus').waitFor();
+  for (const year of ['1122', '1143']) {
+    const row = p.locator('.bp-tl > li').filter({ has: p.locator('time', { hasText: year }) });
+    await row.locator('.history-link').press('Enter');
+    await p.locator('.bp-story-text .history-link:focus').press('Enter');
+    await row.locator('.history-link:focus').waitFor();
+  }
+  await p.locator('.hy-passage').scrollIntoViewIfNeeded();
+  await p.locator('.jc-prints img').first().evaluate(img => img.decode());
+  await cues.first().press('ArrowRight');
+  assert.match(await text('.jc-glimpse figcaption'), /诸天像/);
+  await cues.nth(1).press('End');
+  assert.match(await text('.jc-glimpse figcaption'), /吉祥天女/);
+  assert.deepEqual(errors, []);
+  console.log('善化寺三殿实拍、撰文与立碑定位、吉祥天女图文切换通过');
+
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;

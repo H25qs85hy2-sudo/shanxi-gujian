@@ -115,6 +115,10 @@ export function wireHistory(root: HTMLElement) {
           .find(el => el.querySelector('p')?.textContent.includes('宋熙宁年间'));
         pair(row, '熙宁年间', '圣母封号见故事');
       }
+      if (root.classList.contains('entry-sh') && title === '被扣在寺里的南宋使臣') {
+        if (excerpt.textContent.includes('写了这篇碑记')) pair(years.get('1143'), '1143 年', '朱弁撰文见故事');
+        if (excerpt.textContent.includes('辽末的战火')) pair(years.get('1122'), '1122 年', '辽末兵火见故事');
+      }
       if (root.classList.contains('entry-hy') && title === '供着皇帝的寺') {
         if (excerpt.textContent.includes('《辽史》')) pair(years.get('1062'), '1062 年', '《辽史》所记诸帝像见故事');
         if (excerpt.textContent.includes('金世宗')) pair(years.get('1166'), '1166 年', '金世宗看铜像见故事');
@@ -126,7 +130,7 @@ export function wireHistory(root: HTMLElement) {
     if (seen.size) story.querySelector('.bp-story-n')!.append(nav);
   });
 
-  if (nanchan || root.matches('.entry-fg, .entry-mt, .entry-jc, .entry-hy')) wireTime(root, years, visit, onFollow);
+  if (nanchan || root.matches('.entry-fg, .entry-mt, .entry-jc, .entry-hy, .entry-sh')) wireTime(root, years, visit, onFollow);
 
   // 异步生成的段落可能赶不上浏览器首次处理网址锚点。仅补上尚未定位的首次打开。
   const anchor = location.hash;

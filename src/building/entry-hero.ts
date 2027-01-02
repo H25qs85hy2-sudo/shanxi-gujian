@@ -16,6 +16,8 @@ export function wireHero(root: HTMLElement) {
     return jinHero(banner, media, img);
   if (banner && media && img && root.classList.contains('entry-hy') && file === 'huayan/02.jpg')
     return huayanHero(banner, media, img);
+  if (banner && media && img && root.classList.contains('entry-sh') && file === 'shanhua/01.jpg')
+    return shanhuaHero(banner, media, img);
   const real = root.querySelector<HTMLButtonElement>('.bp-real-img');
   if (!banner || !media || !img || !file || !real || real.dataset.openPhoto !== file) return;
   const marks = [...real.querySelectorAll<HTMLElement>('.bp-mark')];
@@ -552,4 +554,80 @@ function huayanHero(banner: HTMLElement, media: HTMLElement, cover: HTMLImageEle
   banner.classList.add('eh-banner');
   media.before(rail);
   void choose(0);
+}
+
+// 保留大雄宝殿封面。按入寺次序对读三座殿，每次只加载选中的实拍。
+function shanhuaHero(banner: HTMLElement, media: HTMLElement, cover: HTMLImageElement) {
+  const id = '1-0088-3-041';
+  const list = photosOf(id);
+  const files = ['shanhua/14.jpg','shanhua/02.jpg','shanhua/01.jpg'];
+  const credit = banner.querySelector<HTMLButtonElement>('.bp-banner-credit');
+  if (!credit || !files.every(f => list.some(p => p.file === f))) return;
+  const rail = document.createElement('div');
+  rail.className = 'eh-switch sh-route';
+  rail.setAttribute('role','group');
+  rail.ariaLabel = '沿中轴线看三座庑殿顶';
+  const label = document.createElement('button');
+  label.type = 'button';
+  label.className = 'sh-enlarge';
+  const names = ['天王殿','三圣殿','大雄宝殿'];
+  const shots = files.map((file,i) => {
+    const photo = list.find(p => p.file === file)!;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.innerHTML = '<small aria-hidden="true">' + '0' + (i + 1) + '</small>' + names[i];
+    b.onclick = () => void choose(i);
+    if (i) rail.append(document.createElement('i'));
+    rail.append(b);
+    const img = i === 2 ? cover : new Image();
+    if (img !== cover) {
+      img.className = 'sh-exterior';
+      img.alt = photo.caption;
+      img.inert = true;
+      media.append(img);
+    }
+    return {img,b,photo,ready:i === 2};
+  });
+  let current = -1, requested = 2;
+  async function choose(n: number) {
+    requested = n;
+    if (n === current) return;
+    const shot = shots[n];
+    const { img, photo, b } = shot;
+    if (!shot.ready) {
+      b.setAttribute('aria-busy','true');
+      if (!img.src || img.complete) img.src = import.meta.env.BASE_URL + 'photos/' + photo.file;
+      try { await img.decode(); shot.ready = true; }
+      catch { b.title = '照片未加载，点击重试'; return; }
+      finally { b.removeAttribute('aria-busy'); }
+      if (requested !== n) return;
+    }
+    current = n;
+    shots.forEach((s,i) => {
+      s.b.tabIndex = n === i ? 0 : -1;
+      s.b.setAttribute('aria-pressed',String(n === i));
+      s.img.inert = n !== i;
+      s.img.classList.toggle('sh-current',i === n);
+    });
+    b.removeAttribute('title');
+    banner.dataset.court = ['gate','middle','main'][n];
+    label.textContent = '放大实拍 ↗';
+    label.ariaLabel = '放大实拍，' + photo.caption;
+    credit!.dataset.photo = photo.file;
+    credit!.querySelector('i')!.textContent = photo.caption;
+    credit!.querySelector('span')!.textContent = ' · ' + photo.author + ' · ' + photo.license;
+  }
+  label.onclick = () => openPhoto(id,shots[current].photo.file,() => label.focus({preventScroll:true}));
+  rail.addEventListener('keydown',e=>{
+    const i = shots.findIndex(s=>s.b === e.target);
+    if(i < 0 || !['ArrowLeft','ArrowRight','End','Home','Escape'].includes(e.key)) return;
+    e.preventDefault();
+    const next = e.key === 'Home' ? 0 : ['End','Escape'].includes(e.key) ? 2 : (i + (e.key === 'ArrowLeft' ? 2 : 1)) % 3;
+    shots[next].b.focus({preventScroll:true});
+    void choose(next);
+  });
+  banner.classList.add('eh-banner');
+  media.before(rail);
+  banner.append(label);
+  void choose(2);
 }

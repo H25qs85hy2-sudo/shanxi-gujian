@@ -192,7 +192,7 @@ function hall(index: number, x: number, y: number, scale: number) {
     const [xx, yy] = tile(L * sign, 0);
     art += `<g transform="translate(${xx} ${yy}) scale(${sign} 1)"><path d="M-6 1Q-9 -5 -3 -7Q3 -9 0 -17Q12 -12 6 -3L8 2Z" fill="${back ? '#95733b' : '#615f53'}" stroke="#443628"/><path d="M-4 -2Q5 -2 3 -10M-3 -4L-1 -6" fill="none" stroke="#eed391" stroke-width="1.3"/></g>`;
   }
-  art += '<g class="sha-trace">' + ridges.map((p) => line(p, '#ffecd1', 6) + line(p, '#b03620', 3)).join('') + '</g>';
+  art += '<g class="sha-trace">' + ridges.map((p) => (line(p, '#ffecd1', 6) + line(p, '#b03620', 3)).replaceAll('<path ', '<path pathLength="1" ')).join('') + '</g>';
   return art + '</g>';
 }
 export function axis() {

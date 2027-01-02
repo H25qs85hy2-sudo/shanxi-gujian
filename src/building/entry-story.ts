@@ -3,7 +3,7 @@ import './entry-story.css';
 import { openPhoto, photosOf } from '../map/photos';
 
 export function wireStory(root: HTMLElement, unitId: string) {
-  if (root.matches('.entry-jc,.entry-hy')) return wireGlimpse(root, unitId);
+  if (root.matches('.entry-jc,.entry-hy,.entry-sh')) return wireGlimpse(root, unitId);
   if (root.classList.contains('entry-mt')) return wireLetter(root, unitId);
   if (root.classList.contains('entry-nc')) return wireInk(root);
   const article = root.querySelector<HTMLElement>('#stories .bp-stories article:first-child');
@@ -361,19 +361,20 @@ function wireLetter(root: HTMLElement, unitId: string) {
 
 // 晋祠第三则。按原文的观察顺序看今景，前廊与盘龙柱两幅竖照均可单独放大。
 function wireGlimpse(root: HTMLElement, unitId: string) {
-  const hy = root.classList.contains('entry-hy');
-  const bridge = root.querySelector<HTMLButtonElement>(hy ? '#stories .bp-story-img [data-open-photo="huayan/10.jpg"]' : '#stories .bp-story-img [data-open-photo="jinci/07.jpg"]');
+  const sh = root.classList.contains('entry-sh');
+  const hy = sh || root.classList.contains('entry-hy');
+  const bridge = root.querySelector<HTMLButtonElement>(sh ? '#stories .bp-story-img [data-open-photo="shanhua/10.jpg"]' : hy ? '#stories .bp-story-img [data-open-photo="huayan/10.jpg"]' : '#stories .bp-story-img [data-open-photo="jinci/07.jpg"]');
   const figure = bridge?.closest('figure');
   const article = figure?.closest('article');
   const paragraph = article?.querySelector<HTMLElement>('.bp-story-text p:not(.bp-story-n)');
   const note = figure?.querySelector('figcaption')?.lastChild;
   const list = photosOf(unitId);
-  const files = hy ? ['huayan/03.jpg', 'huayan/09.jpg', 'huayan/10.jpg']
+  const files = sh ? ['shanhua/06.jpg', 'shanhua/09.jpg', 'shanhua/10.jpg'] : hy ? ['huayan/03.jpg', 'huayan/09.jpg', 'huayan/10.jpg']
     : ['jinci/02.jpg', 'jinci/04.jpg', 'jinci/07.jpg', 'jinci/05.jpg'];
   const [exterior, interior, detail, dragon] = files.map(file => list.find(p => p.file === file));
   if (!bridge || !figure || !article || !paragraph || !note || !exterior || !interior || !detail || (!hy && !dragon)) return;
 
-  const clues = (hy ? ['薄伽教藏殿','双手合十','微微露出牙齿'] : ['望见了正殿', '前廊“异常空敞”', '殿前的飞梁']).map(phrase => {
+  const clues = (sh ? ['大殿两侧','二十四诸天','大吉祥功德天'] : hy ? ['薄伽教藏殿','双手合十','微微露出牙齿'] : ['望见了正殿', '前廊“异常空敞”', '殿前的飞梁']).map(phrase => {
     const node = [...paragraph.childNodes].find(n => n instanceof Text && n.data.includes(phrase));
     if (!(node instanceof Text)) return;
     const text = node.splitText(node.data.indexOf(phrase));
@@ -402,7 +403,7 @@ function wireGlimpse(root: HTMLElement, unitId: string) {
   rail.className = 'story-cues';
   rail.setAttribute('role', 'group');
   rail.setAttribute('aria-label', '按故事顺序看今日实拍，可手动切换');
-  const buttons = (hy ? ['殿外','佛坛','合掌露齿'] : ['望正殿', '入前廊', '看飞梁']).map((label, i) => {
+  const buttons = (sh ? ['殿内','诸天像','吉祥天女'] : hy ? ['殿外','佛坛','合掌露齿'] : ['望正殿', '入前廊', '看飞梁']).map((label, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = label;

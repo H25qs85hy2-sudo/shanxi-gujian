@@ -15,21 +15,24 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
   const tower = root.classList.contains('entry-mt');
   const jinci = root.classList.contains('entry-jc');
   const hy = root.classList.contains('entry-hy');
-  nav.ariaLabel = hy ? '薄伽教藏殿建成与大雄宝殿重建' : jinci ? '大修与刊文' : tower ? '始建年代与测绘' : nanchan ? '题记与考察' : '名片中的年份';
+  const sh = root.classList.contains('entry-sh');
+  nav.ariaLabel = sh ? '朱弁碑记事' : hy ? '薄伽教藏殿建成与大雄宝殿重建' : jinci ? '大修与刊文' : tower ? '始建年代与测绘' : nanchan ? '题记与考察' : '名片中的年份';
   nav.innerHTML = '<i class="et-track" aria-hidden="true"></i>';
   const stops: { link: HTMLElement, x: number }[] = [];
-  const points = hy ? [['1038', '薄伽教藏殿建成'], ['1140', '大雄宝殿重建']] : jinci ? [['1102', '大修题记'], ['1935', '纪略刊行']] : tower ? [['1056', '始建一说'], ['1933', '实地测绘']] : nanchan
+  const points = sh ? [['1122','辽末兵火'],['1143','朱弁撰文'],['1176','刻石立碑']] : hy ? [['1038', '薄伽教藏殿建成'], ['1140', '大雄宝殿重建']] : jinci ? [['1102', '大修题记'], ['1935', '纪略刊行']] : tower ? [['1056', '始建一说'], ['1933', '实地测绘']] : nanchan
     ? [['782', '梁下题记'], ['1953', '实地考察']]
     : [['857', '东大殿建成'], ['1937', '营造学社考察']];
   for (const [year, title] of points) {
     // 只连接名片和年表里的同一说法。保留争议节点的空心点，不把 1056 当作确定年份加入同年索引。
     const uncertain = tower && year === '1056';
-    const row = uncertain
+    const inscription = sh && year === '1176';
+    const row = inscription ? years.get('1143') : uncertain
       ? [...root.querySelectorAll<HTMLElement>('.bp-tl > li[data-uncertain]')]
         .find(el => /^一说\s*1056\s*年$/.test(el.querySelector('time')!.textContent.trim()))
       : years.get(year);
     if (!row?.dataset.x) continue;
-    const x = Number(row.dataset.x);
+    // 1176 是 1143 年条目正文中的刻碑年份。三个入口是碑记叙事顺序，不在朝代尺上插点。
+    const x = sh ? (stops.length + .5) * 100 / 3 : Number(row.dataset.x);
     const label = document.createElement('a');
     label.href = '#' + row.id;
     label.className = 'et-stamp';
@@ -46,7 +49,7 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
     nav.append(label);
     stops.push({link:label, x});
     // 考察与测绘从年表接入故事，不给名片添字。
-    if ((jinci && year === '1935') || (nanchan && year === '1953') || (tower && year === '1933')) {
+    if ((sh && !inscription) || (jinci && year === '1935') || (nanchan && year === '1953') || (tower && year === '1933')) {
       const story = row.querySelector<HTMLAnchorElement>('.history-link');
       if (story) onFollow(label, () => visit(row, story, row.querySelector('p')!));
       continue;
@@ -60,7 +63,7 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
     date.className = 'et-date';
     date.href = '#' + row.id;
     date.id = 'card-year-' + year;
-    date.title = uncertain ? '到时间轴看始建于 1056 年的说法与疑问' : '在时间轴上读' + year + '年';
+    date.title = inscription ? '到时间轴查看 1143 年撰文、1176 年立碑的记载' : uncertain ? '到时间轴看始建于 1056 年的说法与疑问' : '在时间轴上读' + year + '年';
     date.ariaLabel = date.title;
     text.replaceWith(date);
     date.append(text);
@@ -71,9 +74,21 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
     back.ariaLabel = '回名片中提到 ' + year + ' 年的位置';
     row.querySelector('div')!.append(back);
     onFollow(back, () => visit(date, date, date));
-    for (const a of [date, label]) onFollow(a, () => visit(row, back, row.querySelector('p')!));
+    let highlight: HTMLElement = row.querySelector('p')!;
+    if (inscription) {
+      const phrase = '金大定十六年（1176）刻石立碑';
+      const source = [...highlight.childNodes].find((n): n is Text => n instanceof Text && n.data.includes(phrase));
+      if (source) {
+        const words = source.splitText(source.data.indexOf(phrase));
+        words.splitText(phrase.length);
+        highlight = document.createElement('span');
+        words.replaceWith(highlight);
+        highlight.append(words);
+      }
+    }
+    for (const a of [date, label]) onFollow(a, () => visit(row, back, highlight));
   }
-  if (stops.length !== 2) return;
+  if (stops.length !== points.length) return;
   chart.append(nav);
   const link = document.createElement('a');
   link.href = '#timeline';

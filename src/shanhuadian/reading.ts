@@ -131,11 +131,14 @@ export const shanhua: Guide = (...args) => {
   function pose(s: string) {
     if (s === 'fan') return frame(pt(0, 0.95), tilt ? new V(1.1, 1.85, 2) : new V(0, 1, 0.001), 6.8, 5.35, 18, 0, 1);
     if (s === 'inside') return frame(pt(0, 2.8), new V(0, 0.055, 1), 23, 11, 47, 0, 0, 1);
-    if (s === 'overview') return frame(pt(0, 7), new V(-0.85, 0.27, 1), Wb * 3.25, Db * 3.5, 32);
+    if (s === 'facade') return frame(pt(0, 7), new V(0, .07, 1), Wb * 2.98, Db * 2.62, 30);
+    if (s === 'overview') return frame(pt(0, 7), new V(.37, .97, .76), Wb * 3.29, Db * 3.78, 30);
+    if (s === 'corner') return frame(pt(0, 7), new V(.79, .31, 1), Wb * 3.25, Db * 3.5, 32);
     const gap = s === 'voids' ? 0.94 : 1;
     return frame(pt(0, 0), new V(0, 1, 0.005), (2 * Wb + 11) * gap, (2 * Db + 19) * gap, 27, 1);
   }
   function retreat(s: string) {
+    if (s === 'overview') return frame(pt(0, 4), new V(.40, .63, 1), Wb * 3.85, Db * 4, 30);
     if (s === 'fan') {
       // 回拉时降低观察中心，让斜栱退到上方，给下方入画的善化寺大雄宝殿留出空间。
       return frame(pt(0, -2.6, 2.4), new V(0.32, 0.54, 1), 12.6, 9.6, 24, 0, 1);
@@ -150,7 +153,7 @@ export const shanhua: Guide = (...args) => {
   function draw() {
     if (mode() === 'overview') return;
     const { w, h, l, t, mini } = area();
-    panel.style.left = l + (isFan() ? 62 : w / 2) + 'px';
+    panel.style.left = l + (isFan() || l > 0 || !mini ? 72 : w / 2) + 'px';
     panel.style.top = t + h - 43 + 'px';
     panel.style.bottom = 'auto';
     args[0].style.setProperty('--in-left', l + 'px');
