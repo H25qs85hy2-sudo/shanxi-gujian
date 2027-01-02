@@ -269,6 +269,29 @@ main.cmp .cmp-stage:has(.cmp-flat:not([hidden]) .cmp-wait) {
     opacity var(--motion-normal) var(--ease), background var(--motion-normal) var(--ease), clip-path var(--move) var(--ease);
 }
 
+.cmp-scene.overlay .cmp-shape.cmp-traced { opacity: .9 !important; }
+.cmp-scene.overlay .cmp-shape.cmp-faint { opacity: .16 !important; }
+.cmp-scene button.cmp-tag {
+  background: none;
+  border: 0;
+  padding: 0;
+  font-family: inherit;
+  border-radius: var(--r-xs);
+  cursor: pointer;
+  min-height: 24px;
+}
+.cmp-scene button.cmp-tag b {
+  text-decoration: underline dotted var(--line-strong);
+  text-underline-offset: 3px;
+}
+.cmp-scene button.cmp-tag:is(:hover,:focus-visible,[aria-pressed=true]) b {
+  color: var(--accent);
+  text-decoration: underline;
+}
+.cmp-scene button.cmp-tag[aria-pressed=true] {
+  background: var(--accent-tint);
+}
+
 /* 新来的从地面往上立起来；起步的位置不要过渡 */
 .cmp-shape.is-new {
   clip-path: inset(100% 0 0);
@@ -428,7 +451,7 @@ main.cmp .cmp-stage:has(.cmp-flat:not([hidden]) .cmp-wait) {
 }
 
 .cmp-scene.phone.overlay .cmp-tag:not(.is-person) {
-  top: calc(12px + var(--row) * 21px);
+  top: calc(8px + var(--row) * 26px);
   bottom: auto;
   left: 12px;
   gap: 5px;

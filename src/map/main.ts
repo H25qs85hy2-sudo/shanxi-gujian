@@ -1448,6 +1448,13 @@ function eraSuggestion(key: string) {
   return eraSuggestions.find((s) => s.value === group);
 }
 const qInput = $<HTMLInputElement>('#q');
+const fullHint = qInput.placeholder;
+const narrowSearch = matchMedia('(max-width: 480px)');
+function fitSearchHint() {
+  qInput.placeholder = narrowSearch.matches ? '名称、县市、朝代、看点' : fullHint;
+}
+fitSearchHint();
+narrowSearch.addEventListener('change', fitSearchHint);
 const qPop = $<HTMLElement>('#q-pop');
 const qList = $<HTMLOListElement>('#q-list');
 const qMore = $<HTMLElement>('#q-more');
@@ -1895,6 +1902,8 @@ function layoutLabels() {
   const W = wrap.clientWidth - rightCover(true);
   // 手机上名片贴在底下，盖住的那截不放名字
   const H = Math.min(wrap.clientHeight, (sheet.coverTop() ?? Infinity) - frame.top);
+  // 省域总览优先保留旗舰题签。普通名字靠近另一根针时，放大后再标。
+  const compactOverview = W < 540 && detail < .36 && !selected && !routeStop && !routeNo.size;
   peek.layout(view, W, Math.min(H, creditBox[1] + 12));
   // S、A 级的点本身也尽量不压：名字先找不盖住别的大点、也不碰别的名字的位置，找不到再退一步只避开名字（2026-12-09 加）
   const dots: [number, number, number, number][] = [];
@@ -1945,7 +1954,7 @@ function layoutLabels() {
     const w = el.dataset.w ? Number(el.dataset.w) : measure(el);
     const pill = el.classList.contains('rank-s') || el.classList.contains('rank-ss');
     const h = plinth ? 24 : pill ? 22 : 16;
-    const gap = p.r + (pill ? 6 : 4);
+    const gap = p.r + (pill || compactOverview ? 6 : 4);
     // 两根针几乎叠在一起的（广仁王庙和永乐宫）：左右两边从露在外面的那根的边上量起，免得头一个字被压住
     const stacked = pr <= 3 ? dots.filter((o) => Math.hypot((o[0] + o[2]) / 2 - p.x, (o[1] + o[3]) / 2 - p.y) < (o[2] - o[0]) / 2) : [];
     const gapR = gap - p.r + Math.max(p.r, ...stacked.map((o) => o[2] - p.x));
@@ -1965,7 +1974,8 @@ function layoutLabels() {
         ? ([[p.x - p.r, p.y - gap - h], [p.x + p.r - w, p.y - gap - h], [p.x - p.r, p.y + gap], [p.x + p.r - w, p.y + gap]] as [number, number][])
         : []),
     ];
-    const box = ([sx, sy]: [number, number]): Box => [sx - 2, sy - 4, sx + w + 2, sy + h + 4];
+    const pad = compactOverview && pr === 3 ? 5 : 2;
+    const box = ([sx, sy]: [number, number]): Box => [sx - pad, sy - 4, sx + w + pad, sy + h + 4];
     // 也不出画面边（手机上靠边的点，名字签原来会被切掉半截；2026-12-16 整条路径对比时看出来的）。
     // 四个方位都出边时，把名字签往里挪到贴边
     const inFrame = (b: Box) => b[0] >= 0 && b[2] <= W && b[1] >= 0 && b[3] <= H;
@@ -1978,7 +1988,7 @@ function layoutLabels() {
     // 上一帧的方位排在最前（不碰别的大点时就用它）
     const prev = lastSpot.get(u.id);
     if (prev !== undefined && !plinth) candidates = [...candidates.filter((c) => c.k === prev), ...candidates.filter((c) => c.k !== prev)];
-    const chosen = pr <= 1 ? candidates[0] : candidates.find(({ bounds }) => !dots.some((o) => overlaps(bounds, o))) ?? candidates[0];
+    const chosen = pr <= 1 ? candidates[0] : candidates.find(({ bounds }) => !dots.some((o) => overlaps(bounds, o))) ?? (compactOverview && pr === 3 ? undefined : candidates[0]);
     if (!chosen) continue;
     if (el.style.display !== 'none' && prev !== undefined && prev !== chosen.k && !pointerDown && !plinth) {
       el.classList.add('hop');

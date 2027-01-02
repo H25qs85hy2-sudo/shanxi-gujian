@@ -114,10 +114,10 @@ export function jinciGuide(
     const title = isPlan()?'俯视':detached()?'侧看':mode==='eave'?'檐下':'侧剖';
     if (views[0].textContent!==title) views[0].textContent=title;
     if (views[1].ariaPressed!==String(angle)) views.forEach((b,i)=>b.ariaPressed=String(!!i===angle));
-    fade = 1 - THREE.MathUtils.smoothstep(weight,.045,.32);
+    fade = isPlan() && next && plan(next) ? 1 : 1 - THREE.MathUtils.smoothstep(weight,.045,.32);
     motion.move(mode,angle,now,next,weight,next !== undefined && tilted(next),ms);
     // 换主题的第一帧就收起引线，画面和标签到位前不可点。
-    if (motion.moving) {
+    if (motion.moving && !(isPlan() && motion.onPlan)) {
       lines.inert = true;
       lines.style.visibility = 'hidden';
       priorAlpha = -1;
@@ -206,7 +206,8 @@ export function jinciGuide(
     // 从宽窗切到手机时，父页的新占位可能晚一帧到，不能拿负的可用宽度算柱圈。
     if (w < 10 || h < 10) return;
     if (size !== w + ':' + h && mode) fit(true);
-    const alpha = fade * motion.tick();
+    const entering = motion.tick();
+    const alpha = fade * (isPlan() && motion.onPlan ? 1 : entering);
     wrap.classList.toggle('jc-moving', motion.moving);
     if (priorAlpha !== alpha) {
       priorAlpha = alpha;
@@ -260,15 +261,14 @@ export function jinciGuide(
         for (const k of ROWS) {
           const c = COLUMNS.find((c) => c.x === x && c.row === k);
           const [u, b] = floor(x, ZS[k]);
-          const empty = !c || !!c.foot,
-            hot = mode === 'voids' || (mode === 'short' && c?.foot) || (mode === 'inner' && !c);
+          const empty = !c || !!c.foot;
           const pin = k + (XS.indexOf(x)+1);
           const picked = empty && seat === pin;
           const r = Math.min(12, w*.017, h*.018);
           if (picked) paths += `<circle class="halo" cx="${u}" cy="${b}" r="${r+4}"/>`;
           if (empty) paths += `<circle data-hit="${c?'short':'inner'}" data-target="${pin}" class="hit" cx="${u}" cy="${b}" r="${Math.max(r,Math.min(13,w*.033,h*.032))}"/>`;
-          const attrs = empty ? `data-pin="${pin}" role="button" tabindex="0" aria-pressed="${picked}" aria-label="${c?'前廊':'殿内'}推测空位 ${pin}"` : '';
-          paths += `<circle ${attrs} data-area="${empty ? (c ? 'short' : 'inner') : ''}" class="${empty ? (picked ? 'vacant picked' : hot ? 'vacant' : 'vacant off') : 'real'}" cx="${u}" cy="${b}" r="${(empty ? 1 : 0.58) * r}"/>`;
+          const attrs = empty ? `opacity="${picked ? 1 : .4 + .6 * motion.emphasis(!!c)}" data-pin="${pin}" role="button" tabindex="0" aria-pressed="${picked}" aria-label="${c?'前廊':'殿内'}推测空位 ${pin}"` : '';
+          paths += `<circle ${attrs} data-area="${empty ? (c ? 'short' : 'inner') : ''}" class="${empty ? (picked ? 'vacant picked' : 'vacant') : 'real'}" cx="${u}" cy="${b}" r="${(empty ? 1 : 0.58) * r}"/>`;
         }
       const [x, y] = floor(0, ZS.A);
       paths += txt(x, Math.min(y + (mini ? 22 : 38), top + h - 17), '前廊', 54);

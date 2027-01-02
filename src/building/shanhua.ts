@@ -47,7 +47,7 @@ function elevations(mode: string) {
  </svg>`
         : `<img width="80" height="${roof ? 62 : 40}" draggable="false" src="${render(id, mode)}" alt="${city}大雄宝殿${roof ? '斜俯视' : '前檐'}示意"><canvas aria-hidden="true"></canvas>`;
       return `<div class="sh-hall"><div class="sh-duo-title">${city}<span>${plan ? (i ? '中间六缝' : '中间四缝') : roof ? '单檐庑殿' : i ? '九间' : '七间'}</span></div>
- <div class="sh-facade">${picture}
+ <div class="sh-facade">${picture}<div class="sh-keys">
  ${
    !plan
      ? xs
@@ -59,7 +59,7 @@ function elevations(mode: string) {
          .join('')
      : ''
  }
- </div></div>`;
+ </div></div></div>`;
     })
     .join('')}</div>`;
 }
@@ -68,7 +68,7 @@ function focusPhoto(post: boolean, ph: Photo) {
     y = 41;
   const a = post ? 68 : 12;
   return `<figure class="sh-photo ${post ? 'close' : ''}" style="--sx:${x}%;--sy:${y}%">
- <div class="sh-shot"><div class="sh-mask"><img src="${image(ph.file)}" alt="三圣殿前檐与匾额"/></div>
+ <div class="sh-shot"><div class="sh-crop"><div class="sh-mask"><img src="${image(ph.file)}" alt="三圣殿前檐与匾额"/></div></div>
  <svg viewBox="0 0 100 100" preserveAspectRatio="none"><path stroke="#fff5de" stroke-width=".71" fill="none" d="M${x},${y} L${a + (post ? -9 : 9)} 22 H${a}"/><path stroke="#ac3723" stroke-width=".33" fill="none" d="M${x},${y} L${a + (post ? -9 : 9)} 22 H${a}"/></svg>
  <button class="sh-mark" data-zoom style="left:${x}%;top:${y}%" aria-label="放大或还原铺作"></button><button class="sh-pick" data-zoom style="left:${a}%;top:22%">${post ? '柱头 · 三跳' : '次间斜栱'}</button>
  <button class="sh-zoom" data-zoom></button>
@@ -84,7 +84,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
   bar.className = 'sh-toolbar';
   const caption = document.createElement('span');
   caption.className = 'sh-caption';
-  // 中轴图有上千条瓦垄路径。留在独立图层内，切换时不逐条拆、装节点。
+  // 中轴图和标注留在独立图层内，切换时只更新外层姿态。
   const axisLayer = document.createElement('div');
   axisLayer.className = 'sh-layer sh-axis';
   axisLayer.inert = true;
@@ -140,7 +140,7 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     schedule();
   };
   function schedule() {
-    if (!pending || (wait && background)) return;
+    if (!pending) return;
     clearTimeout(wait);
     wait = window.setTimeout(() => {
       wait = 0;
@@ -149,9 +149,9 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       const run = pending;
       pending = undefined;
       run?.();
-    }, background ? 0 : 360);
+    }, background ? 120 : 360);
   }
-  // 后台线程可在本节停留期间建模。仅在只能用主线程时等滚动结束。
+  // 连续快滚时先使用同机位预览。停留后再让后台建立第二个 WebGL 上下文，避免与单殿抢首帧。
   addEventListener('scroll', schedule, { passive: true });
   document.addEventListener('visibilitychange', schedule);
   function linkViews(layer: HTMLElement, roof: boolean) {
@@ -177,10 +177,10 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
           const a = xs[j],
             b = xs[j + 1];
           const s = el.style;
-          s.left = x(a) + '%';
-          s.width = x(b) - x(a) + '%';
-          s.top = y(a, h) + '%';
-          s.height = y(a, foot) - y(a, h) + '%';
+          s.setProperty('--bay-x', x(a) + '%');
+          s.setProperty('--bay-w', x(b) - x(a) + '%');
+          s.setProperty('--bay-y', y(a, h) + '%');
+          s.setProperty('--bay-h', y(a, foot) - y(a, h) + '%');
           s.setProperty('--skew', Math.atan(Math.tan(angle) * Math.sin(tilt)) + 'rad');
         });
       });
@@ -202,9 +202,10 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       // 后台建模可能在转场中途才完成。只让最新进度的画布接替预览。
       const pose = orbit;
       const angle = pose?.yaw ?? yaw;
-      const density = pose ? 7 : fast
-        ? 6
-        : Math.min(20, Math.max(15, Math.ceil((targets[0].clientWidth * devicePixelRatio) / view.width)));
+      // 拖动、转场中途和快速越过停留点共用同一尺寸，避免重建两张画布。
+      const density = pose || fast
+        ? 7
+        : Math.min(20, Math.max(10, Math.ceil((targets[0].clientWidth * devicePixelRatio * 1.25) / view.width)));
       const shown = await draw(targets, { roof, yaw: angle, density, ...pose });
       if (!shown || !wrap.isConnected || request !== version || pose !== orbit) return;
       if (!pose && (ready || angle !== view.yaw)) place(angle);
@@ -276,17 +277,19 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     // 两张画布常驻。布局只在换视角时测量，转场中途掉头沿用当前的三种取景权重。
     const savedYaw = [pairView(false).yaw, pairView(true).yaw];
     const facades = targets.map((c) => c.parentElement!);
-    const rects = () => facades.map((el) => {
-      el.style.removeProperty('transform');
-      return el.getBoundingClientRect();
-    });
+    const rects = () => {
+      for (const el of facades) el.style.removeProperty('transform');
+      return facades.map(el => el.getBoundingClientRect());
+    };
     let travel = false;
     let version = 0;
     let boxes: DOMRect[][] = [];
     let grids: SVGSVGElement[] = [];
+    // 同一舞台内三个取景框只随布局改变，不随进度或转向改变。折返时复用，
+    // 旋屏、改变窗口或导读区尺寸时才按新布局量取。
+    new ResizeObserver(() => { boxes = []; }).observe(axisLayer);
     const switchView = (toRoof: boolean) => {
       savedYaw[Number(roof)] = yaw;
-      boxes[Number(roof)] = rects();
       roof = toRoof;
       view = pairView(roof);
       yaw = savedYaw[Number(roof)];
@@ -299,16 +302,13 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         img.alt = (i ? '华严寺' : '善化寺') + '大雄宝殿' + (roof ? '斜俯视' : '前檐') + '示意';
         el.previousElementSibling!.querySelector('span')!.textContent = roof ? '单檐庑殿' : i ? '九间' : '七间';
       });
-      boxes[Number(roof)] = rects();
       place();
       reset.hidden = !ready || Math.abs(yaw - view.yaw) < 0.001;
     };
     const finish = () => {
       travel = false;
       orbit = undefined;
-      boxes = [];
       for (const svg of grids) svg.style.removeProperty('transform');
-      grids = [];
       wrap.classList.remove('sh-orbit');
       for (const el of facades) el.style.removeProperty('transform');
     };
@@ -324,6 +324,8 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       // 第一座殿从分界线露出即可交给后台，不必等两殿占满画面。
       if (!draw && !pending && displayed()) defer(start);
       // 直接进入柱网无需载入模型。回到模型时沿用两个视角各自最后一次拖动的方位。
+      // 正面与斜俯视直接相接时才需要同时知道两端位置；经柱网换向只需当前端。
+      if (front && top) boxes[Number(roof)] ??= rects();
       const toRoof = current === 'roofs' || (current !== 'bays' && top > front);
       const changed = roof !== toRoof;
       if (changed) {
@@ -336,7 +338,11 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
         ++version;
         needsRest = false;
         finish();
-        if (draw) void present(false);
+        if (draw) {
+          // 经过整点时先维持运动分辨率，停住才申请高清缓冲，避免在两档之间逐帧重分配。
+          void present(true);
+          defer(() => { if (!travel && displayed()) void present(false); });
+        }
         return;
       }
       if (!travel) {
@@ -362,7 +368,8 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
       });
       orbit = { pitch, plan, yaw: angle };
       needsRest = true;
-      if (draw) void present(false);
+      // 柱网已完全覆盖双殿时，保留新的姿态，不生成看不到的画面。
+      if (draw && Number(layer.style.opacity) > 0) void present(false);
     };
     layer.addEventListener('sh-activate', () => {
       if (!draw) defer(start);
@@ -558,4 +565,17 @@ export function wireShanhua(root: HTMLElement, cards: HTMLElement[], photos: Pho
     c.addEventListener('jc-update', sync);
   });
   update();
+  // 中轴图含三殿的瓦垄。靠近拆结构时，在空闲帧先排好图，直接抵达时仍由 prepare 同步接手。
+  if (!halls) {
+    const nearby = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      nearby.disconnect();
+      const warm = () => {
+        if (!halls && !scrolly.classList.contains('no-model')) prepare('gate');
+      };
+      if (window.requestIdleCallback) window.requestIdleCallback(warm);
+      else setTimeout(warm, 120);
+    }, { rootMargin: '800px 0px' });
+    nearby.observe(scrolly);
+  }
 }

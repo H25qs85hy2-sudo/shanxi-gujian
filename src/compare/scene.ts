@@ -33,6 +33,22 @@ export function createScene(host: HTMLElement) {
   const tagsEl = scene.querySelector<HTMLElement>('.cmp-tags')!;
   const personTag = scene.querySelector<HTMLElement>('.is-person')!;
   const items = new Map<string, { shape: HTMLElement; tag: HTMLElement }>();
+  // 叠放时保留比例与层序，点名字只改变强调，不重建模型。
+  let traced = '';
+  function trace(id: string) {
+    traced = id;
+    for (const [key, { shape, tag }] of items) {
+      if (tag instanceof HTMLButtonElement) tag.setAttribute('aria-pressed', String(key === id));
+      shape.classList.toggle('cmp-traced', key === id);
+      shape.classList.toggle('cmp-faint', !!id && key !== id);
+    }
+  }
+  scene.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && traced) {
+      trace('');
+      e.stopPropagation();
+    }
+  });
   let step = 0;
 
   const put = (el: HTMLElement, vars: Record<string, number | string>) => {
@@ -90,6 +106,7 @@ export function createScene(host: HTMLElement) {
     }
     // 新来的：先放在算好的位置上，再从地面立起来
     const fresh: HTMLElement[] = [];
+    const interactive = overlay && pieces.length > 1;
     pieces.forEach((p) => {
       let it = items.get(p.id);
       if (!it) {
@@ -100,8 +117,21 @@ export function createScene(host: HTMLElement) {
         shapesEl.append(it.shape);
         tagsEl.append(it.tag);
         items.set(p.id, it);
-        fresh.push(it.shape, it.tag);
+        fresh.push(it.shape);
       }
+      if (interactive !== (it.tag instanceof HTMLButtonElement)) {
+        const tag = document.createElement(interactive ? 'button' : 'span');
+        tag.className = it.tag.className;
+        tag.style.cssText = it.tag.style.cssText;
+        if (tag instanceof HTMLButtonElement) {
+          tag.type = 'button';
+          tag.title = '突出' + p.name + '的轮廓，再点一次恢复';
+          tag.onclick = () => trace(traced === p.id ? '' : p.id);
+        }
+        it.tag.replaceWith(tag);
+        it.tag = tag;
+      }
+      if (it.tag.classList.contains('is-new')) fresh.push(it.tag);
       it.tag.innerHTML = `<i class="sw"></i><b>${esc(p.name)}</b><small>高 ${formatMeters(p.s.h)} 米${p.precision === '示意' ? ' · 示意' : ''}</small>`;
       it.shape.setAttribute('aria-label', `${p.name}${side}剪影，模型最宽 ${formatMeters(p.s.w)} 米、高 ${formatMeters(p.s.h)} 米`);
       const url = `url(${p.s.url})`;
@@ -174,6 +204,7 @@ export function createScene(host: HTMLElement) {
       });
       if (overlay) tag.classList.remove('lost');
     });
+    trace(overlay && pieces.length > 1 && items.has(traced) ? traced : '');
     rule(k, H - base, spanH);
   }
 

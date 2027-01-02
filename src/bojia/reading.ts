@@ -34,6 +34,11 @@ export const lower: Guide = (...args) => {
   const wood = (
     model.meshes.find((m) => m.userData.part === 'huagong')!.userData.material as THREE.MeshStandardMaterial
   ).clone();
+  // 整殿的木色带贴图和檐下阴影，素色特写没有贴图。交接时先匹配暗部，
+  // 再随镜头逐渐退成素色，避免浅色铺作在转向之前突然盖住原件。
+  const shaded = wood.color.clone().multiplyScalar(.12);
+  const clay = plain.color.clone();
+  const glow = plain.emissive.clone();
   wood.color.set(0xb36737).multiplyScalar(2);
   wood.emissive.set(0x582508);
   wood.clippingPlanes = null;
@@ -49,6 +54,8 @@ export const lower: Guide = (...args) => {
       b.geos.forEach((g, i) => c.buckets.set(k + i, { ...b, geos: [g], jump: i + 1 }));
     }
   details.userData.inPlace = true;
+  details.userData.detailEnd = .24;
+  details.userData.bracketContext = true;
   details.userData.scrub = true;
   for (const mesh of c.build(mats)) {
     mesh.castShadow = true;
@@ -76,6 +83,7 @@ export const lower: Guide = (...args) => {
   const light = hallLight(args, details);
   const bracketParts = new Set(['ludou', 'huagong', 'dou', 'henggong', 'shuatou', 'timu']);
   let previous: number[] = [];
+  let previousDetail = -1;
   function arrange(_: number, shot: Shot) {
     light(shot);
     const focus = shot.focus!;
@@ -88,18 +96,24 @@ export const lower: Guide = (...args) => {
       });
       spot.tick(true);
     }
-    if (first !== previous[3] || second !== previous[4]) {
+    if (first !== previous[3] || second !== previous[4] || shot.detail !== previousDetail) {
+      // 线性色空间内用平方权重，避免暗部在开始几步提亮过快。两跳互换时 detail 恒为 1。
+      const reveal = shot.detail * shot.detail;
+      plain.color.lerpColors(shaded, clay, reveal);
+      plain.emissive.copy(glow).multiplyScalar(reveal);
       for (const { jump, mat, grain } of arms) {
+        // 周围铺作退到纸色时，先让选中一跳的木色显出来。保留两跳互换时的原始配比。
         const hot = jump === 1 ? first : second;
         const muted = first + second - hot;
         grain.value = 1 - muted;
         for (const key of ['color', 'emissive'] as const) {
-          mat[key].copy(wood[key]).lerp(red[key], grain.value > 0 ? hot / grain.value : 0)
+          mat[key].copy(wood[key]).lerp(red[key], grain.value > 0 ? (hot + .8 * hot * (1 - first - second)) / grain.value : 0)
             .lerp(plain[key], muted);
         }
       }
     }
     previous = focus;
+    previousDetail = shot.detail;
   }
   function pose(s: string, tilted: boolean): Shot {
     const shot = cameraShot(s, tilted);

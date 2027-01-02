@@ -211,6 +211,15 @@ body.bp-page {
   pointer-events: none;
 }
 
+/* 标准页首屏保留檐下暗部。标题和说明仍各有独立暗衬，初始图与大图共用。 */
+.bp-standard .bp-banner-img {
+  filter: var(--photo-filter) contrast(.93) brightness(1.065);
+}
+.bp-standard:not(.no-photo)::after {
+  background:
+    linear-gradient(180deg, #190e063b, transparent 22%, transparent 58%, #190e06b3),
+    linear-gradient(90deg, #190e0694, #190e0638 29%, transparent 61%);
+}
 .bp-banner.no-photo::after {
   display: none;
 }
@@ -1947,9 +1956,14 @@ button.bp-tl-tick {
   cursor: pointer;
 }
 
-.bp-scale-wait {
-  margin: 0;
-  font-size: var(--fs-sm);
+.bp-scale-stage.skeleton > :not(.bp-scale-load) {
+  visibility: hidden;
+}
+
+.bp-scale-load:disabled {
+  cursor: default;
+  background: none;
+  border-color: transparent;
   color: var(--muted);
 }
 

@@ -27,6 +27,7 @@
   transition: none;
 }
 .sh-axis .sha-art {
+  will-change: transform;
   transform: translate(var(--sh-axis-x, 0), var(--sh-axis-y, 0)) scale(var(--sh-axis-k, 1));
 }
 .sh-axis :is(.sha-map > path, .sha-line, .sha-pin, .sha-entry, .sha-hall:not([data-mode='main'])) {
@@ -348,6 +349,10 @@
 }
 .sh-facade button {
   position: absolute;
+  left: var(--bay-x);
+  top: var(--bay-y);
+  width: var(--bay-w);
+  height: var(--bay-h);
   cursor: pointer;
   border: none;
   background: none;
@@ -457,6 +462,7 @@
   overflow: hidden;
   box-shadow: var(--shadow-2);
 }
+.sh-crop,
 .sh-mask,
 .sh-shot img,
 .sh-shot svg {
@@ -474,7 +480,9 @@
   mask-image: linear-gradient(transparent 22%, black 33%, black 45%, transparent 54%);
   background: #473326;
 }
-.sh-shot {
+.sh-crop {
+  transform-origin: var(--sx) var(--sy);
+  transform: translate(calc((50% - var(--sx)) * var(--sh-center, 0)), calc((50% - var(--sy)) * var(--sh-center, 0))) scale(calc(1 + var(--sh-center, 0)));
   background: url('/photos/shanhua/02.jpg') center/cover;
 }
 .sh-mask img {
@@ -483,7 +491,7 @@
 .sh-photo.close .sh-mask {
   mask-image: none;
 }
-.sh-photo.close .sh-shot {
+.sh-photo.close .sh-crop {
   background: none;
 }
 .sh-photo.close img {
@@ -734,4 +742,55 @@
     right: auto;
     left: calc(var(--in-left, 0px) + 12px);
   }
+}
+
+/* 小画幅把编号排成一行。按钮本身等宽，伪元素仍落在真实柱间，转动后也能点建筑。 */
+@container (max-height: 500px) or (max-width: 550px) {
+  .sh-duo.bays .sh-hall { min-width: 0; }
+  .sh-duo.bays .sh-keys {
+    margin-top: -5px;
+    margin-bottom: 5px;
+    display: flex;
+    height: 0;
+    justify-content: center;
+    align-items: flex-start;
+  }
+  .sh-duo.bays .sh-keys button {
+    position: static;
+    scale: none;
+    flex: 0 0 clamp(28px, 9.5cqw, 36px);
+    height: 30px;
+  }
+  .sh-duo.bays .sh-keys button::before {
+    inset: var(--bay-y) auto auto var(--bay-x);
+    width: var(--bay-w);
+    height: var(--bay-h);
+  }
+  .sh-duo.bays .sh-keys span {
+    position: static;
+    display: inline-grid;
+    place-items: center;
+    width: 84%;
+    height: 80%;
+    transform: none;
+    padding: 0;
+    font-size: var(--fs-sm);
+    box-shadow: var(--shadow-1);
+  }
+}
+@container ((max-height: 500px) or (max-width: 550px)) and (max-aspect-ratio: 1.83/1) {
+  .sh-duo.bays {
+    width: min(92cqw, 100cqh - 100px);
+    grid-template-columns: minmax(0, 1fr);
+    gap: 27px;
+    margin-top: -28px;
+  }
+  .sh-duo.bays .sh-duo-title {
+    left: calc(10px + 50% - 50cqw);
+    white-space: nowrap;
+    top: 14%;
+  }
+}
+@container (min-aspect-ratio: 1.83/1) and (max-height: 480px) {
+  .sh-duo.bays .sh-keys button { flex-basis: min(5.2cqw, 36px); }
 }

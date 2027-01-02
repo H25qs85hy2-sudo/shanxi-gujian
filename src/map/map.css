@@ -4221,6 +4221,18 @@ html:not(.cover-boot) .map-main:not(.cover-on, .cover-leaving) .cover {
 .cover-pin:not(.no-art, .rest) .pin-art img {
   filter: drop-shadow(0 2px 1.5px color-mix(in srgb,var(--ink) 19%,transparent));
 }
+/* 旗舰保留原图和尺寸，让檐口轮廓与地形分开。远处标准建筑只保留贴地的轻影。 */
+.cover-pin.is-s:not(.no-art,.rest,.picked) .pin-art img {
+  filter: drop-shadow(0 1px 1px #47261145) drop-shadow(0 5px 5px #45280e30);
+}
+.cover-pin.is-s .pin-art::before {
+  content: "";
+  position: absolute;
+  inset: 85% 3% -5%;
+  background: radial-gradient(ellipse, #48280d38, transparent 70%);
+  pointer-events: none;
+  z-index: -1;
+}
 .cover .pin-name { border-radius:var(--r-sm); background:var(--surface); box-shadow:var(--shadow-1); }
 .cover .pin-name b { letter-spacing:.025em; }
 .cover .has-detail .pin-name { color:var(--accent-deep); }

@@ -28,6 +28,7 @@ export const sanqing: Guide = (...args) => {
   const diagram = new Group(), set = new Group();
   details.add(diagram, set);
   details.userData.scrub = true;
+  details.userData.bracketContext = true;
   const ceiling = ceilingStudy(diagram, origin);
   set.position.copy(model.group.position);
   const wood = frontBracket(hall, front, model).map(mesh => {
@@ -233,6 +234,7 @@ export const sanqing: Guide = (...args) => {
   const enter = startMotion(pose, draw, change, arrange, undefined, {
     reveal(layer, open) {
       const k = 1 - open;
+      if (details.userData.inPlace && layer === '墙门窗') return Math.sqrt(smoothstep(k, .02, .74));
       if (layer === '墙门窗') return Math.sqrt(smoothstep(k, .08, .64));
       if (layer === '槫' || layer === '椽') return Math.sqrt(smoothstep(k, .27, .84));
       if (layer === '屋面') return smoothstep(k, .36, .97);

@@ -325,6 +325,15 @@
   .fg-reading .bp-step .bp-guide { margin-top: 5px; padding-top: 4px; }
   .fg-reading .bp-step .bp-guide button { padding-block: 4px; }
   .fg-reading .bp-step .jc-legend { margin-top: 4px; }
+  /* 首卡也受同一阅读区约束。首段原有的大字号会把最下方的导航推出屏幕。 */
+  .fg-reading .bp-scrolly:not(.no-model) .bp-step > .bp-lead {
+    font-size: var(--fs-body);
+    line-height: 1.5;
+  }
+  .fg-reading .bp-step > .bp-step-hint {
+    margin-top: 5px !important;
+    line-height: 1.5;
+  }
 }
 
 /* 三个梁架镜头各有停留区，卡片在最后一个镜头读完后再退出。 */

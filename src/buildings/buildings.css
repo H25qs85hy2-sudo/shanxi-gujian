@@ -1070,7 +1070,18 @@ main.bl {
 .bl-search .icon, .bl-filters .bl-results { display: none; }
 
 @media (max-width: 760px) {
+  main.bl { padding-top: 16px; }
+  .bl-head .ex-heading { margin-bottom: 8px; }
   .bl-head .ex-open { min-height: 44px; }
+  .bl-lead { line-height: 1.55; }
+  .bl-tools { margin-top: 12px; padding-top: 0; border-top: 0; gap: 5px; }
+  .bl-region { margin-top: 18px; }
+  .bl-jump a { background: transparent; border-color: transparent; border-radius: var(--r-btn); }
+  .bl-jump a:focus-visible, .bl-jump a:hover { background: var(--accent-tint); }
+  .bl-jump a + a { position: relative; }
+  .bl-jump a + a::before { content: ''; position: absolute; left: -4px; height: 1em; border-left: 1px solid var(--line); }
+  .bl-rank { background: transparent; border-color: var(--line-soft); }
+  .bl-views button[aria-pressed=false] b { font-weight: 500; color: var(--ink-2); }
   .bl-search {
     display: flex;
     align-items: center;

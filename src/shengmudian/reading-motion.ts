@@ -72,8 +72,8 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
         return 1;
       });
       weights.push(+(s==='pingang'),+(s==='ang'));
-      const focus = ['depth','langfu','tongzhu','eave','pingang','ang'].map(name => +(s===name));
-      focus.push(+plan(s));
+      const focus: number[] = ['depth','langfu','tongzhu','eave','pingang','ang'].map(name => +(s===name));
+      focus.push(+plan(s), +(s==='short'), +(s==='inner'));
       return {p,t,fov,clips,weights,focus};
     };
     if (s==='facade') return look(new V(0,farY*(bottom && h < 300 ? .66 : .49),0),new V(.16,.037,1),farX*(bottom && h < 300 ? 3.04 : 2.57),farY*1.23,29);
@@ -95,6 +95,9 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
   function between(a: Shot,b: Shot,k: number): Shot {
     if (k >= 1) return b;
     if (k <= 0) return a;
+    // 檐下特写会同时转向、推近和退去背景。放缓三者交叠的中段，两端仍按原机位停稳。
+    const cross = Math.abs(a.focus[3] - b.focus[3]) * Math.abs((a.focus[4]+a.focus[5]) - (b.focus[4]+b.focus[5]));
+    k += .72 * cross * k * (1-k) * (1-2*k);
     const angle = (v:Pick<Shot,'p'|'t'>) => new THREE.Spherical().setFromVector3(v.p.clone().sub(v.t));
     const pose = sectionPose(angle(a),angle(b),a.t,b.t,a.fov,b.fov,k);
     // 两朵原位铺作沿面阔相邻。侧面平移会让昂尾相互穿插，中途绕向前檐，同时把两朵收入画面。
@@ -120,10 +123,10 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
   const shadow = sun?.shadow.intensity ?? 1;
   let previous: number[] = [];
   function light(focus:number[]) {
-    if (focus.every((v,i)=>v===previous[i])) return;
+    if (focus.every((v,i)=>i>=7 || v===previous[i])) return;
     previous=focus;
     const [depth,beam,post,eave,flat,ang,columns] = focus;
-    const strength = focus.reduce((v,w)=>v+w,0);
+    const strength = depth+beam+post+eave+flat+ang+columns;
     spot.set(strength ? mesh => {
       const {part,col} = mesh.userData;
       const main = part==='langfu' || part==='tongzhu';
@@ -148,7 +151,11 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
       const visible = i>=6 ? 1-smoothstep(toPlan,.005,.31) : i>=2 ? 1-smoothstep(toPlan,.08,.82) : 1;
       // 特写进出时各层已有独立权重；避免重复淡出令整殿在数帧内骤然变白。
       const layer = smoothstep(frame.weights[i],.05,.84);
-      const opacity = visible * lerp(layer,Math.sqrt(layer),smoothstep(detailWeight,0,.26));
+      // 从檐下转向平昂时分批收起屋顶和殿身，保留檐柱指示原位，近景稳定后再隐去。
+      const end = LAYERS[i] === '柱' ? 1 : i >= 6 ? .88 : .97;
+      const normal = visible * lerp(layer,Math.sqrt(layer),smoothstep(detailWeight,0,.26));
+      const fromEave = Math.min(1,4*frame.focus[3]);
+      const opacity = lerp(normal,Math.sqrt(1 - smoothstep(detailWeight, .04, end)),fromEave*detailWeight*2*(1-detailWeight/2));
       set(opacity);
       if (LAYERS[i]==='屋面') {
         // 屋面、墙体淡入时的遮蔽随不透明度变化，避免第一片瓦出现就遮住整座殿。
@@ -198,7 +205,11 @@ export function jinciMotion(wrap: HTMLElement, stage: ReturnType<typeof createSt
     present({...flight.b,p:camera.position.clone(),t:controls.target.clone(),fov:camera.fov});
     flight=undefined;
   });
-  return { move, tick(){
+  return { move,
+    // 柱位组与相机共用当前机位权重，点击换组或反向滚动时也能保留柱网。
+    get onPlan(){ return active?.focus[6] === 1; },
+    emphasis(front:boolean){ return 1 - (active?.focus[front ? 8 : 7] ?? 0); },
+    tick(){
     if (!flight) return 1;
     const {a,b,start,duration,flow}=flight;
     const time=Math.min(1,(performance.now()-start)/duration);

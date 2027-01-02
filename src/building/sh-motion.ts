@@ -53,6 +53,7 @@ export function sceneLayers(
   movePair: (front: number, roof: number, grid: number, plans?: HTMLElement) => void,
 ) {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const controls = stage.querySelectorAll<HTMLElement>('.sh-toolbar,.sh-caption');
   const mounted = new Map<string, HTMLElement>([
     ['hall', model],
     ['axis', axis],
@@ -103,22 +104,23 @@ export function sceneLayers(
     const axisWeight = sum(axisMode);
     const intro = amount('');
     const opening = axisWeight > 0 && intro > 0 && axisWeight + intro > .999;
-    // 三圣殿实拍与构件图沿同一柔边交接。停在中间时两幅图仍各自清晰。
+    // 反解子项的缓动，给檐下对位、切出构件和转到俯视分配均匀的阅读距离。
     const diagonal = fan > 0 && shot > 0 && fan + shot > .999;
-    const seam = 114 * smooth(.18, .84, fan) - 7;
-    const edgeAt = (y: number) => `calc(${y}% - var(--in-bottom, 0px) * ${y / 100})`;
-    const alpha = opening || diagonal ? 1 : (1 - bridge) * smooth(0.22, 0.78, hall / source) * fadeOut;
+    const travel = diagonal ? .5 - Math.sin(Math.asin(1 - 2 * Math.min(fan, 1)) / 3) : 0;
+    const center = smooth(.04, .43, travel);
+    // 从实拍标记处逐渐让出空间，木构轮廓与照片不在中心重叠。
+    const radius = 148 * smooth(.16, .86, travel) - 29;
+    const alpha = diagonal ? smooth(.13, .54, travel) : opening ? 1 : (1 - bridge) * smooth(0.22, 0.78, hall / source) * fadeOut;
     // iframe 还包括下方的卡片区，裁切线须和图层在同一高度。
     const edge = `calc(${100 * exit}% + var(--in-bottom) * ${source})`;
     model.style.clipPath = crossing && alpha ? `inset(0 0 ${edge} 0)` : '';
     model.style.maskImage = crossing && alpha
       ? `linear-gradient(black calc(100% - ${edge} - 5%), transparent calc(100% - ${edge}))` : '';
-    if (diagonal) model.style.maskImage =
-      `linear-gradient(black ${edgeAt(seam - 6)}, transparent ${edgeAt(seam + 6)})`;
+
     // 柱网和佛坛共用世界坐标，在模型内插值。不同对象之间才使用回拉机位。
     const route = scrub && isHall(scrub.from) && isHall(scrub.to) ? scrub : undefined;
     const camera: ShCamera | null = alpha > 0
-      ? { mode: route?.from || mode || 'overview', ms, now, away: smooth(0, bridge ? 0.55 : 0.72, departure),
+      ? { mode: route?.from || mode || 'overview', ms, now, away: diagonal ? .35 * (1 - smooth(.3, 1, travel)) : smooth(0, bridge ? 0.55 : 0.72, departure),
           next: route?.to, weight: route?.weight }
       : null;
     if (camera?.mode !== lastCamera?.mode || camera?.away !== lastCamera?.away ||
@@ -163,32 +165,35 @@ export function sceneLayers(
       // 上一画面退尽就释放整块对照区，左上角的复位按钮也能随标注一起生效。
       el.style.clipPath = crossing && part && fadeOut ? clip : '';
       if (photo(id)) el.style.maskImage = diagonal
-        ? `linear-gradient(transparent ${seam - 6}%, black ${seam + 6}%)` : '';
+        ? `radial-gradient(ellipse at 50% 46%, transparent ${radius}%, black ${radius + 28}%)` : '';
       if (!part) {
         el.style.opacity = '0';
         el.classList.add('sh-dim');
         continue;
       }
       const detail = id === 'bays' ? Math.max(amount('bays'), amount('roofs')) : amount(id);
-      const reveal = smooth(crossing && compare ? 0.8 : 0.69, 0.97, detail);
+      const reveal = diagonal ? 1 - smooth(.03, .2, travel) : smooth(crossing && compare ? 0.8 : 0.69, 0.97, detail);
       const opacity = compare
         ? (planMix ? (id === 'grids' ? ink : 1 - ink) : 1) * (crossing ? smooth(0.12, 0.45, duo) : smooth(0.22, 0.78, duo))
         : smooth(0.22, 0.78, part / source) * fadeOut;
-      el.style.opacity = String(diagonal && photo(id) ? smooth(0.22, 0.78, part / shot) : opacity);
+      el.style.opacity = String(diagonal && photo(id) ? (1 - smooth(.39, .87, travel)) * part / shot : opacity);
       el.style.setProperty('--sh-detail', String(reveal));
-      el.classList.toggle('sh-dim', reveal < 0.25);
+      el.classList.toggle('sh-dim', reveal < .25);
       if (compare) {
         // 善化寺先占据视线，再让出半幅给华严寺。两殿使用相同的缩放率。
         // 新殿从下沿先露出屋脊，后随台明停稳。整段由同一个进度驱动，回滑可逆。
         el.style.setProperty('--sh-approach', String(crossing ? source * (.93 + .07 * source) : 0));
         el.style.setProperty('--sh-second', String(crossing ? smooth(0.54, 0.94, duo) : 1));
       } else {
+        el.style.setProperty('--sh-center', String(center));
         el.style.setProperty('--sh-lift', String(exit));
         el.style.setProperty('--sh-photo-k', String(crossing ? 1 - .69 * exit : 1 + .14 * (1 - part)));
       }
     }
     if (mounted.has('bays')) movePair(amount('bays'), amount('roofs'), grid, mounted.get('grids'));
-    stage.style.setProperty('--sh-caption', String(smooth(crossing && pair(activeMode) ? 0.82 : 0.62, 0.96, amount(activeMode))));
+    // 让图注独立变化。把自定义属性放在整个舞台会使中轴的上千条瓦垄重复计算样式。
+    const caption = String(smooth(crossing && pair(activeMode) ? 0.82 : 0.62, 0.96, amount(activeMode)));
+    controls.forEach(el => el.style.opacity = caption);
   }
   function show(
     mode: string,
@@ -228,12 +233,7 @@ export function sceneLayers(
       }
       paint(prepare, immediate, timing?.move, scrub);
       if (t < 1) frame = requestAnimationFrame(tick);
-      else
-        for (const [id, el] of mounted) {
-          if (!el.hidden || el === model || el === axis || id === 'bays') continue;
-          el.remove();
-          mounted.delete(id);
-        }
+      // 两张照片和柱网只创建一次。折返时复用解码结果与 SVG，隐藏的图层不参与排版。
     }
     tick(start);
   }

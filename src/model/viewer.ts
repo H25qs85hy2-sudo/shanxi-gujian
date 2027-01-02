@@ -1783,6 +1783,11 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     const full = index === seq.length;
     lightJumps(index);
     jumpLabel.show(seq[index-1], index, playing);
+    if (align && fgReader && !userMoved && !lastView && !photoOn) {
+      const shot = stopFor({ jumps: true, step: index });
+      if (shot && (controls.target.distanceToSquared(shot.t) > 1e-6 || flight))
+        flyTo(shot.p, shot.t, shot.fov, true);
+    }
     tell('jump-state', { k: index, playing, align });
     if (playing) jumpTimer = window.setTimeout(() => {
       index = full ? 1 : index + 1;
@@ -1833,10 +1838,6 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     lightLayer(null);
     showPart(null, null);
     const fresh = !jumpLabel.active();
-    if (!scrub && fresh && cfg.jumpsPose) {
-      const ps = cfg.jumpsPose();
-      flyTo(ps.p.sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? (fgReader ? pose('corner').fov ?? 32 : camera.fov), true);
-    }
     if (fresh) {
       index = lastJump?.k ?? (STILL ? seq.length : 1);
       playing = lastJump?.playing ?? (!fgReader && !STILL);
@@ -1844,6 +1845,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (step && Number.isInteger(step) && step >= 1 && step <= seq.length) {
       index = step;
       if (fresh) playing = false;
+    }
+    if (!scrub && fresh && cfg.jumpsPose) {
+      const ps = (fgReader && stopFor({ jumps: true, step: index })) || cfg.jumpsPose();
+      flyTo(ps.p.clone().sub(ps.t).multiplyScalar(near).add(ps.t), ps.t, ps.fov ?? camera.fov, true);
     }
     showJump();
   }
@@ -2483,7 +2488,7 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     return { p, t, fov };
   }
   function stopFor(sc: ReadingShot): Stop | undefined {
-    const key = JSON.stringify([sc.view, sc.hide, sc.jumps, sc.cut, sc.part, camera.aspect, stage.inset.left, stage.inset.bottom]);
+    const key = JSON.stringify([sc.view, sc.hide, sc.jumps, sc.step, sc.cut, sc.part, camera.aspect, stage.inset.left, stage.inset.bottom]);
     const known = stops.get(key);
     if (known) return known;
     let shot: Stop;
@@ -2492,6 +2497,16 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     else if (sc.jumps && cfg.jumpsPose) {
       const j = cfg.jumpsPose();
       shot = { ...j, fov: j.fov ?? pose('corner').fov ?? 32 };
+      // 跟着每一跳的实际出头方向移动，保留柱头作参照。窄屏给引线和说明让位。
+      const step = sc.step ?? 1;
+      const seq = cfg.jumps;
+      if (step > 1 && seq?.[step - 1]) {
+        const k = (step - 1) / (seq.length - 1);
+        const tight = canvas.clientWidth - stage.inset.left < 495;
+        const shift = seq[step - 1].at.clone().sub(seq[0].at).multiplyScalar(tight ? .46 : .36);
+        shot.t.add(shift);
+        shot.p.add(shift).lerp(shot.t, k * (tight ? .045 : .085));
+      }
     } else if (sc.cut) {
       cut ??= makeCut();
       cut.prepareBounds();

@@ -146,7 +146,7 @@ export function earlyBannerScript() {
       : b.sketch
         ? `<figure class="bp-banner-sketch"><img src="./${escHtml(b.sketch)}" alt="示意线稿，不是照片" /><figcaption>示意线稿 · ${escHtml(b.sketchNote)}</figcaption></figure>`
         : '';
-    html[b.id] = `<section class="bp-banner bp-early${cover ? '' : ' no-photo'}" aria-label="${escHtml(b.name)}">${media}<div class="bp-banner-in"><h1 style="--name-len:${len}">${escHtml(main)}${alt ? `<small>${escHtml(alt)}</small>` : ''}</h1><p class="bp-era-seal" aria-hidden="true">${escHtml(seal)}</p></div></section>`;
+    html[b.id] = `<section class="bp-banner bp-early${curated[b.unitId]?.tier === 'A' ? ' bp-standard' : ''}${cover ? '' : ' no-photo'}" aria-label="${escHtml(b.name)}">${media}<div class="bp-banner-in"><h1 style="--name-len:${len}">${escHtml(main)}${alt ? `<small>${escHtml(alt)}</small>` : ''}</h1><p class="bp-era-seal" aria-hidden="true">${escHtml(seal)}</p></div></section>`;
   }
   return `(() => {
   const D = ${JSON.stringify(html).replace(/</g, '\\u003c')};

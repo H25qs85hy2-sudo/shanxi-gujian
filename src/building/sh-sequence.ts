@@ -51,11 +51,11 @@ export function sequenceCenter(card: HTMLElement) {
   return r.top + h / 2 + Math.max(0, index) * (r.height - h) / (track.parts.length - 1);
 }
 
-export function readSequence(card: HTMLElement, line: number) {
+export function readSequence(card: HTMLElement, line: number, railRect?: DOMRect, cardRect?: DOMRect) {
   const track = tracks.get(card);
   if (!track) return;
-  const r = track.rail.getBoundingClientRect();
-  const h = card.getBoundingClientRect().height;
+  const r = railRect ?? track.rail.getBoundingClientRect();
+  const h = (cardRect ?? card.getBoundingClientRect()).height;
   if (r.height <= h) return;
   const fraction = Math.min(1, Math.max(0, (line - r.top - h / 2) / (r.height - h)));
   const progress = fraction * (track.parts.length - 1);

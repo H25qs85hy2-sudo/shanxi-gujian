@@ -66,11 +66,19 @@ export function hallMotion(
     arrange?.(s.gap, s);
     // 先揭屋面，再退柱身。近景在原构件前显现，避免两套铺作重叠闪烁。
     const hall = 1 - smoothstep(s.detail, 0.08, 0.63);
+    const bracket = details.userData.bracketContext && details.userData.inPlace;
     layers.forEach((fade, i) => {
       const plan =
         i === 0 ? 1 : 1 - smoothstep(s.plan, i >= 6 ? 0 : i === 1 ? 0.33 : 0.12, i >= 6 ? 0.43 : i === 1 ? 0.96 : 0.73);
       const walls = reveal ? reveal(LAYERS[i], s.open) : i === 2 || i >= roof ? 1 - smoothstep(s.open, 0.05, 0.68) : 1;
-      fade(hall * plan * walls);
+      // 檐下进入原位铺作特写时，先让开屋面与密集梁栿，柱头和墙身稍后退去。
+      // fadeGroup 的混合系数会平方，取平方根让背景明度铺满整个滚动区间。
+      if (bracket) {
+        const layer = LAYERS[i];
+        const end = layer === '柱' ? 1 : layer === '墙门窗' || layer === '额枋' ? .91 : i >= 6 ? .72 : .81;
+        const opacity = Math.sqrt(1 - smoothstep(s.detail, .01, end));
+        fade(opacity * plan * walls);
+      } else fade(hall * plan * walls);
     });
     const opacity = smoothstep(s.detail, .04, details.userData.detailEnd ?? (details.userData.inPlace ? .2 : .65));
     close(opacity);

@@ -1,6 +1,9 @@
 // 以参观顺序组织的轴测插画。图中长度仅用于排版，不能当作院落实测图。
 type Pt = [number, number];
 const n = (x: number) => +x.toFixed(2);
+const surfaces = `<defs><linearGradient id="sha-tiles" x2=".1" y2="1"><stop stop-color="#635f57"/><stop offset=".72" stop-color="#a9a596"/><stop offset="1" stop-color="#827966"/></linearGradient>
+<linearGradient id="sha-side" x2="1" y2=".15"><stop stop-color="#514d44"/><stop offset="1" stop-color="#827e72"/></linearGradient>
+<filter id="sha-blur" x="-.2" y="-.6" width="1.4" height="2.2"><feGaussianBlur stdDeviation="7"/></filter></defs>`;
 function hall(index: number, x: number, y: number, scale: number) {
   const gate = index === 0,
     back = index === 2;
@@ -37,8 +40,8 @@ function hall(index: number, x: number, y: number, scale: number) {
     block(x, z, l, b, a, t, '#dfd3bc', '#c3b59f', '#a08f7a', '#857762');
   const timber = (x: number, z: number, l: number, b: number, a: number, t: number) =>
     block(x, z, l, b, a, t, '#cf9b69', '#9e5536', '#683823', '#553820', 0.5);
-  let art = `<g class="sha-hall" data-mode="${['gate', 'middle', 'main'][index]}" transform="translate(${x} ${y}) scale(${scale})" stroke-linejoin="round" stroke-linecap="round">`;
-  art += `<path d="M${[P(-w, -d, 0), P(w + 16, -d - 19, 0), P(w + 11, d, 0), P(-w, d + 5, 0)].join('L')}Z" fill="#684622" opacity=".23" filter="url(#sha-blur)"/>`;
+  const group = `<g class="sha-hall" data-mode="${['gate', 'middle', 'main'][index]}" transform="translate(${x} ${y}) scale(${scale})" stroke-linejoin="round" stroke-linecap="round">`;
+  let art = `<path d="M${[P(-w, -d, 0), P(w + 16, -d - 19, 0), P(w + 11, d, 0), P(-w, d + 5, 0)].join('L')}Z" fill="#684622" opacity=".23" filter="url(#sha-blur)"/>`;
   art += stone(0, 0, w * 2, d * 2, 0, base) + stone(0, 0, w * 2 + 3, d * 2 + 3, base - 2, 2);
   for (let j = -w + 9; j < w; j += 12) art += line([P(j, d, 0), P(j, d, base - 2)], '#9b8b75', 0.45);
   for (let i = 0; i < base / 2; i++) art += stone(0, d + base - i * 2, back ? 91 : 59, 2.3, 0, (i + 1) * 2);
@@ -192,14 +195,19 @@ function hall(index: number, x: number, y: number, scale: number) {
     const [xx, yy] = tile(L * sign, 0);
     art += `<g transform="translate(${xx} ${yy}) scale(${sign} 1)"><path d="M-6 1Q-9 -5 -3 -7Q3 -9 0 -17Q12 -12 6 -3L8 2Z" fill="${back ? '#95733b' : '#615f53'}" stroke="#443628"/><path d="M-4 -2Q5 -2 3 -10M-3 -4L-1 -6" fill="none" stroke="#eed391" stroke-width="1.3"/></g>`;
   }
+  // 瓦垄和木构的形状始终不变。每座殿保留一幅独立矢量图，让样式更新只作用于
+  // 外部的殿身、描脊线和标注。用屋面与台基轮廓接收点击，留白处仍能点到后殿。
+  const [leftEdge, topEdge, width, height] = [-232, -172, 464, 248];
+  const bounds = [leftEdge, topEdge, width, height].join(' ');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${bounds}" stroke-linejoin="round" stroke-linecap="round">${surfaces}${art}</svg>`;
+  const hit = [...rear, ...right, P(w, d, 0), P(-w, d, 0), ...left.slice().reverse()];
+  art = group + `<image x="${leftEdge}" y="${topEdge}" width="${width}" height="${height}" pointer-events="none" href="data:image/svg+xml,${encodeURIComponent(svg)}"/>`
+    + path(hit, 'transparent', 'none');
   art += '<g class="sha-trace">' + ridges.map((p) => (line(p, '#ffecd1', 6) + line(p, '#b03620', 3)).replaceAll('<path ', '<path pathLength="1" ')).join('') + '</g>';
   return art + '</g>';
 }
 export function axis() {
   return `<svg class="sha-map" viewBox="0 0 664 628" aria-label="善化寺中轴三殿，依进寺顺序自下向上" xmlns="http://www.w3.org/2000/svg">
-<defs><linearGradient id="sha-tiles" x2=".1" y2="1"><stop stop-color="#635f57"/><stop offset=".72" stop-color="#a9a596"/><stop offset="1" stop-color="#827966"/></linearGradient>
-<linearGradient id="sha-side" x2="1" y2=".15"><stop stop-color="#514d44"/><stop offset="1" stop-color="#827e72"/></linearGradient>
-<filter id="sha-blur" x="-.2" y="-.6" width="1.4" height="2.2"><feGaussianBlur stdDeviation="7"/></filter></defs>
 <path d="M87 600L354 86H415L154 605Z" fill="#c8ad86" opacity=".13"/>
 <path d="M120 602L150 546 M182 496L246 371 M270 324L354 165" stroke="#ad442c" stroke-width="2" stroke-dasharray="6 5" />
 ${hall(2, 356, 166, 1.02)}${hall(1, 256, 360, 0.93)}${hall(0, 165, 536, 0.82)}

@@ -104,6 +104,18 @@ try {
         return { sw: doc.scrollWidth, vw, out };
       });
       if (over) fail(where, `横向溢出 ${over.sw} > ${over.vw}：${over.out.join('、')}`);
+      if (path === 'compare.html' && width === 375) {
+        try {
+          const labels = page.locator('.cmp-scene.overlay button.cmp-tag');
+          await labels.nth(3).waitFor({timeout: 25000});
+          if (await labels.evaluateAll(tags => tags.some(t => getComputedStyle(t).opacity === '0')))
+            fail(where, '叠放剪影有名字签未显示');
+          await labels.first().click();
+          await page.locator('.cmp-traced').waitFor();
+          await labels.first().press('Escape');
+          if (await page.locator('.cmp-traced,.cmp-faint').count()) fail(where, '退出突出显示后剪影没有复原');
+        } catch (e) { fail(where, '叠放剪影点选：' + e.message); }
+      }
       if (path === 'building-muta.html' && width === 1280) {
         try {
           await page.locator('#card .bp-term').filter({ hasText: '暗层' }).click();
@@ -360,6 +372,18 @@ try {
             const frame = getComputedStyle(document.querySelector('.bp-stage-frame.open'));
             return frame.maskImage === 'none' && frame.opacity === '1' && getComputedStyle(document.querySelector('.sh-axis')).opacity === '0';
           });
+          // 瓦垄封装后，三幅殿身必须都能解码，且选中的殿、脊线和文字仍同步。
+          await scrollPart(page, 0, 0);
+          await page.locator('.sh-axis:not([inert]) .sha-pin.active[data-mode="gate"]').waitFor();
+          const halls = page.locator('.sha-hall image');
+          if (await halls.count() !== 3) fail(where, '中轴三殿矢量图缺失');
+          await halls.evaluateAll(images => Promise.all(images.map(el => {
+            const image = new Image();
+            image.src = el.href.baseVal;
+            return image.decode();
+          })));
+          await tap(page.locator('.sha-pin[data-mode="middle"]'));
+          await page.locator('.sha-hall.active[data-mode="middle"] .sha-trace').waitFor();
           // 直达柱网时不需要双殿。只滚半步，即使按钮仍在柱网，已露出的邻层也要进入三维视角。
           await page.goto(base + path + '?guide=compare&part=grids');
           await page.locator('.bp-stage[data-sh="grids"]').waitFor();
@@ -904,13 +928,17 @@ try {
             const n = modelId === 'foguang' ? 4 : 2;
             const step = (track.offsetHeight - jump.offsetHeight) / (n - 1);
             const first = scrollY + track.getBoundingClientRect().top + jump.offsetHeight / 2 - innerHeight / 2;
+            const stops = new Map();
             for (const i of [...Array.from({length:n}, (_,k) => k), n - 2, 0]) {
               move(first + step * i);
               await wait(240);
               const label = frame.contentDocument.querySelector('.fg-player [aria-pressed=true]');
               if (jump.dataset.focus !== String(i + 1) || label?.dataset.k !== jump.dataset.focus)
                 throw new Error('逐跳滚动与模型高亮不一致，第' + (i + 1) + '跳');
+              if (stops.has(i) && stops.get(i) !== pose()) throw new Error('逐跳回滚时机位变化');
+              stops.set(i, pose());
             }
+            if (new Set(stops.values()).size !== n) throw new Error('连续出跳时机位没有跟随构件');
           }
         });
       } catch (e) {

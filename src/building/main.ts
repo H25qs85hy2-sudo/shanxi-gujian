@@ -224,7 +224,9 @@ function render(p: Page) {
   const tier = unit.curated?.tier ? `<span class="bp-tier">${esc(TIER_NAMES[unit.curated.tier] ?? unit.curated.tier)}</span>` : '';
   // 单体没写年份（年代有争议、没定）时照录名录
   const era = building.year
-    ? building.year.label + (building.year.check ? `（${building.year.check}）` : '')
+    ? building.year.label + (building.year.check
+      ? `（${p.id === 'zhenguo' ? '通行折算为 ' + building.year.value + ' 年，' : ''}${building.year.check}）`
+      : '')
     : `名录作“${unit.record.era}”`;
   // 竖排的名字：括号里的别名（“千佛庵（小西天）”）小一号接在后面，竖排时括号不占大字的位置
   const nameMain = p.name.replace(/（.*）$/, '');
@@ -241,7 +243,7 @@ function render(p: Page) {
   const cover = coverOf(unit.id);
   // 有复原模型的（旗舰八座），头图上直接给入口：拆结构一节在好几屏以后
   const bannerModel = p.model ?? p.models?.[0]?.id;
-  const banner = `<section class="bp-banner${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
+  const banner = `<section class="bp-banner${unit.curated?.tier === 'A' ? ' bp-standard' : ''}${cover ? '' : ' no-photo'}" aria-label="${esc(p.name)}">
     ${cover ? `<div class="bp-banner-media"><img class="bp-banner-img" src="${esc(cover.mid)}" data-big="${esc(cover.big)}" alt="${esc(cover.photo.caption)}" fetchpriority="high" style="${focusStyle(cover.photo.focus)}" /></div>` : p.sketch ? sketchHtml(p.sketch, p.sketchNote) : ''}
     <div class="bp-banner-in">
       <h1 style="--name-len:${nameLen}">${nameHtml}</h1>
@@ -769,9 +771,17 @@ function wire(unit: Unit, thumbState: MorphState | undefined) {
       const y = Math.min(window.scrollY, media.offsetHeight);
       media.style.transform = `translate3d(0, ${(y * 0.35).toFixed(1)}px, 0)`;
     };
-    addEventListener('scroll', () => {
+    const queue = () => {
       if (!ticking) (ticking = true), requestAnimationFrame(move);
-    }, { passive: true });
+    };
+    // 深入正文后无需每帧测量首图（会强制刷新刚刚切换的导读布局）。
+    // 观察不参与视差的外框，回到首图前同步一次当前位置。
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        addEventListener('scroll', queue, { passive: true });
+        queue();
+      } else removeEventListener('scroll', queue);
+    }, { rootMargin: '160px 0px' }).observe(media.parentElement!);
   }
 
   // 认形制的实拍：点了全屏看；标注可以藏起来看原样
@@ -1476,6 +1486,11 @@ function wireScrolly(topics: StudyTopic[]) {
     }
     // 同殿各节共用一条可逆轨迹。越过子项分界只换讲解，不另起定时动画。
     const scrubHall = follow && (hallSequence || detailSequence);
+    // 善化寺的卡片已按最长讲解留高。先一次读完吸顶后的实际位置，再切换正文和图层；
+    // 否则快速越过数个子项时，淡出和避让会各强制整座舞台重新排版一次。
+    const shScroll = sequential && shown === 'shanhuadian' && !still;
+    const cardRects = shScroll ? steps.map(s => s.getBoundingClientRect()) : undefined;
+    const linkRect = shScroll && inset.bottom ? links.getBoundingClientRect() : undefined;
     const previous = best.dataset.focus;
     let progress: number | undefined;
     if (sequential && best) {
@@ -1489,11 +1504,14 @@ function wireScrolly(topics: StudyTopic[]) {
     }
     const parts = topics[steps.indexOf(best) - 1]?.details;
     const segment = parts && progress !== undefined && !beams && !towerSequence ? detailSegment(parts, progress, best.dataset.jc) : undefined;
-    if (sequential && shown === 'shanhuadian' && best && !still) {
-      fadeCards(steps, steps.map(s => s.getBoundingClientRect()), line, !!inset.bottom);
+    if (cardRects) {
+      fadeCards(steps, cardRects, line, !!inset.bottom);
       const last = blend;
       blend = betweenCards(steps, rects, best, line);
-      if (blend) readSequence(blend.neighbor, line);
+      if (blend) {
+        const at = steps.indexOf(blend.neighbor);
+        readSequence(blend.neighbor, line, rects[at], cardRects[at]);
+      }
       const scrub = !blend && segment?.weight ? segment : undefined;
       if (blend || last || scrub || detailProgress !== undefined || previous !== best.dataset.focus || !best.classList.contains('on')) {
         stage.dispatchEvent(new CustomEvent('sh-progress', { detail: { blend, timing, scrub, scrolling: true } }));
@@ -1513,9 +1531,9 @@ function wireScrolly(topics: StudyTopic[]) {
     if (best) activate(best, timing?.move, follow && !box.classList.contains('no-model'));
     if (crossing) revealHalls();
     // 避让属于布局。开启减少动效时也要避开进入画面的卡片。
-    const visibleRects = hasSequence ? steps.map(s => s.getBoundingClientRect()) : rects;
+    const visibleRects = cardRects ?? (hasSequence ? steps.map(s => s.getBoundingClientRect()) : rects);
     if (inset.bottom && !box.classList.contains('no-model')) {
-      const rect = links.getBoundingClientRect();
+      const rect = linkRect ?? links.getBoundingClientRect();
       const covering = visibleRects.some(r => r.top < rect.bottom + 6 && r.bottom > rect.top && r.right > rect.left);
       links.classList.toggle('jc-covered', covering);
     } else links.classList.remove('jc-covered');
