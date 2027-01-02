@@ -71,10 +71,10 @@ export function createSpotlight(model: BuiltModel, still: boolean, unlit: (part:
   let moving = false;
   return {
     /** 每个网格留几成（1 原样，0 完全退后）；null 全部原样 */
-    set(level: ((mesh: THREE.Object3D) => number) | null, k = 0) {
+    set(level: ((mesh: THREE.Object3D) => number) | null, k = 0, strength = 1) {
       step.value = k;
       for (const it of items) it.to = level ? 1 - level(it.mesh) : 0;
-      lampTo = level ? 1 : 0;
+      lampTo = level ? strength : 0;
       last = performance.now();
       moving = true;
     },

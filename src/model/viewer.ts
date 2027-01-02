@@ -1198,7 +1198,10 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
         stage.beforeRender.push(() => {
           const whole = LAYERS.every((l) => model.layers[l].visible) && !cut?.axis && (!entering || entering.done);
           const target = whole ? Math.max(0, 1 - exNow / 0.12) : 0;
-          aoStrength.value += (target - aoStrength.value) * 0.2;
+          // 导读渐显屋面时，让檐下明暗跟随瓦面进度，停手和折返时都不再追赶。
+          const reveal = model.layers['屋面'].userData.aoReveal;
+          if (typeof reveal === 'number') aoStrength.value = target * reveal;
+          else aoStrength.value += (target - aoStrength.value) * 0.2;
           if (Math.abs(target - aoStrength.value) < 0.005) aoStrength.value = target;
           woodSkyOcc.value = 1 - aoStrength.value;
         });
@@ -2801,9 +2804,9 @@ function runViewer(cfg: ViewerConfig, model: BuiltModel, aoHash: number, prepare
     if (detailGuide && e.source === parent && d.cmd === 'jc-flow') {
       const {mode, next, weight} = e.data;
       const recede = cfg.name === 'shanhuadian' && next === 'recede';
-      const approach = next === 'approach' && ((cfg.name === 'shengmudian' && mode === '') || ((cfg.name === 'huayandian' || cfg.name === 'shanhuadian' || cfg.name === 'sanqing') && mode === 'overview'));
+      const approach = next === 'approach' && ((cfg.name === 'shengmudian' && mode === '') || ((cfg.name === 'huayandian' || cfg.name === 'shanhuadian' || cfg.name === 'sanqing' || cfg.name === 'jiwang') && mode === 'overview'));
       if (!STILL && typeof mode === 'string' && typeof next === 'string' && weight >= 0 && weight <= (recede || approach ? 1 : .5))
-        detailGuide(mode, {next, weight, ms: guideMs, now: (recede || approach) && !!d.now});
+        detailGuide(mode, {next, weight, ms: guideMs, now: (recede || approach || cfg.name === 'jiwang') && !!d.now});
       return;
     }
     if (d.cmd === 'study-detail' && e.source === parent && detailGuide) {

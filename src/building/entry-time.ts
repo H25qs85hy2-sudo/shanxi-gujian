@@ -15,12 +15,13 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
   const tower = root.classList.contains('entry-mt');
   const jinci = root.classList.contains('entry-jc');
   const hy = root.classList.contains('entry-hy');
+  const jw = root.classList.contains('entry-jw');
   const yl = root.classList.contains('entry-yl');
   const sh = root.classList.contains('entry-sh');
-  nav.ariaLabel = yl ? '壁画与迁建' : sh ? '朱弁碑记事' : hy ? '薄伽教藏殿建成与大雄宝殿重建' : jinci ? '大修与刊文' : tower ? '始建年代与测绘' : nanchan ? '题记与考察' : '名片中的年份';
+  nav.ariaLabel = jw ? '题记纪年与发现' : yl ? '壁画与迁建' : sh ? '朱弁碑记事' : hy ? '薄伽教藏殿建成与大雄宝殿重建' : jinci ? '大修与刊文' : tower ? '始建年代与测绘' : nanchan ? '题记与考察' : '名片中的年份';
   nav.innerHTML = '<i class="et-track" aria-hidden="true"></i>';
   const stops: { link: HTMLElement, x: number }[] = [];
-  const points = yl ? [['1325','壁画绘成'],['1959','开始迁建'],['1964','复建完成']] : sh ? [['1122','辽末兵火'],['1143','朱弁撰文'],['1176','刻石立碑']] : hy ? [['1038', '薄伽教藏殿建成'], ['1140', '大雄宝殿重建']] : jinci ? [['1102', '大修题记'], ['1935', '纪略刊行']] : tower ? [['1056', '始建一说'], ['1933', '实地测绘']] : nanchan
+  const points = jw ? [['1023','题记纪年'],['2007','形制初判'],['2011','发现墨书']] : yl ? [['1325','壁画绘成'],['1959','开始迁建'],['1964','复建完成']] : sh ? [['1122','辽末兵火'],['1143','朱弁撰文'],['1176','刻石立碑']] : hy ? [['1038', '薄伽教藏殿建成'], ['1140', '大雄宝殿重建']] : jinci ? [['1102', '大修题记'], ['1935', '纪略刊行']] : tower ? [['1056', '始建一说'], ['1933', '实地测绘']] : nanchan
     ? [['782', '梁下题记'], ['1953', '实地考察']]
     : [['857', '东大殿建成'], ['1937', '营造学社考察']];
   for (const [year, title] of points) {
@@ -33,7 +34,7 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
       : years.get(year);
     if (!row?.dataset.x) continue;
     // 1176 是 1143 年条目正文中的刻碑年份。三个入口是碑记叙事顺序，不在朝代尺上插点。
-    const x = sh || yl ? (stops.length + .5) * 100 / 3 : Number(row.dataset.x);
+    const x = jw || sh || yl ? (stops.length + .5) * 100 / 3 : Number(row.dataset.x);
     const label = document.createElement('a');
     label.href = '#' + row.id;
     label.className = 'et-stamp';
@@ -56,7 +57,7 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
       continue;
     }
     // 考察与测绘从年表接入故事，不给名片添字。
-    if ((sh && !inscription) || (jinci && year === '1935') || (nanchan && year === '1953') || (tower && year === '1933')) {
+    if ((jw && year === '2007') || (sh && !inscription) || (jinci && year === '1935') || (nanchan && year === '1953') || (tower && year === '1933')) {
       const story = row.querySelector<HTMLAnchorElement>('.history-link');
       if (story) onFollow(label, () => visit(row, story, row.querySelector('p')!));
       continue;
@@ -100,6 +101,7 @@ export function wireTime(root: HTMLElement, years: Map<string, HTMLElement | nul
   const link = document.createElement('a');
   link.href = '#timeline';
   link.innerHTML = '<b><svg aria-hidden="true" class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M3 12h18M7 6v6m10 0v6"/><circle cx="7" cy="6" r="2.5" fill="var(--paper)"/><circle class="a" cx="17" cy="18" r="2.5" fill="var(--paper)"/></svg>读时间轴</b><small>建造、修缮与考察</small>';
+  if (jw) link.querySelector('small')!.textContent = '从题记纪年到发现墨书';
   if (yl) link.querySelector('small')!.textContent = '壁画、迁建与复原';
   path.prepend(link);
 

@@ -11,6 +11,13 @@ export function wireHistory(root: HTMLElement) {
     const year = /^(\d{3,4})\s*年$/.exec(row.querySelector('time')!.textContent.trim())?.[1];
     if (year) years.set(year, years.has(year) ? null : row);
   }
+  const jw = root.classList.contains('entry-jw');
+  // 只取发现墨书的确切日期，避免与跨年的修缮记录混同。
+  if (jw) {
+    const found = [...root.querySelectorAll<HTMLElement>('.bp-tl > li')]
+      .find(row => row.querySelector('time')?.textContent.trim() === '2011 年 5 月 14 日');
+    if (found) years.set('2011', found);
+  }
   let marked: HTMLElement | undefined;
   let lit: HTMLElement | undefined;
   let frame = 0;
@@ -115,6 +122,10 @@ export function wireHistory(root: HTMLElement) {
           .find(el => el.querySelector('p')?.textContent.includes('宋熙宁年间'));
         pair(row, '熙宁年间', '圣母封号见故事');
       }
+      if (jw && title === '一行快看不清的墨书') {
+        if (j === 0) pair(years.get('2011'), '2011 年', '发现墨书见故事');
+        if (j === 1) pair(years.get('2007'), '2007 年', '按形制断代见故事');
+      }
       if (root.classList.contains('entry-yl')) {
         if (title === '一座宫两班画工' && j === 0) pair(years.get('1325'), '1325 年', '三清殿壁画画工见故事');
         if (title === '整座宫搬家' && j === 0) pair(years.get('1959'), '1959 年', '迁建始末见故事');
@@ -134,7 +145,7 @@ export function wireHistory(root: HTMLElement) {
     if (seen.size) story.querySelector('.bp-story-n')!.append(nav);
   });
 
-  if (nanchan || root.matches('.entry-fg, .entry-mt, .entry-jc, .entry-hy, .entry-sh, .entry-yl')) wireTime(root, years, visit, onFollow);
+  if (jw || nanchan || root.matches('.entry-fg, .entry-mt, .entry-jc, .entry-hy, .entry-sh, .entry-yl')) wireTime(root, years, visit, onFollow);
 
   // 异步生成的段落可能赶不上浏览器首次处理网址锚点。仅补上尚未定位的首次打开。
   const anchor = location.hash;

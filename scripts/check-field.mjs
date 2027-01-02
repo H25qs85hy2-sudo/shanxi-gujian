@@ -112,6 +112,23 @@ async function offlineMural(page) {
   console.log('三清殿离线资料包首次展开高清长卷通过');
 }
 
+async function offlineJiwang(page) {
+  await page.goto(base + 'building-jiwangmiao.html');
+  await page.locator('.bp-offline [data-act="save"]').click();
+  await page.locator('.bp-offline [data-act="remove"]').waitFor({ timeout: 60000 });
+  await page.context().setOffline(true);
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await page.locator('.jw-hero .jw-cues button').last().tap();
+  await page.locator('.jw-open').tap();
+  await page.locator('.jw-large[data-view="2"]').waitFor();
+  await page.locator('.jw-large header button').tap();
+  await page.locator('.jw-story').scrollIntoViewIfNeeded();
+  for (const plate of ['post', 'between', 'frame', 'site']) {
+    await page.locator('img[src$="/jiwangmiao/' + plate + '.webp"]').first().evaluate(img => img.decode());
+  }
+  console.log('稷王庙离线资料包四张模型图版及放大对照通过');
+}
+
 try {
   const page = await mobile('block');
   await photos(page);
@@ -119,6 +136,7 @@ try {
   await page.close();
   await offline(await mobile('allow'));
   await offlineMural(await mobile('allow'));
+  await offlineJiwang(await mobile('allow'));
   assert.deepEqual(errors, []);
 } finally {
   await browser.close();

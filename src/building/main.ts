@@ -2,6 +2,7 @@
 // 顺序按 CLAUDE.md：名片三句话、时间轴、故事、三把钥匙（认形制、读等级、拆结构）、到现场必看、实用信息。
 // 每条文字都带类型和出处，出处缺了 scripts/check-data.mjs 让构建失败。
 import { towerKeys } from './tower';
+import { wireJiwang } from './entry-jiwang';
 import { wireCamera } from './entry-camera';
 import { wireStory } from './entry-story';
 import { wireHero } from './entry-hero';
@@ -616,6 +617,7 @@ function render(p: Page) {
   if (p.id === 'muta') root.classList.add('entry-mt');
   if (p.id === 'shengmudian') root.classList.add('entry-jc');
   if (p.id === 'huayansi') root.classList.add('entry-hy');
+  if (p.id === 'jiwangmiao') root.classList.add('entry-jw');
   if (p.id === 'yonglegong') root.classList.add('entry-yl');
   if (p.id === 'shanhuasi') root.classList.add('entry-sh');
   const jump = wireScrolly(topics);
@@ -630,7 +632,10 @@ function render(p: Page) {
   let waitingForField = field !== null;
   if (!waitingForField) upgradeBanner(query.has('guide') || !!location.hash);
   wire(unit, thumb?.state);
-  if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta' || p.id === 'shengmudian' || p.id === 'huayansi' || p.id === 'shanhuasi' || p.id === 'yonglegong') {
+  if (p.id === 'jiwangmiao') {
+    wireJiwang(root);
+    wireCamera(root);
+  } else if (p.id === 'foguang' || p.id === 'nanchan' || p.id === 'muta' || p.id === 'shengmudian' || p.id === 'huayansi' || p.id === 'shanhuasi' || p.id === 'yonglegong') {
     wireHero(root);
     wireStory(root, unit.id);
     wireCamera(root);
@@ -1404,6 +1409,8 @@ function wireScrolly(topics: StudyTopic[]) {
       const away = Math.max(r.top - line, line - r.bottom, 0);
       if (away < least) [least, best] = [away, s];
     }
+    // 稷王庙四节共用同一条可逆轨迹。越过子项分界只换讲解，不另起定时动画。
+    const scrubHall = follow && shown === 'jiwang';
     const previous = best.dataset.focus;
     let progress: number | undefined;
     if (sequential && best) {
@@ -1412,7 +1419,7 @@ function wireScrolly(topics: StudyTopic[]) {
         current = JSON.parse(best.dataset.scene!);
         apply(current, false, best, timing?.move);
       }
-      if ((hallSequence || detailSequence) && previous !== best.dataset.focus && best.classList.contains('on')) apply(current, false, best, timing?.move);
+      if (!scrubHall && (hallSequence || detailSequence) && previous !== best.dataset.focus && best.classList.contains('on')) apply(current, false, best, timing?.move);
     }
     if (sequential && !detailSequence && !towerSequence && !hallSequence && !beams && best && !still) {
       fadeCards(steps, steps.map(s => s.getBoundingClientRect()), line, !!inset.bottom);
@@ -1435,17 +1442,21 @@ function wireScrolly(topics: StudyTopic[]) {
       fadeCards(steps, visibleRects, line, !!inset.bottom);
       const adjacent = betweenCards(steps, rects, best, line);
       if ((detailSequence || hallSequence || beams) && adjacent) readSequence(adjacent.neighbor, line);
-      if (detailSequence) {
+      if (detailSequence || scrubHall) {
         // 读到子项时让镜头停稳。两个子项交界处用相同的半程姿态，倒退也按原路走。
         const parts = topics[steps.indexOf(best) - 1]?.details;
         if (parts && progress !== undefined && !adjacent && ready.has(shown)) {
           const at = Math.round(progress);
           const dir = Math.sign(progress - at);
-          const u = Math.max(0, (Math.abs(progress - at) - .15) / .70);
-          const weight = u * u * (3 - 2 * u);
+          const rest = scrubHall ? .09 : .15;
+          const u = Math.min(.5, Math.max(0, (Math.abs(progress - at) - rest) / (1 - 2 * rest)));
+          // 两朵之间的中间机位已经分段缓动，保留输入的线性进度。
+          const glide = scrubHall && ((best.dataset.jc === 'brackets' && progress > 1) ||
+            (best.dataset.jc === 'ends' && progress < 1));
+          const weight = glide ? u : u * u * (3 - 2 * u);
           const position = at + dir * weight;
-          if (seeking || (position !== detailProgress && (weight || (detailProgress !== undefined && !Number.isInteger(detailProgress))))) {
-            send(shown, {cmd: 'jc-flow', mode: parts[at].id, next: parts[at + dir].id, weight, ms: timing?.track});
+          if (seeking || (scrubHall && previous !== best.dataset.focus) || (position !== detailProgress && (weight || (detailProgress !== undefined && !Number.isInteger(detailProgress))))) {
+            send(shown, {cmd: 'jc-flow', mode: parts[at].id, next: parts[at + dir].id, weight, ms: timing?.track, now: scrubHall});
           }
           detailProgress = position;
           seeking = false;
@@ -1492,7 +1503,7 @@ function wireScrolly(topics: StudyTopic[]) {
           if (!saveData) load(scenes[j].model!);
         } else if (huayan || hallSequence || shown === 'shengmudian') {
           const mode = shown === 'shengmudian' ? (s: HTMLElement) => s.dataset.focus ?? '' : hallModeOf;
-          send(shown, { cmd: 'jc-flow', mode: mode(best), next: mode(steps[j]), ...track });
+          send(shown, { cmd: 'jc-flow', mode: mode(best), next: mode(steps[j]), ...track, now: scrubHall });
         } else if (shown === 'muta') send(shown, { cmd: 'tower-flow', a: towerShot(best), b: towerShot(steps[j]), ...track });
         else send(shown, { cmd: 'fg-flow', a: scenes[i], b: scenes[j], ...track });
         seeking = !!adjacent;
@@ -1527,7 +1538,7 @@ function wireScrolly(topics: StudyTopic[]) {
   const jumpTo = (index: number, focus = false) => {
     const dest = steps[index];
     if (beams) beamProgress = undefined;
-    if (detailSequence) detailProgress = undefined;
+    if (detailSequence || shown === 'jiwang') detailProgress = undefined;
     if (towerSequence) towerPosition = '';
     if (shown === 'nanchan' && !still && !dest.classList.contains('on')) {
       const old = steps.find(s => s.classList.contains('on'));

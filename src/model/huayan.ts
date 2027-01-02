@@ -138,7 +138,7 @@ export function board(...args: Parameters<Guide>) {
     pose: (s: string, tilted: boolean) => ReturnType<typeof shotFrame>,
     draw: () => void,
     change: (rows?: string) => void,
-    arrange?: (gap: number) => void,
+    arrange?: Parameters<typeof hallMotion>[2],
     // 善化寺的独立图解与大殿不共用坐标。离场沿自己的轨迹退远，反向滚动回到手动机位。
     retreat?: (mode: string) => ReturnType<typeof shotFrame>,
     options?: {
@@ -146,10 +146,11 @@ export function board(...args: Parameters<Guide>) {
       via: (a: string, b: string) => string | undefined;
       approachCorner?: string;
       openFrom?: '槫' | '椽';
+      reveal?: Parameters<typeof hallMotion>[4];
     },
   ): ReturnType<Guide> => {
     customView = options?.view;
-    const motion = hallMotion(args, details, arrange, retreat ? '槫' : options?.openFrom);
+    const motion = hallMotion(args, details, arrange, retreat ? '槫' : options?.openFrom, options?.reveal);
     let departure: ReturnType<typeof shotFrame> | undefined;
     let fade = 1,
       priorAlpha = -1;

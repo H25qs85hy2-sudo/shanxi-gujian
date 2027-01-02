@@ -298,6 +298,28 @@ try {
   assert.deepEqual(errors, []);
   console.log('永乐宫匾额、长卷按需加载与续看、迁建故事原址和新址对读通过');
 
+  await goto('building-jiwangmiao.html');
+  await p.locator('.jw-hero .jw-cues button').first().press('End');
+  await p.locator('.jw-open').click();
+  await p.locator('.jw-large[data-view="2"]').waitFor();
+  await p.locator('.jw-large .jw-cues button').last().press('ArrowLeft');
+  await p.keyboard.press('Escape');
+  await p.locator('.jw-hero[data-view="1"] .jw-open:focus').waitFor();
+  for (const [year, date] of [['1023', '1023 年'], ['2011', '2011 年 5 月 14 日']]) {
+    await p.locator('#card-year-' + year).press('Enter');
+    await p.locator('.bp-tl .et-back:focus').waitFor();
+    assert.equal((await text('.bp-tl li:has(.et-back:focus) time')).trim(), date);
+    await p.keyboard.press('Enter');
+    await p.locator('#card-year-' + year + ':focus').waitFor();
+  }
+  await p.locator('.et-stamp').nth(1).press('Enter');
+  await p.locator('.bp-tl .history-link:focus').press('Enter');
+  await p.locator('.jw-story .history-link:focus').waitFor();
+  await p.locator('.jw-story .jw-cues button').first().press('ArrowRight');
+  assert.match(await text('.jw-story figcaption'), /排印，非原迹/);
+  assert.deepEqual(errors, []);
+  console.log('稷王庙放大图版回位、题记纪年与发现日期、年表和故事对读通过');
+
   await goto('buildings.html');
   const search = (s) => p.fill('#bl-q', s);
   const n = catalog().length;
